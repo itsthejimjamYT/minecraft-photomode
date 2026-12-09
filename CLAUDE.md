@@ -51,7 +51,8 @@ inside that folder (py-venv of the toolchain) for contact sheets `s1..s4.jpg` an
   P opens and closes photo mode, the blur shows (55 mm f/1.4: log sharp, background soft; f/22 all sharp), photos are
   saved at 1920x1080 (one of them through the real left mouse button), Tab opens the panel. **NOT verified: Iris / a
   shader pack** (not run), James's real profile, 4K / supersampled sizes.
-- **Step 2, lights: BUILT, seen working, last check run not read yet.** `Lights.java` (4 lights, world positions,
+- **Step 2, lights: BUILT, seen working and placement measured on the game's own renderer; NOT judged for look by
+  James, NOT run with Iris.** `Lights.java` (4 lights, world positions,
   session only), `LightParams.java` (uniform block), `shaders/include/lights.glsl` (written for this mod, MIT; nothing
   pasted from photomode), a `lit` target as the first pass of both effect chains, a Lights tab (2 pages: Light, State,
   Move To, Sideways, Up / Down, Near / Far, Brightness | Range, Colour, Colour Amount, Type, Shadows, Cone for a spot).
@@ -61,9 +62,10 @@ inside that folder (py-venv of the toolchain) for contact sheets `s1..s4.jpg` an
     by the gold block with the log's shadow; a small light 0.75 block over open floor gives a pool on the left where
     expected by eye; a blue spot from the camera colours the log blue. The Lights tab worked by real clicks / scrolls
     (tab click, Light, State, Near / Far 16 steps = +4.00, Up / Down = +0.50).
-  - **Those pictures were saved under the wrong test names** (the test picked files up one late), so the measurements
-    (`sheets.py`: expected against measured position of the light pool, on / off differences) are NOT done. A run with
-    the pickup fixed was started at pause time: read its `report.txt` and re-run `sheets.py` first.
+  - **Measured in the 18:07 run (test pickup fixed, pictures under the right names):** a small light 0.75 block over
+    the floor point 5.5 / 200 / 9.5: brightest added light at picture position 0.2767, 0.3973; expected from the camera
+    alone 0.2781, 0.3970 (off by 0.14 % of the width). Day, 400 %: up to +93 of 255 on the floor. Night: up to +136.
+    Those pictures were not LOOKED at again after the fix (only measured): look at `s1..s4.jpg` first next time.
   - Depth: the game's projection is reversed with far 2048 (logged: m22 = 2.44e-5, m32 = 0.05); distance =
     m32 / (depth + m22), read from the matrix each frame. The shader-pack variant (1 - depth) is NOT tested.
   - Design values of this mod, not measurements (marked in the code): 100 % = 4.0 at the light / (d^2 + 1), range
@@ -97,8 +99,7 @@ shaders are 569 lines.
 - Licence if photomode shader code is ported (GPL-3.0) or rewritten for this mod (stays MIT).
 
 ## Exact next step
-1. `bash tools/bgtest.sh`, then `tools/sheets.py` in `build/run/clientGameTest/pmtest`: read `report.txt`, look at
-   `s1..s4.jpg`, compare "floor point under the light should be at" with the measured position. Judge the lights on
-   those pictures (default settings). Fix what is off, then mark step 2 verified.
+1. Look at `s1..s4.jpg` of a fresh `bash tools/bgtest.sh` + `tools/sheets.py` run and judge the lights' look (default
+   settings); James tries the Lights tab himself (jar swap in his profile only with a fresh backup and his OK).
 2. The Iris run (see Testing), incl. the lights' depth mapping with a pack.
 3. Then item 1 (blur comparison against photomode) and the rest of the list.
