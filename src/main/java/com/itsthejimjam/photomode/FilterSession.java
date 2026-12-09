@@ -1,0 +1,883 @@
+package com.itsthejimjam.photomode;
+
+import java.util.Locale;
+
+import com.mojang.blaze3d.textures.GpuTextureView;
+
+import net.minecraft.client.renderer.PostChain;
+import net.minecraft.util.Mth;
+
+/**
+ * All live state for the cinematic filter: on/off and every adjustable value. There is
+ * no item and no networking — this is pure client state that the render mixins read
+ * every frame. The world is never frozen; a slow shutter just means a brighter frame
+ * (no motion blur / long exposure — that needs machinery this mod doesn't have).
+ *
+ * <p>Each setting is exposed the way the settings panel's cell model wants it: an
+ * {@code *_OPTIONS} label list, plus {@code xIndex() / setXIndex(i) / stepX(dir) /
+ * resetX()}. The render-facing getters ({@link #getAperture()} and friends) are what the
+ * post-chain param classes actually read.
+ */
+public final class FilterSession {
+	private FilterSession() {
+	}
+
+	private static boolean active = false;
+
+	// ------------------------------------------------------------------ value tables
+
+	/** f-stops in 1/3-stop steps, wide-open to stopped-down. */
+	private static final float[] F_STOPS = {
+			1.4f, 1.6f, 1.8f, 2.0f, 2.2f, 2.5f, 2.8f, 3.2f, 3.5f, 4.0f, 4.5f, 5.0f, 5.6f,
+			6.3f, 7.1f, 8.0f, 9.0f, 10.0f, 11.0f, 13.0f, 14.0f, 16.0f, 18.0f, 20.0f, 22.0f};
+	private static final int APERTURE_BASE = 6; // f/2.8
+	/** P won't drift the aperture outside f/2.8 .. f/10. */
+	private static final int AP_PROGRAM_LO = 6;
+	private static final int AP_PROGRAM_HI = 17;
+
+	/** Scroll-wheel zoom, exactly like the camera: base FOV / zoom, capped at the widest
+	 *  FOV. All three knobs are user-configurable (JbsConfig); defaults 70° / 124° / 8x. */
+	private static final float ZOOM_STEP = 1.06f;
+
+	/** Shutter speed in SECONDS, 1/3-stop steps. Longer = brighter (no streak). */
+	private static final double[] SHUTTER_S = {
+			1 / 8000.0, 1 / 6400.0, 1 / 5000.0,
+			1 / 4000.0, 1 / 3200.0, 1 / 2500.0, 1 / 2000.0, 1 / 1600.0, 1 / 1250.0, 1 / 1000.0,
+			1 / 800.0, 1 / 640.0, 1 / 500.0, 1 / 400.0, 1 / 320.0, 1 / 250.0, 1 / 200.0, 1 / 160.0,
+			1 / 125.0, 1 / 100.0, 1 / 80.0, 1 / 60.0, 1 / 50.0, 1 / 40.0, 1 / 30.0, 1 / 25.0, 1 / 20.0,
+			1 / 15.0, 1 / 13.0, 1 / 10.0, 1 / 8.0, 1 / 6.0, 1 / 5.0, 1 / 4.0, 1 / 3.0, 0.4, 0.5, 0.6,
+			0.8, 1.0, 1.3, 1.6, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 13.0, 15.0, 20.0, 25.0, 30.0};
+	private static final int SHUTTER_BASE = 9; // 1/1000
+
+	/** Film speed in 1/3-stop steps (50 is an extended "pull" below base). */
+	private static final int[] ISO_VALUES = {
+			50, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000,
+			2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800, 16000, 20000, 25600, 32000, 40000, 51200};
+	private static final int ISO_BASE = 1;            // ISO 100
+	private static final int ISO_AUTO_CEIL = 22;      // ISO 12800 — Auto-ISO noise ceiling
+	private static final int AUTO_SHUTTER_FLOOR = 21; // 1/60 s — with Auto ISO on, the driver
+	                                                  //          raises ISO rather than going slower
+
+	/** White balance dial in Kelvin. Higher = warmer image, like a camera's WB. */
+	private static final int[] WB_KELVIN = {
+			2500, 2900, 3200, 3600, 4000, 4400, 4800, 5200, 5500, 5900, 6300,
+			6800, 7300, 8000, 9000, 10000};
+	private static final int WB_BASE = 8; // 5500 K, neutral
+	private static final float[] FILTER_ND_STOPS = {0.0f, 3.0f, 6.0f, 10.0f};
+	private static final float[] HUD_ALPHA = {1.0f, 0.75f, 0.5f, 0.25f};
+
+	private static final int EXPOSURE_STEPS = 19;   // -3.0 .. +3.0 EV by 1/3
+	private static final int EXPOSURE_BASE = 9;     // 0.0 EV
+	private static final int STRENGTH_STEPS = 16;   // 0 % .. 150 % by 10
+	private static final int STRENGTH_BASE = 10;    // 100 %
+
+	// ------------------------------------------------------------------ option label lists
+
+	public static final String[] SHOOT_MODE_OPTIONS = {"P", "A", "S", "M"};
+	private static final int SHOOT_M = 3;
+	public static final String[] METERING_OPTIONS = {"Matrix", "Center", "Spot"};
+
+	public static final String[] APERTURE_OPTIONS = build(F_STOPS.length, i -> "f/" + fmtF(F_STOPS[i]));
+	public static final String[] SHUTTER_OPTIONS = build(SHUTTER_S.length, FilterSession::shutterLabelAt);
+	/** ISO cell options: {@code AUTO} then every 1/3-stop value. */
+	public static final String[] ISO_MODE_OPTIONS =
+			build(ISO_VALUES.length + 1, i -> i == 0 ? "AUTO" : Integer.toString(ISO_VALUES[i - 1]));
+	public static final String[] WB_OPTIONS = build(WB_KELVIN.length, i -> WB_KELVIN[i] + "K");
+	public static final String[] EXPOSURE_OPTIONS = build(EXPOSURE_STEPS, FilterSession::exposureLabelAt);
+	public static final String[] STRENGTH_OPTIONS = build(STRENGTH_STEPS, i -> (i * 10) + "%");
+	public static final String[] PERCENT_OPTIONS = {
+			"0%", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"};
+	public static final String[] FILTER_ND_OPTIONS = {"Off", "ND8", "ND64", "ND1000"};
+	public static final String[] GRID_TYPES = {"Off", "Thirds", "Phi", "Center", "Diagonal", "Grid 4x4"};
+	public static final String[] HISTOGRAM_MODES = {"Off", "RGB", "Luma"};
+	public static final String[] HUD_ANCHORS = {"Top Right", "Top Left", "Btm Right", "Btm Left"};
+	public static final String[] HUD_OPACITY = {"100%", "75%", "50%", "25%"};
+	public static final String[] TOGGLE = {"Off", "On"};
+
+	// ------------------------------------------------------------------ live indices
+
+	private static int shootMode = SHOOT_M;
+	private static int meteringMode = 1;               // 0 matrix, 1 centre, 2 spot
+	private static int apertureIndex = APERTURE_BASE;
+	private static int shutterIndex = SHUTTER_BASE;
+	private static float zoom = 1.0f;
+	private static int isoIndex = ISO_BASE;
+	private static boolean autoIso = false;
+	private static int exposureIndex = EXPOSURE_BASE;
+	private static int wbIndex = WB_BASE;
+	private static int ndIndex = 0;
+	private static int recipeIndex = 0;
+	private static int strengthIndex = STRENGTH_BASE;
+	private static int polarizerIndex = 0;
+	private static int mistIndex = 0;
+	private static int gridIndex = 0;
+	private static int histogramIndex = 0;
+	private static int hudAnchorIndex = 0;
+	private static int hudOpacityIndex = 0;
+	private static boolean peaking = false;
+	private static boolean clipWarning = false;
+	private static boolean meterShown = true;
+
+	// ------------------------------------------------------------------ photo mode session
+
+	public static boolean isActive() {
+		return active;
+	}
+
+	/** Enter photo mode: the overlay, DoF, and the rest of the panel's settings go live. */
+	public static void enter() {
+		if (active) {
+			return;
+		}
+		active = true;
+		Histogram.resetCadence();
+	}
+
+	/** Leave photo mode: the overlay disappears and any in-flight capture is abandoned. */
+	public static void exit() {
+		if (!active) {
+			return;
+		}
+		active = false;
+		focusPicking = false;
+		Histogram.clear();
+		PhotoCapture.reset();
+	}
+
+	// ------------------------------------------------------------------ focus point (screen UV,
+	// origin bottom-left to match the depth sampler)
+
+	private static float focusU = 0.5f;
+	private static float focusV = 0.5f;
+	private static boolean focusPicking = false;
+	private static float cursorU = 0.5f;
+	private static float cursorV = 0.5f;
+	private static final float CURSOR_SENS = 0.0016f;
+
+	public static float getFocusU() {
+		return focusU;
+	}
+
+	public static float getFocusV() {
+		return focusV;
+	}
+
+	public static boolean isFocusPicking() {
+		return focusPicking;
+	}
+
+	public static float getCursorU() {
+		return cursorU;
+	}
+
+	public static float getCursorV() {
+		return cursorV;
+	}
+
+	/** Enter focus-pick mode (the {@code F} key): mouse now moves a reticle instead of
+	 *  the camera. */
+	public static void beginFocusPick() {
+		if (!active) {
+			return;
+		}
+		focusPicking = true;
+		cursorU = focusU;
+		cursorV = focusV;
+	}
+
+	public static void cancelFocusPick() {
+		focusPicking = false;
+	}
+
+	/** Commit the reticle position as the focus point and leave focus-pick mode. */
+	public static void commitFocus() {
+		focusU = Mth.clamp(cursorU, 0.0f, 1.0f);
+		focusV = Mth.clamp(cursorV, 0.0f, 1.0f);
+		focusPicking = false;
+	}
+
+	/** Set the focus point directly from a screen UV (origin bottom-left) — used when the
+	 *  settings panel is open and the scene behind it is clicked directly. */
+	public static void setFocus(float u, float v) {
+		focusU = Mth.clamp(u, 0.0f, 1.0f);
+		focusV = Mth.clamp(v, 0.0f, 1.0f);
+	}
+
+	/** Called from the turn-redirect mixin while picking: mouse delta moves the reticle. */
+	public static void moveCursor(double dx, double dy) {
+		cursorU = Mth.clamp(cursorU + (float) dx * CURSOR_SENS, 0.0f, 1.0f);
+		cursorV = Mth.clamp(cursorV - (float) dy * CURSOR_SENS, 0.0f, 1.0f);
+	}
+
+	// ------------------------------------------------------------------ zoom (scroll wheel)
+
+	private static float baseFov() {
+		return JbsConfig.baseFov();
+	}
+
+	private static float maxRenderFov() {
+		return JbsConfig.widestFov();
+	}
+
+	/** Lowest zoom factor — the point where the base FOV has opened out to the widest FOV. */
+	private static float minZoom() {
+		return baseFov() / maxRenderFov();
+	}
+
+	private static float maxZoom() {
+		return JbsConfig.maxZoom();
+	}
+
+	public static float getZoom() {
+		return zoom;
+	}
+
+	/** Scroll wheel while active (and the panel is closed): dir > 0 zooms in. */
+	public static void adjustZoom(double dir) {
+		float lo = minZoom();
+		float hi = maxZoom();
+		if (dir > 0) {
+			zoom = Math.min(hi, zoom * ZOOM_STEP);
+		} else if (dir < 0) {
+			zoom = Math.max(lo, zoom / ZOOM_STEP);
+		}
+	}
+
+	public static void resetZoom() {
+		zoom = 1.0f;
+	}
+
+	/** Effective vertical FOV: base FOV / zoom, capped at the widest FOV. Aspect-independent —
+	 *  this is what the focal-length readout and DoF are derived from. */
+	public static float effectiveFov() {
+		float f = baseFov() / Mth.clamp(zoom, minZoom(), maxZoom());
+		return Math.min(maxRenderFov(), f);
+	}
+
+	/** Vertical FOV to actually render at. Same as {@link #effectiveFov()} in the live
+	 *  preview and for capture aspects up to the window's. When a capture's target aspect
+	 *  is WIDER than the window, Minecraft would keep the vertical FOV and widen the
+	 *  horizontal field to fill it — so the saved photo would show more than the
+	 *  letterboxed preview did. Shrink the vertical FOV instead, so the capture frames
+	 *  exactly the preview crop. */
+	public static float renderFov() {
+		float vfov = effectiveFov();
+		if (!PhotoCapture.wantsBigFrame()) {
+			return vfov;
+		}
+		int mw = PhotoCapture.savedWindowWidth();
+		int mh = PhotoCapture.savedWindowHeight();
+		if (mw <= 0 || mh <= 0) {
+			return vfov;
+		}
+		double monitorAspect = (double) mw / (double) mh;
+		double targetAspect = Framing.ratio();
+		if (targetAspect <= monitorAspect) {
+			return vfov;
+		}
+		double tanHalf = Math.tan(Math.toRadians(vfov * 0.5)) * (monitorAspect / targetAspect);
+		return (float) Math.toDegrees(2.0 * Math.atan(tanHalf));
+	}
+
+	/** Applied by {@code CameraZoomMixin}. In photo mode the render FOV is the computed
+	 *  zoom FOV — the game's own FOV setting is deliberately ignored. */
+	public static float applyZoomToFov(float gameFov) {
+		return active ? renderFov() : gameFov;
+	}
+
+	// ------------------------------------------------------------------ shoot mode + metering
+
+	public static int shootModeIndex() {
+		return shootMode;
+	}
+
+	public static void setShootModeIndex(int i) {
+		shootMode = Mth.clamp(i, 0, 3);
+	}
+
+	public static void stepShootMode(int dir) {
+		shootMode = Math.floorMod(shootMode + dir, 4);
+	}
+
+	public static void resetShootMode() {
+		shootMode = SHOOT_M;
+	}
+
+	public static String shootModeLabel() {
+		return SHOOT_MODE_OPTIONS[shootMode];
+	}
+
+	/** Aperture is camera-controlled in P and S. */
+	public static boolean autoAperture() {
+		return shootMode == 0 || shootMode == 2;
+	}
+
+	/** Shutter is camera-controlled in P and A. */
+	public static boolean autoShutter() {
+		return shootMode == 0 || shootMode == 1;
+	}
+
+	public static int meteringIndex() {
+		return meteringMode;
+	}
+
+	public static void setMeteringIndex(int i) {
+		meteringMode = Mth.clamp(i, 0, 2);
+	}
+
+	public static void stepMetering(int dir) {
+		meteringMode = Math.floorMod(meteringMode + dir, 3);
+	}
+
+	public static void resetMetering() {
+		meteringMode = 1;
+	}
+
+	/** 0 matrix / 1 centre / 2 spot — read by {@link Histogram}. */
+	public static int meteringMode() {
+		return meteringMode;
+	}
+
+	public static int meterIndex() {
+		return meterShown ? 1 : 0;
+	}
+
+	public static void setMeterIndex(int i) {
+		meterShown = i != 0;
+	}
+
+	public static void stepMeter(int dir) {
+		meterShown = !meterShown;
+	}
+
+	public static void resetMeter() {
+		meterShown = true;
+	}
+
+	public static boolean meterOn() {
+		return meterShown;
+	}
+
+	// ------------------------------------------------------------------ per-setting cell API
+
+	public static int apertureIndex() {
+		return apertureIndex;
+	}
+
+	public static void setApertureIndex(int i) {
+		if (!autoAperture()) {
+			apertureIndex = Mth.clamp(i, 0, F_STOPS.length - 1);
+		}
+	}
+
+	public static void stepAperture(int dir) {
+		if (!autoAperture()) {
+			apertureIndex = Mth.clamp(apertureIndex + dir, 0, F_STOPS.length - 1);
+		}
+	}
+
+	public static void resetAperture() {
+		apertureIndex = APERTURE_BASE;
+	}
+
+	public static int shutterCellIndex() {
+		return shutterIndex;
+	}
+
+	public static void setShutterIndex(int i) {
+		if (!autoShutter()) {
+			shutterIndex = Mth.clamp(i, 0, SHUTTER_S.length - 1);
+		}
+	}
+
+	public static void stepShutter(int dir) {
+		// Negated so "up / scroll-up" = a faster shutter (higher 1/x number), matching
+		// how the aperture and ISO dials read.
+		if (!autoShutter()) {
+			shutterIndex = Mth.clamp(shutterIndex - dir, 0, SHUTTER_S.length - 1);
+		}
+	}
+
+	public static void resetShutter() {
+		shutterIndex = SHUTTER_BASE;
+	}
+
+	/** ISO dial as shown in the panel: "AUTO" then the 1/3-stop values. */
+	public static int isoModeIndex() {
+		return autoIso ? 0 : isoIndex + 1;
+	}
+
+	public static void setIsoModeIndex(int i) {
+		if (i <= 0) {
+			autoIso = true;
+		} else {
+			autoIso = false;
+			isoIndex = Mth.clamp(i - 1, 0, ISO_VALUES.length - 1);
+		}
+	}
+
+	public static void stepIsoMode(int dir) {
+		setIsoModeIndex(Mth.clamp(isoModeIndex() + dir, 0, ISO_VALUES.length));
+	}
+
+	public static void resetIso() {
+		autoIso = false;
+		isoIndex = ISO_BASE;
+	}
+
+	public static boolean isoAuto() {
+		return autoIso;
+	}
+
+	public static int exposureIndex() {
+		return exposureIndex;
+	}
+
+	public static void setExposureIndex(int i) {
+		exposureIndex = Mth.clamp(i, 0, EXPOSURE_STEPS - 1);
+	}
+
+	public static void stepExposure(int dir) {
+		exposureIndex = Mth.clamp(exposureIndex + dir, 0, EXPOSURE_STEPS - 1);
+	}
+
+	public static void resetExposure() {
+		exposureIndex = EXPOSURE_BASE;
+	}
+
+	public static int whiteBalanceIndex() {
+		return wbIndex;
+	}
+
+	public static void setWhiteBalanceIndex(int i) {
+		wbIndex = Mth.clamp(i, 0, WB_KELVIN.length - 1);
+	}
+
+	public static void stepWhiteBalance(int dir) {
+		wbIndex = Mth.clamp(wbIndex + dir, 0, WB_KELVIN.length - 1);
+	}
+
+	public static void resetWhiteBalance() {
+		wbIndex = WB_BASE;
+	}
+
+	public static int filterNdIndex() {
+		return ndIndex;
+	}
+
+	public static void setFilterNdIndex(int i) {
+		ndIndex = Mth.clamp(i, 0, FILTER_ND_STOPS.length - 1);
+	}
+
+	public static void stepFilterNd(int dir) {
+		ndIndex = Mth.clamp(ndIndex + dir, 0, FILTER_ND_STOPS.length - 1);
+	}
+
+	public static void resetFilterNd() {
+		ndIndex = 0;
+	}
+
+	public static void setRecipeIndex(int i) {
+		recipeIndex = Math.floorMod(i, FilmParams.RECIPE_COUNT);
+	}
+
+	public static void stepRecipe(int dir) {
+		// Negated so scrolling down walks toward Standard / the built-ins and up toward
+		// the custom slots, matching the other dials (and the camera).
+		recipeIndex = Math.floorMod(recipeIndex - dir, FilmParams.RECIPE_COUNT);
+	}
+
+	public static void resetRecipe() {
+		recipeIndex = 0;
+	}
+
+	public static int strengthIndex() {
+		return strengthIndex;
+	}
+
+	public static void setStrengthIndex(int i) {
+		strengthIndex = Mth.clamp(i, 0, STRENGTH_STEPS - 1);
+	}
+
+	public static void stepRecipeStrength(int dir) {
+		strengthIndex = Mth.clamp(strengthIndex + dir, 0, STRENGTH_STEPS - 1);
+	}
+
+	public static void resetRecipeStrength() {
+		strengthIndex = STRENGTH_BASE;
+	}
+
+	public static int polarizerIndex() {
+		return polarizerIndex;
+	}
+
+	public static void setPolarizerIndex(int i) {
+		polarizerIndex = Mth.clamp(i, 0, PERCENT_OPTIONS.length - 1);
+	}
+
+	public static void stepPolarizer(int dir) {
+		polarizerIndex = Mth.clamp(polarizerIndex + dir, 0, PERCENT_OPTIONS.length - 1);
+	}
+
+	public static void resetPolarizer() {
+		polarizerIndex = 0;
+	}
+
+	public static int mistIndex() {
+		return mistIndex;
+	}
+
+	public static void setMistIndex(int i) {
+		mistIndex = Mth.clamp(i, 0, PERCENT_OPTIONS.length - 1);
+	}
+
+	public static void stepMist(int dir) {
+		mistIndex = Mth.clamp(mistIndex + dir, 0, PERCENT_OPTIONS.length - 1);
+	}
+
+	public static void resetMist() {
+		mistIndex = 0;
+	}
+
+	public static int gridIndex() {
+		return gridIndex;
+	}
+
+	public static void setGridIndex(int i) {
+		gridIndex = Mth.clamp(i, 0, GRID_TYPES.length - 1);
+	}
+
+	public static void stepGrid(int dir) {
+		gridIndex = Math.floorMod(gridIndex + dir, GRID_TYPES.length);
+	}
+
+	public static void resetGrid() {
+		gridIndex = 0;
+	}
+
+	public static int histogramIndex() {
+		return histogramIndex;
+	}
+
+	public static void setHistogramIndex(int i) {
+		histogramIndex = Mth.clamp(i, 0, HISTOGRAM_MODES.length - 1);
+	}
+
+	public static void stepHistogram(int dir) {
+		histogramIndex = Math.floorMod(histogramIndex + dir, HISTOGRAM_MODES.length);
+	}
+
+	public static void resetHistogram() {
+		histogramIndex = 0;
+	}
+
+	public static int hudAnchorIndex() {
+		return hudAnchorIndex;
+	}
+
+	public static void setHudAnchorIndex(int i) {
+		hudAnchorIndex = Mth.clamp(i, 0, HUD_ANCHORS.length - 1);
+	}
+
+	public static void stepHudAnchor(int dir) {
+		hudAnchorIndex = Math.floorMod(hudAnchorIndex + dir, HUD_ANCHORS.length);
+	}
+
+	public static void resetHudAnchor() {
+		hudAnchorIndex = 0;
+	}
+
+	public static int hudOpacityIndex() {
+		return hudOpacityIndex;
+	}
+
+	public static void setHudOpacityIndex(int i) {
+		hudOpacityIndex = Mth.clamp(i, 0, HUD_OPACITY.length - 1);
+	}
+
+	public static void stepHudOpacity(int dir) {
+		hudOpacityIndex = Math.floorMod(hudOpacityIndex + dir, HUD_OPACITY.length);
+	}
+
+	public static void resetHudOpacity() {
+		hudOpacityIndex = 0;
+	}
+
+	public static int peakingIndex() {
+		return peaking ? 1 : 0;
+	}
+
+	public static void setPeakingIndex(int i) {
+		peaking = i != 0;
+	}
+
+	public static void stepPeaking(int dir) {
+		peaking = !peaking;
+	}
+
+	public static void resetPeaking() {
+		peaking = false;
+	}
+
+	public static int clipWarningIndex() {
+		return clipWarning ? 1 : 0;
+	}
+
+	public static void setClipWarningIndex(int i) {
+		clipWarning = i != 0;
+	}
+
+	public static void stepClipWarning(int dir) {
+		clipWarning = !clipWarning;
+	}
+
+	public static void resetClipWarning() {
+		clipWarning = false;
+	}
+
+	/** Reset every photographic / display / output control to its default (RESET ALL). */
+	public static void resetAll() {
+		resetShootMode();
+		resetMetering();
+		resetMeter();
+		resetAperture();
+		resetShutter();
+		resetZoom();
+		resetIso();
+		resetExposure();
+		resetWhiteBalance();
+		resetFilterNd();
+		resetRecipe();
+		resetRecipeStrength();
+		resetPolarizer();
+		resetMist();
+		resetGrid();
+		resetHistogram();
+		resetHudAnchor();
+		resetHudOpacity();
+		resetPeaking();
+		resetClipWarning();
+		Framing.resetOutput();
+	}
+
+	// ------------------------------------------------------------------ auto exposure (P/A/S + Auto ISO)
+
+	/**
+	 * Walk the camera-controlled dials toward a neutral meter reading (offset by the
+	 * exposure-comp dial). Shutter/aperture are driven in P/A/S; ISO is driven when
+	 * {@link #autoIso}. Whatever the primary dial can't absorb rolls onto Auto ISO.
+	 * Runs from the client tick while the filter is active; paused during a capture.
+	 */
+	public static void driveAutoExposure() {
+		boolean anyAuto = shootMode != SHOOT_M || autoIso;
+		if (!active || !anyAuto || PhotoCapture.wantsBigFrame() || !Histogram.meterReady()) {
+			return;
+		}
+		float delta = Histogram.meterStops() - getExposureComp();   // + = the shot is too bright
+		if (Math.abs(delta) < 0.34f) {
+			return;                                                 // within ~1/3 stop: hold
+		}
+		int steps = Math.round(delta * 3.0f * 0.7f);               // 1/3-stop steps, eased in
+		if (steps == 0) {
+			steps = delta > 0 ? 1 : -1;
+		}
+		int shFloor = autoIso ? AUTO_SHUTTER_FLOOR : SHUTTER_S.length - 1;
+		int absorbed = 0;
+
+		if (autoShutter() && autoAperture()) {                     // P — split, favouring shutter
+			int shWant = Math.round(steps * 0.6f);
+			int sh0 = shutterIndex;
+			shutterIndex = Mth.clamp(sh0 - shWant, 0, shFloor);
+			absorbed += sh0 - shutterIndex;                        // darken = lower index
+			int ap0 = apertureIndex;
+			apertureIndex = Mth.clamp(ap0 + (steps - shWant), AP_PROGRAM_LO, AP_PROGRAM_HI);
+			absorbed += apertureIndex - ap0;                       // darken = higher index
+		} else if (autoShutter()) {                                // A
+			int sh0 = shutterIndex;
+			shutterIndex = Mth.clamp(sh0 - steps, 0, shFloor);
+			absorbed = sh0 - shutterIndex;
+		} else if (autoAperture()) {                               // S
+			int ap0 = apertureIndex;
+			apertureIndex = Mth.clamp(apertureIndex + steps, 0, F_STOPS.length - 1);
+			absorbed = apertureIndex - ap0;
+		}
+
+		int leftover = steps - absorbed;                           // primary dial clamped this off
+		if (autoIso && leftover != 0) {
+			isoIndex = Mth.clamp(isoIndex - leftover, ISO_BASE, ISO_AUTO_CEIL);
+		}
+	}
+
+	// ------------------------------------------------------------------ render-facing getters
+
+	public static float getAperture() {
+		return F_STOPS[apertureIndex];
+	}
+
+	public static double getShutterSeconds() {
+		return SHUTTER_S[shutterIndex];
+	}
+
+	public static String getShutterLabel() {
+		return shutterLabelAt(shutterIndex);
+	}
+
+	/** Rough full-frame focal-length equivalent for the current zoom, for the readout
+	 *  and the DoF blur math — a real lens number, not a picker. */
+	public static int focalLengthMm() {
+		double f = 12.0 / Math.tan(Math.toRadians(effectiveFov() * 0.5));
+		return (int) Math.max(1, Math.round(f));
+	}
+
+	public static int getIso() {
+		return ISO_VALUES[isoIndex];
+	}
+
+	/** ISO for the readout — prefixed {@code A} when the driver is choosing it. */
+	public static String isoDisplay() {
+		return (autoIso ? "A" : "") + ISO_VALUES[isoIndex];
+	}
+
+	public static float getExposureComp() {
+		return round3(-3.0f + exposureIndex / 3.0f);
+	}
+
+	/** White balance as a -1..+1 scalar for the shader (negative = cooler, positive = warmer). */
+	public static float getWhiteBalance() {
+		return (WB_KELVIN[wbIndex] - 5500) / 4500.0f;
+	}
+
+	public static int getWhiteBalanceKelvin() {
+		return WB_KELVIN[wbIndex];
+	}
+
+	/** Stops of light the ND filter subtracts (0 when Off). */
+	public static float ndStops() {
+		return FILTER_ND_STOPS[ndIndex];
+	}
+
+	public static int getRecipeIndex() {
+		return recipeIndex;
+	}
+
+	public static String getRecipeName() {
+		return FilmParams.recipeName(recipeIndex);
+	}
+
+	public static float getRecipeStrength() {
+		return strengthIndex * 0.1f;
+	}
+
+	public static float getPolarizer() {
+		return polarizerIndex * 0.1f;
+	}
+
+	public static float getMist() {
+		return mistIndex * 0.1f;
+	}
+
+	public static int getGridIndex() {
+		return gridIndex;
+	}
+
+	public static int histogramMode() {
+		return histogramIndex;
+	}
+
+	public static boolean histogramOn() {
+		return histogramIndex != 0;
+	}
+
+	public static int hudAnchor() {
+		return hudAnchorIndex;
+	}
+
+	public static float hudAlpha() {
+		return HUD_ALPHA[hudOpacityIndex];
+	}
+
+	public static boolean isPeaking() {
+		return peaking;
+	}
+
+	public static boolean isClipWarning() {
+		return clipWarning;
+	}
+
+	// ------------------------------------------------------------------ post-chain feed
+
+	/** Push every live setting into a loaded effect chain's uniform blocks. Both the
+	 *  vanilla and shader-pack render paths call this once per frame. */
+	public static void pushParams(PostChain chain) {
+		DofParams.apply(chain, getAperture(), getFocusU(), getFocusV(), 0.0f, false);
+		ExposureParams.apply(chain, getAperture(), getShutterSeconds(), getIso(),
+				getExposureComp(), getWhiteBalance(), ndStops());
+		FilmParams.apply(chain, getRecipeIndex(), getRecipeStrength(), getPolarizer(), getMist());
+		AidParams.apply(chain);
+	}
+
+	// ------------------------------------------------------------------ shader-pack scene-depth substitution
+
+	private static GpuTextureView depthViewOverride;
+
+	public static void setDepthViewOverride(GpuTextureView view) {
+		depthViewOverride = view;
+	}
+
+	public static GpuTextureView depthViewOverride() {
+		return depthViewOverride;
+	}
+
+	/** Set briefly while a long exposure's stacked image stands in for the live
+	 *  {@code minecraft:main} colour input, so the DoF / grade / grain chain still runs
+	 *  once, on the developed result. */
+	private static GpuTextureView colorViewOverride;
+
+	public static void setColorViewOverride(GpuTextureView view) {
+		colorViewOverride = view;
+	}
+
+	public static GpuTextureView colorViewOverride() {
+		return colorViewOverride;
+	}
+
+	// --- one-shot diagnostic log gates ---
+	public static boolean afterLevelLogged = false;
+	public static boolean shaderPathLogged = false;
+	public static boolean depthSwapLogged = false;
+
+	// ------------------------------------------------------------------ helpers
+
+	private interface IntToStr {
+		String get(int i);
+	}
+
+	private static String[] build(int n, IntToStr fn) {
+		String[] out = new String[n];
+		for (int i = 0; i < n; i++) {
+			out[i] = fn.get(i);
+		}
+		return out;
+	}
+
+	private static String fmtF(float f) {
+		return f == Math.rint(f) ? Integer.toString((int) f) : Float.toString(f);
+	}
+
+	private static String shutterLabelAt(int i) {
+		double s = SHUTTER_S[i];
+		if (s >= 1.0) {
+			return (s == Math.rint(s) ? Integer.toString((int) s) : String.valueOf(s)) + "\"";
+		}
+		return "1/" + Math.round(1.0 / s);
+	}
+
+	private static String exposureLabelAt(int i) {
+		float ev = -3.0f + i / 3.0f;
+		return Math.abs(ev) < 0.05f ? "0.0 EV" : String.format(Locale.ROOT, "%+.1f EV", ev);
+	}
+
+	private static float round3(float v) {
+		return Math.round(v * 1000.0f) / 1000.0f;
+	}
+}

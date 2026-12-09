@@ -1,0 +1,27 @@
+{
+	"required": true,
+	"package": "com.itsthejimjam.photomode.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"CameraZoomMixin",
+		"FrameEndCaptureMixin",
+		"HandRenderMixin",
+		"HudSuppressMixin",
+		"ItemInHandMixin",
+		"LevelPostMixin",
+		"MouseScrollMixin",
+		"PlayerFreezeMixin",
+		"PostChainAccessor",
+		"PostPassAccessor",
+		"PostPassInputMixin",
+		"ShaderPackEffectMixin",
+		"ShutterMixin",
+		"WindowSizeMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

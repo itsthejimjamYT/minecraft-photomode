@@ -1,0 +1,51 @@
+package com.itsthejimjam.photomode.mixin;
+
+import com.itsthejimjam.photomode.FilterSession;
+import com.itsthejimjam.photomode.PhotoCapture;
+
+import net.minecraft.client.gui.Hud;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Hides the vanilla HUD clutter (hotbar, crosshair, effect icons) while photo mode is
+ * active, without using F1-style full-hide — the overlay message layer stays alive so
+ * action-bar text still works. Matches Realistic Digital Camera's {@code HudSuppressMixin}.
+ *
+ * <p>During an actual capture the WHOLE HUD extraction is cancelled. Third-party HUDs
+ * (minimaps, light-level overlays, …) are woven into {@code Hud.extractRenderState} by
+ * Fabric's HUD-element system, so they'd otherwise be composited into
+ * {@code minecraft:main} and baked into the saved photo. Our own {@link
+ * com.itsthejimjam.photomode.SettingsOverlay} already self-suppresses while
+ * {@code PhotoCapture.wantsBigFrame()}, so nothing of ours is lost — except during the
+ * real-time wait of a long exposure, where {@code SettingsOverlay} draws a small
+ * progress readout instead, on the (large majority of) frames that won't actually be
+ * grabbed as a sub-frame sample ({@code PhotoCapture.showProgressThisFrame()}), so the
+ * player isn't staring at nothing for up to 30 real seconds — and the readout never
+ * bakes into the photo since it's never drawn on a frame that IS sampled. The vanilla
+ * crosshair/hotbar/effects stay hidden throughout regardless (they're cancelled
+ * separately, unconditionally on {@code isActive()}, below).
+ */
+@Mixin(Hud.class)
+public class HudSuppressMixin {
+
+	@Inject(
+			method = {"extractCrosshair", "extractHotbarAndDecorations", "extractEffects"},
+			at = @At("HEAD"),
+			cancellable = true)
+	private void photomode$suppressVanillaHud(CallbackInfo ci) {
+		if (FilterSession.isActive()) {
+			ci.cancel();
+		}
+	}
+
+	@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+	private void photomode$suppressAllHudWhileCapturing(CallbackInfo ci) {
+		if (FilterSession.isActive() && PhotoCapture.wantsBigFrame() && !PhotoCapture.showProgressThisFrame()) {
+			ci.cancel();
+		}
+	}
+}

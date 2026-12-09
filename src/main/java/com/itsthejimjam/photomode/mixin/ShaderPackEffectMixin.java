@@ -1,0 +1,99 @@
+package com.itsthejimjam.photomode.mixin;
+
+import com.itsthejimjam.photomode.FilterSession;
+import com.itsthejimjam.photomode.Photomode;
+import com.itsthejimjam.photomode.PhotoCapture;
+import com.itsthejimjam.photomode.ShaderPackCompat;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.resource.CrossFrameResourcePool;
+import com.mojang.blaze3d.textures.GpuTextureView;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LevelTargetBundle;
+import net.minecraft.client.renderer.PostChain;
+
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Runs the filter's effect chain for the shader-pack path, injected at the end of
+ * {@code GameRenderer.render} just before the GUI is drawn — so the DoF / grade / grain
+ * land on the composited level but never on the HUD.
+ */
+@Mixin(GameRenderer.class)
+public class ShaderPackEffectMixin {
+
+	@Shadow
+	@Final
+	private CrossFrameResourcePool resourcePool;
+
+	/** Before the frame renders, grow the real OS window to the capture size (once per shot). */
+	@Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At("HEAD"))
+	private void photomode$sizeWindow(CallbackInfo ci) {
+		if (PhotoCapture.wantsBigFrame()) {
+			PhotoCapture.ensureWindowSized();
+		}
+	}
+
+	@Inject(
+			method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
+			at = @At(
+					value = "INVOKE",
+					target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
+	private void photomode$afterLevel(CallbackInfo ci) {
+		if (!FilterSession.isActive() || PhotoCapture.isLongExposureStacking()) {
+			return;
+		}
+		if (!FilterSession.afterLevelLogged) {
+			FilterSession.afterLevelLogged = true;
+			Photomode.LOGGER.info("[Photomode] ShaderPackEffectMixin.afterLevel is running");
+		}
+		if (!ShaderPackCompat.shaderPackActive()) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		PostChain chain;
+		try {
+			chain = mc.getShaderManager()
+					.getPostChain(Photomode.id("dof_shaderpack"), LevelTargetBundle.MAIN_TARGETS);
+		} catch (Throwable t) {
+			if (!FilterSession.shaderPathLogged) {
+				FilterSession.shaderPathLogged = true;
+				Photomode.LOGGER.error("[Photomode] dof_shaderpack post chain failed to load", t);
+			}
+			return;
+		}
+		GpuTextureView sceneDepth = ShaderPackCompat.sceneDepthView();
+		if (!FilterSession.shaderPathLogged) {
+			FilterSession.shaderPathLogged = true;
+			Photomode.LOGGER.info("[Photomode] shader-pack path: chain={} sceneDepth={}",
+					chain != null, sceneDepth != null);
+		}
+
+		if (chain != null && sceneDepth != null) {
+			FilterSession.pushParams(chain);
+			FilterSession.setDepthViewOverride(sceneDepth);
+			try {
+				chain.process(mc.gameRenderer.mainRenderTarget(), this.resourcePool);
+			} finally {
+				FilterSession.setDepthViewOverride(null);
+			}
+			// Only let a capture grab once the framebuffer AND the real OS window have both
+			// reached the target size — otherwise a pack composites its sky at the wrong
+			// scale, or DoF samples a stale-sized depth, and it drops out of the shot.
+			int mw = mc.gameRenderer.mainRenderTarget().width;
+			int mh = mc.gameRenderer.mainRenderTarget().height;
+			Window win = mc.getWindow();
+			boolean realWindowBig = Math.abs(win.getScreenWidth() - mw) <= 8
+					&& Math.abs(win.getScreenHeight() - mh) <= 8;
+			if (mw == PhotoCapture.overrideWidth() && mh == PhotoCapture.overrideHeight() && realWindowBig) {
+				PhotoCapture.markChainReady();
+			}
+		}
+	}
+}
