@@ -11,7 +11,7 @@ side, "unless we can get it working entirely as client side"). Wish: Fabric, For
   time, only where wanted: each loader x version pair is its own upkeep (told to James up front; the universal PC
   photomode was paused the same day over exactly that).
 - **Version = Minecraft 26.2**, not 1.21.11 as first proposed to James (Claude's correction, same day, TOLD to him;
-  not yet confirmed by him): 26.2 is what he plays (profile `E:\Minecraft\profiles\Another One`: Iris 1.11.2,
+  CONFIRMED by him "Yes, 26.2"): 26.2 is what he plays (profile `E:\Minecraft\profiles\Another One`: Iris 1.11.2,
   Sodium 0.9.1, Flashback 0.43.4, his camera mod and Jims Better Screenshots).
 - **Base = `E:\Claude\Minecraft\Jims Better Screenshots`** (his client-only sibling of the camera mod: blur, exposure,
   film recipes, high-res shutter, the camera's panel UI, Iris depth path). Copied 2026-12-09, renamed: mod id
@@ -56,7 +56,6 @@ shaders are 569 lines.
 8. The server-side companion (shared poses, real time / weather / lights): only after the client mod stands.
 
 ## Open questions for James
-- OK with 26.2 as the first version? (His reply named Fabric; the version was Claude's pick and then changed.)
 - Does this replace Jims Better Screenshots in his profile, or live beside the camera mod only?
 - Licence if photomode shader code is ported (GPL-3.0) or rewritten for this mod (stays MIT).
 
