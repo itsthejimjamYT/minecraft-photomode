@@ -134,6 +134,7 @@ public final class SettingsPanelScreen extends Screen {
 								Framing::getSsIndex, Framing::setSsIndex,
 								Framing::stepSupersample, Framing::resetSupersample),
 				}),
+				new Tab("Lights", lightCells(true)),
 				new Tab("Display", new Cell[] {
 						listCell("Grid", FilterSession.GRID_TYPES,
 								FilterSession::gridIndex, FilterSession::setGridIndex,
@@ -179,6 +180,51 @@ public final class SettingsPanelScreen extends Screen {
 					knobCell("Star Trails", JbsConfig.STAR_TRAILS),
 				}),
 		};
+	}
+
+	/** The Lights tab's cells; a point light has no cone, so that cell is left out then. */
+	private static final Cell[] LIGHT_CELLS = {
+			listCell("Light", Lights.SLOT_OPTIONS,
+					Lights::selectedIndex, Lights::setSelectedIndex,
+					Lights::stepSelected, Lights::resetSelected),
+			listCell("State", FilterSession.TOGGLE,
+					Lights::onIndex, Lights::setOnIndex, Lights::stepOn, Lights::resetOn),
+			cell("Move To", Lights::moveToValue, Lights.MOVE_TO_OPTIONS,
+					Lights::moveToIndex, Lights::moveTo, Lights::stepMoveTo, Lights::resetMoveTo),
+			nudgeCell("Sideways", 0),
+			nudgeCell("Up / Down", 1),
+			nudgeCell("Near / Far", 2),
+			listCell("Brightness", Lights.BRIGHTNESS_OPTIONS,
+					Lights::brightnessIndex, Lights::setBrightnessIndex,
+					Lights::stepBrightness, Lights::resetBrightness),
+			listCell("Range", Lights.RANGE_OPTIONS,
+					Lights::rangeIndex, Lights::setRangeIndex, Lights::stepRange, Lights::resetRange),
+			listCell("Colour", Lights.HUE_OPTIONS,
+					Lights::hueIndex, Lights::setHueIndex, Lights::stepHue, Lights::resetHue),
+			listCell("Colour Amount", Lights.SATURATION_OPTIONS,
+					Lights::saturationIndex, Lights::setSaturationIndex,
+					Lights::stepSaturation, Lights::resetSaturation),
+			listCell("Type", Lights.TYPE_OPTIONS,
+					Lights::typeIndex, Lights::setTypeIndex, Lights::stepType, Lights::resetType),
+			listCell("Shadows", FilterSession.TOGGLE,
+					Lights::shadowsIndex, Lights::setShadowsIndex,
+					Lights::stepShadows, Lights::resetShadows),
+			listCell("Cone", Lights.CONE_OPTIONS,
+					Lights::coneIndex, Lights::setConeIndex, Lights::stepCone, Lights::resetCone),
+	};
+
+	private static Cell[] lightCells(boolean withCone) {
+		return withCone ? LIGHT_CELLS : java.util.Arrays.copyOf(LIGHT_CELLS, LIGHT_CELLS.length - 1);
+	}
+
+	private static Cell nudgeCell(String label, int axis) {
+		return cell(label, () -> Lights.nudgeValue(axis), Lights.NUDGE_OPTIONS,
+				() -> 0, i -> { }, dir -> Lights.nudge(axis, dir), Lights::resetMoveTo);
+	}
+
+	/** True while the panel is open on the Lights tab: the light markers show then. */
+	public static boolean lightsTabShowing() {
+		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen s && s.isTab("Lights");
 	}
 
 	/**
@@ -277,12 +323,20 @@ public final class SettingsPanelScreen extends Screen {
 		if (isRecipeEditor()) {
 			return recipeEditorCells;
 		}
-		Cell[] all = tabs[activeTab].cells();
+		Cell[] all = allCells();
 		if (isModSettings()) {
 			int start = Math.min(modPage, modPageCount() - 1) * MOD_PER_PAGE;
 			return java.util.Arrays.copyOfRange(all, start, Math.min(all.length, start + MOD_PER_PAGE));
 		}
 		return all;
+	}
+
+	/** Every cell of the active tab, before paging. */
+	private Cell[] allCells() {
+		if (isTab("Lights")) {
+			return lightCells(Lights.selectedIsSpot());
+		}
+		return tabs[activeTab].cells();
 	}
 
 	private boolean isTab(String name) {
@@ -295,13 +349,13 @@ public final class SettingsPanelScreen extends Screen {
 				&& CustomRecipes.editingSlot(FilterSession.getRecipeIndex()) >= 0;
 	}
 
-	/** The (long, paged) Mod Settings tab. */
+	/** A long tab shown in pages: Mod Settings and Lights. */
 	private boolean isModSettings() {
-		return isTab("Mod Settings");
+		return isTab("Mod Settings") || isTab("Lights");
 	}
 
 	private int modPageCount() {
-		int n = tabs[activeTab].cells().length;
+		int n = allCells().length;
 		return Math.max(1, (n + MOD_PER_PAGE - 1) / MOD_PER_PAGE);
 	}
 
@@ -522,16 +576,26 @@ public final class SettingsPanelScreen extends Screen {
 			}
 			tabX[i * 2] = tx - 4;
 			tabX[i * 2 + 1] = tx + w + 4;
-			tx += w + 18;
+			tx += w + (this.width < 520 ? 10 : 18);
 		}
 
-		int rlw = font.width(RESET_LABEL);
+		// On a narrow screen the tabs reach the reset button: shorten it, or leave it out.
+		String resetLabel = RESET_LABEL;
+		if (this.width - font.width(resetLabel) - 10 < tx) {
+			resetLabel = "RESET ALL";
+		}
+		int rlw = font.width(resetLabel);
 		int rlx = this.width - rlw - 10;
-		boolean resetHot = mouseX >= rlx - 4 && mouseX < this.width - 6
-				&& mouseY >= top && mouseY < top + TABBAR_H;
-		graphics.text(font, RESET_LABEL, rlx, top + 5, resetHot ? ACCENT : TAB_DIM, false);
-		resetBtnX0 = rlx - 4;
-		resetBtnX1 = this.width - 6;
+		if (rlx < tx) {
+			resetBtnX0 = 0;
+			resetBtnX1 = -1;
+		} else {
+			boolean resetHot = mouseX >= rlx - 4 && mouseX < this.width - 6
+					&& mouseY >= top && mouseY < top + TABBAR_H;
+			graphics.text(font, resetLabel, rlx, top + 5, resetHot ? ACCENT : TAB_DIM, false);
+			resetBtnX0 = rlx - 4;
+			resetBtnX1 = this.width - 6;
+		}
 
 		// --- at-a-glance settings, on its own line just above the panel ---
 		String summary = summaryLine();

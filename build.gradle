@@ -61,3 +61,15 @@ publishing {
 		// Add repositories to publish to here.
 	}
 }
+
+// Background test client (never part of the shipped jar): `./gradlew runClientGameTest`.
+// Sources in src/gametest; see CLAUDE.md "Testing".
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "photomode-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}

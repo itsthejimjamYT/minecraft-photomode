@@ -71,6 +71,19 @@ public final class PhotoCapture {
 	private PhotoCapture() {
 	}
 
+	private static volatile File lastSaved;
+	private static volatile int savedCount;
+
+	/** The photo file written last (null before the first), once it is completely on disk. */
+	public static File lastSavedFile() {
+		return lastSaved;
+	}
+
+	/** How many photos have been written this session. */
+	public static int savedCount() {
+		return savedCount;
+	}
+
 	public static void request() {
 		if (phase != IDLE) {
 			return;
@@ -340,11 +353,19 @@ public final class PhotoCapture {
 			try {
 				Minecraft mc = Minecraft.getInstance();
 				File dir = new File(mc.gameDirectory, "screenshots");
-				File file = new File(dir, Util.getFilenameFormattedDateTime() + ".png");
+				// the time stamp is to the second: a second photo in the same second gets _2, _3 ...
+				String stamp = Util.getFilenameFormattedDateTime();
+				File named = new File(dir, stamp + ".png");
+				for (int n = 2; named.exists(); n++) {
+					named = new File(dir, stamp + "_" + n + ".png");
+				}
+				File file = named;
 				Util.ioPool().execute(() -> {
 					try (image) {
 						dir.mkdirs();
 						image.writeToFile(file);
+						lastSaved = file;
+						savedCount++;
 						mc.execute(() -> announce(mc, "Saved  " + file.getName() + "   " + outW + "×" + outH + modeNote));
 					} catch (Exception e) {
 						Photomode.LOGGER.error("[Photomode] failed to save photo", e);

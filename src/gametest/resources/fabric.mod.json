@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "photomode-test",
+	"version": "1.0.0",
+	"name": "Photomode background tests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"com.itsthejimjam.photomode.test.PhotomodeClientTest"
+		]
+	},
+	"mixins": [
+		{
+			"config": "photomode-test.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"photomode": "*"
+	}
+}

@@ -1,11 +1,39 @@
 {
-    "targets": { "preh": {}, "pre": {}, "swap": {} },
+    "targets": { "lit": {}, "preh": {}, "pre": {}, "swap": {} },
     "passes": [
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "photomode:post/lights_shaderpack",
+            "inputs": [
+                { "sampler_name": "Main", "target": "minecraft:main" },
+                { "sampler_name": "MainDepth", "target": "minecraft:main", "use_depth_buffer": true }
+            ],
+            "output": "lit",
+            "uniforms": { "LightsConfig": [
+                { "name": "Cam", "type": "vec4", "value": [1.0, 1.0, 0.0, 0.05] },
+                { "name": "Misc", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L0Pos", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L0Col", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L0Dir", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L0Ext", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L1Pos", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L1Col", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L1Dir", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L1Ext", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L2Pos", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L2Col", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L2Dir", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L2Ext", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L3Pos", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L3Col", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L3Dir", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L3Ext", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] } ] }
+        },
         {
             "vertex_shader": "minecraft:core/screenquad",
             "fragment_shader": "photomode:post/prefilterh",
             "inputs": [
-                { "sampler_name": "In", "target": "minecraft:main", "bilinear": true }
+                { "sampler_name": "In", "target": "lit", "bilinear": true }
             ],
             "output": "preh",
             "uniforms": { "DofConfig": [
@@ -43,7 +71,7 @@
             "vertex_shader": "minecraft:core/screenquad",
             "fragment_shader": "photomode:post/dof_shaderpack",
             "inputs": [
-                { "sampler_name": "Main", "target": "minecraft:main", "bilinear": true },
+                { "sampler_name": "Main", "target": "lit", "bilinear": true },
                 { "sampler_name": "Pre", "target": "pre", "bilinear": true },
                 { "sampler_name": "MainDepth", "target": "minecraft:main", "use_depth_buffer": true }
             ],

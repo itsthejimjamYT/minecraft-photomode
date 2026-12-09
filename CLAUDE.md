@@ -31,13 +31,50 @@ export JAVA_HOME="/e/Claude/shared-tools/jdk/jdk-25.0.5+8" GRADLE_USER_HOME="E:/
 Gradle 9.5.1, Loom 1.17-SNAPSHOT, Fabric API 0.158.0+26.2, Java 25. Keys as in the base: P photo mode, Tab panel,
 left click shutter, F focus point.
 
-## State (2026-12-09)
-- Milestone 0: project made, renamed, git repo started, **BUILDS**. NOT run in the game. Not installed anywhere
-  (the old `jimsbetterscreenshots-0.1.0.jar` is still in his profile: both at once would double the effect; swap,
-  don't add).
-- What the base has (from its notes, not re-verified here): aperture blur with autofocus / picked focus, P/A/S/M
-  exposure, film recipes + 3 custom slots, grain, ND, histogram / meter, grids, high-res shutter (FHD..8K x
-  supersample), Iris shader-pack path (depth from the pack).
+## Testing (background only: James uses this PC)
+`bash tools/bgtest.sh` = Fabric's client game test (`src/gametest`, never in the shipped jar): a dev client whose window
+is created unfocused at -20000,-20000 and with no sound device, builds a small scene at y 200 in a fresh world, opens
+photo mode with the real P key, takes photos, drives the Lights tab with real clicks / scrolls. Pictures + `report.txt`
+in `build/run/clientGameTest/pmtest`, log `E:\Claude\Minecraft\_scratch\pm_gametest.log`; then run `tools/sheets.py`
+inside that folder (py-venv of the toolchain) for contact sheets `s1..s4.jpg` and measurements. One run = about 1 min.
+- The run is capped at 7 min: on 2026-12-09 one run HUNG after the test had finished (at world close; not looked
+  into, seen 1 time in 7) and sat 26 min. After a timeout check for a left-over `java.exe` test client.
+- In the unfocused test window the left mouse button mostly does not reach the shutter (the game only takes clicks
+  while it holds the mouse); the test then starts the capture in code and says so in the report.
+- Iris check prepared, NOT run: copies of Iris 1.11.2, Sodium 0.9.1 and Complementary Unbound r5.9.3 are in
+  `E:\Claude\Minecraft\_scratch\pm_iris` (4.9 MB; taken from James's profile, which was only read). They still have
+  to be put into `build/run/clientGameTest` (mods, shaderpacks, `config/iris.properties` with `shaderPack=` and
+  `enableShaders=true`); check first whether the run task wipes that folder.
+
+## State (2026-12-09, paused for the night at James's word)
+- **Step 1, the renamed base: VERIFIED on the game's own renderer (OpenGL, no Iris).** The game starts with the mod,
+  P opens and closes photo mode, the blur shows (55 mm f/1.4: log sharp, background soft; f/22 all sharp), photos are
+  saved at 1920x1080 (one of them through the real left mouse button), Tab opens the panel. **NOT verified: Iris / a
+  shader pack** (not run), James's real profile, 4K / supersampled sizes.
+- **Step 2, lights: BUILT, seen working, last check run not read yet.** `Lights.java` (4 lights, world positions,
+  session only), `LightParams.java` (uniform block), `shaders/include/lights.glsl` (written for this mod, MIT; nothing
+  pasted from photomode), a `lit` target as the first pass of both effect chains, a Lights tab (2 pages: Light, State,
+  Move To, Sideways, Up / Down, Near / Far, Brightness | Range, Colour, Colour Amount, Type, Shadows, Cone for a spot).
+  Markers (rings) show where the lights are while the Lights tab is open, never in a photo.
+  - Seen in photos of the 17:40 run (default settings, no recipe): by day a white light at 400 % brightens the floor
+    next to the log and the log throws a shadow away from it; at night (1/60, ISO 6400) the same light gives a lit pool
+    by the gold block with the log's shadow; a small light 0.75 block over open floor gives a pool on the left where
+    expected by eye; a blue spot from the camera colours the log blue. The Lights tab worked by real clicks / scrolls
+    (tab click, Light, State, Near / Far 16 steps = +4.00, Up / Down = +0.50).
+  - **Those pictures were saved under the wrong test names** (the test picked files up one late), so the measurements
+    (`sheets.py`: expected against measured position of the light pool, on / off differences) are NOT done. A run with
+    the pickup fixed was started at pause time: read its `report.txt` and re-run `sheets.py` first.
+  - Depth: the game's projection is reversed with far 2048 (logged: m22 = 2.44e-5, m32 = 0.05); distance =
+    m32 / (depth + m22), read from the matrix each frame. The shader-pack variant (1 - depth) is NOT tested.
+  - Design values of this mod, not measurements (marked in the code): 100 % = 4.0 at the light / (d^2 + 1), range
+    window, 8x most surface-colour lift toward 18 % grey, shadow march 24 steps / 8 blocks / 1.2 thick.
+  - The base's camera model darkens night to 13 % at base settings (pictures are black at f/2.8 1/1000 ISO 100):
+    lights sit BEFORE exposure, so at night the exposure has to come up first, as with a real camera.
+- Also changed: photos taken in the same second no longer overwrite each other (`_2`, `_3` ...);
+  `PhotoCapture.lastSavedFile()` / `savedCount()`; the tab bar shortens RESET on narrow screens.
+- Not installed anywhere (the old `jimsbetterscreenshots-0.1.0.jar` is still in his profile: swap, don't add).
+- What the base has (from its notes): aperture blur with autofocus / picked focus, P/A/S/M exposure, film recipes +
+  3 custom slots, grain, ND, histogram / meter, grids, high-res shutter (FHD..8K x supersample), Iris depth path.
 
 ## To bring over from photomode (nothing started)
 Sizes for scale: photomode's film shader is 2732 lines of GLSL (+ 306 fast blur, 960 lights in HLSL); this mod's
@@ -60,7 +97,8 @@ shaders are 569 lines.
 - Licence if photomode shader code is ported (GPL-3.0) or rewritten for this mod (stays MIT).
 
 ## Exact next step
-Start a session IN THIS FOLDER. Run the built jar once in a test profile in the background (copy of the 26.2
-profile's needed mods; never his live saves without a fresh backup) to confirm the renamed base works: enter photo
-mode, blur, one photo, with and without an Iris pack. Then item 1 (blur comparison against photomode on the same
-scene) and item 3 (lights), which is the feature the base lacks most.
+1. `bash tools/bgtest.sh`, then `tools/sheets.py` in `build/run/clientGameTest/pmtest`: read `report.txt`, look at
+   `s1..s4.jpg`, compare "floor point under the light should be at" with the measured position. Judge the lights on
+   those pictures (default settings). Fix what is off, then mark step 2 verified.
+2. The Iris run (see Testing), incl. the lights' depth mapping with a pack.
+3. Then item 1 (blur comparison against photomode) and the rest of the list.

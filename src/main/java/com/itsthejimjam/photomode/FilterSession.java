@@ -658,6 +658,7 @@ public final class FilterSession {
 		resetPeaking();
 		resetClipWarning();
 		Framing.resetOutput();
+		Lights.clear();
 	}
 
 	// ------------------------------------------------------------------ auto exposure (P/A/S + Auto ISO)
@@ -814,6 +815,7 @@ public final class FilterSession {
 				getExposureComp(), getWhiteBalance(), ndStops());
 		FilmParams.apply(chain, getRecipeIndex(), getRecipeStrength(), getPolarizer(), getMist());
 		AidParams.apply(chain);
+		LightParams.apply(chain);
 	}
 
 	// ------------------------------------------------------------------ shader-pack scene-depth substitution

@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "com.itsthejimjam.photomode.test.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"BackgroundWindowMixin",
+		"NoSoundMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
