@@ -4,6 +4,17 @@
 cd "$(dirname "$0")/.."
 export JAVA_HOME="/e/Claude/shared-tools/jdk/jdk-25.0.5+8" GRADLE_USER_HOME="E:/Claude/Minecraft/.gradle-home" \
        TEMP="E:/Claude/Minecraft/_scratch" TMP="E:/Claude/Minecraft/_scratch"
+# "bash tools/bgtest.sh iris [pack.zip]" = the same run with Iris + Sodium and a shader pack (files from _scratch/pm_iris);
+# without "iris" they are taken out of the run folder again.
+RUN=build/run/clientGameTest; SRC=/e/Claude/Minecraft/_scratch/pm_iris
+mkdir -p $RUN/mods $RUN/shaderpacks $RUN/config
+rm -f $RUN/mods/iris-*.jar $RUN/mods/sodium-*.jar
+if [ "$1" = iris ]; then
+  PACK="${2:-ComplementaryUnbound_r5.9.3.zip}"
+  cp $SRC/mods/*.jar $RUN/mods/; cp "$SRC/shaderpacks/$PACK" $RUN/shaderpacks/
+  printf 'enableShaders=true\nshaderPack=%s\ndisableUpdateMessage=true\n' "$PACK" > $RUN/config/iris.properties
+  echo "with Iris, pack $PACK"
+fi
 timeout 420 ./gradlew runClientGameTest --console=plain > /e/Claude/Minecraft/_scratch/pm_gametest.log 2>&1
 rc=$?; echo "exit=$rc"; [ $rc = 124 ] && echo "TIMED OUT after 7 min: check for a hung java.exe (the test client) and end it"
 grep -E "\[pmtest\]|\[Photomode\]|BUILD|ERROR" /e/Claude/Minecraft/_scratch/pm_gametest.log | cut -c1-260 | tail -60

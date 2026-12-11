@@ -41,10 +41,12 @@ inside that folder (py-venv of the toolchain) for contact sheets `s1..s4.jpg` an
   into, seen 1 time in 7) and sat 26 min. After a timeout check for a left-over `java.exe` test client.
 - In the unfocused test window the left mouse button mostly does not reach the shutter (the game only takes clicks
   while it holds the mouse); the test then starts the capture in code and says so in the report.
-- Iris check prepared, NOT run: copies of Iris 1.11.2, Sodium 0.9.1 and Complementary Unbound r5.9.3 are in
-  `E:\Claude\Minecraft\_scratch\pm_iris` (4.9 MB; taken from James's profile, which was only read). They still have
-  to be put into `build/run/clientGameTest` (mods, shaderpacks, `config/iris.properties` with `shaderPack=` and
-  `enableShaders=true`); check first whether the run task wipes that folder.
+- **With Iris:** `bash tools/bgtest.sh iris ["pack.zip"]` copies Iris 1.11.2 + Sodium 0.9.1 and the pack from
+  `E:\Claude\Minecraft\_scratch\pm_iris` (copies from James's profile, which was only read; Complementary Unbound
+  r5.9.3 is the default, Alpha Piscium v1.10.0-Beta2 is there too) into the run folder and writes `iris.properties`;
+  without `iris` it takes the two jars out again. `clearRunDirectory = false` in build.gradle (the task wiped the folder
+  before each start, so nothing put there was ever loaded). With Complementary the run hung at world close again (1 of
+  1; with Alpha Piscium it closed): the 7 min cap ends it, pictures and report are complete by then.
 
 ## State (2026-12-09, paused for the night at James's word)
 - **Step 1, the renamed base: VERIFIED on the game's own renderer (OpenGL, no Iris).** The game starts with the mod,
@@ -98,8 +100,30 @@ shaders are 569 lines.
 - Does this replace Jims Better Screenshots in his profile, or live beside the camera mod only?
 - Licence if photomode shader code is ported (GPL-3.0) or rewritten for this mod (stays MIT).
 
+## Iris / shader packs (2026-12-11, James: "i want it to work with shaders!") - VERIFIED where said
+Background test client, Iris 1.11.2 + Sodium 0.9.1, 854x480 window, photos 1920x1080. Sheets kept in
+`build\run\pm_iris_complementary` and `build\run\pm_iris_alphapiscium`.
+- **Both packs:** game starts, "shader pack active: true", the pack's depth texture is found (D32_FLOAT), P opens,
+  blur shows (f/1.4 against f/22), all 10 photos saved, all through the real left mouse button, panel + Lights tab work.
+- **Lights did nothing with Iris at first: FIXED.** With Iris the camera's projection matrix is the OpenGL kind
+  (logged: m22 = -1.0000978, m32 = -0.10000488 = near 0.05, far 1024, depth 0 near .. 1 far), not the game's reversed
+  one; `LightParams` threw it out as unusable. It now takes distance = (-m32 / 2) / ((1 - depth) + (-m22 - 1) / 2).
+- **Complementary:** light pool by the gold block at night with the log's shadow; placement check 0.2748, 0.3967
+  against the expected 0.2781, 0.3970 (0.33 % of the width off); blue spot colours the log.
+- **Alpha Piscium (the pack James's profile is set to):** by day the light shows on the floor with the log's shadow
+  (up to +203 of 255). **At night every photo is pure black, also without lights, at 1/60 ISO 6400** (about 135x
+  the base exposure after the mod's night factor): the pack's picture itself is 0 there. Cause NOT known (the pack's
+  own exposure not settled 3 s after `time set midnight`, or a really black night on a lit-by-nothing test floor).
+  Our lights colour a surface from the picture's own pixels, so on a black picture they can show nothing: a real limit
+  of lights as a post pass. Not judged: how the lights sit in the pack's lighting (they are added after the pack's
+  tone mapping).
+- Seen, not fixed: "capturing without a confirmed effect-chain pass" on every photo with Iris (the capture waits its
+  frame limit instead of seeing the chain run; photos are processed all the same); in the 854-wide window the Lights
+  tab's labels run into each other ("NEAR / FARBRIGHTNESS") and the "saved" line prints over the status line.
+
 ## Exact next step
 1. Look at `s1..s4.jpg` of a fresh `bash tools/bgtest.sh` + `tools/sheets.py` run and judge the lights' look (default
    settings); James tries the Lights tab himself (jar swap in his profile only with a fresh backup and his OK).
-2. The Iris run (see Testing), incl. the lights' depth mapping with a pack.
+2. Night with Alpha Piscium: a plain game screenshot at night without photo mode, then with it, to see where the
+   black comes from. James tries shaders + lights in his own worlds.
 3. Then item 1 (blur comparison against photomode) and the rest of the list.

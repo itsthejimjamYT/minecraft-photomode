@@ -62,8 +62,12 @@ public final class LightParams {
 		// (shader-pack) depth buffer over the same near / far planes is 1 minus that.
 		float tanX = 1.0f / Math.abs(proj.m00());
 		float tanY = 1.0f / Math.abs(proj.m11());
-		float depthA = proj.m22();
-		float depthB = proj.m32();
+		// With Iris the matrix is the OpenGL kind instead (seen in the log: m22 = -1.0000978,
+		// m32 = -0.10000488 = near 0.05, far 1024): depth = 0.5 * (-m22 - m32 / d) + 0.5, so
+		// d = (-m32 / 2) / ((1 - depth) + (-m22 - 1) / 2). The shader uses 1 - depth there.
+		boolean glKind = proj.m32() < 0.0f;
+		float depthA = glKind ? (-proj.m22() - 1.0f) * 0.5f : proj.m22();
+		float depthB = glKind ? -proj.m32() * 0.5f : proj.m32();
 		boolean usable = Float.isFinite(tanX) && Float.isFinite(tanY) && depthB > 0.0f
 				&& Math.abs(proj.m23() + 1.0f) < 1e-4f && cam != null && cam.isInitialized();
 
