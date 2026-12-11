@@ -6,6 +6,16 @@ Editor / recipes / LUTs, lights, weather, photos, tiled photos, video, posing. *
 that). Two versions wanted: one **client side** that works on every server, and one with **everything built in** (server
 side, "unless we can get it working entirely as client side"). Wish: Fabric, Forge, NeoForge ... on all popular releases.
 
+## CORRECTION (James, 2026-12-11, after first trying the jar in his profile)
+"this just seems like its my old screenshot mod? we should be using the same photomode stuff as my zelda mod. ui and
+all ... isnt put me in freecam mode, missing most options, no studio/posing". So:
+- **Free camera IS wanted** (opening photo mode puts him in a free camera). The "No camera movement (Flashback covers
+  that)" line in the goal below is superseded.
+- **Same UI and options as the Zelda photo mode** (its tabs, rows and layout), not the old screenshot mod's panel.
+- **Studio / posing is expected.**
+- What exists on 2026-12-11 is only: the old screenshot mod renamed + a Lights tab. Everything in "To bring over" is
+  still not started. Order of the work not agreed yet (asked him).
+
 ## Decisions
 - **Fabric first, one version** (James, 2026-12-09: "Yes, Fabric first"). Other loaders / versions are added one at a
   time, only where wanted: each loader x version pair is its own upkeep (told to James up front; the universal PC
