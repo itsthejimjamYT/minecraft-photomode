@@ -23,3 +23,8 @@ sheet(['f1_free_high', 'f2_free_roll30', 'f3_free_behind_wall'], 's5.jpg')
 sheet(['m_camera', 'm_recipes', 'm_shot', 'm_lights'], 's6.jpg')
 sheet(['m_display', 'm_advanced_settings', 'm_clean_view', 'm_viewfinder'], 's7.jpg')
 sheet(['m_photo_with_menu_open'], 's8.jpg')
+sheet(['9a_lights_empty', '9b_lights_dragging'], 's9.jpg')
+for n in ('p_4k_lights', 'p_4k_camera', 'p_4k_viewfinder'):
+    if os.path.exists(n + '.png'): Image.open(n + '.png').convert('RGB').save(n + '.jpg', quality=90)
+sheet(['st1_empty', 'st2_added', 'st3_joints', 'st4_scene_list'], 's10.jpg')
+sheet(['st5_photo', 'st6_night_rain'], 's11.jpg')

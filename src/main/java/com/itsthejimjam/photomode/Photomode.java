@@ -38,6 +38,9 @@ public final class Photomode implements ClientModInitializer {
 	private static KeyMapping floatKey;
 	private static KeyMapping shootKey;
 	private static KeyMapping cleanKey;
+	private static KeyMapping addLightKey;
+	private static KeyMapping snapLightKey;
+	private static KeyMapping blurKey;
 	private static boolean cleanView = false;
 	private static boolean reopenMenu = false;
 	private static KeyMapping freezeKey;
@@ -59,10 +62,15 @@ public final class Photomode implements ClientModInitializer {
 		focusKey = register("focus", GLFW.GLFW_KEY_F);
 		floatKey = register("float", GLFW.GLFW_KEY_F4);
 		freezeKey = register("freeze", GLFW.GLFW_KEY_X);
+		addLightKey = register("add_light", GLFW.GLFW_KEY_L);
+		snapLightKey = register("snap_light", GLFW.GLFW_KEY_K);
+		blurKey = register("blur_preview", GLFW.GLFW_KEY_B);
 
 		HudElementRegistry.addLast(id("overlay"), new SettingsOverlay());
 
 		ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+			Studio.tick(mc);
+			TimeWeather.tick(mc);
 			while (photoKey.consumeClick()) {
 				if (FilterSession.isActive()) {
 					cleanView = false;
@@ -82,7 +90,8 @@ public final class Photomode implements ClientModInitializer {
 					// no-op
 				}
 				while (floatKey.consumeClick() || freezeKey.consumeClick() || shootKey.consumeClick()
-						|| cleanKey.consumeClick()) {
+						|| cleanKey.consumeClick() || addLightKey.consumeClick() || snapLightKey.consumeClick()
+						|| blurKey.consumeClick()) {
 					// no-op
 				}
 				cleanView = false;
@@ -116,6 +125,15 @@ public final class Photomode implements ClientModInitializer {
 			while (freezeKey.consumeClick()) {
 				toggleFreeze();
 			}
+			while (addLightKey.consumeClick()) {
+				Lights.add();
+			}
+			while (snapLightKey.consumeClick()) {
+				Lights.snapToCamera();
+			}
+			while (blurKey.consumeClick()) {
+				toggleBlurPreview();
+			}
 
 			// While the camera floats every key is kept from the game (Zelda: input mode 2):
 			// the left button is the shutter, everything else the game would act on is dropped.
@@ -139,6 +157,13 @@ public final class Photomode implements ClientModInitializer {
 		LOGGER.info("[Photomode] client ready");
 	}
 
+	private static void toggleBlurPreview() {
+		DofParams.setPreviewBlur(!DofParams.previewBlur());
+		Toast.show(DofParams.previewBlur() ? "Blur shown in the preview"
+				: "Blur off in the preview (photos keep it; " + blurKey.getTranslatedKeyMessage().getString()
+						+ " turns it back on)");
+	}
+
 	private static void toggleFreeze() {
 		if (FreeCam.canFreeze()) {
 			FreeCam.setWorldFrozen(!FreeCam.worldFrozen());
@@ -156,6 +181,12 @@ public final class Photomode implements ClientModInitializer {
 			FreeCam.toggle();
 		} else if (cleanKey.matches(event)) {
 			setCleanView(true);
+		} else if (addLightKey.matches(event)) {
+			Lights.add();
+		} else if (snapLightKey.matches(event)) {
+			Lights.snapToCamera();
+		} else if (blurKey.matches(event)) {
+			toggleBlurPreview();
 		} else if (photoKey.matches(event)) {
 			Minecraft.getInstance().setScreenAndShow(null);
 			cleanView = false;

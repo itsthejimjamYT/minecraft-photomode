@@ -42,19 +42,70 @@ Zelda strip's sizes and colours (the Zelda menu was modelled on James's Minecraf
   Focus (AF Point / fixed distances), Depth of Field, Camera Range, Freeze When Opened.
 - **Keys now as Zelda's:** **P camera (James 2026-12-11: F10 is smooth camera in Minecraft)**,
   Tab menu, F focus, **F8 photo (a left click no longer takes one)**, X freeze, F4 float, **H Clean View** (Zelda has P there; H is Claude's pick, told to James).
+- **2026-12-11 night (James: "youre still entirely using the ui from minecraft. no windows open for lights, not seeing
+  any scene building stuff. fps drops"; "it should look and act EXACTLY like our zelda mod"). Built, background-tested
+  with the game's own renderer AND with Iris + Alpha Piscium (`bgtest.sh iris`, same checks pass; characters get
+  the pack's shadows, lights show); NOT yet tried by James:**
+  - **Own drawing layer `Ui.java`:** the menu no longer uses Minecraft's GUI scale or font. Units = Zelda's 960x540
+    canvas (g = max(0.75, window height / 540 x UI Size)), font = Windows `segoeui.ttf` baked with AWT into an atlas
+    (falls back to the game font if that fails), text 11.25 units, spec colours. `SettingsPanelScreen` (strip, tab bar,
+    lists, shutter) and `SettingsOverlay` (bars, grid, focus mark, meter, readout / hint lines, notices 2.5 s) draw
+    with it. Mouse positions go through `Ui.fromGui`; test hooks return GUI pixels (`testPoint`, `#LABEL` = a
+    side-window row). Arrow keys / Enter work on the strip and in side windows; UI Size cell on Display.
+  - **`SideWindow.java`** = the Zelda side window (spec 6.1 / 6.2): title bar, `< CAMERA`, fold, resize, rows (choice,
+    slider, hue / saturation / temperature bars, button, two buttons, checkbox, heading), drop-down lists, wheel,
+    double / middle click reset, Shift fine. Used by LIGHTING, STUDIO / character page, TIME / WEATHER, and the old
+    Custom recipe controls (shown as a window while a Custom slot is the recipe).
+  - **Lights (spec 6.3 - 6.5): `Lights.java` rewritten.** Up to 6 spots, added by the focus-point subject (L key, the
+    ADD LIGHT row or strip cell), picked and dragged in the picture (fixture = free, X / Y / Z arrows, yellow dot aims),
+    wheel while held, K snap to camera, Delete, Ctrl+Z / Y (50 steps), the 23 LIGHTING rows and the strip cells. Drawn
+    by this mod's own `lights.glsl` (MIT, nothing pasted from photomode): 6 lights, half strength at RANGE and gone at
+    4x, cone inner = outer x (1 - 0.9 x edge), Softness wraps the light round the surface, Highlights, Scene Darken.
+    ESTIMATE (design values, Zelda's maths was not in the spec): wrap = 0.5 x softness, highlight power 24 x 0.12,
+    power gain 1. Test: ADD LIGHT row -> 1 light; a 60-unit drag moved it 60.0 units on screen; Ctrl+Z put it back
+    (0.000); L -> 2; Delete -> 1; light lands at uv 0.2244, 0.3714 (expected 0.2236, 0.3717). Closing photo mode
+    deletes the lights (spec 1.4). B = blur off in the live view while placing lights.
+  - **Studio (spec 6.6 - 6.9): `Studio.java`, Minecraft's own characters.** Add Yourself (a `RemotePlayer` copy with
+    your skin and gear) or any living mob from the game's registry (Category: Main Characters / NPCs / Monsters /
+    Animals, Quick Jump); placed by the focus point on the ground facing the camera; drag = move along the floor,
+    Shift = turn, Ctrl = height; character page with POSITION X / Y, HEIGHT, ROTATE Z, LOOK AT CAMERA (Off / Head),
+    Joint Editor (joints = the named parts of the game's model: Head, Body, shoulders, hips for people; a cow's legs
+    ...; ROTATE / MOVE X Y Z sliders, drag a joint dot to turn it, G / R / H), RESET, REMOVE, undo. The characters are
+    client-only entities (ids from -7,100,000 down) that exist only while photo mode is up: nothing is sent to a
+    server and nothing is saved. Hooks: `StudioTagMixin` (LivingEntityRenderer.extractRenderState / submit),
+    `StudioPoseMixin` (ModelFeatureRenderer.prepareModel), `ModelPartAccessor`. Test: yourself, a zombie and a cow
+    added; drag 40 units = 0.33 blocks; right-arm joint drag 60 units = -60 degrees; gone from the world on close.
+    **NOT there (told to James):** Zelda's pose and expression libraries, hands / fingers, faces (Minecraft's models
+    have 6 joints and no face), rotate rings / move arrows on a joint (dots only), ROTATE X / Y (tilt), items, effects,
+    backdrop, hide switches, saved poses, Scene Backup. ESTIMATE: head turn limits for Look at Camera (75 / 60 deg).
+  - **Time / Weather window (`TimeWeather.java`):** FREEZE TIME, DAY TIME (hour slider), GAME WEATHER (Game's / Clear /
+    Rain / Thunderstorm). Day time and weather change THIS CLIENT'S picture only (`ClockOffsetMixin` adds an offset to
+    the client clock; rain level set client-side each tick): the world and its save are not touched; both go back on
+    close. Not built: fog / rain / snow / lightning sliders (film-shader effects in Zelda), Hold Daytime, typing a time.
+  - **FPS (James: "fps drops"): MEASURED and fixed.** At 3840x2160, plain game, one run (so the numbers compare):
+    photo mode off 1326; on with blur off 569; blur at 50 mm f/2.8 **248 (52 with every sample, as before)**; f/1.4 140
+    (was 21); histogram + meter 360; one light 576; defaults 201; menu open on Lights 174. Cause: the blur gather took
+    180-400 samples x 3 texture reads per pixel in the live view. Now the live view takes a share (`Quality` in
+    DofConfig: 0.5 up to 1080 lines, less above, never under 0.12; the pre-blur takes fewer steps too) and a photo
+    takes them all. ESTIMATE: the shares are a design choice; the live blur is grainier than the photo.
+    With Iris + Alpha Piscium at 4K the pack is most of the cost: photo mode off 42; on with blur off 33-36; blur
+    f/2.8 34 (22 with every sample); f/1.4 30-32 (was 14); defaults 33 (was 21); menu open on Lights 32.
+  - **OPEN, found in the Iris run (not from this work, NOT proven):** a photo at the DEFAULT size (4K x Supersample
+    x2 = 7680x5120) with Alpha Piscium ended the game process with no error in any log, after a 10 s stall; the same
+    steps with Photo Size FHD / x1 pass. Graphics memory is the suspect. Until checked: a smaller default with a
+    shader pack on, or a memory check before the big frame. All earlier Iris photo checks used FHD / x1.
 - **NOT like Zelda yet (the list to work through, in this order unless James says otherwise):**
-  1. Lights tab is still strip cells with 4 fixed slots; Zelda has the LIGHTING side window, lights picked / dragged in
-     the picture, `L` add, `K` snap (spec 6.1-6.5).
-  2. Studio / posing: nothing (spec 6.6-6.11). Zelda's models, animations and pose library can't come over: build on
-     Minecraft's player model with the same window and joint editor; poses from the Skin Renderer's 48.
-  3. Recipes: only Recipe + Strength (+ the old custom-slot sidebar); Zelda has 19 cells and 21 recipes (spec 3.4, 7b.5).
-  4. Shot: Photo Size is still the old FHD..8K + Supersample pair; Zelda: Screen / 2x / 3x / 4x, its aspect list,
+  1. Studio: the parts listed above as not there; poses could come from the Skin Renderer's 48 (not looked at).
+  2. Recipes: only Recipe + Strength (+ the Custom slot window); Zelda has 19 cells and 21 recipes (spec 3.4, 7b.5).
+  3. Shot: Photo Size is still the old FHD..8K + Supersample pair; Zelda: Screen / 2x / 3x / 4x, its aspect list,
      File Type, Double Exposure, Save To.
-  5. Time / Weather and Editor side windows, Save State, Replay tabs: nothing (tabs left out, hide rule).
-  6. KEYS window (Ctrl+H), keyboard cell navigation (arrows / Enter), UI Size, FPS Counter, viewfinder readout with
-     FLOAT / FROZEN, Camera Collision, Focus Follows, the menu pointer placed at 50 % / 55 % on open.
-  7. Advanced Settings holds the old mod's tuning knobs plus Clip Warning, Focus Peaking, Polarizer, Mist (kept so
+  4. Editor side window (grade, masks), Save State, Replay tabs: nothing (tabs left out, hide rule).
+  5. KEYS window (Ctrl+H), FPS Counter, Camera Collision, Focus Follows, the menu pointer placed at 50 % / 55 % on
+     open, section tabs in side windows (headings are used instead), side-window positions saved between sessions.
+  6. Advanced Settings holds the old mod's tuning knobs plus Clip Warning, Focus Peaking, Polarizer, Mist (kept so
      nothing of the old mod is lost; not Zelda rows).
+  7. Lights: fixture kinds other than Spot, reflectors, real shadows from blocks (the shadow is a short screen-space
+     contact shadow), light on shader-pack pictures not re-checked after the rewrite.
 
 ## Decisions
 - **Fabric first, one version** (James, 2026-12-09: "Yes, Fabric first"). Other loaders / versions are added one at a
@@ -172,6 +223,7 @@ Background test client, Iris 1.11.2 + Sodium 0.9.1, 854x480 window, photos 1920x
   tab's labels run into each other ("NEAR / FARBRIGHTNESS") and the "saved" line prints over the status line.
 
 ## Exact next step
-James tries the 2026-12-11 evening jar (free camera + rebuilt strip) in his profile. Then the list under "NOT like
-Zelda yet", item 1 first (Lights side window), reading the spec section before each. Run `bash tools/bgtest.sh` and
-`bash tools/bgtest.sh iris` after each step; the Iris run was NOT repeated after the free camera and menu went in.
+James tries the 2026-12-11 night jar (Zelda-look menu, LIGHTING window, Studio, Time / Weather, faster blur). First
+open item: the default-size photo with a shader pack (see OPEN above). Then the "NOT like Zelda yet" list from item
+1, reading the spec section before each; run `bash tools/bgtest.sh` and `bash tools/bgtest.sh iris "Alpha Piscium
+v1.10.0-Beta2.zip"` after each step.

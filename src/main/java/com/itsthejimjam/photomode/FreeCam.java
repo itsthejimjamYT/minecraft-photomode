@@ -39,6 +39,9 @@ public final class FreeCam {
 	private FreeCam() {
 	}
 
+	/** The menu's left button is down (a drag): Shift is then a drag modifier, not "down". */
+	public static boolean menuLeftHeld;
+
 	public static boolean floating() {
 		return floating && FilterSession.isActive();
 	}
@@ -168,7 +171,8 @@ public final class FreeCam {
 			if (down(w, GLFW.GLFW_KEY_D)) r += 1;
 			if (down(w, GLFW.GLFW_KEY_A)) r -= 1;
 			if (down(w, GLFW.GLFW_KEY_E) || down(w, GLFW.GLFW_KEY_SPACE)) u += 1;
-			boolean leftMouse = GLFW.glfwGetMouseButton(w.handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+			boolean leftMouse = menuLeftHeld
+					|| GLFW.glfwGetMouseButton(w.handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
 			if (down(w, GLFW.GLFW_KEY_Q) || (!leftMouse
 					&& (down(w, GLFW.GLFW_KEY_LEFT_SHIFT) || down(w, GLFW.GLFW_KEY_RIGHT_SHIFT)))) u -= 1;
 			if (!ctrl) {

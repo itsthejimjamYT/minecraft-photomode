@@ -4,6 +4,7 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"CameraZoomMixin",
+		"ClockOffsetMixin",
 		"FreeCamCameraMixin",
 		"FreeCamInputMixin",
 		"KeyStateMixin",
@@ -12,6 +13,7 @@
 		"HudSuppressMixin",
 		"ItemInHandMixin",
 		"LevelPostMixin",
+		"ModelPartAccessor",
 		"MouseScrollMixin",
 		"PlayerFreezeMixin",
 		"PostChainAccessor",
@@ -19,6 +21,8 @@
 		"PostPassInputMixin",
 		"ShaderPackEffectMixin",
 		"ShutterMixin",
+		"StudioPoseMixin",
+		"StudioTagMixin",
 		"WindowSizeMixin"
 	],
 	"injectors": {

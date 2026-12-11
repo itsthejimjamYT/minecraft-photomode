@@ -29,6 +29,7 @@ layout(std140) uniform DofConfig {
     float OnsetMaxPx;      // reference-px blur radius at which the effect is fully on (config)
     float LockedDist;      // world-space focus distance (blocks), set when focus is locked
     float UseLocked;       // 1 = use LockedDist directly; 0 = sample FocusUV every frame
+    float Quality;         // share of the blur samples taken: 1 in a photo, less in the live view
 };
 
 in vec2 texCoord;
@@ -161,7 +162,8 @@ void main() {
     }
 
     float rFrac = cc * MaxRadiusFrac;
-    int taps = int(clamp(rPx * 3.5, float(MIN_TAPS), float(MAX_TAPS)));
+    // The live view takes a share of the samples (Quality); a photo takes them all.
+    int taps = max(24, int(clamp(rPx * 3.5, float(MIN_TAPS), float(MAX_TAPS)) * clamp(Quality, 0.05, 1.0)));
 
     // Gather source: at a small blur read the sharp frame (so a lightly-mixed gather
     // can't drag pre-blur mud over near-sharp foliage — the aperture-dependent grey

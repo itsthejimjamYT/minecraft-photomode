@@ -93,11 +93,13 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 
 			ExtraSteps.run(context, world, this);
 			MenuSteps.run(context, world, this);
-			FreeCamSteps.run(context, world, this);
+			StudioSteps.run(context, world, this);
+		FreeCamSteps.run(context, world, this);
 
 			context.getInput().pressKey(GLFW.GLFW_KEY_P);
 			context.waitTicks(5);
 			note("photo mode closed by key P: " + !context.computeOnClient(mc -> FilterSession.isActive()));
+			PerfSteps.run(context, this);
 		} finally {
 			try {
 				Files.write(outDir.resolve("report.txt"), report);

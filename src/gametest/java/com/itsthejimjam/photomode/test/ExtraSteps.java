@@ -32,44 +32,47 @@ final class ExtraSteps {
 		});
 		context.waitTicks(20);
 
-		// --- day: one white point light between the log and the gold block
+		// --- day: one white light above the scene, pointing straight down
 		t.photo(context, "3_day_off");
 		context.runOnClient(mc -> {
-			Lights.setSelectedIndex(0);
-			Lights.setPosition(-1.5, 201.5, 7.5);
-			Lights.setBrightnessIndex(9);      // 400 %
+			Lights.Light l = Lights.addAt(-1.5, 203.0, 7.5, 0.0f, 90.0f);
+			l.coneDeg = 60.0f;
+			l.power = 6.0f;
+			l.radius = 4.0f;
 		});
 		context.waitTicks(10);
 		t.photo(context, "4_day_on");
 
 		// --- night
-		context.runOnClient(mc -> Lights.setOnIndex(0));
+		context.runOnClient(mc -> Lights.get(0).on = false);
 		world.getServer().runCommand("time set midnight");
 		// the mod's camera model makes night dark at base settings: expose for it by hand
 		// (fixed, so the pictures with and without the light share one exposure)
 		context.runOnClient(mc -> {
 			FilterSession.setShutterIndex(21);   // 1/60
 			FilterSession.setIsoModeIndex(20);   // ISO 6400
-			Lights.setBrightnessIndex(5);        // back to 100 %
+			Lights.get(0).power = 2.7f;          // the default brightness
 		});
 		context.waitTicks(60);
 		t.note("night exposure: " + context.computeOnClient(mc -> FilterSession.getShutterLabel() + " ISO " + FilterSession.getIso()));
 		t.photo(context, "5_night_off");
-		context.runOnClient(mc -> Lights.setOnIndex(1));
+		context.runOnClient(mc -> Lights.get(0).on = true);
 		context.waitTicks(10);
 		t.photo(context, "6_night_on");
-		context.runOnClient(mc -> Lights.setShadowsIndex(0));
+		context.runOnClient(mc -> Lights.get(0).shadow = false);
 		context.waitTicks(10);
 		t.photo(context, "6b_night_on_noshadow");
 
-		// --- where does the light land? A small light 0.75 block above the floor: the
-		// brightest floor point must be right under it. The expected picture position is
+		// --- where does the light land? A light 0.75 block above the floor pointing down:
+		// the brightest floor point must be right under it. The expected picture position is
 		// worked out here from the camera alone (not from the depth buffer).
 		double[] under = {5.5, 200.0, 9.5};   // open floor left of the log
 		context.runOnClient(mc -> {
-			Lights.setShadowsIndex(0);
-			Lights.setRangeIndex(2);           // 4 blocks
-			Lights.setPosition(under[0], under[1] + 0.75, under[2]);
+			Lights.Light l = Lights.get(0);
+			l.x = under[0];
+			l.y = under[1] + 0.75;
+			l.z = under[2];
+			l.radius = 1.0f;
 		});
 		context.waitTicks(10);
 		t.photo(context, "7_night_place");
@@ -77,22 +80,24 @@ final class ExtraSteps {
 				+ context.computeOnClient(mc -> project(mc.gameRenderer.mainCamera(), under,
 						(double) Framing.outputWidth() / Framing.outputHeight())));
 
-		// --- a second light: blue spot from the camera; light 1 off
+		// --- a blue spot from the camera, 30 degrees
 		context.runOnClient(mc -> {
-			Lights.setOnIndex(0);
-			Lights.setSelectedIndex(1);
-			Lights.moveTo(0);
-			Lights.setTypeIndex(1);
-			Lights.setConeIndex(2);            // 30 degrees
-			Lights.setHueIndex(16);            // blue 240
-			Lights.setBrightnessIndex(9);      // 400 %
-			Lights.setRangeIndex(8);           // 32 blocks
+			Lights.clear();
+			Lights.add();
+			Lights.moveToCamera();
+			Lights.Light l = Lights.sel();
+			l.coneDeg = 15.0f;
+			l.hue = 235.0f;
+			l.sat = 1.0f;
+			l.power = 12.0f;
+			l.radius = 12.0f;
 		});
 		context.waitTicks(10);
 		t.photo(context, "8_night_blue_spot");
 
-		// --- the panel: open with Tab, click the Lights tab, scroll light 3's State cell on
-		context.runOnClient(mc -> Lights.setOnIndex(0));
+		// --- the menu, by mouse: Tab, the Lights tab, the LIGHTING window's ADD LIGHT row,
+		// the BRIGHTNESS slider, a drag of the light itself, Ctrl+Z, the L key
+		context.runOnClient(mc -> Lights.forget());
 		context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
 		context.waitTicks(5);
 		boolean open = context.computeOnClient(mc -> SettingsPanelScreen.isOpen());
@@ -101,39 +106,76 @@ final class ExtraSteps {
 			t.point(context, "Lights");
 			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 			context.waitTicks(3);
-			boolean tab = context.computeOnClient(mc -> SettingsPanelScreen.lightsTabShowing());
-			t.note("Lights tab opened by a click: " + tab);
-			// "Light": two steps up -> light 3
-			t.point(context, "Light");
-			context.getInput().scroll(1.0);
-			context.waitTicks(2);
-			context.getInput().scroll(1.0);
-			context.waitTicks(2);
-			// "State": on (places it at the camera)
-			t.point(context, "State");
-			context.getInput().scroll(1.0);
-			context.waitTicks(2);
-			// "Near / Far": 16 steps = 4 blocks away
-			t.point(context, "Near / Far");
-			for (int i = 0; i < 16; i++) {
-				context.getInput().scroll(1.0);
-				context.waitTick();
+			t.note("Lights tab opened by a click: " + context.computeOnClient(mc -> SettingsPanelScreen.lightsTabShowing()));
+			t.shot(context, "9a_lights_empty");
+			t.point(context, "#ADD LIGHT");
+			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.waitTicks(3);
+			t.note("ADD LIGHT row clicked: lights " + context.computeOnClient(mc -> Lights.count()) + ", selected "
+					+ context.computeOnClient(mc -> Lights.selectedIndex() + 1) + ", "
+					+ context.computeOnClient(mc -> Lights.count() == 0 ? "-" : String.format(Locale.ROOT,
+							"at %.2f %.2f %.2f range %.2f", Lights.get(0).x, Lights.get(0).y, Lights.get(0).z, Lights.get(0).radius)));
+			// BRIGHTNESS: press at 3/4 of the slider -> power 24 x 0.75^2 = 13.5
+			double[] row = context.computeOnClient(mc -> SettingsPanelScreen.testPoint("#BRIGHTNESS"));
+			if (row != null) {
+				context.getInput().setCursorPos(scale(context) * (row[2] + (row[3] - row[2]) * 0.75), scale(context) * row[1]);
+				context.waitTicks(2);
+				context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+				context.waitTicks(3);
 			}
-			// "Up / Down": 2 steps up
-			t.point(context, "Up / Down");
-			context.getInput().scroll(1.0);
-			context.waitTick();
-			context.getInput().scroll(1.0);
-			context.waitTicks(5);
-			t.note("after the panel steps: light " + context.computeOnClient(mc -> (Lights.selectedIndex() + 1)
-					+ " state " + Lights.onIndex() + " away " + Lights.nudgeValue(2) + " up " + Lights.nudgeValue(1)));
+			t.note("BRIGHTNESS slider pressed at 3/4: power " + context.computeOnClient(mc -> Lights.count() == 0 ? -1.0f : Lights.get(0).power)
+					+ " (slider maths says about 13.5)");
+			// drag the light itself 60 menu units to the left
+			float[] fix = context.computeOnClient(mc -> Lights.count() == 0 ? null : Lights.screenPoint(0, 0));
+			if (fix != null) {
+				double k = context.computeOnClient(mc -> (double) com.itsthejimjam.photomode.Ui.toGui(1.0f)) * scale(context);
+				double[] before = context.computeOnClient(mc -> new double[] {Lights.get(0).x, Lights.get(0).y, Lights.get(0).z});
+				context.getInput().setCursorPos(fix[0] * k, fix[1] * k);
+				context.waitTicks(2);
+				context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+				context.waitTicks(2);
+				for (int i = 1; i <= 6; i++) {
+					context.getInput().setCursorPos((fix[0] - 10.0 * i) * k, fix[1] * k);
+					context.waitTick();
+				}
+				context.waitTicks(2);
+				t.shot(context, "9b_lights_dragging");
+				context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+				context.waitTicks(3);
+				float[] now = context.computeOnClient(mc -> Lights.screenPoint(0, 0));
+				double[] after = context.computeOnClient(mc -> new double[] {Lights.get(0).x, Lights.get(0).y, Lights.get(0).z});
+				t.note(String.format(Locale.ROOT, "light dragged 60 units left: on screen it moved %.1f, %.1f; in the world %.2f blocks",
+						now[0] - fix[0], now[1] - fix[1], Math.sqrt(Math.pow(after[0] - before[0], 2)
+								+ Math.pow(after[1] - before[1], 2) + Math.pow(after[2] - before[2], 2))));
+				context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_CONTROL);
+				context.getInput().pressKey(GLFW.GLFW_KEY_Z);
+				context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_CONTROL);
+				context.waitTicks(3);
+				double[] undone = context.computeOnClient(mc -> new double[] {Lights.get(0).x, Lights.get(0).y, Lights.get(0).z});
+				t.note(String.format(Locale.ROOT, "Ctrl+Z: light is %.3f blocks from where the drag began",
+						Math.sqrt(Math.pow(undone[0] - before[0], 2) + Math.pow(undone[1] - before[1], 2)
+								+ Math.pow(undone[2] - before[2], 2))));
+			}
+			context.getInput().setCursorPos(40, 40);
+			context.getInput().pressKey(GLFW.GLFW_KEY_L);
+			context.waitTicks(3);
+			t.note("L key: lights " + context.computeOnClient(mc -> Lights.count()));
+			t.point(context, "Brightness");
+			context.waitTicks(2);
 			t.shot(context, "9_panel_lights");
+			context.getInput().pressKey(GLFW.GLFW_KEY_DELETE);
+			context.waitTicks(3);
+			t.note("Delete key: lights " + context.computeOnClient(mc -> Lights.count()));
 			context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
 			context.waitTicks(5);
 			t.note("panel closed by Tab: " + !context.computeOnClient(mc -> SettingsPanelScreen.isOpen()));
 			t.photo(context, "10_night_panel_light");
 		}
-		context.runOnClient(mc -> Lights.clear());
+		context.runOnClient(mc -> Lights.forget());
+	}
+
+	private static double scale(ClientGameTestContext context) {
+		return context.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
 	}
 
 	/** Picture uv (origin bottom-left) of a world point, from the camera's position, axes and view angle. */

@@ -15,21 +15,23 @@ uniform sampler2D MainDepthSampler;
 
 layout(std140) uniform LightsConfig {
     vec4 Cam;     // x tan(half horizontal view)  y tan(half vertical view)  z depth A  w depth B
-    vec4 Misc;    // x 1 = draw markers (preview only)  y selected light  z, w spare
-    vec4 L0Pos;   // xyz position in view space   w range in blocks (0 = light off)
+    vec4 Misc;    // z scene darken (1 = untouched)   x, y, w spare
+    vec4 L0Pos;   // xyz position in view space   w range: where it has fallen to half (0 = light off)
     vec4 L0Col;   // rgb linear colour x power    w 1 = spot
     vec4 L0Dir;   // xyz aim in view space        w cos(outer half angle)
-    vec4 L0Ext;   // x cos(inner half angle)      y 1 = shadows
+    vec4 L0Ext;   // x cos(inner half angle)      y 1 = shadows   z softness 0..1   w 1 = highlights
     vec4 L1Pos; vec4 L1Col; vec4 L1Dir; vec4 L1Ext;
     vec4 L2Pos; vec4 L2Col; vec4 L2Dir; vec4 L2Ext;
     vec4 L3Pos; vec4 L3Col; vec4 L3Dir; vec4 L3Ext;
+    vec4 L4Pos; vec4 L4Col; vec4 L4Dir; vec4 L4Ext;
+    vec4 L5Pos; vec4 L5Col; vec4 L5Dir; vec4 L5Ext;
 };
 
 in vec2 texCoord;
 
 out vec4 fragColor;
 
-const int   LIGHTS = 4;
+const int   LIGHTS = 6;
 const float SKY_Z = 1.0e6;
 // Assumed mean surface reflectance: photographic mid grey (18 %).
 const float MID_GREY = 0.18;
@@ -40,6 +42,9 @@ const int   SHADOW_STEPS = 24;
 // Longest shadow march, in blocks, and how thick a caster is taken to be. Design values.
 const float SHADOW_REACH = 8.0;
 const float SHADOW_THICKNESS = 1.2;
+// Highlights: a small glossy lobe. Design values of this mod (ESTIMATE), not measured.
+const float SPEC_POWER = 24.0;
+const float SPEC_AMOUNT = 0.12;
 
 vec3 toLinear(vec3 c) {
     return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
@@ -122,77 +127,68 @@ float shadow(vec3 p, vec3 n, vec3 lightPos, vec2 fragPx, float pixelBlocks) {
     return lit;
 }
 
-vec3 oneLight(vec4 pos, vec4 col, vec4 aim, vec4 ext, vec3 p, vec3 n, vec2 fragPx, float pixelBlocks) {
-    if (pos.w <= 0.0) return vec3(0.0);
+// One light's share: rgb = what it adds to the surface's own colour, a = highlight.
+vec4 oneLight(vec4 pos, vec4 col, vec4 aim, vec4 ext, vec3 p, vec3 n, vec2 fragPx, float pixelBlocks) {
+    if (pos.w <= 0.0) return vec4(0.0);
     vec3 toLight = pos.xyz - p;
     float d2 = dot(toLight, toLight);
     float range = pos.w;
-    if (d2 >= range * range) return vec3(0.0);
+    // Half strength at the range, gone (smoothly) at four times it.
+    float far = range * 4.0;
+    if (d2 >= far * far) return vec4(0.0);
     float d = sqrt(d2);
     vec3 dir = toLight / max(d, 1e-5);
-    // Inverse-square falloff with a smooth end at the range (Karis 2013 windowing).
-    float x = d2 / (range * range);
+    float x = d2 / (far * far);
     float window = clamp(1.0 - x * x, 0.0, 1.0);
-    float fall = window * window / (d2 + 1.0);
-    // Facing, with a little wrap so block faces at a grazing angle are not pitch black.
-    float facing = clamp((dot(n, dir) + 0.1) / 1.1, 0.0, 1.0);
+    float fall = window * window / (1.0 + d2 / (range * range));
+    // Softness wraps the light round the surface (0 = hard edge at 90 degrees).
+    float wrap = 0.5 * ext.z;
+    float facing = clamp((dot(n, dir) + wrap) / (1.0 + wrap), 0.0, 1.0);
     float cone = 1.0;
     if (col.w > 0.5) {
-        cone = smoothstep(aim.w, ext.x, dot(-dir, aim.xyz));
+        cone = smoothstep(aim.w, max(ext.x, aim.w + 1e-4), dot(-dir, aim.xyz));
     }
     float k = fall * facing * cone;
-    if (k <= 1e-5) return vec3(0.0);
+    if (k <= 1e-5) return vec4(0.0);
     if (ext.y > 0.5) {
         k *= shadow(p, n, pos.xyz, fragPx, pixelBlocks);
     }
-    return col.rgb * k;
-}
-
-// Preview only: a small ring where each light is, dimmed when it is behind something.
-vec3 marker(vec3 c, vec4 pos, vec4 col, float index, vec2 uv, float z, vec2 res) {
-    if (pos.w <= 0.0 || pos.z < 0.1) return c;
-    vec2 luv = toUv(pos.xyz);
-    float rPx = max(0.12 / (pos.z * Cam.y) * 0.5 * res.y, 4.0);
-    float dPx = length((uv - luv) * res);
-    bool selected = abs(Misc.y - index) < 0.5;
-    float ring = smoothstep(1.5, 0.5, abs(dPx - rPx));
-    float dot0 = selected ? smoothstep(rPx * 0.45 + 1.0, rPx * 0.45, dPx) : 0.0;
-    float a = max(ring, dot0);
-    if (a <= 0.0) return c;
-    vec3 tint = col.rgb / max(max(col.r, max(col.g, col.b)), 1e-4);
-    tint = mix(vec3(1.0), toDisplay(tint), 0.7);
-    float hidden = z < pos.z - 0.05 ? 0.35 : 1.0;
-    // dark outline so the ring reads on a bright picture
-    float edge = smoothstep(3.0, 1.5, abs(dPx - rPx)) * (1.0 - ring);
-    c = mix(c, vec3(0.0), edge * 0.5 * hidden);
-    return mix(c, tint, a * hidden);
+    float hl = 0.0;
+    if (ext.w > 0.5 && k > 0.0) {
+        vec3 h = normalize(dir - normalize(p));
+        hl = pow(max(dot(n, h), 0.0), SPEC_POWER) * SPEC_AMOUNT * fall * cone * step(1e-5, k);
+    }
+    return vec4(col.rgb * k, hl * lum(col.rgb));
 }
 
 void main() {
     vec4 src = texture(MainSampler, texCoord);
-    bool any = L0Pos.w > 0.0 || L1Pos.w > 0.0 || L2Pos.w > 0.0 || L3Pos.w > 0.0;
-    if (!any) {
+    bool any = L0Pos.w > 0.0 || L1Pos.w > 0.0 || L2Pos.w > 0.0 || L3Pos.w > 0.0 || L4Pos.w > 0.0 || L5Pos.w > 0.0;
+    float darken = clamp(Misc.z, 0.05, 1.0);
+    if (!any && darken > 0.999) {
         fragColor = src;
         return;
     }
     vec2 res = vec2(textureSize(MainSampler, 0));
     vec2 px = 1.0 / res;
     float z = viewZ(texCoord);
-    vec3 outc = src.rgb;
+    vec3 c = toLinear(src.rgb);
+    vec3 lit = c * darken;      // Scene Darken: the game's own light, turned down
 
-    if (z < SKY_Z * 0.5) {
+    if (any && z < SKY_Z * 0.5) {
         vec3 p = viewPos(texCoord, z);
         vec3 n = surfaceNormal(texCoord, p, px);
         float pixelBlocks = 2.0 * Cam.y * z / res.y;   // size of one pixel at this distance
         vec2 fragPx = texCoord * res;
 
-        vec3 add = oneLight(L0Pos, L0Col, L0Dir, L0Ext, p, n, fragPx, pixelBlocks)
+        vec4 add = oneLight(L0Pos, L0Col, L0Dir, L0Ext, p, n, fragPx, pixelBlocks)
                  + oneLight(L1Pos, L1Col, L1Dir, L1Ext, p, n, fragPx, pixelBlocks)
                  + oneLight(L2Pos, L2Col, L2Dir, L2Ext, p, n, fragPx, pixelBlocks)
-                 + oneLight(L3Pos, L3Col, L3Dir, L3Ext, p, n, fragPx, pixelBlocks);
+                 + oneLight(L3Pos, L3Col, L3Dir, L3Ext, p, n, fragPx, pixelBlocks)
+                 + oneLight(L4Pos, L4Col, L4Dir, L4Ext, p, n, fragPx, pixelBlocks)
+                 + oneLight(L5Pos, L5Col, L5Dir, L5Ext, p, n, fragPx, pixelBlocks);
 
         if (add.r + add.g + add.b > 1e-5) {
-            vec3 c = toLinear(src.rgb);
             // The surface's own colour is not known: the pixel is already lit by the
             // game. Guess it by lifting the pixel so its surroundings average mid grey
             // (never darkening, and by at most MAX_ALBEDO_GAIN).
@@ -207,22 +203,14 @@ void main() {
             vec3 albedo = c * gain;
             albedo /= max(1.0, max(albedo.r, max(albedo.g, albedo.b)));
 
-            vec3 lit = c + albedo * add;
+            lit += albedo * add.rgb + vec3(add.a);
             // Soft shoulder above 0.7 so a close light rolls off instead of clipping flat.
             float peak = max(lit.r, max(lit.g, lit.b));
             if (peak > 0.7) {
                 float rolled = 0.7 + 0.3 * (1.0 - exp(-(peak - 0.7) / 0.3));
                 lit *= rolled / peak;
             }
-            outc = toDisplay(lit);
         }
     }
-
-    if (Misc.x > 0.5) {
-        outc = marker(outc, L0Pos, L0Col, 0.0, texCoord, z, res);
-        outc = marker(outc, L1Pos, L1Col, 1.0, texCoord, z, res);
-        outc = marker(outc, L2Pos, L2Col, 2.0, texCoord, z, res);
-        outc = marker(outc, L3Pos, L3Col, 3.0, texCoord, z, res);
-    }
-    fragColor = vec4(outc, src.a);
+    fragColor = vec4(toDisplay(lit), src.a);
 }

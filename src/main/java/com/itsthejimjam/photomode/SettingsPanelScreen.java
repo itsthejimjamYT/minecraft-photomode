@@ -1,13 +1,17 @@
 package com.itsthejimjam.photomode;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.DoubleConsumer;
+import java.util.function.DoubleSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -15,19 +19,17 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
+import org.lwjgl.glfw.GLFW;
+
 /**
- * The cinematic filter's settings panel. Opened with its keybind while playing; it sits
- * along the bottom of the screen (no dimming — you keep watching the shot) with a row of
- * tabs and, under it, the controls for the active tab.
- *
- * <p>Scroll the control under the pointer to change it; left-click a control with a long
- * option set to pop the full list; middle-click resets that one setting. Click a tab to
- * switch, {@code Esc} or the keybind closes. Same layout and feel as Realistic Digital
- * Camera's photo panel, minus the parts that need a capture pipeline.
+ * Photo mode's menu, laid out and drawn as the Zelda photo mode's (docs/zelda-ui-spec.md
+ * sections 3 - 5): a strip along the bottom (tab bar, a row of cells, the shutter button in
+ * the middle), and for the Lights tab (and a Custom recipe) a side window at the right.
+ * Everything is in {@link Ui} units and its font, not Minecraft's GUI scale or font.
  */
 public final class SettingsPanelScreen extends Screen {
 
-	/** One adjustable setting, backed by a list of options. */
+	/** One cell of the strip, backed by a list of options. */
 	private interface Cell {
 		String label();
 
@@ -55,18 +57,25 @@ public final class SettingsPanelScreen extends Screen {
 
 		default void press() {
 		}
+
+		/** Shown but not usable right now (grey value). */
+		default boolean locked() {
+			return false;
+		}
 	}
 
 	private record Tab(String name, Cell[] cells) {
 	}
 
-	private static final int TABBAR_H = 16;
-	private static final int ROW_H = 46;
-	private static final int PANEL_H = TABBAR_H + ROW_H;
-
-	private static final int POPUP_ITEM_H = 12;
+	private static final float TABBAR_H = 16.0f;
+	private static final float ROW_H = 46.0f;
+	private static final float PANEL_H = TABBAR_H + ROW_H;
+	private static final float POPUP_ITEM_H = 14.0f;
 	private static final int POPUP_MAX_ROWS = 10;
-	private static final int POPUP_MIN_W = 84;
+	private static final float POPUP_MIN_W = 84.0f;
+	private static final int PER_PAGE = 8;
+	private static final float PAGE_BLOCK_W = 28.0f;
+	private static final float SHUTTER_GAP = 30.0f;
 
 	private static final int BG = 0xD8000000;
 	private static final int POPUP_BG = 0xF2000000;
@@ -81,22 +90,38 @@ public final class SettingsPanelScreen extends Screen {
 	private static final int HINT_COLOR = 0xFF808080;
 	private static final int SUMMARY_COLOR = 0xFF6E6E6E;
 
-	private static final int PER_PAGE = 8;          // Zelda: PER_PAGE
-	private static final int PAGE_BLOCK_W = 28;
-	private static final int SHUTTER_GAP = 30;      // each side of the centre
 	private static final String[] BAR_BUTTONS = {"RESET ALL", "RESET PAGE", "HIDE PHOTOMODE"};
 
 	/** Remembered across opens. */
 	private static int activeTab = 0;
-	/** No persistent "current control" — settings change only by hovering + scrolling.
-	 *  Kept only so the draw code has a never-matching index (-1). */
-	private static final int selected = -1;
+	private static int page = 0;
+	private static final SideWindow LIGHT_WIN = new SideWindow("lights", 270.0f, 112.0f);
+	private static final SideWindow STUDIO_WIN = new SideWindow("studio", 270.0f, 150.0f);
+	private static final SideWindow TIME_WIN = new SideWindow("time", 270.0f, 112.0f);
+	private static final SideWindow EDITOR_WIN = new SideWindow("editor", 310.0f, 140.0f);
 
 	private final Tab[] tabs = buildTabs();
+	private final float[] tabX = new float[tabs.length * 2];
+	private final float[] barBtnX = new float[BAR_BUTTONS.length * 2];
+	private Cell hoveredCell;
+	private int kbSel = -1;              // keyboard-selected cell of the page, -1 = none
+	private Cell openCell;
+	private int openHover;
+	private int openScroll;
+	private final float[] popupBounds = new float[4];
+	private float lastMx = -1.0f;
+	private float lastMy = -1.0f;
+	private boolean shift;
+	private boolean shiftKey;          // Shift as seen by this screen's own key events
+	private boolean ctrl;
+	private boolean leftHeldOnPicture;
 
-	private static final int MOD_PER_PAGE = PER_PAGE;
-	/** Which page of the (long) Mod Settings tab is showing. Remembered across opens. */
-	private static int modPage = 0;
+	public SettingsPanelScreen() {
+		super(Component.literal("Photomode"));
+		activeTab = Math.min(activeTab, tabs.length - 1);
+	}
+
+	// ------------------------------------------------------------------ tabs and cells
 
 	private static Tab[] buildTabs() {
 		return new Tab[] {
@@ -107,12 +132,12 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("Focal Length", FilterSession.FOCAL_OPTIONS,
 								FilterSession::focalIndex, FilterSession::setFocalIndex,
 								FilterSession::stepFocal, FilterSession::resetFocal),
-						listCell("Aperture", FilterSession.APERTURE_OPTIONS,
+						lockedWhen(FilterSession::autoAperture, listCell("Aperture", FilterSession.APERTURE_OPTIONS,
 								FilterSession::apertureIndex, FilterSession::setApertureIndex,
-								FilterSession::stepAperture, FilterSession::resetAperture),
-						listCell("Shutter Speed", FilterSession.SHUTTER_OPTIONS,
+								FilterSession::stepAperture, FilterSession::resetAperture)),
+						lockedWhen(FilterSession::autoShutter, listCell("Shutter Speed", FilterSession.SHUTTER_OPTIONS,
 								FilterSession::shutterCellIndex, FilterSession::setShutterIndex,
-								FilterSession::stepShutter, FilterSession::resetShutter),
+								FilterSession::stepShutter, FilterSession::resetShutter)),
 						listCell("ISO", FilterSession.ISO_MODE_OPTIONS,
 								FilterSession::isoModeIndex, FilterSession::setIsoModeIndex,
 								FilterSession::stepIsoMode, FilterSession::resetIso),
@@ -160,7 +185,19 @@ public final class SettingsPanelScreen extends Screen {
 								Framing::getAspectIndex, Framing::setAspectIndex,
 								Framing::stepAspect, Framing::resetAspect),
 				}),
-				new Tab("Lights", lightCells(true)),
+				new Tab("Studio", studioCells()),
+				new Tab("Time / Weather", new Cell[] {
+						hiddenUnless(FreeCam::canFreeze, cell("Freeze Time", () -> FreeCam.worldFrozen() ? "Frozen" : "Running",
+								new String[] {"Running", "Frozen"}, () -> FreeCam.worldFrozen() ? 1 : 0,
+								i -> FreeCam.setWorldFrozen(i == 1), d -> FreeCam.setWorldFrozen(!FreeCam.worldFrozen()),
+								() -> FreeCam.setWorldFrozen(false))),
+						cell("Day Time", () -> String.format(Locale.ROOT, "%02d:%02d", TimeWeather.hour(), TimeWeather.minute()),
+								hours(), TimeWeather::hour, TimeWeather::setHour, TimeWeather::stepHour, TimeWeather::resetTime),
+						listCell("Game Weather", TimeWeather.WEATHER, TimeWeather::weatherIndex, TimeWeather::setWeatherIndex,
+								d -> TimeWeather.setWeatherIndex(TimeWeather.weatherIndex() + d),
+								() -> TimeWeather.setWeatherIndex(0)),
+				}),
+				new Tab("Lights", lightCells()),
 				new Tab("Display", new Cell[] {
 						listCell("Grid", FilterSession.GRID_TYPES,
 								FilterSession::gridIndex, FilterSession::setGridIndex,
@@ -180,6 +217,8 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("Opacity", FilterSession.HUD_OPACITY,
 								FilterSession::hudOpacityIndex, FilterSession::setHudOpacityIndex,
 								FilterSession::stepHudOpacity, FilterSession::resetHudOpacity),
+						listCell("UI Size", Ui.UI_SIZE_OPTIONS, Ui::uiSizeIndex, Ui::setUiSizeIndex,
+								d -> Ui.setUiSizeIndex(Ui.uiSizeIndex() + d), () -> Ui.setUiSizeIndex(1)),
 				}),
 				new Tab("Advanced Settings", new Cell[] {
 						listCell("Clip Warning", FilterSession.TOGGLE,
@@ -194,7 +233,6 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("Mist", FilterSession.PERCENT_OPTIONS,
 								FilterSession::mistIndex, FilterSession::setMistIndex,
 								FilterSession::stepMist, FilterSession::resetMist),
-
 						knobCell("Blur", JbsConfig.BLUR_INTENSITY),
 						knobCell("Blur Radius", JbsConfig.BLUR_RADIUS),
 						knobCell("BG Blur", JbsConfig.BACKGROUND_BLUR),
@@ -207,78 +245,242 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("Grain ISO", JbsConfig.GRAIN_ISO_OPTIONS,
 								JbsConfig::grainOnsetIsoIndex, JbsConfig::setGrainOnsetIsoIndex,
 								JbsConfig::stepGrainOnsetIso, JbsConfig::resetGrainOnsetIso),
-						knobCell("Max Zoom", JbsConfig.MAX_ZOOM),
-						knobCell("Wide FOV", JbsConfig.WIDEST_FOV),
-						knobCell("Base FOV", JbsConfig.BASE_FOV),
-					knobCell("Star Trails", JbsConfig.STAR_TRAILS),
+						knobCell("Star Trails", JbsConfig.STAR_TRAILS),
 				}),
 		};
 	}
 
-	/** The Lights tab's cells; a point light has no cone, so that cell is left out then. */
-	private static final Cell[] LIGHT_CELLS = {
-			listCell("Light", Lights.SLOT_OPTIONS,
-					Lights::selectedIndex, Lights::setSelectedIndex,
-					Lights::stepSelected, Lights::resetSelected),
-			listCell("State", FilterSession.TOGGLE,
-					Lights::onIndex, Lights::setOnIndex, Lights::stepOn, Lights::resetOn),
-			cell("Move To", Lights::moveToValue, Lights.MOVE_TO_OPTIONS,
-					Lights::moveToIndex, Lights::moveTo, Lights::stepMoveTo, Lights::resetMoveTo),
-			nudgeCell("Sideways", 0),
-			nudgeCell("Up / Down", 1),
-			nudgeCell("Near / Far", 2),
-			listCell("Brightness", Lights.BRIGHTNESS_OPTIONS,
-					Lights::brightnessIndex, Lights::setBrightnessIndex,
-					Lights::stepBrightness, Lights::resetBrightness),
-			listCell("Range", Lights.RANGE_OPTIONS,
-					Lights::rangeIndex, Lights::setRangeIndex, Lights::stepRange, Lights::resetRange),
-			listCell("Colour", Lights.HUE_OPTIONS,
-					Lights::hueIndex, Lights::setHueIndex, Lights::stepHue, Lights::resetHue),
-			listCell("Colour Amount", Lights.SATURATION_OPTIONS,
-					Lights::saturationIndex, Lights::setSaturationIndex,
-					Lights::stepSaturation, Lights::resetSaturation),
-			listCell("Type", Lights.TYPE_OPTIONS,
-					Lights::typeIndex, Lights::setTypeIndex, Lights::stepType, Lights::resetType),
-			listCell("Shadows", FilterSession.TOGGLE,
-					Lights::shadowsIndex, Lights::setShadowsIndex,
-					Lights::stepShadows, Lights::resetShadows),
-			listCell("Cone", Lights.CONE_OPTIONS,
-					Lights::coneIndex, Lights::setConeIndex, Lights::stepCone, Lights::resetCone),
-	};
-
-	private static Cell[] lightCells(boolean withCone) {
-		return withCone ? LIGHT_CELLS : java.util.Arrays.copyOf(LIGHT_CELLS, LIGHT_CELLS.length - 1);
+	/** The Studio tab's strip cells (spec 6.8: 0.25 m and 15 degrees a step). */
+	private static Cell[] studioCells() {
+		BooleanSupplier none = () -> Studio.sel() == null;
+		return new Cell[] {
+				action("Add Yourself", () -> "+ Add  (" + Studio.count() + " of " + Studio.MAX + ")", Studio::addSelf,
+						() -> Studio.count() >= Studio.MAX),
+				move("Position X", none, d -> Studio.sel().x += 0.25 * d),
+				move("Position Y", none, d -> Studio.sel().z += 0.25 * d),
+				move("Height", none, d -> Studio.sel().y += 0.25 * d),
+				move("Rotate Z", none, d -> Studio.sel().yaw = Mth.wrapDegrees(Studio.sel().yaw + 15.0f * d)),
+				action("Remove", () -> Studio.sel() == null ? "-" : "Remove", Studio::deleteKey, none),
+		};
 	}
 
-	private static Cell nudgeCell(String label, int axis) {
-		return cell(label, () -> Lights.nudgeValue(axis), Lights.NUDGE_OPTIONS,
-				() -> 0, i -> { }, dir -> Lights.nudge(axis, dir), Lights::resetMoveTo);
+	private static Cell move(String label, BooleanSupplier locked, IntConsumer step) {
+		return lockedWhen(locked, cell(label, () -> locked.getAsBoolean() ? "-" : "Current",
+				new String[] {"Decrease", "Increase"}, () -> 0, i -> step.accept(i == 0 ? -1 : 1), step, () -> { }));
 	}
 
-	/** True while the panel is open on the Lights tab: the light markers show then. */
-	public static boolean lightsTabShowing() {
-		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen s && s.isTab("Lights");
+	/** The Lights tab's strip cells (spec 6.4, last paragraph); the LIGHTING window has the rest. */
+	private static Cell[] lightCells() {
+		BooleanSupplier none = () -> Lights.sel() == null;
+		BooleanSupplier fixed = () -> Lights.sel() == null || Lights.sel().follow;
+		return new Cell[] {
+				action("Add Light", () -> "+ Spot  (" + Lights.count() + " of " + Lights.MAX + ")", Lights::add, () -> false),
+				lockedWhen(() -> Lights.count() == 0, cell("Light",
+						() -> Lights.sel() == null ? "-" : (Lights.selectedIndex() + 1) + " of " + Lights.count(),
+						new String[] {"-", "+"}, () -> 0, i -> { }, Lights::stepSelected, () -> { })),
+				action("Delete Light", () -> Lights.sel() == null ? "-" : "Delete", Lights::deleteSelected, none),
+				near("Brightness", new String[] {"x0.25", "x0.5", "x0.75", "x1", "x1.5", "x2", "x3", "x4", "x6", "x8",
+						"x12", "x16", "x24"}, new double[] {0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24},
+						() -> Lights.sel().power, v -> Lights.sel().power = (float) v, 2.7, none),
+				lightColor(none),
+				nudge("Move L/R", 0, fixed),
+				nudge("Move Up/Down", 1, fixed),
+				nudge("Move Fwd/Back", 2, fixed),
+				near("Turn", steps(-180, 175, 5, " deg"), range(-180, 175, 5),
+						() -> Mth.wrapDegrees(Lights.sel().yaw), v -> Lights.sel().yaw = (float) v, 0, fixed),
+				near("Tilt", steps(-90, 90, 5, " deg"), range(-90, 90, 5),
+						() -> -Lights.sel().pitch, v -> Lights.sel().pitch = (float) -v, 0, fixed),
+				near("Reach", new String[] {"Very short", "Short", "Medium", "Normal", "Long", "Very long", "Huge"},
+						new double[] {1, 1.5, 2, 3, 4.5, 7, 10}, () -> Lights.sel().radius,
+						v -> Lights.sel().radius = (float) v, 3, none),
+				near("Beam", new String[] {"8 deg", "12 deg", "15 deg", "20 deg", "25 deg", "30 deg", "40 deg", "50 deg",
+						"60 deg"}, new double[] {8, 12, 15, 20, 25, 30, 40, 50, 60}, () -> Lights.sel().coneDeg,
+						v -> Lights.sel().coneDeg = (float) v, 20, none),
+				near("Beam Edge", new String[] {"Hard", "Firm", "Medium", "Soft", "Very soft"},
+						new double[] {0, 0.25, 0.5, 0.75, 1}, () -> Lights.sel().soft, v -> Lights.sel().soft = (float) v,
+						0.25, none),
+				near("Highlights", new String[] {"Off", "On"}, new double[] {0, 1}, () -> Lights.sel().spec ? 1 : 0,
+						v -> Lights.sel().spec = v > 0.5, 1, none),
+				near("Shadow", new String[] {"Off", "Contact"}, new double[] {0, 1}, () -> Lights.sel().shadow ? 1 : 0,
+						v -> Lights.sel().shadow = v > 0.5, 1, none),
+				near("Scene Darken", new String[] {"Off", "80%", "65%", "50%", "35%", "25%", "15%", "8%"},
+						new double[] {1, 0.8, 0.65, 0.5, 0.35, 0.25, 0.15, 0.08}, Lights::ambient,
+						v -> Lights.setAmbient((float) v), 1, () -> false),
+				action("Clear All Lights", () -> Lights.count() == 0 ? "-" : "Clear", Lights::clear,
+						() -> Lights.count() == 0),
+		};
 	}
 
-	/**
-	 * The Recipes tab when a Custom slot is selected: the first {@link #SIDEBAR_FIRST}
-	 * cells stay in the normal bottom row (Recipe, Strength); the rest are the grade
-	 * controls, drawn as a right-edge sidebar so choosing a Custom slot doesn't reshuffle
-	 * the whole row.
-	 */
-	private static final int SIDEBAR_FIRST = 2;
+	private static String[] hours() {
+		String[] o = new String[24];
+		for (int i = 0; i < 24; i++) {
+			o[i] = String.format(Locale.ROOT, "%02d:00", i);
+		}
+		return o;
+	}
 
-	private final Cell[] recipeEditorCells = {
-			listCell("Recipe", FilmParams.RECIPE_NAMES,
-					FilterSession::getRecipeIndex, FilterSession::setRecipeIndex,
-					FilterSession::stepRecipe, FilterSession::resetRecipe),
-			listCell("Strength", FilterSession.STRENGTH_OPTIONS,
-					FilterSession::strengthIndex, FilterSession::setStrengthIndex,
-					FilterSession::stepRecipeStrength, FilterSession::resetRecipeStrength),
-			// --- sidebar: film-recipe controls ---
+	private static String[] steps(int from, int to, int step, String unit) {
+		String[] o = new String[(to - from) / step + 1];
+		for (int i = 0; i < o.length; i++) {
+			o[i] = (from + i * step) + unit;
+		}
+		return o;
+	}
+
+	private static double[] range(int from, int to, int step) {
+		double[] o = new double[(to - from) / step + 1];
+		for (int i = 0; i < o.length; i++) {
+			o[i] = from + i * step;
+		}
+		return o;
+	}
+
+	/** A cell whose options stand for numbers; shows the option nearest the current value. */
+	private static Cell near(String label, String[] options, double[] values, DoubleSupplier get, DoubleConsumer set,
+			double def, BooleanSupplier locked) {
+		IntSupplier idx = () -> {
+			if (locked.getAsBoolean()) {
+				return 0;
+			}
+			double v = get.getAsDouble();
+			int best = 0;
+			for (int i = 1; i < values.length; i++) {
+				if (Math.abs(values[i] - v) < Math.abs(values[best] - v)) {
+					best = i;
+				}
+			}
+			return best;
+		};
+		Cell c = cell(label, () -> locked.getAsBoolean() ? "-" : options[idx.getAsInt()], options, idx,
+				i -> set.accept(values[Mth.clamp(i, 0, values.length - 1)]),
+				dir -> set.accept(values[Mth.clamp(idx.getAsInt() + dir, 0, values.length - 1)]),
+				() -> set.accept(def));
+		return lockedWhen(locked, c);
+	}
+
+	private static Cell lightColor(BooleanSupplier locked) {
+		String[] names = {"Candle", "2700K", "3200K", "4300K", "5600K", "6500K", "Red", "Orange", "Yellow", "Green",
+				"Cyan", "Blue", "Magenta"};
+		float[] kelvin = {1900, 2700, 3200, 4300, 5600, 6500};
+		float[] hues = {0, 30, 60, 120, 180, 235, 300};
+		IntSupplier idx = () -> {
+			Lights.Light l = Lights.sel();
+			if (l == null) {
+				return 4;
+			}
+			int best = 0;
+			if (l.sat > 0.5f) {
+				for (int i = 1; i < hues.length; i++) {
+					if (Math.abs(hues[i] - l.hue) < Math.abs(hues[best] - l.hue)) {
+						best = i;
+					}
+				}
+				return 6 + best;
+			}
+			for (int i = 1; i < kelvin.length; i++) {
+				if (Math.abs(kelvin[i] - l.kelvin) < Math.abs(kelvin[best] - l.kelvin)) {
+					best = i;
+				}
+			}
+			return best;
+		};
+		IntConsumer set = i -> {
+			Lights.Light l = Lights.sel();
+			int k = Mth.clamp(i, 0, names.length - 1);
+			if (k < 6) {
+				l.kelvin = kelvin[k];
+				l.sat = 0.0f;
+			} else {
+				l.kelvin = 6500.0f;
+				l.hue = hues[k - 6];
+				l.sat = 1.0f;
+			}
+		};
+		return lockedWhen(locked, cell("Light Color", () -> locked.getAsBoolean() ? "-" : names[idx.getAsInt()], names,
+				idx, set, dir -> set.accept(idx.getAsInt() + dir), () -> set.accept(4)));
+	}
+
+	private static Cell nudge(String label, int axis, BooleanSupplier locked) {
+		return lockedWhen(locked, cell(label, () -> locked.getAsBoolean() ? "-" : "< scroll >", new String[] {"-", "+"},
+				() -> 0, i -> { }, dir -> Lights.nudge(axis, dir, shiftHeld), () -> { }));
+	}
+
+	private static boolean shiftHeld;
+
+	private static Cell action(String label, Supplier<String> value, Runnable run, BooleanSupplier locked) {
+		return new Cell() {
+			@Override public String label() { return label; }
+			@Override public String value() { return value.get(); }
+			@Override public String[] options() { return new String[] {""}; }
+			@Override public int index() { return 0; }
+			@Override public void select(int i) { }
+			@Override public void step(int dir) { }
+			@Override public void reset() { }
+			@Override public boolean button() { return true; }
+			@Override public void press() { run.run(); }
+			@Override public boolean locked() { return locked.getAsBoolean(); }
+		};
+	}
+
+	private static Cell wrap(Cell c, BooleanSupplier hidden, BooleanSupplier locked) {
+		return new Cell() {
+			@Override public String label() { return c.label(); }
+			@Override public String value() { return c.value(); }
+			@Override public String[] options() { return c.options(); }
+			@Override public int index() { return c.index(); }
+			@Override public void select(int i) { c.select(i); }
+			@Override public void step(int dir) { c.step(dir); }
+			@Override public void reset() { c.reset(); }
+			@Override public boolean button() { return c.button(); }
+			@Override public void press() { c.press(); }
+			@Override public boolean hidden() { return hidden.getAsBoolean() || c.hidden(); }
+			@Override public boolean locked() { return locked.getAsBoolean() || c.locked(); }
+		};
+	}
+
+	private static Cell hiddenUnless(BooleanSupplier shown, Cell c) {
+		return wrap(c, () -> !shown.getAsBoolean(), () -> false);
+	}
+
+	private static Cell lockedWhen(BooleanSupplier locked, Cell c) {
+		return wrap(c, () -> false, locked);
+	}
+
+	private static Cell listCell(String label, String[] options, IntSupplier index,
+			IntConsumer select, IntConsumer step, Runnable reset) {
+		return cell(label, () -> options[Mth.clamp(index.getAsInt(), 0, options.length - 1)],
+				options, index, select, step, reset);
+	}
+
+	private static Cell knobCell(String label, JbsConfig.Knob k) {
+		return listCell(label, k.options, k::index, k::select, k::step, k::reset);
+	}
+
+	private static Cell paramCell(String label, CustomRecipes.Param p) {
+		return listCell(label, p.options(),
+				() -> CustomRecipes.paramIndex(p),
+				i -> CustomRecipes.setParamIndex(p, i),
+				dir -> CustomRecipes.stepParam(p, dir),
+				() -> CustomRecipes.resetParam(p));
+	}
+
+	private static Cell cell(String label, Supplier<String> value, String[] options,
+			IntSupplier index, IntConsumer select, IntConsumer step, Runnable reset) {
+		return new Cell() {
+			@Override public String label() { return label; }
+			@Override public String value() { return value.get(); }
+			@Override public String[] options() { return options; }
+			@Override public int index() { return Mth.clamp(index.getAsInt(), 0, options.length - 1); }
+			@Override public void select(int i) { select.accept(i); }
+			@Override public void step(int dir) { step.accept(dir); }
+			@Override public void reset() { reset.run(); }
+		};
+	}
+
+	/** The old mod's Custom recipe controls: rows of the EDITOR side window while a Custom slot is chosen. */
+	private final Cell[] editorCells = {
 			listCell("Copy From", CustomRecipes.copyOptions(),
-					() -> 0, CustomRecipes::applyCopyFrom,
-					dir -> { }, CustomRecipes::resetActiveSlot),
+					() -> 0, CustomRecipes::applyCopyFrom, dir -> { }, CustomRecipes::resetActiveSlot),
 			listCell("Film Base", FilmParams.FilmBase.LABELS,
 					CustomRecipes::baseIndex, CustomRecipes::setBaseIndex,
 					CustomRecipes::stepBase, CustomRecipes::resetBase),
@@ -310,164 +512,109 @@ public final class SettingsPanelScreen extends Screen {
 			paramCell("Fade", CustomRecipes.Param.FADE),
 	};
 
-	private static final int SIDEBAR_W = 156;
-	private static final int SIDEBAR_ROW_H = 13;
-	private static final int SIDEBAR_HEAD_H = 15;
-	private static final int SIDEBAR_PAD = 6;
-	private static final String SB_RESET_LABEL = "RESET";
-
-	/** "RESET" button bounds in the sidebar header — set by {@link #drawSidebar}. */
-	private int sbResetX0;
-	private int sbResetX1 = -1;
-	private int sbHeadY0;
-	private int sbHeadY1 = -1;
-
-	private Cell hoveredCell = null;
-	private final int[] tabX = new int[tabs.length * 2];
-	private int resetBtnX0 = 0;
-	private int resetBtnX1 = -1;
-
-	/** Open pick-a-value list, or null. */
-	private Cell openCell = null;
-	private int openHover = 0;
-	private int openScroll = 0;
-	private final int[] popupBounds = new int[4];
-	private int lastMouseX = -1;
-	private int lastMouseY = -1;
-
-	public SettingsPanelScreen() {
-		super(Component.literal("Cinematic Filter Settings"));
-		activeTab = Math.min(activeTab, tabs.length - 1);
-	}
-
-	// ------------------------------------------------------------------ for the background test
-
-	/** GUI-pixel centre of a tab title, the shutter button ("@shutter"), or a cell of the page showing. */
-	public static double[] testPoint(String name) {
-		if (!(Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen sc)) {
-			return null;
+	private List<SideWindow.Row> editorRows() {
+		List<SideWindow.Row> rows = new ArrayList<>();
+		for (Cell c : editorCells) {
+			rows.add(SideWindow.choice(c.label().toUpperCase(Locale.ROOT), c.value(), c::step)
+					.options(c.options(), c.index(), c::select).reset(c::reset));
 		}
-		int top = sc.height - PANEL_H;
-		if (name.equals("@shutter")) {
-			return new double[] {sc.width / 2.0, sc.height - ROW_H / 2.0};
-		}
-		for (int i = 0; i < sc.tabs.length; i++) {
-			if (sc.tabs[i].name().equalsIgnoreCase(name)) {
-				return new double[] {(sc.tabX[i * 2] + sc.tabX[i * 2 + 1]) / 2.0, top + 8};
-			}
-		}
-		Cell[] cs = sc.currentCells();
-		int rn = sc.rowCellCount();
-		for (int i = 0; i < rn; i++) {
-			if (cs[i].label().equalsIgnoreCase(name)) {
-				int[] sp = sc.span(i, rn);
-				return new double[] {(sp[0] + sp[1]) / 2.0, sc.height - 20};
-			}
-		}
-		return null;
+		rows.add(SideWindow.button("RESET RECIPE", "Reset", () -> {
+			CustomRecipes.resetActiveSlot();
+			Toast.show(CustomRecipes.slotName(CustomRecipes.editingSlot(FilterSession.getRecipeIndex())) + " reset");
+		}));
+		return rows;
 	}
 
-	public static String testTabName() {
-		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen sc ? sc.tabs[activeTab].name() : "";
-	}
-
-	public static boolean isOpen() {
-		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen;
-	}
-
-	/** {@code {x0, rowsY0, rowCount, bottomY}} for the grade sidebar. */
-	private int[] sidebarGeom() {
-		int count = currentCells().length - SIDEBAR_FIRST;
-		int bottomY = (this.height - PANEL_H) - 4;
-		int h = SIDEBAR_HEAD_H + count * SIDEBAR_ROW_H + SIDEBAR_PAD;
-		return new int[] {this.width - SIDEBAR_W, bottomY - h + SIDEBAR_HEAD_H, count, bottomY};
-	}
-
-	private Cell[] currentCells() {
-		if (isRecipeEditor()) {
-			return recipeEditorCells;
-		}
-		Cell[] all = shownCells();
-		if (isModSettings()) {
-			int start = Math.min(modPage, modPageCount() - 1) * MOD_PER_PAGE;
-			return java.util.Arrays.copyOfRange(all, start, Math.min(all.length, start + MOD_PER_PAGE));
-		}
-		return all;
-	}
-
-	/** The active tab's cells minus the hidden ones. */
-	private Cell[] shownCells() {
-		return java.util.Arrays.stream(allCells()).filter(c -> !c.hidden()).toArray(Cell[]::new);
-	}
-
-	/** Every cell of the active tab, before paging. */
-	private Cell[] allCells() {
-		if (isTab("Lights")) {
-			return lightCells(Lights.selectedIsSpot());
-		}
-		return tabs[activeTab].cells();
-	}
+	// ------------------------------------------------------------------ which page, which window
 
 	private boolean isTab(String name) {
 		return activeTab < tabs.length && tabs[activeTab].name().equals(name);
 	}
 
-	/** True when the Recipes tab is showing a Custom slot, so the grade sidebar is up. */
-	private boolean isRecipeEditor() {
-		return isTab("Recipes")
-				&& CustomRecipes.editingSlot(FilterSession.getRecipeIndex()) >= 0;
+	private boolean recipeEditor() {
+		return isTab("Recipes") && CustomRecipes.editingSlot(FilterSession.getRecipeIndex()) >= 0;
 	}
 
-	/** A long tab shown in pages: Mod Settings and Lights. */
-	private boolean isModSettings() {
-		return !isRecipeEditor() && shownCells().length > PER_PAGE + 1;
+	/** The side window showing now, or null. */
+	private SideWindow sideWindow() {
+		return isTab("Lights") ? LIGHT_WIN : isTab("Studio") ? STUDIO_WIN : isTab("Time / Weather") ? TIME_WIN
+				: (recipeEditor() ? EDITOR_WIN : null);
 	}
 
-	private int modPageCount() {
-		int n = shownCells().length;
-		return Math.max(1, (n + MOD_PER_PAGE - 1) / MOD_PER_PAGE);
+	private Cell[] shownCells() {
+		return java.util.Arrays.stream(tabs[activeTab].cells()).filter(c -> !c.hidden()).toArray(Cell[]::new);
 	}
 
-	/** Right edge of the control row — Mod Settings reserves a strip for the page arrow. */
-	private int rowRightEdge() {
-		return isModSettings() ? this.width - PAGE_BLOCK_W : this.width;
+	private boolean paged() {
+		return shownCells().length > PER_PAGE + 1;
 	}
 
-	private int rowLeftEdge() {
-		return isModSettings() ? PAGE_BLOCK_W : 0;
+	private int pageCount() {
+		return Math.max(1, (shownCells().length + PER_PAGE - 1) / PER_PAGE);
 	}
 
-	/** Cell i of n in the row: the first ceil(n / 2) share the space left of the shutter, the
-	 *  rest the space right of it (30 px each side of the centre is the shutter's). */
-	private int[] span(int i, int n) {
+	private Cell[] pageCells() {
+		Cell[] all = shownCells();
+		if (!paged()) {
+			return all;
+		}
+		int start = Math.min(page, pageCount() - 1) * PER_PAGE;
+		return java.util.Arrays.copyOfRange(all, start, Math.min(all.length, start + PER_PAGE));
+	}
+
+	private float rowLeft() {
+		return paged() ? PAGE_BLOCK_W : 0.0f;
+	}
+
+	private float rowRight() {
+		return paged() ? Ui.w() - PAGE_BLOCK_W : Ui.w();
+	}
+
+	/** Cell i of n: the first ceil(n / 2) share the space left of the shutter, the rest the right. */
+	private float[] span(int i, int n) {
 		int half = (n + 1) / 2;
-		int l0 = rowLeftEdge(), l1 = this.width / 2 - SHUTTER_GAP;
-		int r0 = this.width / 2 + SHUTTER_GAP, r1 = rowRightEdge();
+		float l0 = rowLeft(), l1 = Ui.w() / 2.0f - SHUTTER_GAP;
+		float r0 = Ui.w() / 2.0f + SHUTTER_GAP, r1 = rowRight();
 		if (i < half) {
-			return new int[] {Math.round(l0 + i * (l1 - l0) / (float) half), Math.round(l0 + (i + 1) * (l1 - l0) / (float) half)};
+			return new float[] {Math.round(l0 + i * (l1 - l0) / half), Math.round(l0 + (i + 1) * (l1 - l0) / half)};
 		}
 		int rn = Math.max(1, n - half), j = i - half;
-		return new int[] {Math.round(r0 + j * (r1 - r0) / (float) rn), Math.round(r0 + (j + 1) * (r1 - r0) / (float) rn)};
+		return new float[] {Math.round(r0 + j * (r1 - r0) / rn), Math.round(r0 + (j + 1) * (r1 - r0) / rn)};
 	}
 
-	private boolean overShutter(double mx, double my) {
-		double cx = this.width / 2.0, cy = this.height - ROW_H / 2.0;
-		return (mx - cx) * (mx - cx) + (my - cy) * (my - cy) <= 17.0 * 17.0;
+	private boolean overShutter(float mx, float my) {
+		float cx = Ui.w() / 2.0f, cy = Ui.h() - ROW_H / 2.0f;
+		return (mx - cx) * (mx - cx) + (my - cy) * (my - cy) <= 17.0f * 17.0f;
 	}
 
-	/** How many of {@link #currentCells()} sit in the bottom row (the rest are sidebar). */
-	private int rowCellCount() {
-		return isRecipeEditor() ? SIDEBAR_FIRST : currentCells().length;
+	private Cell cellAt(float mx, float my) {
+		float rowTop = Ui.h() - PANEL_H + TABBAR_H;
+		if (my < rowTop || my > Ui.h() || mx < rowLeft() || mx >= rowRight()) {
+			return null;
+		}
+		Cell[] cs = pageCells();
+		for (int i = 0; i < cs.length; i++) {
+			float[] sp = span(i, cs.length);
+			if (mx >= sp[0] && mx < sp[1]) {
+				return cs[i];
+			}
+		}
+		return null;
 	}
 
-	private int visibleRows(Cell c) {
-		return Math.min(c.options().length, POPUP_MAX_ROWS);
+	private void setTab(int i) {
+		if (activeTab != i) {
+			page = 0;
+			kbSel = -1;
+		}
+		activeTab = i;
+		closePopup();
 	}
 
 	private void openPopup(Cell c) {
 		openCell = c;
 		openHover = Mth.clamp(c.index(), 0, c.options().length - 1);
-		int rows = visibleRows(c);
+		int rows = Math.min(c.options().length, POPUP_MAX_ROWS);
 		openScroll = Mth.clamp(openHover - rows / 2, 0, Math.max(0, c.options().length - rows));
 	}
 
@@ -475,9 +622,66 @@ public final class SettingsPanelScreen extends Screen {
 		openCell = null;
 	}
 
-	private boolean inPopup(double x, double y) {
-		return openCell != null && x >= popupBounds[0] && x < popupBounds[2]
-				&& y >= popupBounds[1] && y < popupBounds[3];
+	private boolean inPopup(float x, float y) {
+		return openCell != null && x >= popupBounds[0] && x < popupBounds[2] && y >= popupBounds[1] && y < popupBounds[3];
+	}
+
+	// ------------------------------------------------------------------ for other classes and the background test
+
+	public static boolean lightsTabShowing() {
+		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen s && s.isTab("Lights");
+	}
+
+	public static boolean sideWindowShowing() {
+		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen s && s.sideWindow() != null;
+	}
+
+	public static boolean isOpen() {
+		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen;
+	}
+
+	public static String testTabName() {
+		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen sc ? sc.tabs[activeTab].name() : "";
+	}
+
+	/**
+	 * Minecraft GUI coordinates of a tab title, "@shutter", a cell of the page showing, or a
+	 * side-window row ("#LABEL": {centre x, centre y, value column left, right}).
+	 */
+	public static double[] testPoint(String name) {
+		if (!(Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen sc)) {
+			return null;
+		}
+		Ui.measure();
+		float top = Ui.h() - PANEL_H;
+		float[] p = null;
+		if (name.equals("@shutter")) {
+			p = new float[] {Ui.w() / 2.0f, Ui.h() - ROW_H / 2.0f};
+		} else if (name.startsWith("#")) {
+			SideWindow w = sc.sideWindow();
+			p = w == null ? null : w.rowCentre(name.substring(1));
+		} else {
+			for (int i = 0; i < sc.tabs.length; i++) {
+				if (sc.tabs[i].name().equalsIgnoreCase(name)) {
+					p = new float[] {(sc.tabX[i * 2] + sc.tabX[i * 2 + 1]) / 2.0f, top + 8.0f};
+				}
+			}
+			Cell[] cs = sc.pageCells();
+			for (int i = 0; i < cs.length && p == null; i++) {
+				if (cs[i].label().equalsIgnoreCase(name)) {
+					float[] sp = sc.span(i, cs.length);
+					p = new float[] {(sp[0] + sp[1]) / 2.0f, Ui.h() - 20.0f};
+				}
+			}
+		}
+		if (p == null) {
+			return null;
+		}
+		double[] out = new double[p.length];
+		for (int i = 0; i < p.length; i++) {
+			out[i] = Ui.toGui(p[i]);
+		}
+		return out;
 	}
 
 	@Override
@@ -489,109 +693,273 @@ public final class SettingsPanelScreen extends Screen {
 	public void onClose() {
 		CustomRecipes.save();
 		JbsConfig.saveIfDirty();
+		Lights.release();
+		Studio.release();
+		FreeCam.menuLeftHeld = false;
 		super.onClose();
 	}
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		// Deliberately empty: keep the live scene visible.
+		// Deliberately empty: the picture is never dimmed.
 	}
 
+	// ------------------------------------------------------------------ drawing
+
 	@Override
-	public boolean mouseScrolled(double mx, double my, double sx, double sy) {
-		if (sy == 0) {
-			return false;
+	public void extractRenderState(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
+		if (PhotoCapture.wantsBigFrame() || Photomode.cleanView()) {
+			return;   // never in a photo; hidden in Clean View
 		}
-		int dir = sy > 0 ? 1 : -1;
-		if (openCell != null && inPopup(mx, my)) {
-			openScroll -= dir;
-			PanelSounds.dialTick(dir > 0 ? 0.72f : 0.28f);
-			return true;
+		Ui.begin(gr);
+		try {
+			draw(gr, Ui.fromGui(mouseX), Ui.fromGui(mouseY));
+		} finally {
+			Ui.end(gr);
 		}
-		Cell c = cellAt(mx, my);
-		if (c == null) {
-			if (my < this.height - PANEL_H && !FreeCam.modifierWheel(sy)) {
-				FilterSession.adjustZoom(sy);
+	}
+
+	private void draw(GuiGraphicsExtractor gr, float mx, float my) {
+		if (mx != lastMx || my != lastMy) {
+			kbSel = -1;   // the keyboard selection goes as soon as the mouse moves
+		}
+		lastMx = mx;
+		lastMy = my;
+		float w = Ui.w();
+		float h = Ui.h();
+		float top = h - PANEL_H;
+		float rowTop = top + TABBAR_H;
+		float px = Ui.px();
+		SideWindow win = sideWindow();
+
+		if (isTab("Lights")) {
+			boolean free = my < top && (win == null || !win.contains(mx, my)) && openCell == null;
+			Lights.draw(gr, mx, my, free);
+		}
+		if (isTab("Studio")) {
+			Studio.draw(gr, mx, my);
+		}
+
+		Ui.fill(gr, 0, top, w, h, BG);
+		Ui.fill(gr, 0, top, w, top + px, BORDER);
+		Ui.fill(gr, 0, rowTop, w, rowTop + px, DIVIDER);
+
+		// tab bar: shrunk as a whole (not below half) until the tabs and buttons fit
+		String[] btn = new String[BAR_BUTTONS.length];
+		float need = 10.0f;
+		for (Tab t : tabs) {
+			need += Ui.textW(t.name().toUpperCase(Locale.ROOT)) + 18.0f;
+		}
+		for (int i = 0; i < btn.length; i++) {
+			btn[i] = i == 2 ? BAR_BUTTONS[i] + "  " + Photomode.cleanKeyName().toUpperCase(Locale.ROOT) : BAR_BUTTONS[i];
+			need += Ui.textW(btn[i]) + 14.0f;
+		}
+		float bk = need > w ? Math.max(0.5f, w / need) : 1.0f;
+		float fs = Ui.TEXT * bk;
+		float ty = top + 1.0f + (Ui.TEXT - fs) * 0.5f;
+		float tx = 10.0f * bk;
+		boolean inBar = my >= top && my < rowTop;
+		for (int i = 0; i < tabs.length; i++) {
+			String name = tabs[i].name().toUpperCase(Locale.ROOT);
+			float tw = Ui.textW(name, fs);
+			boolean hot = i == activeTab;
+			boolean hov = inBar && mx >= tx - 4.0f && mx < tx + tw + 4.0f;
+			Ui.text(gr, name, tx, ty, fs, hot ? ACCENT : (hov ? VALUE_COLOR : TAB_DIM), false);
+			if (hot) {
+				Ui.fill(gr, tx, top + 14.0f, tx + tw, top + 15.0f, ACCENT);
 			}
-			return true;
+			tabX[i * 2] = tx - 4.0f;
+			tabX[i * 2 + 1] = tx + tw + 4.0f;
+			tx += tw + 18.0f * bk;
 		}
-		if (c.button() || cellLocked(c)) {
-			return true;
+		float bx = w - 10.0f * bk;
+		for (int i = 0; i < btn.length; i++) {
+			float bw = Ui.textW(btn[i], fs);
+			float x0 = bx - bw;
+			boolean hot = inBar && mx >= x0 - 4.0f && mx < bx + 4.0f;
+			Ui.text(gr, btn[i], x0, ty, fs, hot ? ACCENT : TAB_DIM, false);
+			barBtnX[i * 2] = x0 - 4.0f;
+			barBtnX[i * 2 + 1] = bx + 4.0f;
+			bx = x0 - 14.0f * bk;
 		}
-		c.step(dir);
-		PanelSounds.dialTick(dir > 0 ? 0.72f : 0.28f); // quiet detent; up ticks higher
-		return true;
-	}
 
-	@Override
-	public boolean keyPressed(KeyEvent event) {
+		String summary = summaryLine();
+		Ui.textFit(gr, summary, w / 2.0f, top - 14.0f, Ui.TEXT, w - 12.0f, SUMMARY_COLOR, true);
+
+		boolean overWin = win != null && win.contains(mx, my);
+		hoveredCell = overWin || openCell != null && inPopup(mx, my) ? null : cellAt(mx, my);
+		Cell[] cs = pageCells();
+		int n = cs.length;
+		for (int i = 0; i < n; i++) {
+			float[] sp = span(i, n);
+			float x0 = sp[0];
+			float x1 = sp[1];
+			float cx = (x0 + x1) / 2.0f;
+			Cell c = cs[i];
+			boolean hov = c == hoveredCell || i == kbSel;
+			boolean isOpen = c == openCell;
+			if (hov || isOpen) {
+				Ui.fill(gr, x0, rowTop + 1.0f, x1, h, HOVER_FILL);
+			}
+			if (i > 0 && i != (n + 1) / 2) {
+				Ui.fill(gr, x0, rowTop + 6.0f, x0 + px, h - 6.0f, DIVIDER);
+			}
+			boolean locked = c.locked();
+			boolean active = (hov || isOpen) && !locked;
+			String value = active && !c.button() ? "< " + c.value() + " >" : c.value();
+			Ui.textFit(gr, c.label().toUpperCase(Locale.ROOT), cx, rowTop + 6.0f, Ui.TEXT, x1 - x0 - 8.0f, LABEL_COLOR,
+					false);
+			Ui.textFit(gr, value, cx, rowTop + 19.0f, Ui.TEXT, x1 - x0 - 8.0f,
+					locked ? HINT_COLOR : (active ? ACCENT : VALUE_COLOR), true);
+		}
+
+		if (paged()) {
+			for (int side = 0; side < 2; side++) {
+				float bx0 = side == 0 ? 0.0f : rowRight();
+				float bx1 = side == 0 ? PAGE_BLOCK_W : w;
+				boolean hot = mx >= bx0 && mx < bx1 && my >= rowTop;
+				Ui.fill(gr, bx0, rowTop + 1.0f, bx1, h, hot ? HOVER_FILL : SELECT_FILL);
+				float edge = side == 0 ? bx1 - px : bx0;
+				Ui.fill(gr, edge, rowTop + 6.0f, edge + px, h - 6.0f, DIVIDER);
+				float acx = (bx0 + bx1) / 2.0f;
+				Ui.textCentered(gr, side == 0 ? "<" : ">", acx, rowTop + 9.0f, Ui.TEXT, hot ? ACCENT : VALUE_COLOR, false);
+				String pg = (Math.min(page, pageCount() - 1) + 1) + "/" + pageCount();
+				Ui.textCentered(gr, pg, acx, rowTop + 23.0f, Ui.TEXT, LABEL_COLOR, false);
+			}
+		}
+
+		// shutter button: dark disc, white ring, white inner disc
+		{
+			float scx = w / 2.0f, scy = h - ROW_H / 2.0f;
+			boolean hot = overShutter(mx, my) && my >= rowTop;
+			Ui.disc(gr, scx, scy, 17.0f, 0xE6141414);
+			Ui.ring(gr, scx, scy, 16.25f, 1.5f, hot ? ACCENT : 0xFFFFFFFF);
+			Ui.disc(gr, scx, scy, hot ? 13.5f : 12.5f, hot ? ACCENT : 0xFFFFFFFF);
+		}
+
+		if (win == LIGHT_WIN) {
+			win.draw(gr, "LIGHTING", true, Lights.rows(), Lights.footer(),
+					View.ok ? SideWindow.DIM : 0xFFF25C5C, mx, my, top);
+		} else if (win == STUDIO_WIN) {
+			win.draw(gr, Studio.title(), false, Studio.rows(), Studio.footer(), SideWindow.DIM, mx, my, top);
+		} else if (win == TIME_WIN) {
+			win.draw(gr, "TIME / WEATHER", false, TimeWeather.rows(), "Changes the picture only, not the world",
+					SideWindow.DIM, mx, my, top);
+		} else if (win == EDITOR_WIN) {
+			String title = CustomRecipes.slotName(CustomRecipes.editingSlot(FilterSession.getRecipeIndex()))
+					.toUpperCase(Locale.ROOT);
+			win.draw(gr, title, false, editorRows(), "Scroll for more  /  Double-click a slider to reset",
+					SideWindow.DIM, mx, my, top);
+		}
+
 		if (openCell != null) {
-			if (event.isEscape()) {
-				closePopup();
-				return true;
-			}
-			int n = openCell.options().length;
-			if (event.isUp()) {
-				openHover = Mth.clamp(openHover - 1, 0, n - 1);
-				followHover();
-				return true;
-			}
-			if (event.isDown()) {
-				openHover = Mth.clamp(openHover + 1, 0, n - 1);
-				followHover();
-				return true;
-			}
-			if (event.isConfirmation()) {
-				openCell.select(openHover);
-				closePopup();
-				return true;
-			}
-			return true; // swallow everything else while the list is up
+			drawPopup(gr, top, mx, my);
 		}
-		// Pressing the "open panel" key again closes it, like the camera's Tab.
-		KeyMapping open = Photomode.panelKey();
-		if (open != null && open.matches(event)) {
-			this.onClose();
-			return true;
-		}
-		if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_UP || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_DOWN) {
-			int d = event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_UP ? -1 : 1;
-			activeTab = (activeTab + d + tabs.length) % tabs.length;
-			modPage = 0;
-			return true;
-		}
-		if (Photomode.menuKey(event)) {
-			return true;
-		}
-		return super.keyPressed(event);
 	}
 
-	private void followHover() {
-		int rows = visibleRows(openCell);
-		openScroll = Mth.clamp(openScroll, openHover - rows + 1, openHover);
-		openScroll = Mth.clamp(openScroll, 0, Math.max(0, openCell.options().length - rows));
+	private void drawPopup(GuiGraphicsExtractor gr, float panelTop, float mx, float my) {
+		Cell[] cs = pageCells();
+		int idx = -1;
+		for (int i = 0; i < cs.length; i++) {
+			if (cs[i] == openCell) {
+				idx = i;
+			}
+		}
+		if (idx < 0) {
+			closePopup();
+			return;
+		}
+		String[] opts = openCell.options();
+		int rows = Math.min(opts.length, POPUP_MAX_ROWS);
+		openScroll = Mth.clamp(openScroll, 0, Math.max(0, opts.length - rows));
+		float ph = rows * POPUP_ITEM_H + 2.0f;
+		float[] sp = span(idx, cs.length);
+		float pw = Math.max(sp[1] - sp[0], POPUP_MIN_W);
+		for (String o : opts) {
+			pw = Math.max(pw, Ui.textW(o) + 14.0f);
+		}
+		float x = Math.max(0.0f, Math.min(sp[0], Ui.w() - pw));
+		float y1 = panelTop - 2.0f;
+		float y0 = y1 - ph;
+		float px = Ui.px();
+		Ui.fill(gr, x, y0, x + pw, y1, POPUP_BG);
+		Ui.fill(gr, x, y0, x + pw, y0 + px, BORDER);
+		Ui.fill(gr, x, y1 - px, x + pw, y1, BORDER);
+		for (int r = 0; r < rows; r++) {
+			int oi = openScroll + r;
+			float iy = y0 + 1.0f + r * POPUP_ITEM_H;
+			boolean cur = oi == openCell.index();
+			boolean hov = (mx >= x && mx < x + pw && my >= iy && my < iy + POPUP_ITEM_H) || oi == openHover;
+			if (hov) {
+				Ui.fill(gr, x, iy, x + pw, iy + POPUP_ITEM_H, HOVER_FILL);
+			} else if (cur) {
+				Ui.fill(gr, x, iy, x + pw, iy + POPUP_ITEM_H, SELECT_FILL);
+			}
+			Ui.text(gr, opts[oi], x + 6.0f, iy - 0.5f, Ui.TEXT, cur ? ACCENT : VALUE_COLOR, false);
+		}
+		if (openScroll > 0) {
+			Ui.fill(gr, x + pw - 4.0f, y0 + 2.0f, x + pw - 2.0f, y0 + 4.0f, VALUE_COLOR);
+		}
+		if (openScroll + rows < opts.length) {
+			Ui.fill(gr, x + pw - 4.0f, y1 - 4.0f, x + pw - 2.0f, y1 - 2.0f, VALUE_COLOR);
+		}
+		popupBounds[0] = x;
+		popupBounds[1] = y0;
+		popupBounds[2] = x + pw;
+		popupBounds[3] = y1;
 	}
+
+	private String summaryLine() {
+		String mode = FilterSession.shootModeIndex() == 3 ? "" : FilterSession.shootModeLabel() + "  ·  ";
+		String ap = FilterSession.APERTURE_OPTIONS[FilterSession.apertureIndex()];
+		String sh = FilterSession.getShutterLabel();
+		float ev = FilterSession.getExposureComp();
+		String evStr = Math.abs(ev) < 0.05f ? "" : String.format(Locale.ROOT, " · %+.1f EV", ev);
+		int wbK = FilterSession.getWhiteBalanceKelvin();
+		String wbStr = wbK == 5500 ? "" : " · " + wbK + "K";
+		String ndStr = FilterSession.filterNdIndex() == 0
+				? "" : " · " + FilterSession.FILTER_ND_OPTIONS[FilterSession.filterNdIndex()];
+		String recStr = FilterSession.getRecipeIndex() == 0 ? "" : "  ·  " + FilterSession.getRecipeName();
+		return String.format(Locale.ROOT, "%s%s · %s · ISO %s · %dmm%s%s%s%s  ·  %s",
+				mode, ap, sh, FilterSession.isoDisplay(), FilterSession.focalLengthMm(),
+				evStr, wbStr, ndStr, recStr, Framing.tierLabel());
+	}
+
+	private static void commitEdits() {
+		Lights.commit();
+		Studio.commit();
+	}
+
+	// ------------------------------------------------------------------ mouse
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		double mx = event.x();
-		double my = event.y();
-		int top = this.height - PANEL_H;
+		Ui.measure();
+		float mx = Ui.fromGui(event.x());
+		float my = Ui.fromGui(event.y());
+		shift = shiftKey || event.hasShiftDown();
+		shiftHeld = shift;
+		float top = Ui.h() - PANEL_H;
 		boolean left = event.button() == 0;
 		boolean mid = event.button() == 2;
+		FreeCam.menuLeftHeld |= left;
+		SideWindow win = sideWindow();
 
 		if (event.button() == 1) {
 			closePopup();          // right click closes a list; held, it looks around (mouseDragged)
+			if (win != null) {
+				win.closeLists();
+			}
 			return true;
 		}
 		Cell wasOpen = openCell;
 		if (openCell != null) {
 			if (inPopup(mx, my)) {
 				if (left) {
-					int r = (int) ((my - popupBounds[1] - 1) / POPUP_ITEM_H);
-					int oi = openScroll + r;
+					int oi = openScroll + (int) ((my - popupBounds[1] - 1.0f) / POPUP_ITEM_H);
 					if (oi >= 0 && oi < openCell.options().length) {
 						openCell.select(oi);
+						commitEdits();
 					}
 				}
 				closePopup();
@@ -600,19 +968,25 @@ public final class SettingsPanelScreen extends Screen {
 			closePopup();
 		}
 
-		if (left && isRecipeEditor()
-				&& mx >= sbResetX0 && mx < sbResetX1
-				&& my >= sbHeadY0 && my < sbHeadY1) {
-			CustomRecipes.resetActiveSlot();
-			announce(CustomRecipes.slotName(
-					CustomRecipes.editingSlot(FilterSession.getRecipeIndex())) + " reset");
-			return true;
+		if (win != null) {
+			int res = win.click(mx, my, event.button(), shift);
+			if (res == 2) {
+				setTab(0);
+				return true;
+			}
+			if (res == 1) {
+				if (!win.busy()) {
+					commitEdits();
+				}
+				return true;
+			}
 		}
 
 		if (mid) {
 			Cell hit = cellAt(mx, my);
 			if (hit != null) {
 				hit.reset();
+				commitEdits();
 				PanelSounds.resetClick();
 			}
 			return true;
@@ -626,24 +1000,20 @@ public final class SettingsPanelScreen extends Screen {
 						return true;
 					}
 				}
-			}
-			for (int i = 0; i < tabs.length; i++) {
-				if (mx >= tabX[i * 2] && mx < tabX[i * 2 + 1]) {
-					if (activeTab != i) {
-						modPage = 0;
+				for (int i = 0; i < tabs.length; i++) {
+					if (mx >= tabX[i * 2] && mx < tabX[i * 2 + 1]) {
+						setTab(i);
+						break;
 					}
-					activeTab = i;
-					break;
 				}
 			}
 			return true;
 		}
 
-		// Mod Settings page arrow (right strip of the control row).
-		if (left && isModSettings() && my >= top + TABBAR_H && (mx >= rowRightEdge() || mx < rowLeftEdge())) {
-			int d = mx < rowLeftEdge() ? -1 : 1;
-			modPage = (Math.min(modPage, modPageCount() - 1) + d + modPageCount()) % modPageCount();
-			closePopup();
+		if (left && paged() && my >= top + TABBAR_H && (mx >= rowRight() || mx < rowLeft())) {
+			int d = mx < rowLeft() ? -1 : 1;
+			page = (Math.min(page, pageCount() - 1) + d + pageCount()) % pageCount();
+			kbSel = -1;
 			return true;
 		}
 
@@ -652,45 +1022,127 @@ public final class SettingsPanelScreen extends Screen {
 			return true;
 		}
 		Cell hit = cellAt(mx, my);
-		if (hit != null && left && !cellLocked(hit)) {
-			if (hit.button()) {
-				hit.press();
-				return true;
-			}
-			if (hit.options().length == 2) {
-				hit.select(1 - hit.index());   // a 2-option cell flips on click
-				PanelSounds.dialTick(0.5f);
-				return true;
-			}
-		}
 		if (hit != null) {
-			// Scroll changes a value; a left click just opens the full list for a long
-			// option set (still picked by click or scroll inside it).
-			if (left && hit != wasOpen && hit.options().length > 2 && !cellLocked(hit)) {
-				openPopup(hit);
+			if (left && !hit.locked()) {
+				pressCell(hit, wasOpen);
 			}
 			return true;
 		}
 
-		if (left && my < top && !isTab("Lights")) {
-			// Click the live scene above the panel to set the focus point directly.
-			FilterSession.setFocus((float) (mx / this.width), 1.0f - (float) (my / this.height));
+		if (left && my < top) {
+			if (isTab("Lights")) {
+				Lights.press(mx, my);   // pick / drag a light; empty space deselects (never the focus)
+				leftHeldOnPicture = true;
+			} else if (isTab("Studio")) {
+				Studio.press(mx, my);   // pick / drag a character or a joint
+			} else {
+				FilterSession.setFocus(mx / Ui.w(), 1.0f - my / Ui.h());
+			}
 			return true;
 		}
 		return super.mouseClicked(event, doubleClick);
 	}
 
-	/** Holding the right button looks around with the menu open (Zelda: Photomode.cpp 1598). */
+	private void pressCell(Cell hit, Cell wasOpen) {
+		if (hit.button()) {
+			hit.press();
+			PanelSounds.dialTick(0.5f);
+		} else if (hit.options().length == 2) {
+			hit.step(hit.index() == 0 ? 1 : -1);   // a 2-option cell flips
+			PanelSounds.dialTick(0.5f);
+		} else if (hit != wasOpen && hit.options().length > 2) {
+			openPopup(hit);
+		}
+		commitEdits();
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (event.button() == 0) {
+			SideWindow win = sideWindow();
+			if (win != null && win.release()) {
+				commitEdits();
+			}
+			LIGHT_WIN.release();
+			EDITOR_WIN.release();
+			FreeCam.menuLeftHeld = false;
+			STUDIO_WIN.release();
+			TIME_WIN.release();
+			Lights.release();
+			Studio.release();
+			leftHeldOnPicture = false;
+		}
+		return super.mouseReleased(event);
+	}
+
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		shift = shiftKey || event.hasShiftDown();
+		shiftHeld = shift;
 		if (event.button() == 1 && FreeCam.floating()) {
+			// Holding the right button looks around with the menu open.
 			double scale = Minecraft.getInstance().getWindow().getGuiScale();
 			double f = Minecraft.getInstance().options.sensitivity().get() * 0.6 + 0.2;
 			double k = f * f * f * 8.0;       // the game's own mouse-to-turn factor
 			FreeCam.look(dx * scale * k, dy * scale * k);
 			return true;
 		}
+		if (event.button() == 0) {
+			Ui.measure();
+			float mx = Ui.fromGui(event.x());
+			float my = Ui.fromGui(event.y());
+			SideWindow win = sideWindow();
+			if (win != null && win.busy()) {
+				win.drag(mx, my, shift);
+				return true;
+			}
+			if (Lights.dragging()) {
+				Lights.drag(mx, my, shift);
+				return true;
+			}
+			if (Studio.dragging()) {
+				Studio.drag(mx, my, shift, ctrl || event.hasControlDown());
+				return true;
+			}
+		}
 		return super.mouseDragged(event, dx, dy);
+	}
+
+	@Override
+	public boolean mouseScrolled(double gx, double gy, double sx, double sy) {
+		if (sy == 0) {
+			return false;
+		}
+		Ui.measure();
+		float mx = Ui.fromGui(gx);
+		float my = Ui.fromGui(gy);
+		int dir = sy > 0 ? 1 : -1;
+		if (openCell != null && inPopup(mx, my)) {
+			openScroll -= dir;
+			return true;
+		}
+		if (leftHeldOnPicture && Lights.wheelWhileHeld(dir, shift)) {
+			return true;
+		}
+		SideWindow win = sideWindow();
+		if (win != null && win.wheel(mx, my, dir, shift)) {
+			commitEdits();
+			return true;
+		}
+		Cell c = cellAt(mx, my);
+		if (c == null) {
+			if (my < Ui.h() - PANEL_H && !FreeCam.modifierWheel(sy)) {
+				FilterSession.adjustZoom(sy);
+			}
+			return true;
+		}
+		if (c.button() || c.locked()) {
+			return true;
+		}
+		c.step(dir);
+		commitEdits();
+		PanelSounds.dialTick(dir > 0 ? 0.72f : 0.28f);
+		return true;
 	}
 
 	private void barButton(int i) {
@@ -701,424 +1153,157 @@ public final class SettingsPanelScreen extends Screen {
 				Toast.show("All settings reset");
 			}
 			case 1 -> {
-				for (Cell c : currentCells()) {
-					c.reset();
+				for (Cell c : pageCells()) {
+					if (!c.button()) {
+						c.reset();
+					}
 				}
+				commitEdits();
 				Toast.show(tabs[activeTab].name() + " reset");
 			}
 			default -> Photomode.setCleanView(true);
 		}
 	}
 
-	private final int[] barBtnX = new int[BAR_BUTTONS.length * 2];
+	// ------------------------------------------------------------------ keys
 
-	private static void disc(GuiGraphicsExtractor graphics, float cx, float cy, float r, int color) {
-		for (int y = (int) Math.floor(cy - r); y <= (int) Math.ceil(cy + r); y++) {
-			float d = y + 0.5f - cy;
-			float h2 = r * r - d * d;
-			if (h2 <= 0) {
-				continue;
-			}
-			float hw = (float) Math.sqrt(h2);
-			graphics.fill(Math.round(cx - hw), y, Math.round(cx + hw), y + 1, color);
+	@Override
+	public boolean keyReleased(KeyEvent event) {
+		if (event.key() == GLFW.GLFW_KEY_LEFT_SHIFT || event.key() == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+			shift = false;
+			shiftKey = false;
+			shiftHeld = false;
 		}
+		if (event.key() == GLFW.GLFW_KEY_LEFT_CONTROL || event.key() == GLFW.GLFW_KEY_RIGHT_CONTROL) {
+			ctrl = false;
+		}
+		return super.keyReleased(event);
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		if (PhotoCapture.wantsBigFrame() || Photomode.cleanView()) {
-			return;   // never in a photo; hidden in Clean View
+	public boolean keyPressed(KeyEvent event) {
+		int key = event.key();
+		if (key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+			shift = true;
+			shiftKey = true;
+			shiftHeld = true;
 		}
-		Font font = this.font;
-		this.lastMouseX = mouseX;
-		this.lastMouseY = mouseY;
-		int top = this.height - PANEL_H;
-		int rowTop = top + TABBAR_H;
-
-		graphics.fill(0, top, this.width, this.height, BG);
-		graphics.fill(0, top, this.width, top + 1, BORDER);
-		graphics.fill(0, rowTop, this.width, rowTop + 1, DIVIDER);
-
-		// --- tab bar ---
-		int tx = 10;
-		for (int i = 0; i < tabs.length; i++) {
-			String name = tabs[i].name().toUpperCase(Locale.ROOT);
-			int w = font.width(name);
-			boolean hot = i == activeTab;
-			graphics.text(font, name, tx, top + 5, hot ? ACCENT : TAB_DIM, false);
-			if (hot) {
-				graphics.fill(tx, top + TABBAR_H - 2, tx + w, top + TABBAR_H - 1, ACCENT);
-			}
-			tabX[i * 2] = tx - 4;
-			tabX[i * 2 + 1] = tx + w + 4;
-			tx += w + (this.width < 520 ? 10 : 18);
+		if (key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL) {
+			ctrl = true;
 		}
-
-		// --- bar buttons, right-aligned: RESET ALL, RESET PAGE, HIDE PHOTOMODE <key> (Zelda 4.3) ---
-		int bx = this.width - 10;
-		for (int i = 0; i < BAR_BUTTONS.length; i++) {
-			String bl = i == 2 ? BAR_BUTTONS[i] + "  " + Photomode.cleanKeyName() : BAR_BUTTONS[i];
-			int bw = font.width(bl);
-			int x0 = bx - bw;
-			if (x0 < tx) {            // no room next to the tabs: left out
-				barBtnX[i * 2] = 0;
-				barBtnX[i * 2 + 1] = -1;
-				continue;
-			}
-			boolean hot = mouseX >= x0 - 4 && mouseX < bx + 4 && mouseY >= top && mouseY < top + TABBAR_H;
-			graphics.text(font, bl, x0, top + 5, hot ? ACCENT : TAB_DIM, false);
-			barBtnX[i * 2] = x0 - 4;
-			barBtnX[i * 2 + 1] = bx + 4;
-			bx = x0 - 14;
-		}
-
-		// --- at-a-glance settings, on its own line just above the panel ---
-		String summary = summaryLine();
-		graphics.text(font, summary, (this.width - font.width(summary)) / 2, top - 11, SUMMARY_COLOR, true);
-
-		// --- controls for the active tab ---
-		hoveredCell = cellAt(mouseX, mouseY);
-		Cell[] cs = currentCells();
-		int n = cs.length;
-		int sel = Math.min(selected, n - 1);
-		int rowN = rowCellCount();
-		int rowRight = rowRightEdge();
-		for (int i = 0; i < rowN; i++) {
-			int[] sp = span(i, rowN);
-			int x0 = sp[0];
-			int x1 = sp[1];
-			int cx = (x0 + x1) / 2;
-			Cell c = cs[i];
-			boolean hov = c == hoveredCell;
-			boolean isSel = i == sel;
-			boolean isOpen = c == openCell;
-
-			if (hov || isOpen) {
-				graphics.fill(x0, rowTop + 1, x1, this.height, HOVER_FILL);
-			} else if (isSel) {
-				graphics.fill(x0, rowTop + 1, x1, this.height, SELECT_FILL);
-			}
-			if (i > 0 && i != (rowN + 1) / 2) {
-				graphics.fill(x0, rowTop + 6, x0 + 1, this.height - 6, DIVIDER);
-			}
-
-			String label = c.label().toUpperCase(Locale.ROOT);
-			boolean locked = cellLocked(c);
-			boolean active = (hov || isSel || isOpen) && !locked;
-			String value = locked ? c.value() + " · A" : (active && !c.button() ? "‹ " + c.value() + " ›" : c.value());
-			fitText(graphics, font, label, cx, rowTop + 9, x1 - x0 - 8, LABEL_COLOR, false);
-			fitText(graphics, font, value, cx, rowTop + 22, x1 - x0 - 4,
-					locked ? HINT_COLOR : (active ? ACCENT : VALUE_COLOR), true);
-		}
-
-		// --- paging: a 28 px block at each end of the row (Zelda 4.3) ---
-		if (isModSettings()) {
-			for (int side = 0; side < 2; side++) {
-				int bx0 = side == 0 ? 0 : rowRight;
-				int bx1 = side == 0 ? PAGE_BLOCK_W : this.width;
-				boolean aHot = mouseX >= bx0 && mouseX < bx1 && mouseY >= rowTop;
-				graphics.fill(bx0, rowTop + 1, bx1, this.height, aHot ? HOVER_FILL : SELECT_FILL);
-				int edge = side == 0 ? bx1 - 1 : bx0;
-				graphics.fill(edge, rowTop + 6, edge + 1, this.height - 6, DIVIDER);
-				int acx = (bx0 + bx1) / 2;
-				String arrow = side == 0 ? "<" : ">";
-				graphics.text(font, arrow, acx - font.width(arrow) / 2, rowTop + 9, aHot ? ACCENT : VALUE_COLOR, false);
-				String pg = (Math.min(modPage, modPageCount() - 1) + 1) + "/" + modPageCount();
-				graphics.text(font, pg, acx - font.width(pg) / 2, rowTop + 23, LABEL_COLOR, false);
-			}
-		}
-
-		// --- shutter button: centre of the control row (Zelda 4.3) ---
-		{
-			float scx = this.width / 2.0f, scy = this.height - ROW_H / 2.0f;
-			boolean sHot = overShutter(mouseX, mouseY);
-			disc(graphics, scx, scy, 17.0f, sHot ? ACCENT : 0xFFFFFFFF);
-			disc(graphics, scx, scy, 15.5f, 0xE6141414);
-			disc(graphics, scx, scy, sHot ? 13.5f : 12.5f, sHot ? ACCENT : 0xFFFFFFFF);
-		}
-
-		if (isRecipeEditor()) {
-			drawSidebar(graphics, font, cs, sel);
-		}
-
+		SideWindow win = sideWindow();
 		if (openCell != null) {
-			drawPopup(graphics, font, top, mouseX, mouseY);
-		}
-	}
-
-	private void drawSidebar(GuiGraphicsExtractor graphics, Font font, Cell[] cs, int sel) {
-		int[] g = sidebarGeom();
-		int x0 = g[0];
-		int rowsY0 = g[1];
-		int count = g[2];
-		int bottomY = g[3];
-		int y0 = rowsY0 - SIDEBAR_HEAD_H;
-
-		graphics.fill(x0, y0, this.width, bottomY, POPUP_BG);
-		graphics.fill(x0, y0, this.width, y0 + 1, BORDER);
-		graphics.fill(x0, bottomY - 1, this.width, bottomY, BORDER);
-		graphics.fill(x0, y0, x0 + 1, bottomY, BORDER);
-
-		int slot = CustomRecipes.editingSlot(FilterSession.getRecipeIndex());
-		graphics.text(font, CustomRecipes.slotName(slot).toUpperCase(Locale.ROOT),
-				x0 + SIDEBAR_PAD, y0 + 5, ACCENT, false);
-
-		int rlw = font.width(SB_RESET_LABEL);
-		sbResetX1 = this.width - SIDEBAR_PAD;
-		sbResetX0 = sbResetX1 - rlw - 4;
-		sbHeadY0 = y0;
-		sbHeadY1 = rowsY0;
-		boolean resetHot = lastMouseX >= sbResetX0 && lastMouseX < sbResetX1
-				&& lastMouseY >= sbHeadY0 && lastMouseY < sbHeadY1;
-		graphics.text(font, SB_RESET_LABEL, sbResetX0 + 2, y0 + 5,
-				resetHot ? ACCENT : TAB_DIM, false);
-
-		for (int r = 0; r < count; r++) {
-			int ci = SIDEBAR_FIRST + r;
-			Cell c = cs[ci];
-			int ry = rowsY0 + r * SIDEBAR_ROW_H;
-			boolean active = c == hoveredCell || ci == sel || c == openCell;
-			if (c == hoveredCell || c == openCell) {
-				graphics.fill(x0 + 1, ry, this.width, ry + SIDEBAR_ROW_H, HOVER_FILL);
-			} else if (ci == sel) {
-				graphics.fill(x0 + 1, ry, this.width, ry + SIDEBAR_ROW_H, SELECT_FILL);
+			if (event.isEscape()) {
+				closePopup();
+				return true;
 			}
-			String label = c.label().toUpperCase(Locale.ROOT);
-			String value = c.value();
-			graphics.text(font, label, x0 + SIDEBAR_PAD, ry + 3, LABEL_COLOR, false);
-			graphics.text(font, value, this.width - SIDEBAR_PAD - font.width(value), ry + 3,
-					active ? ACCENT : VALUE_COLOR, false);
+			int n = openCell.options().length;
+			if (event.isUp() || event.isDown()) {
+				openHover = Mth.clamp(openHover + (event.isUp() ? -1 : 1), 0, n - 1);
+				int rows = Math.min(n, POPUP_MAX_ROWS);
+				openScroll = Mth.clamp(openScroll, openHover - rows + 1, openHover);
+				return true;
+			}
+			if (event.isConfirmation()) {
+				openCell.select(openHover);
+				commitEdits();
+				closePopup();
+				return true;
+			}
+			return true; // swallow everything else while the list is up
 		}
-	}
-
-	/** Sidebar row under the pointer, or null. */
-	private Cell sidebarCellAt(double mx, double my) {
-		if (!isRecipeEditor()) {
-			return null;
+		if (event.isEscape() && win != null && win.listOpen()) {
+			win.closeLists();
+			return true;
 		}
-		int[] g = sidebarGeom();
-		if (mx < g[0] || mx >= this.width || my < g[1] || my >= g[3]) {
-			return null;
+		KeyMapping open = Photomode.panelKey();
+		if (open != null && open.matches(event)) {
+			this.onClose();
+			return true;
 		}
-		int r = (int) Math.floor((my - g[1]) / (double) SIDEBAR_ROW_H);
-		if (r < 0 || r >= g[2]) {
-			return null;
+		if (key == GLFW.GLFW_KEY_PAGE_UP || key == GLFW.GLFW_KEY_PAGE_DOWN) {
+			setTab((activeTab + (key == GLFW.GLFW_KEY_PAGE_UP ? -1 : 1) + tabs.length) % tabs.length);
+			return true;
 		}
-		return currentCells()[SIDEBAR_FIRST + r];
-	}
-
-	private void drawPopup(GuiGraphicsExtractor graphics, Font font, int panelTop, int mouseX, int mouseY) {
-		Cell[] cs = currentCells();
-		int idx = -1;
-		for (int i = 0; i < cs.length; i++) {
-			if (cs[i] == openCell) {
-				idx = i;
+		boolean arrow = event.isUp() || event.isDown() || event.isLeft() || event.isRight() || event.isConfirmation();
+		if (arrow && win != null) {
+			win.key(event.isUp() ? 0 : event.isDown() ? 1 : event.isLeft() ? 2 : event.isRight() ? 3 : 4);
+			commitEdits();
+			return true;
+		}
+		if (arrow) {
+			stripKey(event);
+			return true;
+		}
+		if (isTab("Lights")) {
+			if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
+				Lights.deleteSelected();
+				return true;
+			}
+			if ((ctrl || event.hasControlDown()) && (key == GLFW.GLFW_KEY_Z || key == GLFW.GLFW_KEY_Y)) {
+				Lights.undo(key == GLFW.GLFW_KEY_Y);
+				return true;
 			}
 		}
-		if (idx < 0) {
-			closePopup();
+		if (isTab("Studio")) {
+			if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
+				Studio.deleteKey();
+				return true;
+			}
+			if ((ctrl || event.hasControlDown()) && (key == GLFW.GLFW_KEY_Z || key == GLFW.GLFW_KEY_Y)) {
+				Studio.undo(key == GLFW.GLFW_KEY_Y);
+				return true;
+			}
+			if (!ctrl && (key == GLFW.GLFW_KEY_G || key == GLFW.GLFW_KEY_R || key == GLFW.GLFW_KEY_H)
+					&& Studio.key((char) ('A' + key - GLFW.GLFW_KEY_A))) {
+				return true;
+			}
+		}
+		if (Photomode.menuKey(event)) {
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	/** Left / Right pick a cell (past the end: next page), Up / Down step it, Enter presses / flips / opens. */
+	private void stripKey(KeyEvent event) {
+		Cell[] cs = pageCells();
+		if (cs.length == 0) {
 			return;
 		}
-
-		String[] opts = openCell.options();
-		int rows = Math.min(opts.length, POPUP_MAX_ROWS);
-		openScroll = Mth.clamp(openScroll, 0, Math.max(0, opts.length - rows));
-		int ph = rows * POPUP_ITEM_H + 2;
-
-		int pw;
-		int px;
-		int py0;
-		int py1;
-		if (isRecipeEditor() && idx >= SIDEBAR_FIRST) {
-			// alongside the sidebar row, opening to its left
-			int[] g = sidebarGeom();
-			int rowY = g[1] + (idx - SIDEBAR_FIRST) * SIDEBAR_ROW_H;
-			pw = Math.max(POPUP_MIN_W, SIDEBAR_W - 12);
-			px = Math.max(2, this.width - SIDEBAR_W - pw - 2);
-			py0 = Mth.clamp(rowY - ph / 2, 2, panelTop - 2 - ph);
-			py1 = py0 + ph;
-		} else {
-			int rn = rowCellCount();
-			int rowRight = rowRightEdge();
-			int cx0 = Math.round(idx * rowRight / (float) rn);
-			int cx1 = Math.round((idx + 1) * rowRight / (float) rn);
-			pw = Math.max(cx1 - cx0, POPUP_MIN_W);
-			px = Math.min(cx0, this.width - pw);
-			py1 = panelTop - 2;
-			py0 = py1 - ph;
-		}
-
-		graphics.fill(px, py0, px + pw, py1, POPUP_BG);
-		graphics.fill(px, py0, px + pw, py0 + 1, BORDER);
-		graphics.fill(px, py1 - 1, px + pw, py1, BORDER);
-
-		for (int r = 0; r < rows; r++) {
-			int oi = openScroll + r;
-			int iy = py0 + 1 + r * POPUP_ITEM_H;
-			boolean cur = oi == openCell.index();
-			boolean khov = oi == openHover;
-			boolean mhov = mouseX >= px && mouseX < px + pw && mouseY >= iy && mouseY < iy + POPUP_ITEM_H;
-			if (mhov || khov) {
-				graphics.fill(px, iy, px + pw, iy + POPUP_ITEM_H, HOVER_FILL);
-			} else if (cur) {
-				graphics.fill(px, iy, px + pw, iy + POPUP_ITEM_H, SELECT_FILL);
+		if (kbSel < 0) {
+			kbSel = 0;
+			for (int i = 0; i < cs.length; i++) {
+				if (cs[i] == hoveredCell) {
+					kbSel = i;
+				}
 			}
-			graphics.text(font, opts[oi], px + 6, iy + 2, cur ? ACCENT : VALUE_COLOR, false);
-		}
-
-		// more-above / more-below ticks
-		if (openScroll > 0) {
-			graphics.fill(px + pw - 4, py0 + 2, px + pw - 2, py0 + 4, VALUE_COLOR);
-		}
-		if (openScroll + rows < opts.length) {
-			graphics.fill(px + pw - 4, py1 - 4, px + pw - 2, py1 - 2, VALUE_COLOR);
-		}
-
-		popupBounds[0] = px;
-		popupBounds[1] = py0;
-		popupBounds[2] = px + pw;
-		popupBounds[3] = py1;
-	}
-
-	private void announce(String text) {
-		Toast.show(text);
-	}
-
-	/** Aperture / Shutter are metering-driven in P/A/S — shown but not adjustable. */
-	private boolean cellLocked(Cell c) {
-		if (c == null) {
-			return false;
-		}
-		return ("APERTURE".equalsIgnoreCase(c.label()) && FilterSession.autoAperture())
-				|| ("SHUTTER SPEED".equalsIgnoreCase(c.label()) && FilterSession.autoShutter());
-	}
-
-	private String summaryLine() {
-		String mode = FilterSession.shootModeIndex() == 3 ? "" : FilterSession.shootModeLabel() + "  ·  ";
-		String ap = FilterSession.APERTURE_OPTIONS[FilterSession.apertureIndex()];
-		String sh = FilterSession.getShutterLabel();
-		float ev = FilterSession.getExposureComp();
-		String evStr = Math.abs(ev) < 0.05f ? "" : String.format(Locale.ROOT, " · %+.1f EV", ev);
-		int wbK = FilterSession.getWhiteBalanceKelvin();
-		String wbStr = wbK == 5500 ? "" : " · " + wbK + "K";
-		String ndStr = FilterSession.filterNdIndex() == 0
-				? "" : " · " + FilterSession.FILTER_ND_OPTIONS[FilterSession.filterNdIndex()];
-		String recStr = FilterSession.getRecipeIndex() == 0
-				? "" : "  ·  " + FilterSession.getRecipeName();
-		return String.format(Locale.ROOT, "%s%s · %s · ISO %s · %dmm%s%s%s%s  ·  %s",
-				mode, ap, sh, FilterSession.isoDisplay(), FilterSession.focalLengthMm(),
-				evStr, wbStr, ndStr, recStr, Framing.tierLabel());
-	}
-
-	/** Cell under the given screen coords — grade sidebar first, then the bottom row. */
-	private Cell cellAt(double mx, double my) {
-		Cell sb = sidebarCellAt(mx, my);
-		if (sb != null) {
-			return sb;
-		}
-		int rowTop = this.height - PANEL_H + TABBAR_H;
-		int rowRight = rowRightEdge();
-		if (my < rowTop || my > this.height || mx < rowLeftEdge() || mx >= rowRight) {
-			return null;                       // beyond rowRight is the page-arrow strip
-		}
-		Cell[] cs = currentCells();
-		int rn = rowCellCount();
-		for (int i = 0; i < rn; i++) {
-			int[] sp = span(i, rn);
-			if (mx >= sp[0] && mx < sp[1]) {
-				return cs[i];
+			if (event.isLeft() || event.isRight()) {
+				return;
 			}
 		}
-		return null;                           // the shutter's gap or a page block
-	}
-
-	/** Centred text, shrunk to fit its cell (not below 55 %), as the Zelda menu does. */
-	private static void fitText(GuiGraphicsExtractor graphics, Font font, String text, int cx, int y,
-			int maxW, int color, boolean shadow) {
-		int w = font.width(text);
-		if (w <= maxW || maxW <= 0) {
-			graphics.text(font, text, cx - w / 2, y, color, shadow);
+		if (event.isLeft() || event.isRight()) {
+			int d = event.isRight() ? 1 : -1;
+			int k = kbSel + d;
+			if (k < 0 || k >= cs.length) {
+				if (paged()) {
+					page = (Math.min(page, pageCount() - 1) + d + pageCount()) % pageCount();
+				}
+				k = d > 0 ? 0 : pageCells().length - 1;
+			}
+			kbSel = k;
 			return;
 		}
-		float k = Math.max(0.55f, maxW / (float) w);
-		var pose = graphics.pose();
-		pose.pushMatrix();
-		pose.translate(cx, y + font.lineHeight * (1.0f - k) * 0.6f);
-		pose.scale(k, k);
-		graphics.text(font, text, -w / 2, 0, color, shadow);
-		pose.popMatrix();
-	}
-
-	private static Cell hiddenUnless(java.util.function.BooleanSupplier shown, Cell c) {
-		return new Cell() {
-			@Override public String label() { return c.label(); }
-			@Override public String value() { return c.value(); }
-			@Override public String[] options() { return c.options(); }
-			@Override public int index() { return c.index(); }
-			@Override public void select(int i) { c.select(i); }
-			@Override public void step(int dir) { c.step(dir); }
-			@Override public void reset() { c.reset(); }
-			@Override public boolean hidden() { return !shown.getAsBoolean(); }
-		};
-	}
-
-	private static Cell listCell(String label, String[] options, IntSupplier index,
-			IntConsumer select, IntConsumer step, Runnable reset) {
-		return cell(label, () -> options[Mth.clamp(index.getAsInt(), 0, options.length - 1)],
-				options, index, select, step, reset);
-	}
-
-	/** A cell backed by a {@link JbsConfig.Knob} (live tuning value). */
-	private static Cell knobCell(String label, JbsConfig.Knob k) {
-		return listCell(label, k.options, k::index, k::select, k::step, k::reset);
-	}
-
-	/** A custom-recipe grade control, backed by a {@link CustomRecipes.Param}. */
-	private static Cell paramCell(String label, CustomRecipes.Param p) {
-		return listCell(label, p.options(),
-				() -> CustomRecipes.paramIndex(p),
-				i -> CustomRecipes.setParamIndex(p, i),
-				dir -> CustomRecipes.stepParam(p, dir),
-				() -> CustomRecipes.resetParam(p));
-	}
-
-	private static Cell cell(String label, Supplier<String> value, String[] options,
-			IntSupplier index, IntConsumer select, IntConsumer step, Runnable reset) {
-		return new Cell() {
-			@Override
-			public String label() {
-				return label;
-			}
-
-			@Override
-			public String value() {
-				return value.get();
-			}
-
-			@Override
-			public String[] options() {
-				return options;
-			}
-
-			@Override
-			public int index() {
-				return Mth.clamp(index.getAsInt(), 0, options.length - 1);
-			}
-
-			@Override
-			public void select(int i) {
-				select.accept(i);
-			}
-
-			@Override
-			public void step(int dir) {
-				step.accept(dir);
-			}
-
-			@Override
-			public void reset() {
-				reset.run();
-			}
-		};
+		Cell c = cs[Math.min(kbSel, cs.length - 1)];
+		if (c.locked()) {
+			return;
+		}
+		if (event.isConfirmation()) {
+			pressCell(c, null);
+		} else if (!c.button()) {
+			c.step(event.isUp() ? 1 : -1);
+			commitEdits();
+			PanelSounds.dialTick(event.isUp() ? 0.72f : 0.28f);
+		}
 	}
 }

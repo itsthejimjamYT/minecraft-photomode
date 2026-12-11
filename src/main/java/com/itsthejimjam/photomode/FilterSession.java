@@ -152,6 +152,10 @@ public final class FilterSession {
 		}
 		Histogram.clear();
 		PhotoCapture.reset();
+		// as the Zelda build on closing: lights deleted, placed characters removed, the game's own weather back
+		Lights.forget();
+		Studio.onClose();
+		TimeWeather.onClose();
 	}
 
 	// ------------------------------------------------------------------ focus point (screen UV,

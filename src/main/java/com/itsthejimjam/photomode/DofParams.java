@@ -79,6 +79,9 @@ public final class DofParams {
 		maxRadius = Math.min(maxRadius, 0.060f);
 		if (dofOff) {
 			maxRadius = 0.0f;   // Depth of Field: Off
+		}
+		if (!previewBlur && !PhotoCapture.wantsBigFrame()) {
+			maxRadius = 0.0f;   // B: blur hidden in the live view only
 		} // safety cap so a big multiplier can't tank perf
 
 		// The focus point is a screen UV. In the live preview that UV is relative to the
@@ -129,7 +132,7 @@ public final class DofParams {
 				.putFloat(JbsConfig.blurOnsetPixels())
 				.putFloat(lockedDistance)
 				.putFloat(locked ? 1.0f : 0.0f)
-				.putFloat(0.0f);
+				.putFloat(liveQuality());
 		SCRATCH.rewind();
 
 		RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(), SCRATCH);
@@ -163,5 +166,35 @@ public final class DofParams {
 			Photomode.LOGGER.warn("[Photomode] DoF uniform setup failed: {}", t.toString());
 		}
 		return any;
+	}
+
+	/**
+	 * Share of the blur's samples taken per pixel. A photo always takes all of them. The
+	 * live view takes fewer the more pixels there are, so the blur costs about the same at
+	 * 4K as at 1080p (measured 2026-12-11 at 3840x2160, RTX 5070, no shader pack: the full
+	 * count cost 18 ms a frame at f/2.8 and 45 ms at f/1.4). The live picture is a little
+	 * grainier in the blurred areas for it. ESTIMATE: the shares are a design choice.
+	 */
+	/** Background test only: the live view takes every sample, as before the change. */
+	public static boolean testFullQuality;
+
+	private static float liveQuality() {
+		if (PhotoCapture.wantsBigFrame() || testFullQuality) {
+			return 1.0f;
+		}
+		int h = net.minecraft.client.Minecraft.getInstance().getWindow().getHeight();
+		float q = h <= 1100 ? 0.5f : 0.5f * (1080.0f * 1080.0f) / ((float) h * h);
+		return Math.max(0.12f, q);
+	}
+
+	/** B key: blur shown in the live view (photos always have it). */
+	private static boolean previewBlur = true;
+
+	public static boolean previewBlur() {
+		return previewBlur;
+	}
+
+	public static void setPreviewBlur(boolean on) {
+		previewBlur = on;
 	}
 }

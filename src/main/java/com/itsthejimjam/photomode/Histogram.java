@@ -201,8 +201,7 @@ public final class Histogram {
 		int bottom = y + h - 4;
 		int span = bottom - plotTop;
 
-		graphics.text(Minecraft.getInstance().font,
-				FilterSession.histogramMode() == 2 ? "LUMA" : "RGB", x + 5, y + 3, fade(0xFF909090), false);
+		Ui.text(graphics, FilterSession.histogramMode() == 2 ? "LUMA" : "RGB", x + 5, y + 1, Ui.FONT, fade(0xFF909090), false);
 
 		graphics.fill(x + 5, bottom, x + 5 + cols, bottom + 1, fade(0x33FFFFFF));
 		for (int q = 1; q < 4; q++) {

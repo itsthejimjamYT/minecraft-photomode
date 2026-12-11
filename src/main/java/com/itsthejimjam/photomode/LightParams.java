@@ -28,9 +28,13 @@ import org.lwjgl.system.MemoryUtil;
  */
 public final class LightParams {
 	private static final String BLOCK = "LightsConfig";
-	/** std140: 2 + 4 x 4 vec4 = 18 vec4 = 288 bytes. */
-	private static final int SIZE = 288;
+	/** std140: 2 + 6 x 4 vec4 = 26 vec4 = 416 bytes. */
+	private static final int SIZE = 416;
 	private static final ByteBuffer SCRATCH = MemoryUtil.memAlloc(SIZE);
+
+	/** How much a light of power 1 adds to a surface's own colour right at the light.
+	 *  ESTIMATE: a design value of this mod (the Zelda build scales by a measured scene gain). */
+	private static final float POWER_GAIN = 1.0f;
 
 	private static GpuBuffer buffer;
 	private static Object lastLevel;
@@ -47,7 +51,7 @@ public final class LightParams {
 		if (mc.level != lastLevel) {
 			// lights belong to the world they were placed in
 			if (lastLevel != null) {
-				Lights.clear();
+				Lights.forget();
 			}
 			lastLevel = mc.level;
 		}
@@ -79,46 +83,47 @@ public final class LightParams {
 					cam == null ? Float.NaN : cam.getFov(), state.depthFar, usable);
 		}
 
-		boolean markers = !PhotoCapture.wantsBigFrame() && SettingsPanelScreen.lightsTabShowing();
+		View.update();
+		Lights.frame();
 
 		SCRATCH.clear();
 		Std140Builder b = Std140Builder.intoBuffer(SCRATCH);
 		b.putVec4(tanX, tanY, depthA, depthB);
-		b.putVec4(markers ? 1.0f : 0.0f, Lights.selectedIndex(), 0.0f, 0.0f);
+		b.putVec4(0.0f, 0.0f, Lights.ambient(), 0.0f);
 
 		Vec3 cp = usable ? cam.position() : Vec3.ZERO;
 		Vector3fc fwd = usable ? cam.forwardVector() : null;
 		Vector3fc up = usable ? cam.upVector() : null;
 		Vector3fc left = usable ? cam.leftVector() : null;
-		for (int i = 0; i < Lights.COUNT; i++) {
-			Lights.Light l = Lights.get(i);
-			if (!usable || !l.on()) {
+		for (int i = 0; i < Lights.MAX; i++) {
+			Lights.Light l = i < Lights.count() ? Lights.get(i) : null;
+			if (!usable || l == null || !l.on) {
 				b.putVec4(0.0f, 0.0f, 0.0f, 0.0f);
 				b.putVec4(0.0f, 0.0f, 0.0f, 0.0f);
 				b.putVec4(0.0f, 0.0f, 1.0f, 0.0f);
 				b.putVec4(0.0f, 0.0f, 0.0f, 0.0f);
 				continue;
 			}
-			float dx = (float) (l.x() - cp.x);
-			float dy = (float) (l.y() - cp.y);
-			float dz = (float) (l.z() - cp.z);
+			float dx = (float) (l.x - cp.x);
+			float dy = (float) (l.y - cp.y);
+			float dz = (float) (l.z - cp.z);
 			float vx = -(dx * left.x() + dy * left.y() + dz * left.z());
 			float vy = dx * up.x() + dy * up.y() + dz * up.z();
 			float vz = dx * fwd.x() + dy * fwd.y() + dz * fwd.z();
-			Vector3fc aim = l.aim();
-			float ax = -(aim.x() * left.x() + aim.y() * left.y() + aim.z() * left.z());
-			float ay = aim.x() * up.x() + aim.y() * up.y() + aim.z() * up.z();
-			float az = aim.x() * fwd.x() + aim.y() * fwd.y() + aim.z() * fwd.z();
-			float[] col = l.linearColor();
-			double half = Math.toRadians(l.coneDegrees() * 0.5);
-			// the inner 70 % of the cone is at full strength; the rest fades to the edge
-			float cosOuter = (float) Math.cos(half);
-			float cosInner = (float) Math.cos(half * 0.7);
+			float[] aim = l.dir();
+			float ax = -(aim[0] * left.x() + aim[1] * left.y() + aim[2] * left.z());
+			float ay = aim[0] * up.x() + aim[1] * up.y() + aim[2] * up.z();
+			float az = aim[0] * fwd.x() + aim[1] * fwd.y() + aim[2] * fwd.z();
+			float[] col = l.color();
+			// Zelda's spot: outer half angle = Outer Angle, inner = outer x (1 - 0.9 x edge softness)
+			double outer = Math.toRadians(Math.max(3.0f, Math.min(85.0f, l.coneDeg)));
+			float cosOuter = (float) Math.cos(outer);
+			float cosInner = (float) Math.cos(outer * (1.0f - l.soft * 0.9f));
 
-			b.putVec4(vx, vy, vz, l.rangeBlocks());
-			b.putVec4(col[0], col[1], col[2], l.spot() ? 1.0f : 0.0f);
+			b.putVec4(vx, vy, vz, l.radius);
+			b.putVec4(col[0] * l.power * POWER_GAIN, col[1] * l.power * POWER_GAIN, col[2] * l.power * POWER_GAIN, 1.0f);
 			b.putVec4(ax, ay, az, cosOuter);
-			b.putVec4(cosInner, l.shadows() ? 1.0f : 0.0f, 0.0f, 0.0f);
+			b.putVec4(cosInner, l.shadow ? 1.0f : 0.0f, l.diffuse, l.spec ? 1.0f : 0.0f);
 		}
 		SCRATCH.rewind();
 

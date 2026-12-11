@@ -27,7 +27,15 @@
                 { "name": "L3Pos", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
                 { "name": "L3Col", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
                 { "name": "L3Dir", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
-                { "name": "L3Ext", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] } ] }
+                { "name": "L3Ext", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L4Pos", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L4Col", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L4Dir", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L4Ext", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L5Pos", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L5Col", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L5Dir", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "L5Ext", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] } ] }
         },
         {
             "vertex_shader": "minecraft:core/screenquad",
@@ -46,7 +54,8 @@
                 { "name": "HlThreshold", "type": "float", "value": 0.80 },
                 { "name": "OnsetMaxPx", "type": "float", "value": 5.5 },
                 { "name": "LockedDist", "type": "float", "value": 0.0 },
-                { "name": "UseLocked", "type": "float", "value": 0.0 } ] }
+                { "name": "UseLocked", "type": "float", "value": 0.0 },
+                { "name": "Quality", "type": "float", "value": 1.0 } ] }
         },
         {
             "vertex_shader": "minecraft:core/screenquad",
@@ -65,7 +74,8 @@
                 { "name": "HlThreshold", "type": "float", "value": 0.80 },
                 { "name": "OnsetMaxPx", "type": "float", "value": 5.5 },
                 { "name": "LockedDist", "type": "float", "value": 0.0 },
-                { "name": "UseLocked", "type": "float", "value": 0.0 } ] }
+                { "name": "UseLocked", "type": "float", "value": 0.0 },
+                { "name": "Quality", "type": "float", "value": 1.0 } ] }
         },
         {
             "vertex_shader": "minecraft:core/screenquad",
@@ -86,7 +96,8 @@
                 { "name": "HlThreshold", "type": "float", "value": 0.80 },
                 { "name": "OnsetMaxPx", "type": "float", "value": 5.5 },
                 { "name": "LockedDist", "type": "float", "value": 0.0 },
-                { "name": "UseLocked", "type": "float", "value": 0.0 } ] }
+                { "name": "UseLocked", "type": "float", "value": 0.0 },
+                { "name": "Quality", "type": "float", "value": 1.0 } ] }
         },
         {
             "vertex_shader": "minecraft:core/screenquad",
