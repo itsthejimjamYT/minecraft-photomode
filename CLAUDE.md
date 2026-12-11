@@ -40,8 +40,8 @@ Zelda strip's sizes and colours (the Zelda menu was modelled on James's Minecraf
   36 mm sensor), Aperture, Shutter Speed, ISO, Exposure Comp. (now -5..+5), White Balance, Realistic Exposure (default
   Off = brightness follows Exposure Comp. only; this is also why night is no longer black at base settings), ND Filter,
   Focus (AF Point / fixed distances), Depth of Field, Camera Range, Freeze When Opened.
-- **Keys now as Zelda's:** F10 camera (new binding id `key.photomode.camera`, so the old saved P does not clash),
-  Tab menu, F focus, **F8 photo (a left click no longer takes one)**, X freeze, F4 float, P Clean View.
+- **Keys now as Zelda's:** **P camera (James 2026-12-11: F10 is smooth camera in Minecraft)**,
+  Tab menu, F focus, **F8 photo (a left click no longer takes one)**, X freeze, F4 float, **H Clean View** (Zelda has P there; H is Claude's pick, told to James).
 - **NOT like Zelda yet (the list to work through, in this order unless James says otherwise):**
   1. Lights tab is still strip cells with 4 fixed slots; Zelda has the LIGHTING side window, lights picked / dragged in
      the picture, `L` add, `K` snap (spec 6.1-6.5).

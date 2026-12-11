@@ -63,12 +63,12 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			shot(context, "0_plain");
 
 			// 2. photo mode on with the real key
-			context.getInput().pressKey(GLFW.GLFW_KEY_F10);
+			context.getInput().pressKey(GLFW.GLFW_KEY_P);
 			context.waitTicks(5);
 			boolean active = context.computeOnClient(mc -> FilterSession.isActive());
-			note("photo mode opened by key F10: " + active);
+			note("photo mode opened by key P: " + active);
 			if (!active) {
-				throw new AssertionError("photo mode did not open on key F10");
+				throw new AssertionError("photo mode did not open on key P");
 			}
 
 			// 3. a lens that blurs: zoom to about 50 mm, f/1.4, focus on the centre (the near log)
@@ -95,9 +95,9 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			MenuSteps.run(context, world, this);
 			FreeCamSteps.run(context, world, this);
 
-			context.getInput().pressKey(GLFW.GLFW_KEY_F10);
+			context.getInput().pressKey(GLFW.GLFW_KEY_P);
 			context.waitTicks(5);
-			note("photo mode closed by key F10: " + !context.computeOnClient(mc -> FilterSession.isActive()));
+			note("photo mode closed by key P: " + !context.computeOnClient(mc -> FilterSession.isActive()));
 		} finally {
 			try {
 				Files.write(outDir.resolve("report.txt"), report);

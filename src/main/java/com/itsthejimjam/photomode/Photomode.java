@@ -52,9 +52,9 @@ public final class Photomode implements ClientModInitializer {
 		JbsConfig.load();
 		CustomRecipes.load();
 
-		photoKey = register("camera", GLFW.GLFW_KEY_F10);
+		photoKey = register("photo", GLFW.GLFW_KEY_P);   // James 2026-12-11: F10 is smooth camera in Minecraft
 		shootKey = register("shoot", GLFW.GLFW_KEY_F8);
-		cleanKey = register("clean_view", GLFW.GLFW_KEY_P);
+		cleanKey = register("clean_view", GLFW.GLFW_KEY_H);   // Zelda has P here; P is the camera key in this mod
 		panelKey = register("panel", GLFW.GLFW_KEY_TAB);
 		focusKey = register("focus", GLFW.GLFW_KEY_F);
 		floatKey = register("float", GLFW.GLFW_KEY_F4);

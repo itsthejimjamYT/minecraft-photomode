@@ -82,12 +82,12 @@ final class MenuSteps {
 		}
 		context.waitTicks(10);
 
-		// Clean View (P) hides the menu and shows it again
-		context.getInput().pressKey(GLFW.GLFW_KEY_P);
+		// Clean View (H) hides the menu and shows it again
+		context.getInput().pressKey(GLFW.GLFW_KEY_H);
 		context.waitTicks(4);
 		t.note("menu: Clean View on, menu open: " + context.computeOnClient(mc -> Photomode.cleanView() + ", " + SettingsPanelScreen.isOpen()));
 		t.shot(context, "m_clean_view");
-		context.getInput().pressKey(GLFW.GLFW_KEY_P);
+		context.getInput().pressKey(GLFW.GLFW_KEY_H);
 		context.waitTicks(4);
 		t.note("menu: Clean View off, menu open again: " + context.computeOnClient(mc -> !Photomode.cleanView() + ", " + SettingsPanelScreen.isOpen()));
 
