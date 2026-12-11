@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
 import org.lwjgl.glfw.GLFW;
@@ -34,7 +35,12 @@ public final class Photomode implements ClientModInitializer {
 	private static KeyMapping photoKey;
 	private static KeyMapping panelKey;
 	private static KeyMapping focusKey;
-	private static boolean wasUseKeyDown = false;
+	private static KeyMapping floatKey;
+	private static KeyMapping shootKey;
+	private static KeyMapping cleanKey;
+	private static boolean cleanView = false;
+	private static boolean reopenMenu = false;
+	private static KeyMapping freezeKey;
 
 	/** The "open settings panel" mapping, so the panel can close on the same key. */
 	public static KeyMapping panelKey() {
@@ -46,15 +52,20 @@ public final class Photomode implements ClientModInitializer {
 		JbsConfig.load();
 		CustomRecipes.load();
 
-		photoKey = register("photo", GLFW.GLFW_KEY_P);
+		photoKey = register("camera", GLFW.GLFW_KEY_F10);
+		shootKey = register("shoot", GLFW.GLFW_KEY_F8);
+		cleanKey = register("clean_view", GLFW.GLFW_KEY_P);
 		panelKey = register("panel", GLFW.GLFW_KEY_TAB);
 		focusKey = register("focus", GLFW.GLFW_KEY_F);
+		floatKey = register("float", GLFW.GLFW_KEY_F4);
+		freezeKey = register("freeze", GLFW.GLFW_KEY_X);
 
 		HudElementRegistry.addLast(id("overlay"), new SettingsOverlay());
 
-		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> {
 			while (photoKey.consumeClick()) {
 				if (FilterSession.isActive()) {
+					cleanView = false;
 					FilterSession.exit();
 				} else {
 					FilterSession.enter();
@@ -70,13 +81,25 @@ public final class Photomode implements ClientModInitializer {
 				while (focusKey.consumeClick()) {
 					// no-op
 				}
+				while (floatKey.consumeClick() || freezeKey.consumeClick() || shootKey.consumeClick()
+						|| cleanKey.consumeClick()) {
+					// no-op
+				}
+				cleanView = false;
 				return;
 			}
 
 			while (panelKey.consumeClick()) {
 				// Keybinds aren't polled while a screen is open, so this only ever opens;
-				// SettingsPanelScreen handles its own Tab/Esc to close.
+				// SettingsPanelScreen handles its own Tab/Esc to close. Also leaves Clean View.
+				cleanView = false;
 				mc.setScreenAndShow(new SettingsPanelScreen());
+			}
+			while (shootKey.consumeClick()) {
+				PhotoCapture.request();
+			}
+			while (cleanKey.consumeClick()) {
+				setCleanView(!cleanView);
 			}
 
 			while (focusKey.consumeClick()) {
@@ -87,16 +110,22 @@ public final class Photomode implements ClientModInitializer {
 				}
 			}
 
-			// Right-click leaves photo mode, matching the camera. Poll the key STATE (not
-			// the consumed click queue, which is timing- and hand-dependent) and fire once
-			// on the press edge, only outside any screen (the panel/popups own their own
-			// right-click behaviour there — this must not fight them).
-			boolean useDown = mc.options.keyUse.isDown();
-			if (useDown && !wasUseKeyDown && mc.gui.screen() == null) {
-				wasUseKeyDown = true;
-				FilterSession.exit();
-			} else {
-				wasUseKeyDown = useDown;
+			while (floatKey.consumeClick()) {
+				FreeCam.toggle();
+			}
+			while (freezeKey.consumeClick()) {
+				toggleFreeze();
+			}
+
+			// While the camera floats every key is kept from the game (Zelda: input mode 2):
+			// the left button is the shutter, everything else the game would act on is dropped.
+			if (FreeCam.floating() && mc.gui.screen() == null) {
+				while (mc.options.keyAttack.consumeClick()) {
+					if (FilterSession.isFocusPicking()) {
+						FilterSession.commitFocus();   // otherwise a click does nothing: photos are the Shoot key
+					}
+				}
+				KeyMapping.releaseAll();
 			}
 
 			FilterSession.driveAutoExposure();
@@ -108,6 +137,78 @@ public final class Photomode implements ClientModInitializer {
 		});
 
 		LOGGER.info("[Photomode] client ready");
+	}
+
+	private static void toggleFreeze() {
+		if (FreeCam.canFreeze()) {
+			FreeCam.setWorldFrozen(!FreeCam.worldFrozen());
+			Toast.show(FreeCam.worldFrozen() ? "Time frozen" : "Time running");
+		}
+	}
+
+	/** Photo mode's own keys while its menu is open (key mappings are not polled then). */
+	public static boolean menuKey(net.minecraft.client.input.KeyEvent event) {
+		if (shootKey.matches(event)) {
+			PhotoCapture.request();
+		} else if (freezeKey.matches(event)) {
+			toggleFreeze();
+		} else if (floatKey.matches(event)) {
+			FreeCam.toggle();
+		} else if (cleanKey.matches(event)) {
+			setCleanView(true);
+		} else if (photoKey.matches(event)) {
+			Minecraft.getInstance().setScreenAndShow(null);
+			cleanView = false;
+			FilterSession.exit();
+		} else if (focusKey.matches(event)) {
+			var mc = Minecraft.getInstance();
+			double mx = mc.mouseHandler.xpos() / Math.max(1, mc.getWindow().getScreenWidth());
+			double my = mc.mouseHandler.ypos() / Math.max(1, mc.getWindow().getScreenHeight());
+			FilterSession.setFocus((float) mx, 1.0f - (float) my);
+			Toast.show("Focus set at the pointer");
+		} else {
+			return false;
+		}
+		return true;
+	}
+
+	/** Clean View: all of photo mode's drawing hidden except the framing bars. */
+	public static boolean cleanView() {
+		return cleanView && FilterSession.isActive();
+	}
+
+	public static void setCleanView(boolean on) {
+		Minecraft mc = Minecraft.getInstance();
+		if (on) {
+			reopenMenu = mc.gui.screen() instanceof SettingsPanelScreen;
+			if (FilterSession.isFocusPicking()) {
+				FilterSession.cancelFocusPick();
+			}
+			if (reopenMenu) {
+				mc.setScreenAndShow(null);
+			}
+			cleanView = true;
+		} else {
+			cleanView = false;
+			if (reopenMenu && FilterSession.isActive()) {
+				mc.setScreenAndShow(new SettingsPanelScreen());
+			}
+			reopenMenu = false;
+		}
+	}
+
+	public static String cleanKeyName() {
+		return cleanKey.getTranslatedKeyMessage().getString();
+	}
+
+	public static String keyName(String which) {
+		KeyMapping k = switch (which) {
+			case "settings" -> panelKey;
+			case "focus" -> focusKey;
+			case "shoot" -> shootKey;
+			default -> photoKey;
+		};
+		return k.getTranslatedKeyMessage().getString();
 	}
 
 	private static KeyMapping register(String name, int defaultKey) {

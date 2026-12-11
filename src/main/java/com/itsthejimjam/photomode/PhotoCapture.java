@@ -428,8 +428,6 @@ public final class PhotoCapture {
 	}
 
 	private static void announce(Minecraft mc, String text) {
-		if (mc.player != null) {
-			mc.player.sendOverlayMessage(Component.literal(text));
-		}
+		Toast.show(text);   // photo mode's own notice line, not the game's action bar
 	}
 }

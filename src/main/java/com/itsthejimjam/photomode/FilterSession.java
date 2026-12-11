@@ -66,8 +66,8 @@ public final class FilterSession {
 	private static final float[] FILTER_ND_STOPS = {0.0f, 3.0f, 6.0f, 10.0f};
 	private static final float[] HUD_ALPHA = {1.0f, 0.75f, 0.5f, 0.25f};
 
-	private static final int EXPOSURE_STEPS = 19;   // -3.0 .. +3.0 EV by 1/3
-	private static final int EXPOSURE_BASE = 9;     // 0.0 EV
+	private static final int EXPOSURE_STEPS = 31;   // -5.0 .. +5.0 EV by 1/3
+	private static final int EXPOSURE_BASE = 15;    // 0.0 EV
 	private static final int STRENGTH_STEPS = 16;   // 0 % .. 150 % by 10
 	private static final int STRENGTH_BASE = 10;    // 100 %
 
@@ -110,8 +110,8 @@ public final class FilterSession {
 	private static int strengthIndex = STRENGTH_BASE;
 	private static int polarizerIndex = 0;
 	private static int mistIndex = 0;
-	private static int gridIndex = 0;
-	private static int histogramIndex = 0;
+	private static int gridIndex = 1;
+	private static int histogramIndex = 1;
 	private static int hudAnchorIndex = 0;
 	private static int hudOpacityIndex = 0;
 	private static boolean peaking = false;
@@ -131,6 +131,12 @@ public final class FilterSession {
 		}
 		active = true;
 		Histogram.resetCadence();
+		FreeCam.start();
+		openingFroze = false;
+		if (freezeWhenOpened && FreeCam.canFreeze() && !FreeCam.worldFrozen()) {
+			FreeCam.setWorldFrozen(true);
+			openingFroze = true;
+		}
 	}
 
 	/** Leave photo mode: the overlay disappears and any in-flight capture is abandoned. */
@@ -140,6 +146,10 @@ public final class FilterSession {
 		}
 		active = false;
 		focusPicking = false;
+		FreeCam.stop();
+		if (FreeCam.worldFrozen()) {
+			FreeCam.setWorldFrozen(false);
+		}
 		Histogram.clear();
 		PhotoCapture.reset();
 	}
@@ -228,30 +238,49 @@ public final class FilterSession {
 		return JbsConfig.maxZoom();
 	}
 
-	public static float getZoom() {
-		return zoom;
+	/** The Zelda build's lens: one zoom, 14-600 mm in 21 stops, default 50 mm
+	 *  (docs/zelda-ui-spec.md 2.4; logic/CameraMath.cpp there). */
+	public static final int[] FOCAL_STOPS = {
+			14, 16, 18, 20, 24, 28, 35, 40, 50, 58, 65, 85, 100, 105, 135, 150, 200, 300, 400, 500, 600};
+	private static final int FOCAL_BASE = 8; // 50 mm
+	public static final String[] FOCAL_OPTIONS = build(FOCAL_STOPS.length, i -> FOCAL_STOPS[i] + "mm");
+	private static int focalIndex = FOCAL_BASE;
+
+	public static int focalIndex() {
+		return focalIndex;
 	}
 
-	/** Scroll wheel while active (and the panel is closed): dir > 0 zooms in. */
+	public static void setFocalIndex(int i) {
+		focalIndex = Mth.clamp(i, 0, FOCAL_STOPS.length - 1);
+	}
+
+	public static void stepFocal(int dir) {
+		setFocalIndex(focalIndex + dir);
+	}
+
+	public static void resetFocal() {
+		focalIndex = FOCAL_BASE;
+	}
+
+	/** Wheel / zoom keys: the next longer (dir > 0) or shorter focal-length stop, clamped at the ends. */
 	public static void adjustZoom(double dir) {
-		float lo = minZoom();
-		float hi = maxZoom();
-		if (dir > 0) {
-			zoom = Math.min(hi, zoom * ZOOM_STEP);
-		} else if (dir < 0) {
-			zoom = Math.max(lo, zoom / ZOOM_STEP);
-		}
+		stepFocal(dir > 0 ? 1 : dir < 0 ? -1 : 0);
 	}
 
 	public static void resetZoom() {
-		zoom = 1.0f;
+		resetFocal();
 	}
 
-	/** Effective vertical FOV: base FOV / zoom, capped at the widest FOV. Aspect-independent —
-	 *  this is what the focal-length readout and DoF are derived from. */
+	/** Vertical FOV for the lens. As in the Zelda build the focal length sets the HORIZONTAL
+	 *  field of a 36 mm wide sensor, hfov = 2 atan(36 / (2 f)); Minecraft wants the vertical
+	 *  one, which follows from the window's shape. */
 	public static float effectiveFov() {
-		float f = baseFov() / Mth.clamp(zoom, minZoom(), maxZoom());
-		return Math.min(maxRenderFov(), f);
+		var win = net.minecraft.client.Minecraft.getInstance().getWindow();
+		int ww = PhotoCapture.wantsBigFrame() && PhotoCapture.savedWindowWidth() > 0 ? PhotoCapture.savedWindowWidth() : win.getWidth();
+		int wh = PhotoCapture.wantsBigFrame() && PhotoCapture.savedWindowHeight() > 0 ? PhotoCapture.savedWindowHeight() : win.getHeight();
+		double aspect = wh > 0 ? (double) ww / wh : 16.0 / 9.0;
+		double tanH = 36.0 / (2.0 * FOCAL_STOPS[focalIndex]);
+		return (float) Math.toDegrees(2.0 * Math.atan(tanH / aspect));
 	}
 
 	/** Vertical FOV to actually render at. Same as {@link #effectiveFov()} in the live
@@ -277,6 +306,14 @@ public final class FilterSession {
 		}
 		double tanHalf = Math.tan(Math.toRadians(vfov * 0.5)) * (monitorAspect / targetAspect);
 		return (float) Math.toDegrees(2.0 * Math.atan(tanHalf));
+	}
+
+	/** Mouse look slows down when zoomed in, as in the Zelda build:
+	 *  clamp(sqrt(tan(half FOV) / tan(the game's half FOV)), 0.25, 1). */
+	public static double lookZoomFactor() {
+		double game = Math.toRadians(net.minecraft.client.Minecraft.getInstance().options.fov().get() * 0.5);
+		double ours = Math.toRadians(effectiveFov() * 0.5);
+		return Mth.clamp(Math.sqrt(Math.tan(ours) / Math.tan(game)), 0.25, 1.0);
 	}
 
 	/** Applied by {@code CameraZoomMixin}. In photo mode the render FOV is the computed
@@ -552,7 +589,7 @@ public final class FilterSession {
 	}
 
 	public static void resetGrid() {
-		gridIndex = 0;
+		gridIndex = 1;   // Thirds, the Zelda default
 	}
 
 	public static int histogramIndex() {
@@ -568,7 +605,7 @@ public final class FilterSession {
 	}
 
 	public static void resetHistogram() {
-		histogramIndex = 0;
+		histogramIndex = 1;   // RGB, the Zelda default
 	}
 
 	public static int hudAnchorIndex() {
@@ -636,6 +673,49 @@ public final class FilterSession {
 	}
 
 	/** Reset every photographic / display / output control to its default (RESET ALL). */
+	// ------------------------------------------------------------------ Zelda Camera-tab cells
+
+	private static boolean realisticExposure = false;   // Zelda default Off
+	private static boolean depthOfField = true;          // Zelda default On
+	private static boolean freezeWhenOpened = false;     // Zelda default Off
+	private static boolean openingFroze = false;
+	/** 0 = AF Point, 1.. = a fixed distance of {@link #FOCUS_M}. */
+	private static int focusMode = 0;
+	public static final float[] FOCUS_M = {0.3f, 0.5f, 0.7f, 1, 1.5f, 2, 3, 4, 5, 7, 10, 15, 20, 30, 50, 100, Float.POSITIVE_INFINITY};
+	private static final int FOCUS_MANUAL_BASE = 7;      // 3 m, the Zelda manual default
+	public static final String[] FOCUS_OPTIONS = build(FOCUS_M.length + 1, i -> i == 0 ? "AF Point"
+			: Float.isInfinite(FOCUS_M[i - 1]) ? "Infinity"
+			: (FOCUS_M[i - 1] == Math.rint(FOCUS_M[i - 1]) ? String.format(Locale.ROOT, "%.0f m", FOCUS_M[i - 1])
+					: String.format(Locale.ROOT, "%.1f m", FOCUS_M[i - 1])));
+
+	public static int realisticIndex() { return realisticExposure ? 1 : 0; }
+	public static void setRealisticIndex(int i) { realisticExposure = i != 0; }
+	public static void stepRealistic(int dir) { realisticExposure = dir > 0; }
+	public static void resetRealistic() { realisticExposure = false; }
+	public static boolean realisticExposure() { return realisticExposure; }
+
+	public static int dofIndex() { return depthOfField ? 1 : 0; }
+	public static void setDofIndex(int i) { depthOfField = i != 0; }
+	public static void stepDof(int dir) { depthOfField = dir > 0; }
+	public static void resetDof() { depthOfField = true; }
+	public static boolean depthOfField() { return depthOfField; }
+
+	public static int freezeOpenIndex() { return freezeWhenOpened ? 1 : 0; }
+	public static void setFreezeOpenIndex(int i) { freezeWhenOpened = i != 0; }
+	public static void stepFreezeOpen(int dir) { freezeWhenOpened = dir > 0; }
+	public static void resetFreezeOpen() { freezeWhenOpened = false; }
+
+	public static int focusModeIndex() { return focusMode; }
+	public static void setFocusModeIndex(int i) { focusMode = Mth.clamp(i, 0, FOCUS_M.length); }
+	public static void stepFocusMode(int dir) { setFocusModeIndex(focusMode == 0 && dir > 0 ? FOCUS_MANUAL_BASE : focusMode + dir); }
+	public static void resetFocusMode() { focusMode = 0; }
+	public static boolean focusManual() { return focusMode > 0; }
+	/** Manual focus distance in blocks (one block = one metre); infinity is sent as 100 km. */
+	public static float focusManualDistance() {
+		float m = FOCUS_M[Math.max(0, focusMode - 1)];
+		return Float.isInfinite(m) ? 100000.0f : m;
+	}
+
 	public static void resetAll() {
 		resetShootMode();
 		resetMetering();
@@ -643,6 +723,12 @@ public final class FilterSession {
 		resetAperture();
 		resetShutter();
 		resetZoom();
+		resetRealistic();
+		resetDof();
+		resetFocusMode();
+		resetFreezeOpen();
+		FreeCam.resetScales();
+		FreeCam.resetRange();
 		resetIso();
 		resetExposure();
 		resetWhiteBalance();
@@ -723,11 +809,9 @@ public final class FilterSession {
 		return shutterLabelAt(shutterIndex);
 	}
 
-	/** Rough full-frame focal-length equivalent for the current zoom, for the readout
-	 *  and the DoF blur math — a real lens number, not a picker. */
+	/** The lens's focal length in mm (a stop of {@link #FOCAL_STOPS}). */
 	public static int focalLengthMm() {
-		double f = 12.0 / Math.tan(Math.toRadians(effectiveFov() * 0.5));
-		return (int) Math.max(1, Math.round(f));
+		return FOCAL_STOPS[focalIndex];
 	}
 
 	public static int getIso() {
@@ -740,7 +824,7 @@ public final class FilterSession {
 	}
 
 	public static float getExposureComp() {
-		return round3(-3.0f + exposureIndex / 3.0f);
+		return round3(-5.0f + exposureIndex / 3.0f);
 	}
 
 	/** White balance as a -1..+1 scalar for the shader (negative = cooler, positive = warmer). */
@@ -810,7 +894,7 @@ public final class FilterSession {
 	/** Push every live setting into a loaded effect chain's uniform blocks. Both the
 	 *  vanilla and shader-pack render paths call this once per frame. */
 	public static void pushParams(PostChain chain) {
-		DofParams.apply(chain, getAperture(), getFocusU(), getFocusV(), 0.0f, false);
+		DofParams.apply(chain, getAperture(), getFocusU(), getFocusV(), focusManualDistance(), focusManual());
 		ExposureParams.apply(chain, getAperture(), getShutterSeconds(), getIso(),
 				getExposureComp(), getWhiteBalance(), ndStops());
 		FilmParams.apply(chain, getRecipeIndex(), getRecipeStrength(), getPolarizer(), getMist());
@@ -875,7 +959,7 @@ public final class FilterSession {
 	}
 
 	private static String exposureLabelAt(int i) {
-		float ev = -3.0f + i / 3.0f;
+		float ev = -5.0f + i / 3.0f;
 		return Math.abs(ev) < 0.05f ? "0.0 EV" : String.format(Locale.ROOT, "%+.1f EV", ev);
 	}
 

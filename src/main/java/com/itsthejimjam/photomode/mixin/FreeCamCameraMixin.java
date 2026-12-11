@@ -1,0 +1,61 @@
+package com.itsthejimjam.photomode.mixin;
+
+import com.itsthejimjam.photomode.FreeCam;
+
+import net.minecraft.client.Camera;
+import net.minecraft.world.phys.Vec3;
+
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Puts the game's camera where the floating camera is, right after the game placed it on
+ * the player, so culling, sound and everything drawn follow the new view. Marks the
+ * camera as detached so the player's own body is drawn.
+ */
+@Mixin(Camera.class)
+public abstract class FreeCamCameraMixin {
+	@Shadow private Vec3 position;
+	@Shadow private float xRot;
+	@Shadow private float yRot;
+	@Shadow private boolean detached;
+	@Shadow private int matrixPropertiesDirty;
+	@Shadow @Final private Quaternionf rotation;
+	@Shadow @Final private Vector3f up;
+	@Shadow @Final private Vector3f left;
+	@Shadow @Final private static Vector3fc UP;
+	@Shadow @Final private static Vector3fc LEFT;
+
+	@Shadow protected abstract void setRotation(float yRot, float xRot);
+
+	@Shadow protected abstract void setPosition(double x, double y, double z);
+
+	@Inject(method = "alignWithEntity(F)V", at = @At("TAIL"))
+	private void photomode$floatCamera(float partialTicks, CallbackInfo ci) {
+		if (!FreeCam.floating()) {
+			return;
+		}
+		Vec3 eye = this.position;
+		FreeCam.frame(this.position, this.yRot, this.xRot);
+		this.setPosition(FreeCam.x(), FreeCam.y(), FreeCam.z());
+		this.setRotation(FreeCam.yaw(), FreeCam.pitch());
+		float roll = FreeCam.roll();
+		if (roll != 0.0f) {
+			this.rotation.rotateZ((float) Math.toRadians(roll));
+			UP.rotate(this.rotation, this.up);
+			LEFT.rotate(this.rotation, this.left);
+			this.matrixPropertiesDirty |= 3;
+		}
+		// Starting in first person the camera sits inside the player's head: the body is drawn
+		// only once the camera has left it (0.75 block from the eyes; the head is 0.5 wide).
+		double dx = FreeCam.x() - eye.x, dy = FreeCam.y() - eye.y, dz = FreeCam.z() - eye.z;
+		this.detached = this.detached || dx * dx + dy * dy + dz * dz > 0.75 * 0.75;
+	}
+}

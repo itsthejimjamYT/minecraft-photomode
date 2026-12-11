@@ -65,6 +65,7 @@ public final class DofParams {
 		float blurStrength = (float) (6.0 + 1.5 * focalFactor / clampAperture);
 		blurStrength = Math.max(6.0f, Math.min(40.0f, blurStrength));
 		blurStrength *= JbsConfig.blurIntensity();
+		boolean dofOff = !FilterSession.depthOfField();
 
 		// Peak bokeh radius: grows with focal length, opens with aperture. Below the
 		// reference lens it collapses steeply (a wide virtual lens ~ everything sharp);
@@ -75,7 +76,10 @@ public final class DofParams {
 		float maxRadius = (float) (RADIUS_WIDE * focalTerm * (2.8f / clampAperture) * BLUR_SCALE);
 		maxRadius = Math.min(RADIUS_MAX, maxRadius);
 		maxRadius *= JbsConfig.blurRadius();
-		maxRadius = Math.min(maxRadius, 0.060f); // safety cap so a big multiplier can't tank perf
+		maxRadius = Math.min(maxRadius, 0.060f);
+		if (dofOff) {
+			maxRadius = 0.0f;   // Depth of Field: Off
+		} // safety cap so a big multiplier can't tank perf
 
 		// The focus point is a screen UV. In the live preview that UV is relative to the
 		// whole window; in a capture the framebuffer is the letterboxed crop, so the same

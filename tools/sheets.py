@@ -19,3 +19,7 @@ for a, b in (('4_day_on', '3_day_off'), ('6_night_on', '5_night_off')):
 d = (L('7_night_place') - L('5_night_off')).sum(2); h, w = d.shape
 ys, xs = np.nonzero(d >= d.max() * 0.97)
 print('7_night_place: brightest added light at uv %.4f, %.4f (peak %.0f, %d px)' % (xs.mean() / w, 1 - ys.mean() / h, d.max(), len(xs)))
+sheet(['f1_free_high', 'f2_free_roll30', 'f3_free_behind_wall'], 's5.jpg')
+sheet(['m_camera', 'm_recipes', 'm_shot', 'm_lights'], 's6.jpg')
+sheet(['m_display', 'm_advanced_settings', 'm_clean_view', 'm_viewfinder'], 's7.jpg')
+sheet(['m_photo_with_menu_open'], 's8.jpg')

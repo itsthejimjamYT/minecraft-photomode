@@ -23,11 +23,16 @@ public class ShutterMixin {
 	private void photomode$shutter(CallbackInfoReturnable<Boolean> cir) {
 		if (FilterSession.isActive()) {
 			if (FilterSession.isFocusPicking()) {
-				FilterSession.commitFocus();
-			} else {
-				PhotoCapture.request();
+				FilterSession.commitFocus();   // otherwise nothing: a photo is taken with the Shoot key
 			}
 			cir.setReturnValue(false);
+		}
+	}
+
+	@Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
+	private void photomode$noUse(CallbackInfo ci) {
+		if (FilterSession.isActive()) {
+			ci.cancel();
 		}
 	}
 

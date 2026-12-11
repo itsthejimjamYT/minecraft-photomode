@@ -24,6 +24,8 @@ final class ExtraSteps {
 		// default settings, no recipe: lights are judged ungraded
 		context.runOnClient(mc -> {
 			FilterSession.resetAll();
+			FilterSession.setRealisticIndex(1);
+			FilterSession.setFocalIndex(2);   // 18 mm: wide enough for the light placement check
 			Framing.setTierIndex(0);
 			Framing.setSsIndex(0);
 			Framing.setAspectIndex(3);
@@ -96,48 +98,29 @@ final class ExtraSteps {
 		boolean open = context.computeOnClient(mc -> SettingsPanelScreen.isOpen());
 		t.note("panel opened by Tab: " + open);
 		if (open) {
-			String[] names = {"EXPOSURE", "RECIPES", "FILTERS", "FRAME", "LIGHTS"};
-			double[] click = context.computeOnClient(mc -> {
-				int x = 10;
-				for (int i = 0; i < names.length - 1; i++) {
-					x += mc.font.width(names[i]) + (mc.getWindow().getGuiScaledWidth() < 520 ? 10 : 18);
-				}
-				double scale = mc.getWindow().getGuiScale();
-				int h = mc.getWindow().getGuiScaledHeight();
-				int w = mc.getWindow().getGuiScaledWidth();
-				return new double[] {(x + 4) * scale, (h - 62 + 8) * scale, scale, w, h};
-			});
-			context.getInput().setCursorPos(click[0], click[1]);
-			context.waitTicks(2);
+			t.point(context, "Lights");
 			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 			context.waitTicks(3);
 			boolean tab = context.computeOnClient(mc -> SettingsPanelScreen.lightsTabShowing());
 			t.note("Lights tab opened by a click: " + tab);
-			double scale = click[2];
-			double rowRight = click[3] - 28;
-			double cellY = (click[4] - 20) * scale;
-			// cell 0 "Light": two steps up -> light 3
-			context.getInput().setCursorPos(0.5 * rowRight / 7.0 * scale, cellY);
-			context.waitTicks(2);
+			// "Light": two steps up -> light 3
+			t.point(context, "Light");
 			context.getInput().scroll(1.0);
 			context.waitTicks(2);
 			context.getInput().scroll(1.0);
 			context.waitTicks(2);
-			// cell 1 "State": on (places it at the camera)
-			context.getInput().setCursorPos(1.5 * rowRight / 7.0 * scale, cellY);
-			context.waitTicks(2);
+			// "State": on (places it at the camera)
+			t.point(context, "State");
 			context.getInput().scroll(1.0);
 			context.waitTicks(2);
-			// cell 5 "Near / Far": 16 steps = 4 blocks away
-			context.getInput().setCursorPos(5.5 * rowRight / 7.0 * scale, cellY);
-			context.waitTicks(2);
+			// "Near / Far": 16 steps = 4 blocks away
+			t.point(context, "Near / Far");
 			for (int i = 0; i < 16; i++) {
 				context.getInput().scroll(1.0);
 				context.waitTick();
 			}
-			// cell 4 "Up / Down": 2 steps up
-			context.getInput().setCursorPos(4.5 * rowRight / 7.0 * scale, cellY);
-			context.waitTicks(2);
+			// "Up / Down": 2 steps up
+			t.point(context, "Up / Down");
 			context.getInput().scroll(1.0);
 			context.waitTick();
 			context.getInput().scroll(1.0);

@@ -24,7 +24,9 @@ public class MouseScrollMixin {
 		if (!FilterSession.isActive() || Minecraft.getInstance().gui.screen() != null) {
 			return;
 		}
-		FilterSession.adjustZoom(yOffset);
+		if (!com.itsthejimjam.photomode.FreeCam.modifierWheel(yOffset)) {
+			FilterSession.adjustZoom(yOffset);
+		}
 		ci.cancel();
 	}
 }

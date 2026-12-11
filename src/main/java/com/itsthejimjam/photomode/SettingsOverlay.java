@@ -57,10 +57,16 @@ public final class SettingsOverlay implements HudElement {
 			graphics.fill(0, fy1, w, h, BAR_COLOR);
 		}
 
+		if (Photomode.cleanView()) {
+			return;   // Clean View: only the framing bars stay
+		}
+		String toast = Toast.current();
+		if (toast != null) {
+			graphics.text(font, toast, (w - font.width(toast)) / 2, h - (SettingsPanelScreen.isOpen() ? 92 : 44), 0xFFFFFFFF, true);
+		}
 		drawGrid(graphics, FilterSession.getGridIndex(), fx0, fy0, fx1, fy1);
 
 		// A small always-on indicator so it's obvious photo mode is active.
-		graphics.text(font, "● PHOTO MODE", fx0 + 6, fy0 + 6, ACCENT, true);
 
 		// Focus point marker. The UV indexes the whole framebuffer (that's what the DoF
 		// shader samples), so map it across the full screen, not the framed crop.
@@ -124,7 +130,9 @@ public final class SettingsOverlay implements HudElement {
 	private static String hintLine() {
 		return FilterSession.isFocusPicking()
 				? "move mouse to aim  ·  L-click: set focus  ·  F: cancel"
-				: "TAB settings  ·  scroll zoom  ·  F focus  ·  L-click shoot  ·  P exit";
+				: String.format("%s settings  ·  scroll zoom  ·  %s focus  ·  %s photo  ·  %s exit",
+						Photomode.keyName("settings"), Photomode.keyName("focus"), Photomode.keyName("shoot"),
+						Photomode.keyName("camera"));
 	}
 
 	/** The only thing drawn during a long exposure's real-time wait — and only on frames

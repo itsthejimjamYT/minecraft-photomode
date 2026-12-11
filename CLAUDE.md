@@ -16,6 +16,46 @@ all ... isnt put me in freecam mode, missing most options, no studio/posing". So
 - What exists on 2026-12-11 is only: the old screenshot mod renamed + a Lights tab. Everything in "To bring over" is
   still not started. Order of the work not agreed yet (asked him).
 
+## The Zelda photo mode in Minecraft: state 2026-12-11 evening
+Reference = `docs\zelda-ui-spec.md` (1692 lines, made 2026-12-11 by a read-only agent from
+`E:\Claude\Mods\zelda-oot-photomode` at 5a18b69: keys, free camera constants, every tab / cell / label / value list,
+layout, colours, input; file:line refs into that repo). **Copy from it, not from memory.** The old panel already had the
+Zelda strip's sizes and colours (the Zelda menu was modelled on James's Minecraft camera mod).
+- **Free camera: BUILT, VERIFIED in the background test (game's own renderer).** `FreeCam.java` + `FreeCamCameraMixin`
+  (camera placed after `Camera.alignWithEntity`, so culling follows), `FreeCamInputMixin` (player gets no movement),
+  `KeyStateMixin`. Opens floating; W/S/A/D, E/Space up, Q/Shift down, Ctrl x4, Alt x0.2, Z/C roll, V level, Alt+wheel
+  flight speed, Ctrl+wheel look sensitivity, F4 float on/off, X freeze time (single player: `tick freeze` of the built-in
+  server). Measured: W for 1 s = 3.99 blocks, Ctrl+D = 15.98, C for 1 s = roll 30, V = 0, the player moved 0.000; photos
+  from above / rolled / from behind the wall show everything drawn and the player's body. While the camera floats every
+  game key binding is dropped each tick (`KeyMapping.releaseAll`). The body is drawn only once the camera is 0.75
+  block from the eyes (it starts inside the head). Different from Zelda on purpose: mouse look uses Minecraft's own
+  sensitivity. NOT built: Camera Collision (cell left out), gamepad. NOT tried: with Iris, on a server, mouse look
+  by real mouse movement (the test window never holds the mouse).
+- **Menu strip: REBUILT to the Zelda layout, VERIFIED by real clicks / wheel / keys in the test** (still the class
+  `SettingsPanelScreen`): tabs CAMERA, RECIPES, SHOT, LIGHTS, DISPLAY, ADVANCED SETTINGS; shutter button in the
+  centre (30 px gap each side), 8 cells a page with a 28 px page block at each end, bar buttons RESET ALL / RESET PAGE
+  / HIDE PHOTOMODE <key> (left out where the bar is too narrow), a 2-option cell flips on click, middle click = default,
+  Page Up / Down = tab, wheel over the picture = zoom, right button held = look, cells shrink text to fit.
+  Camera tab cells as Zelda's: Shooting Mode, Focal Length (the 21 stops 14..600 mm, default 50; horizontal FOV of a
+  36 mm sensor), Aperture, Shutter Speed, ISO, Exposure Comp. (now -5..+5), White Balance, Realistic Exposure (default
+  Off = brightness follows Exposure Comp. only; this is also why night is no longer black at base settings), ND Filter,
+  Focus (AF Point / fixed distances), Depth of Field, Camera Range, Freeze When Opened.
+- **Keys now as Zelda's:** F10 camera (new binding id `key.photomode.camera`, so the old saved P does not clash),
+  Tab menu, F focus, **F8 photo (a left click no longer takes one)**, X freeze, F4 float, P Clean View.
+- **NOT like Zelda yet (the list to work through, in this order unless James says otherwise):**
+  1. Lights tab is still strip cells with 4 fixed slots; Zelda has the LIGHTING side window, lights picked / dragged in
+     the picture, `L` add, `K` snap (spec 6.1-6.5).
+  2. Studio / posing: nothing (spec 6.6-6.11). Zelda's models, animations and pose library can't come over: build on
+     Minecraft's player model with the same window and joint editor; poses from the Skin Renderer's 48.
+  3. Recipes: only Recipe + Strength (+ the old custom-slot sidebar); Zelda has 19 cells and 21 recipes (spec 3.4, 7b.5).
+  4. Shot: Photo Size is still the old FHD..8K + Supersample pair; Zelda: Screen / 2x / 3x / 4x, its aspect list,
+     File Type, Double Exposure, Save To.
+  5. Time / Weather and Editor side windows, Save State, Replay tabs: nothing (tabs left out, hide rule).
+  6. KEYS window (Ctrl+H), keyboard cell navigation (arrows / Enter), UI Size, FPS Counter, viewfinder readout with
+     FLOAT / FROZEN, Camera Collision, Focus Follows, the menu pointer placed at 50 % / 55 % on open.
+  7. Advanced Settings holds the old mod's tuning knobs plus Clip Warning, Focus Peaking, Polarizer, Mist (kept so
+     nothing of the old mod is lost; not Zelda rows).
+
 ## Decisions
 - **Fabric first, one version** (James, 2026-12-09: "Yes, Fabric first"). Other loaders / versions are added one at a
   time, only where wanted: each loader x version pair is its own upkeep (told to James up front; the universal PC
@@ -132,8 +172,6 @@ Background test client, Iris 1.11.2 + Sodium 0.9.1, 854x480 window, photos 1920x
   tab's labels run into each other ("NEAR / FARBRIGHTNESS") and the "saved" line prints over the status line.
 
 ## Exact next step
-1. Look at `s1..s4.jpg` of a fresh `bash tools/bgtest.sh` + `tools/sheets.py` run and judge the lights' look (default
-   settings); James tries the Lights tab himself (jar swap in his profile only with a fresh backup and his OK).
-2. Night with Alpha Piscium: a plain game screenshot at night without photo mode, then with it, to see where the
-   black comes from. James tries shaders + lights in his own worlds.
-3. Then item 1 (blur comparison against photomode) and the rest of the list.
+James tries the 2026-12-11 evening jar (free camera + rebuilt strip) in his profile. Then the list under "NOT like
+Zelda yet", item 1 first (Lights side window), reading the spec section before each. Run `bash tools/bgtest.sh` and
+`bash tools/bgtest.sh iris` after each step; the Iris run was NOT repeated after the free camera and menu went in.

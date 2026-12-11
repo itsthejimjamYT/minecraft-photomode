@@ -1,6 +1,10 @@
 {
   "key.categories.photomode.main": "Photomode",
-  "key.photomode.photo": "Enter / exit photo mode",
+  "key.photomode.camera": "Camera (photo mode on / off)",
+  "key.photomode.shoot": "Shoot",
+  "key.photomode.clean_view": "Clean View (hide photo mode)",
   "key.photomode.panel": "Open settings panel",
-  "key.photomode.focus": "Pick focus point"
+  "key.photomode.focus": "Pick focus point",
+  "key.photomode.float": "Floating camera on / off",
+  "key.photomode.freeze": "Freeze time"
 }

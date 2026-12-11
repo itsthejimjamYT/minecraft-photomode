@@ -102,6 +102,11 @@ public final class ExposureParams {
 		totalEV = Math.max(EV_MIN, Math.min(EV_MAX, totalEV));
 		double biasedEV = totalEV - ndStops;
 		float exposureMult = (float) (Math.pow(2.0, biasedEV) * sceneLight());
+		if (!FilterSession.realisticExposure()) {
+			// Realistic Exposure: Off (the Zelda default): aperture, shutter and ISO only change
+			// depth of field and motion blur; brightness follows Exposure Comp. alone.
+			exposureMult = (float) Math.pow(2.0, expComp);
+		}
 
 		// Grain onset is keyed to the true ISO stops; onset ISO + amount are config knobs.
 		double grainThresholdStops = Math.log(JbsConfig.grainOnsetIso() / 100.0) / log2;

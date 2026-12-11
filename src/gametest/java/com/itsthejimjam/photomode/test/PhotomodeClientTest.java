@@ -63,20 +63,18 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			shot(context, "0_plain");
 
 			// 2. photo mode on with the real key
-			context.getInput().pressKey(GLFW.GLFW_KEY_P);
+			context.getInput().pressKey(GLFW.GLFW_KEY_F10);
 			context.waitTicks(5);
 			boolean active = context.computeOnClient(mc -> FilterSession.isActive());
-			note("photo mode opened by key P: " + active);
+			note("photo mode opened by key F10: " + active);
 			if (!active) {
-				throw new AssertionError("photo mode did not open on key P");
+				throw new AssertionError("photo mode did not open on key F10");
 			}
 
 			// 3. a lens that blurs: zoom to about 50 mm, f/1.4, focus on the centre (the near log)
 			context.runOnClient(mc -> {
 				FilterSession.resetAll();
-				for (int i = 0; i < 18; i++) {
-					FilterSession.adjustZoom(1.0);
-				}
+				FilterSession.setRealisticIndex(1);   // the camera model the earlier checks were made with
 				FilterSession.setShootModeIndex(1);   // A: the shutter follows the meter
 				FilterSession.setApertureIndex(0);
 				Framing.setTierIndex(0);   // FHD
@@ -94,10 +92,12 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			photo(context, "2_f22");
 
 			ExtraSteps.run(context, world, this);
+			MenuSteps.run(context, world, this);
+			FreeCamSteps.run(context, world, this);
 
-			context.getInput().pressKey(GLFW.GLFW_KEY_P);
+			context.getInput().pressKey(GLFW.GLFW_KEY_F10);
 			context.waitTicks(5);
-			note("photo mode closed by key P: " + !context.computeOnClient(mc -> FilterSession.isActive()));
+			note("photo mode closed by key F10: " + !context.computeOnClient(mc -> FilterSession.isActive()));
 		} finally {
 			try {
 				Files.write(outDir.resolve("report.txt"), report);
@@ -136,15 +136,15 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 	/** One photo through the mod's shutter, started with the real left mouse button. */
 	void photo(ClientGameTestContext context, String name) {
 		int before = context.computeOnClient(mc -> PhotoCapture.savedCount());
-		// the first click of an unfocused game only takes the mouse; the next is the shutter
+		// one real click; the mod reads it at the start of the next game tick
 		boolean byMouse = false;
-		for (int i = 0; i < 2 && !byMouse; i++) {
-			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
-			context.waitTicks(2);
-			byMouse = context.computeOnClient(mc -> PhotoCapture.wantsBigFrame());
+		context.getInput().pressKey(GLFW.GLFW_KEY_F8);
+		for (int i = 0; i < 8 && !byMouse; i++) {
+			context.waitTick();
+			byMouse = context.computeOnClient(mc -> PhotoCapture.wantsBigFrame() || PhotoCapture.savedCount() > before);
 		}
 		if (!byMouse) {
-			note(name + ": the left mouse button did not start a capture; started in code instead");
+			note(name + ": the F8 key did not start a capture; started in code instead");
 			context.runOnClient(mc -> PhotoCapture.request());
 		}
 		File found = null;
@@ -158,8 +158,35 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			note(name + ": NO PHOTO saved");
 			throw new AssertionError("no photo saved for " + name);
 		}
+		for (int i = 0; i < 200 && context.computeOnClient(mc -> PhotoCapture.wantsBigFrame()); i++) {
+			context.waitTick();
+		}
+		context.waitTicks(4);
 		copy(found.toPath(), name + ".png");
-		note(name + ": photo saved (" + (byMouse ? "left mouse button" : "in code") + ")");
+		note(name + ": photo saved (" + (byMouse ? "F8 key" : "in code") + ")");
+	}
+
+	/** Put the mouse on a tab title, a cell of the open menu, or "@shutter". */
+	boolean point(ClientGameTestContext context, String name) {
+		double[] p = context.computeOnClient(mc -> {
+			double[] g = com.itsthejimjam.photomode.SettingsPanelScreen.testPoint(name);
+			if (g == null) {
+				return null;
+			}
+			double scale = mc.getWindow().getGuiScale();
+			return new double[] {g[0] * scale, g[1] * scale};
+		});
+		if (p == null) {
+			note("menu: nothing called '" + name + "' on this page");
+			return false;
+		}
+		context.getInput().setCursorPos(p[0], p[1]);
+		context.waitTicks(2);
+		return true;
+	}
+
+	void copyLast(ClientGameTestContext context, String name) {
+		copy(context.<File, RuntimeException>computeOnClient(mc -> PhotoCapture.lastSavedFile()).toPath(), name);
 	}
 
 	private void copy(Path from, String name) {

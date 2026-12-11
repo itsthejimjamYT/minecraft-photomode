@@ -4,6 +4,9 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"CameraZoomMixin",
+		"FreeCamCameraMixin",
+		"FreeCamInputMixin",
+		"KeyStateMixin",
 		"FrameEndCaptureMixin",
 		"HandRenderMixin",
 		"HudSuppressMixin",

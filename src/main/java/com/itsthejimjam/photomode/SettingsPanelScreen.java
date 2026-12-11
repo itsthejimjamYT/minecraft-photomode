@@ -42,6 +42,19 @@ public final class SettingsPanelScreen extends Screen {
 		void step(int dir);
 
 		void reset();
+
+		/** Left out of the menu (a row this game can't use is not shown). */
+		default boolean hidden() {
+			return false;
+		}
+
+		/** A button: click runs it, no list, no wheel. */
+		default boolean button() {
+			return false;
+		}
+
+		default void press() {
+		}
 	}
 
 	private record Tab(String name, Cell[] cells) {
@@ -68,7 +81,10 @@ public final class SettingsPanelScreen extends Screen {
 	private static final int HINT_COLOR = 0xFF808080;
 	private static final int SUMMARY_COLOR = 0xFF6E6E6E;
 
-	private static final String RESET_LABEL = "RESET ALL SETTINGS";
+	private static final int PER_PAGE = 8;          // Zelda: PER_PAGE
+	private static final int PAGE_BLOCK_W = 28;
+	private static final int SHUTTER_GAP = 30;      // each side of the centre
+	private static final String[] BAR_BUTTONS = {"RESET ALL", "RESET PAGE", "HIDE PHOTOMODE"};
 
 	/** Remembered across opens. */
 	private static int activeTab = 0;
@@ -78,31 +94,52 @@ public final class SettingsPanelScreen extends Screen {
 
 	private final Tab[] tabs = buildTabs();
 
-	private static final int MOD_PER_PAGE = 7;
+	private static final int MOD_PER_PAGE = PER_PAGE;
 	/** Which page of the (long) Mod Settings tab is showing. Remembered across opens. */
 	private static int modPage = 0;
 
 	private static Tab[] buildTabs() {
 		return new Tab[] {
-				new Tab("Exposure", new Cell[] {
-						listCell("Mode", FilterSession.SHOOT_MODE_OPTIONS,
+				new Tab("Camera", new Cell[] {
+						listCell("Shooting Mode", FilterSession.SHOOT_MODE_OPTIONS,
 								FilterSession::shootModeIndex, FilterSession::setShootModeIndex,
 								FilterSession::stepShootMode, FilterSession::resetShootMode),
+						listCell("Focal Length", FilterSession.FOCAL_OPTIONS,
+								FilterSession::focalIndex, FilterSession::setFocalIndex,
+								FilterSession::stepFocal, FilterSession::resetFocal),
 						listCell("Aperture", FilterSession.APERTURE_OPTIONS,
 								FilterSession::apertureIndex, FilterSession::setApertureIndex,
 								FilterSession::stepAperture, FilterSession::resetAperture),
-						listCell("Shutter", FilterSession.SHUTTER_OPTIONS,
+						listCell("Shutter Speed", FilterSession.SHUTTER_OPTIONS,
 								FilterSession::shutterCellIndex, FilterSession::setShutterIndex,
 								FilterSession::stepShutter, FilterSession::resetShutter),
 						listCell("ISO", FilterSession.ISO_MODE_OPTIONS,
 								FilterSession::isoModeIndex, FilterSession::setIsoModeIndex,
 								FilterSession::stepIsoMode, FilterSession::resetIso),
-						listCell("Exposure", FilterSession.EXPOSURE_OPTIONS,
+						listCell("Exposure Comp.", FilterSession.EXPOSURE_OPTIONS,
 								FilterSession::exposureIndex, FilterSession::setExposureIndex,
 								FilterSession::stepExposure, FilterSession::resetExposure),
-						listCell("White Bal", FilterSession.WB_OPTIONS,
+						listCell("White Balance", FilterSession.WB_OPTIONS,
 								FilterSession::whiteBalanceIndex, FilterSession::setWhiteBalanceIndex,
 								FilterSession::stepWhiteBalance, FilterSession::resetWhiteBalance),
+						listCell("Realistic Exposure", FilterSession.TOGGLE,
+								FilterSession::realisticIndex, FilterSession::setRealisticIndex,
+								FilterSession::stepRealistic, FilterSession::resetRealistic),
+						listCell("ND Filter", FilterSession.FILTER_ND_OPTIONS,
+								FilterSession::filterNdIndex, FilterSession::setFilterNdIndex,
+								FilterSession::stepFilterNd, FilterSession::resetFilterNd),
+						listCell("Focus", FilterSession.FOCUS_OPTIONS,
+								FilterSession::focusModeIndex, FilterSession::setFocusModeIndex,
+								FilterSession::stepFocusMode, FilterSession::resetFocusMode),
+						listCell("Depth of Field", FilterSession.TOGGLE,
+								FilterSession::dofIndex, FilterSession::setDofIndex,
+								FilterSession::stepDof, FilterSession::resetDof),
+						listCell("Camera Range", FreeCam.RANGE_OPTIONS,
+								FreeCam::rangeIndex, FreeCam::setRangeIndex,
+								FreeCam::stepRange, FreeCam::resetRange),
+						hiddenUnless(FreeCam::canFreeze, listCell("Freeze When Opened", FilterSession.TOGGLE,
+								FilterSession::freezeOpenIndex, FilterSession::setFreezeOpenIndex,
+								FilterSession::stepFreezeOpen, FilterSession::resetFreezeOpen)),
 				}),
 				new Tab("Recipes", new Cell[] {
 						listCell("Recipe", FilmParams.RECIPE_NAMES,
@@ -112,27 +149,16 @@ public final class SettingsPanelScreen extends Screen {
 								FilterSession::strengthIndex, FilterSession::setStrengthIndex,
 								FilterSession::stepRecipeStrength, FilterSession::resetRecipeStrength),
 				}),
-				new Tab("Filters", new Cell[] {
-						listCell("ND Filter", FilterSession.FILTER_ND_OPTIONS,
-								FilterSession::filterNdIndex, FilterSession::setFilterNdIndex,
-								FilterSession::stepFilterNd, FilterSession::resetFilterNd),
-						listCell("Polarizer", FilterSession.PERCENT_OPTIONS,
-								FilterSession::polarizerIndex, FilterSession::setPolarizerIndex,
-								FilterSession::stepPolarizer, FilterSession::resetPolarizer),
-						listCell("Mist", FilterSession.PERCENT_OPTIONS,
-								FilterSession::mistIndex, FilterSession::setMistIndex,
-								FilterSession::stepMist, FilterSession::resetMist),
-				}),
-				new Tab("Frame", new Cell[] {
-						listCell("Aspect", Framing.ASPECT_OPTIONS,
-								Framing::getAspectIndex, Framing::setAspectIndex,
-								Framing::stepAspect, Framing::resetAspect),
-						cell("Resolution", Framing::tierLabel, Framing.TIER_OPTIONS,
+				new Tab("Shot", new Cell[] {
+						cell("Photo Size", Framing::tierLabel, Framing.TIER_OPTIONS,
 								Framing::getTierIndex, Framing::setTierIndex,
 								Framing::stepTier, Framing::resetTier),
 						listCell("Supersample", Framing.SS_OPTIONS,
 								Framing::getSsIndex, Framing::setSsIndex,
 								Framing::stepSupersample, Framing::resetSupersample),
+						listCell("Aspect", Framing.ASPECT_OPTIONS,
+								Framing::getAspectIndex, Framing::setAspectIndex,
+								Framing::stepAspect, Framing::resetAspect),
 				}),
 				new Tab("Lights", lightCells(true)),
 				new Tab("Display", new Cell[] {
@@ -148,12 +174,6 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("Metering", FilterSession.METERING_OPTIONS,
 								FilterSession::meteringIndex, FilterSession::setMeteringIndex,
 								FilterSession::stepMetering, FilterSession::resetMetering),
-						listCell("Clip Warning", FilterSession.TOGGLE,
-								FilterSession::clipWarningIndex, FilterSession::setClipWarningIndex,
-								FilterSession::stepClipWarning, FilterSession::resetClipWarning),
-						listCell("Focus Peaking", FilterSession.TOGGLE,
-								FilterSession::peakingIndex, FilterSession::setPeakingIndex,
-								FilterSession::stepPeaking, FilterSession::resetPeaking),
 						listCell("Overlay", FilterSession.HUD_ANCHORS,
 								FilterSession::hudAnchorIndex, FilterSession::setHudAnchorIndex,
 								FilterSession::stepHudAnchor, FilterSession::resetHudAnchor),
@@ -161,7 +181,20 @@ public final class SettingsPanelScreen extends Screen {
 								FilterSession::hudOpacityIndex, FilterSession::setHudOpacityIndex,
 								FilterSession::stepHudOpacity, FilterSession::resetHudOpacity),
 				}),
-				new Tab("Mod Settings", new Cell[] {
+				new Tab("Advanced Settings", new Cell[] {
+						listCell("Clip Warning", FilterSession.TOGGLE,
+								FilterSession::clipWarningIndex, FilterSession::setClipWarningIndex,
+								FilterSession::stepClipWarning, FilterSession::resetClipWarning),
+						listCell("Focus Peaking", FilterSession.TOGGLE,
+								FilterSession::peakingIndex, FilterSession::setPeakingIndex,
+								FilterSession::stepPeaking, FilterSession::resetPeaking),
+						listCell("Polarizer", FilterSession.PERCENT_OPTIONS,
+								FilterSession::polarizerIndex, FilterSession::setPolarizerIndex,
+								FilterSession::stepPolarizer, FilterSession::resetPolarizer),
+						listCell("Mist", FilterSession.PERCENT_OPTIONS,
+								FilterSession::mistIndex, FilterSession::setMistIndex,
+								FilterSession::stepMist, FilterSession::resetMist),
+
 						knobCell("Blur", JbsConfig.BLUR_INTENSITY),
 						knobCell("Blur Radius", JbsConfig.BLUR_RADIUS),
 						knobCell("BG Blur", JbsConfig.BACKGROUND_BLUR),
@@ -307,6 +340,37 @@ public final class SettingsPanelScreen extends Screen {
 		activeTab = Math.min(activeTab, tabs.length - 1);
 	}
 
+	// ------------------------------------------------------------------ for the background test
+
+	/** GUI-pixel centre of a tab title, the shutter button ("@shutter"), or a cell of the page showing. */
+	public static double[] testPoint(String name) {
+		if (!(Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen sc)) {
+			return null;
+		}
+		int top = sc.height - PANEL_H;
+		if (name.equals("@shutter")) {
+			return new double[] {sc.width / 2.0, sc.height - ROW_H / 2.0};
+		}
+		for (int i = 0; i < sc.tabs.length; i++) {
+			if (sc.tabs[i].name().equalsIgnoreCase(name)) {
+				return new double[] {(sc.tabX[i * 2] + sc.tabX[i * 2 + 1]) / 2.0, top + 8};
+			}
+		}
+		Cell[] cs = sc.currentCells();
+		int rn = sc.rowCellCount();
+		for (int i = 0; i < rn; i++) {
+			if (cs[i].label().equalsIgnoreCase(name)) {
+				int[] sp = sc.span(i, rn);
+				return new double[] {(sp[0] + sp[1]) / 2.0, sc.height - 20};
+			}
+		}
+		return null;
+	}
+
+	public static String testTabName() {
+		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen sc ? sc.tabs[activeTab].name() : "";
+	}
+
 	public static boolean isOpen() {
 		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen;
 	}
@@ -323,12 +387,17 @@ public final class SettingsPanelScreen extends Screen {
 		if (isRecipeEditor()) {
 			return recipeEditorCells;
 		}
-		Cell[] all = allCells();
+		Cell[] all = shownCells();
 		if (isModSettings()) {
 			int start = Math.min(modPage, modPageCount() - 1) * MOD_PER_PAGE;
 			return java.util.Arrays.copyOfRange(all, start, Math.min(all.length, start + MOD_PER_PAGE));
 		}
 		return all;
+	}
+
+	/** The active tab's cells minus the hidden ones. */
+	private Cell[] shownCells() {
+		return java.util.Arrays.stream(allCells()).filter(c -> !c.hidden()).toArray(Cell[]::new);
 	}
 
 	/** Every cell of the active tab, before paging. */
@@ -351,17 +420,39 @@ public final class SettingsPanelScreen extends Screen {
 
 	/** A long tab shown in pages: Mod Settings and Lights. */
 	private boolean isModSettings() {
-		return isTab("Mod Settings") || isTab("Lights");
+		return !isRecipeEditor() && shownCells().length > PER_PAGE + 1;
 	}
 
 	private int modPageCount() {
-		int n = allCells().length;
+		int n = shownCells().length;
 		return Math.max(1, (n + MOD_PER_PAGE - 1) / MOD_PER_PAGE);
 	}
 
 	/** Right edge of the control row — Mod Settings reserves a strip for the page arrow. */
 	private int rowRightEdge() {
-		return isModSettings() ? this.width - 28 : this.width;
+		return isModSettings() ? this.width - PAGE_BLOCK_W : this.width;
+	}
+
+	private int rowLeftEdge() {
+		return isModSettings() ? PAGE_BLOCK_W : 0;
+	}
+
+	/** Cell i of n in the row: the first ceil(n / 2) share the space left of the shutter, the
+	 *  rest the space right of it (30 px each side of the centre is the shutter's). */
+	private int[] span(int i, int n) {
+		int half = (n + 1) / 2;
+		int l0 = rowLeftEdge(), l1 = this.width / 2 - SHUTTER_GAP;
+		int r0 = this.width / 2 + SHUTTER_GAP, r1 = rowRightEdge();
+		if (i < half) {
+			return new int[] {Math.round(l0 + i * (l1 - l0) / (float) half), Math.round(l0 + (i + 1) * (l1 - l0) / (float) half)};
+		}
+		int rn = Math.max(1, n - half), j = i - half;
+		return new int[] {Math.round(r0 + j * (r1 - r0) / (float) rn), Math.round(r0 + (j + 1) * (r1 - r0) / (float) rn)};
+	}
+
+	private boolean overShutter(double mx, double my) {
+		double cx = this.width / 2.0, cy = this.height - ROW_H / 2.0;
+		return (mx - cx) * (mx - cx) + (my - cy) * (my - cy) <= 17.0 * 17.0;
 	}
 
 	/** How many of {@link #currentCells()} sit in the bottom row (the rest are sidebar). */
@@ -419,7 +510,13 @@ public final class SettingsPanelScreen extends Screen {
 		}
 		Cell c = cellAt(mx, my);
 		if (c == null) {
-			return super.mouseScrolled(mx, my, sx, sy);
+			if (my < this.height - PANEL_H && !FreeCam.modifierWheel(sy)) {
+				FilterSession.adjustZoom(sy);
+			}
+			return true;
+		}
+		if (c.button() || cellLocked(c)) {
+			return true;
 		}
 		c.step(dir);
 		PanelSounds.dialTick(dir > 0 ? 0.72f : 0.28f); // quiet detent; up ticks higher
@@ -457,6 +554,15 @@ public final class SettingsPanelScreen extends Screen {
 			this.onClose();
 			return true;
 		}
+		if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_UP || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_DOWN) {
+			int d = event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_UP ? -1 : 1;
+			activeTab = (activeTab + d + tabs.length) % tabs.length;
+			modPage = 0;
+			return true;
+		}
+		if (Photomode.menuKey(event)) {
+			return true;
+		}
 		return super.keyPressed(event);
 	}
 
@@ -474,6 +580,10 @@ public final class SettingsPanelScreen extends Screen {
 		boolean left = event.button() == 0;
 		boolean mid = event.button() == 2;
 
+		if (event.button() == 1) {
+			closePopup();          // right click closes a list; held, it looks around (mouseDragged)
+			return true;
+		}
 		Cell wasOpen = openCell;
 		if (openCell != null) {
 			if (inPopup(mx, my)) {
@@ -509,11 +619,13 @@ public final class SettingsPanelScreen extends Screen {
 		}
 
 		if (my >= top && my < top + TABBAR_H) {
-			if (left && mx >= resetBtnX0 && mx < resetBtnX1) {
-				FilterSession.resetAll();
-				PanelSounds.resetClick();
-				announce("All settings reset");
-				return true;
+			if (left) {
+				for (int i = 0; i < BAR_BUTTONS.length; i++) {
+					if (mx >= barBtnX[i * 2] && mx < barBtnX[i * 2 + 1]) {
+						barButton(i);
+						return true;
+					}
+				}
 			}
 			for (int i = 0; i < tabs.length; i++) {
 				if (mx >= tabX[i * 2] && mx < tabX[i * 2 + 1]) {
@@ -528,13 +640,29 @@ public final class SettingsPanelScreen extends Screen {
 		}
 
 		// Mod Settings page arrow (right strip of the control row).
-		if (left && isModSettings() && my >= top + TABBAR_H && mx >= rowRightEdge()) {
-			modPage = (modPage + 1) % modPageCount();
+		if (left && isModSettings() && my >= top + TABBAR_H && (mx >= rowRightEdge() || mx < rowLeftEdge())) {
+			int d = mx < rowLeftEdge() ? -1 : 1;
+			modPage = (Math.min(modPage, modPageCount() - 1) + d + modPageCount()) % modPageCount();
 			closePopup();
 			return true;
 		}
 
+		if (left && my >= top + TABBAR_H && overShutter(mx, my)) {
+			PhotoCapture.request();
+			return true;
+		}
 		Cell hit = cellAt(mx, my);
+		if (hit != null && left && !cellLocked(hit)) {
+			if (hit.button()) {
+				hit.press();
+				return true;
+			}
+			if (hit.options().length == 2) {
+				hit.select(1 - hit.index());   // a 2-option cell flips on click
+				PanelSounds.dialTick(0.5f);
+				return true;
+			}
+		}
 		if (hit != null) {
 			// Scroll changes a value; a left click just opens the full list for a long
 			// option set (still picked by click or scroll inside it).
@@ -544,7 +672,7 @@ public final class SettingsPanelScreen extends Screen {
 			return true;
 		}
 
-		if (left && my < top) {
+		if (left && my < top && !isTab("Lights")) {
 			// Click the live scene above the panel to set the focus point directly.
 			FilterSession.setFocus((float) (mx / this.width), 1.0f - (float) (my / this.height));
 			return true;
@@ -552,8 +680,55 @@ public final class SettingsPanelScreen extends Screen {
 		return super.mouseClicked(event, doubleClick);
 	}
 
+	/** Holding the right button looks around with the menu open (Zelda: Photomode.cpp 1598). */
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (event.button() == 1 && FreeCam.floating()) {
+			double scale = Minecraft.getInstance().getWindow().getGuiScale();
+			double f = Minecraft.getInstance().options.sensitivity().get() * 0.6 + 0.2;
+			double k = f * f * f * 8.0;       // the game's own mouse-to-turn factor
+			FreeCam.look(dx * scale * k, dy * scale * k);
+			return true;
+		}
+		return super.mouseDragged(event, dx, dy);
+	}
+
+	private void barButton(int i) {
+		PanelSounds.resetClick();
+		switch (i) {
+			case 0 -> {
+				FilterSession.resetAll();
+				Toast.show("All settings reset");
+			}
+			case 1 -> {
+				for (Cell c : currentCells()) {
+					c.reset();
+				}
+				Toast.show(tabs[activeTab].name() + " reset");
+			}
+			default -> Photomode.setCleanView(true);
+		}
+	}
+
+	private final int[] barBtnX = new int[BAR_BUTTONS.length * 2];
+
+	private static void disc(GuiGraphicsExtractor graphics, float cx, float cy, float r, int color) {
+		for (int y = (int) Math.floor(cy - r); y <= (int) Math.ceil(cy + r); y++) {
+			float d = y + 0.5f - cy;
+			float h2 = r * r - d * d;
+			if (h2 <= 0) {
+				continue;
+			}
+			float hw = (float) Math.sqrt(h2);
+			graphics.fill(Math.round(cx - hw), y, Math.round(cx + hw), y + 1, color);
+		}
+	}
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		if (PhotoCapture.wantsBigFrame() || Photomode.cleanView()) {
+			return;   // never in a photo; hidden in Clean View
+		}
 		Font font = this.font;
 		this.lastMouseX = mouseX;
 		this.lastMouseY = mouseY;
@@ -579,22 +754,22 @@ public final class SettingsPanelScreen extends Screen {
 			tx += w + (this.width < 520 ? 10 : 18);
 		}
 
-		// On a narrow screen the tabs reach the reset button: shorten it, or leave it out.
-		String resetLabel = RESET_LABEL;
-		if (this.width - font.width(resetLabel) - 10 < tx) {
-			resetLabel = "RESET ALL";
-		}
-		int rlw = font.width(resetLabel);
-		int rlx = this.width - rlw - 10;
-		if (rlx < tx) {
-			resetBtnX0 = 0;
-			resetBtnX1 = -1;
-		} else {
-			boolean resetHot = mouseX >= rlx - 4 && mouseX < this.width - 6
-					&& mouseY >= top && mouseY < top + TABBAR_H;
-			graphics.text(font, resetLabel, rlx, top + 5, resetHot ? ACCENT : TAB_DIM, false);
-			resetBtnX0 = rlx - 4;
-			resetBtnX1 = this.width - 6;
+		// --- bar buttons, right-aligned: RESET ALL, RESET PAGE, HIDE PHOTOMODE <key> (Zelda 4.3) ---
+		int bx = this.width - 10;
+		for (int i = 0; i < BAR_BUTTONS.length; i++) {
+			String bl = i == 2 ? BAR_BUTTONS[i] + "  " + Photomode.cleanKeyName() : BAR_BUTTONS[i];
+			int bw = font.width(bl);
+			int x0 = bx - bw;
+			if (x0 < tx) {            // no room next to the tabs: left out
+				barBtnX[i * 2] = 0;
+				barBtnX[i * 2 + 1] = -1;
+				continue;
+			}
+			boolean hot = mouseX >= x0 - 4 && mouseX < bx + 4 && mouseY >= top && mouseY < top + TABBAR_H;
+			graphics.text(font, bl, x0, top + 5, hot ? ACCENT : TAB_DIM, false);
+			barBtnX[i * 2] = x0 - 4;
+			barBtnX[i * 2 + 1] = bx + 4;
+			bx = x0 - 14;
 		}
 
 		// --- at-a-glance settings, on its own line just above the panel ---
@@ -609,8 +784,9 @@ public final class SettingsPanelScreen extends Screen {
 		int rowN = rowCellCount();
 		int rowRight = rowRightEdge();
 		for (int i = 0; i < rowN; i++) {
-			int x0 = Math.round(i * rowRight / (float) rowN);
-			int x1 = Math.round((i + 1) * rowRight / (float) rowN);
+			int[] sp = span(i, rowN);
+			int x0 = sp[0];
+			int x1 = sp[1];
 			int cx = (x0 + x1) / 2;
 			Cell c = cs[i];
 			boolean hov = c == hoveredCell;
@@ -622,30 +798,43 @@ public final class SettingsPanelScreen extends Screen {
 			} else if (isSel) {
 				graphics.fill(x0, rowTop + 1, x1, this.height, SELECT_FILL);
 			}
-			if (i > 0) {
+			if (i > 0 && i != (rowN + 1) / 2) {
 				graphics.fill(x0, rowTop + 6, x0 + 1, this.height - 6, DIVIDER);
 			}
 
 			String label = c.label().toUpperCase(Locale.ROOT);
 			boolean locked = cellLocked(c);
 			boolean active = (hov || isSel || isOpen) && !locked;
-			String value = locked ? c.value() + " · A" : (active ? "‹ " + c.value() + " ›" : c.value());
-			graphics.text(font, label, cx - font.width(label) / 2, rowTop + 9, LABEL_COLOR, false);
-			graphics.text(font, value, cx - font.width(value) / 2, rowTop + 22,
+			String value = locked ? c.value() + " · A" : (active && !c.button() ? "‹ " + c.value() + " ›" : c.value());
+			fitText(graphics, font, label, cx, rowTop + 9, x1 - x0 - 8, LABEL_COLOR, false);
+			fitText(graphics, font, value, cx, rowTop + 22, x1 - x0 - 4,
 					locked ? HINT_COLOR : (active ? ACCENT : VALUE_COLOR), true);
 		}
 
-		// --- Mod Settings: page arrow on the right ---
+		// --- paging: a 28 px block at each end of the row (Zelda 4.3) ---
 		if (isModSettings()) {
-			boolean aHot = mouseX >= rowRight && mouseY >= rowTop;
-			graphics.fill(rowRight, rowTop + 1, this.width, this.height, aHot ? HOVER_FILL : SELECT_FILL);
-			graphics.fill(rowRight, rowTop + 6, rowRight + 1, this.height - 6, DIVIDER);
-			int acx = (rowRight + this.width) / 2;
-			String arrow = modPage == 0 ? "›" : "‹";      // flips so it reads "go back"
-			graphics.text(font, arrow, acx - font.width(arrow) / 2, rowTop + 12,
-					aHot ? ACCENT : VALUE_COLOR, false);
-			String pg = (modPage + 1) + "/" + modPageCount();
-			graphics.text(font, pg, acx - font.width(pg) / 2, rowTop + 26, LABEL_COLOR, false);
+			for (int side = 0; side < 2; side++) {
+				int bx0 = side == 0 ? 0 : rowRight;
+				int bx1 = side == 0 ? PAGE_BLOCK_W : this.width;
+				boolean aHot = mouseX >= bx0 && mouseX < bx1 && mouseY >= rowTop;
+				graphics.fill(bx0, rowTop + 1, bx1, this.height, aHot ? HOVER_FILL : SELECT_FILL);
+				int edge = side == 0 ? bx1 - 1 : bx0;
+				graphics.fill(edge, rowTop + 6, edge + 1, this.height - 6, DIVIDER);
+				int acx = (bx0 + bx1) / 2;
+				String arrow = side == 0 ? "<" : ">";
+				graphics.text(font, arrow, acx - font.width(arrow) / 2, rowTop + 9, aHot ? ACCENT : VALUE_COLOR, false);
+				String pg = (Math.min(modPage, modPageCount() - 1) + 1) + "/" + modPageCount();
+				graphics.text(font, pg, acx - font.width(pg) / 2, rowTop + 23, LABEL_COLOR, false);
+			}
+		}
+
+		// --- shutter button: centre of the control row (Zelda 4.3) ---
+		{
+			float scx = this.width / 2.0f, scy = this.height - ROW_H / 2.0f;
+			boolean sHot = overShutter(mouseX, mouseY);
+			disc(graphics, scx, scy, 17.0f, sHot ? ACCENT : 0xFFFFFFFF);
+			disc(graphics, scx, scy, 15.5f, 0xE6141414);
+			disc(graphics, scx, scy, sHot ? 13.5f : 12.5f, sHot ? ACCENT : 0xFFFFFFFF);
 		}
 
 		if (isRecipeEditor()) {
@@ -792,9 +981,7 @@ public final class SettingsPanelScreen extends Screen {
 	}
 
 	private void announce(String text) {
-		if (this.minecraft != null && this.minecraft.player != null) {
-			this.minecraft.player.sendOverlayMessage(Component.literal(text));
-		}
+		Toast.show(text);
 	}
 
 	/** Aperture / Shutter are metering-driven in P/A/S — shown but not adjustable. */
@@ -803,7 +990,7 @@ public final class SettingsPanelScreen extends Screen {
 			return false;
 		}
 		return ("APERTURE".equalsIgnoreCase(c.label()) && FilterSession.autoAperture())
-				|| ("SHUTTER".equalsIgnoreCase(c.label()) && FilterSession.autoShutter());
+				|| ("SHUTTER SPEED".equalsIgnoreCase(c.label()) && FilterSession.autoShutter());
 	}
 
 	private String summaryLine() {
@@ -831,13 +1018,48 @@ public final class SettingsPanelScreen extends Screen {
 		}
 		int rowTop = this.height - PANEL_H + TABBAR_H;
 		int rowRight = rowRightEdge();
-		if (my < rowTop || my > this.height || mx < 0 || mx >= rowRight) {
+		if (my < rowTop || my > this.height || mx < rowLeftEdge() || mx >= rowRight) {
 			return null;                       // beyond rowRight is the page-arrow strip
 		}
 		Cell[] cs = currentCells();
 		int rn = rowCellCount();
-		int i = (int) (mx / (rowRight / (double) rn));
-		return cs[Math.min(Math.max(i, 0), rn - 1)];
+		for (int i = 0; i < rn; i++) {
+			int[] sp = span(i, rn);
+			if (mx >= sp[0] && mx < sp[1]) {
+				return cs[i];
+			}
+		}
+		return null;                           // the shutter's gap or a page block
+	}
+
+	/** Centred text, shrunk to fit its cell (not below 55 %), as the Zelda menu does. */
+	private static void fitText(GuiGraphicsExtractor graphics, Font font, String text, int cx, int y,
+			int maxW, int color, boolean shadow) {
+		int w = font.width(text);
+		if (w <= maxW || maxW <= 0) {
+			graphics.text(font, text, cx - w / 2, y, color, shadow);
+			return;
+		}
+		float k = Math.max(0.55f, maxW / (float) w);
+		var pose = graphics.pose();
+		pose.pushMatrix();
+		pose.translate(cx, y + font.lineHeight * (1.0f - k) * 0.6f);
+		pose.scale(k, k);
+		graphics.text(font, text, -w / 2, 0, color, shadow);
+		pose.popMatrix();
+	}
+
+	private static Cell hiddenUnless(java.util.function.BooleanSupplier shown, Cell c) {
+		return new Cell() {
+			@Override public String label() { return c.label(); }
+			@Override public String value() { return c.value(); }
+			@Override public String[] options() { return c.options(); }
+			@Override public int index() { return c.index(); }
+			@Override public void select(int i) { c.select(i); }
+			@Override public void step(int dir) { c.step(dir); }
+			@Override public void reset() { c.reset(); }
+			@Override public boolean hidden() { return !shown.getAsBoolean(); }
+		};
 	}
 
 	private static Cell listCell(String label, String[] options, IntSupplier index,

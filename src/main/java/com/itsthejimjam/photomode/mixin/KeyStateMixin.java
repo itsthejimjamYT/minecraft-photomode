@@ -1,0 +1,20 @@
+package com.itsthejimjam.photomode.mixin;
+
+import com.itsthejimjam.photomode.FreeCam;
+
+import net.minecraft.client.KeyboardHandler;
+import net.minecraft.client.input.KeyEvent;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Keeps the floating camera's own table of held keys (it flies also while the menu is open). */
+@Mixin(KeyboardHandler.class)
+public class KeyStateMixin {
+	@Inject(method = "keyPress", at = @At("HEAD"))
+	private void photomode$trackKey(long handle, int action, KeyEvent event, CallbackInfo ci) {
+		FreeCam.keyEvent(event.key(), action != 0);
+	}
+}

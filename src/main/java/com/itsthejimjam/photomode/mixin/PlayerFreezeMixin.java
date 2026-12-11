@@ -1,6 +1,7 @@
 package com.itsthejimjam.photomode.mixin;
 
 import com.itsthejimjam.photomode.FilterSession;
+import com.itsthejimjam.photomode.FreeCam;
 import com.itsthejimjam.photomode.PhotoCapture;
 
 import net.minecraft.client.Minecraft;
@@ -32,6 +33,11 @@ public class PlayerFreezeMixin {
 		}
 		if (FilterSession.isFocusPicking()) {
 			FilterSession.moveCursor(yaw, pitch);
+			ci.cancel();
+			return;
+		}
+		if (FreeCam.floating()) {
+			FreeCam.look(yaw, pitch);
 			ci.cancel();
 		}
 		// Otherwise fall through — the player turns their head normally.
