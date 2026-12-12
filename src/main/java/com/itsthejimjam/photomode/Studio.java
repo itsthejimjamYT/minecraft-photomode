@@ -70,7 +70,8 @@ public final class Studio {
 		final Map<String, float[]> joints = new LinkedHashMap<>();
 		List<String> jointNames;   // from the game's model, the first time it is drawn
 		ModelPart mainRoot;
-		final Map<String, double[]> jointPos = new LinkedHashMap<>();   // world place of each joint, last frame
+		final Map<String, double[]> jointPos = new LinkedHashMap<>();
+		final Map<String, Rig.Info> info = new LinkedHashMap<>();   // world place of each joint, last frame
 
 		Object[] state() {
 			Map<String, float[]> j = new LinkedHashMap<>();
@@ -404,6 +405,7 @@ public final class Studio {
 			despawn(a);
 		}
 		forget();
+		Rig.straighten();
 	}
 
 	private static void despawn(Actor a) {
@@ -414,6 +416,7 @@ public final class Studio {
 		a.jointNames = null;
 		a.mainRoot = null;
 		a.jointPos.clear();
+		a.info.clear();
 	}
 
 	private static void spawn(Actor a, Minecraft mc) {
@@ -533,21 +536,8 @@ public final class Studio {
 
 	// ------------------------------------------------------------------ the game's model: joints
 
-	private static final String[] SKIP = {"hat", "jacket", "sleeve", "pants", "cloak", "ear", "armor", "saddle"};
-
 	private static String label(String part) {
-		return switch (part) {
-			case "head" -> "Head";
-			case "body" -> "Body";
-			case "left_arm" -> "Left shoulder";
-			case "right_arm" -> "Right shoulder";
-			case "left_leg" -> "Left hip";
-			case "right_leg" -> "Right hip";
-			default -> {
-				String s = part.replace('_', ' ');
-				yield s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
-			}
-		};
+		return Rig.label(part);
 	}
 
 	/** From the entity renderer, when it fills in a living thing's render state. */
@@ -584,53 +574,16 @@ public final class Studio {
 		}
 	}
 
-	private static void collect(ModelPart part, List<String> out) {
-		for (Map.Entry<String, ModelPart> c : ((ModelPartAccessor) (Object) part).photomode$children().entrySet()) {
-			String n = c.getKey();
-			boolean skip = false;
-			for (String s : SKIP) {
-				skip |= n.contains(s);
-			}
-			if (!skip && out.size() < 40 && !out.contains(n)) {
-				out.add(n);
-			}
-			collect(c.getValue(), out);
-		}
-	}
-
-	private static void walk(Actor a, ModelPart part, Matrix4f m, boolean main) {
-		for (Map.Entry<String, ModelPart> c : ((ModelPartAccessor) (Object) part).photomode$children().entrySet()) {
-			ModelPart p = c.getValue();
-			float[] j = a.joints.get(c.getKey());
-			if (j != null) {
-				p.xRot += (float) Math.toRadians(j[0]);
-				p.yRot += (float) Math.toRadians(j[1]);
-				p.zRot += (float) Math.toRadians(j[2]);
-				p.x += j[3] * 16.0f;
-				p.y += j[4] * 16.0f;
-				p.z += j[5] * 16.0f;
-			}
-			Matrix4f pm = main ? new Matrix4f(m).translate(p.x / 16.0f, p.y / 16.0f, p.z / 16.0f)
-					.rotateZYX(p.zRot, p.yRot, p.xRot) : m;
-			if (main && a.jointNames.contains(c.getKey())) {
-				Vector3f o = pm.transformPosition(new Vector3f());
-				a.jointPos.put(c.getKey(), new double[] {View.px + o.x, View.py + o.y, View.pz + o.z});
-			}
-			walk(a, p, pm, main);
-		}
-	}
-
 	/** Right after the game set a model up for drawing: add this character's joint edits. */
 	public static void applyPose(Model<?> model, Object state) {
 		Actor a = TAGS.get(state);
+		ModelPart root = model.root();
 		if (a == null || a.entity == null) {
+			Rig.apply(root, null, null, null, null);   // the elbows and knees of a shared model go straight again
 			return;
 		}
-		ModelPart root = model.root();
-		if (a.jointNames == null) {
-			List<String> names = new ArrayList<>();
-			collect(root, names);
-			a.jointNames = names;
+		boolean first = a.jointNames == null;
+		if (first) {
 			a.mainRoot = root;
 		}
 		boolean main = root == a.mainRoot && state instanceof LivingEntityRenderState;
@@ -642,7 +595,10 @@ public final class Studio {
 					.rotateY((float) Math.toRadians(180.0f - s.bodyRot)).scale(s.scale).scale(-1.0f, -1.0f, 1.0f)
 					.translate(0.0f, -1.501f, 0.0f);
 		}
-		walk(a, root, m, main);
+		Rig.apply(root, a.joints, m, a.info, main ? a.jointPos : null);
+		if (first) {
+			a.jointNames = Rig.names(root);
+		}
 	}
 
 	// ------------------------------------------------------------------ the STUDIO window's rows
@@ -794,7 +750,7 @@ public final class Studio {
 		if (editJoints) {
 			return jointCount() == 0 ? "Waiting for the character rig"
 					: hideHandles ? "Handles hidden: sliders only   H: show handles"
-							: "Click a joint   G: move   R: rotate   H: hide handles";
+							: "Drag a handle: the limb follows   Shift: fine   G: move   R: rotate   H: hide handles";
 		}
 		return "Drag actor to move   Shift: turn   Ctrl: height";
 	}
@@ -913,9 +869,8 @@ public final class Studio {
 			float[] j = edit(a, a.jointNames.get(dragJoint));
 			float fine = shift ? 0.25f : 1.0f;
 			if (tool == 1) {
-				// free turn: 1 degree per unit
-				j[0] = Mth.wrapDegrees(j[0] - dy * fine);
-				j[1] = Mth.wrapDegrees(j[1] + dx * fine);
+				// the joint turns so that its end (the handle) follows the mouse
+				Rig.drag(a.info.get(a.jointNames.get(dragJoint)), j, dx * fine, dy * fine);
 			} else {
 				float k = (float) (dist(a) * 2.0 * View.tanX / Ui.w()) * fine;
 				j[3] = Mth.clamp(j[3] + dx * k, -0.5f, 0.5f);

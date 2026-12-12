@@ -9,5 +9,9 @@
   "key.photomode.panel": "Open settings panel",
   "key.photomode.focus": "Pick focus point",
   "key.photomode.float": "Floating camera on / off",
-  "key.photomode.freeze": "Freeze time"
+  "key.photomode.freeze": "Freeze time",
+  "key.photomode.zoom_in": "Zoom In (with Ctrl; change it in photo mode's KEYS window)",
+  "key.photomode.zoom_out": "Zoom Out (with Ctrl)",
+  "key.photomode.game_hud": "Game HUD",
+  "key.photomode.help": "Help (Keys) (with Ctrl)"
 }

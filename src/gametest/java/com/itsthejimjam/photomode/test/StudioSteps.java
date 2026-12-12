@@ -21,6 +21,10 @@ final class StudioSteps {
 		return context.computeOnClient(mc -> (double) Ui.toGui(1.0f) * mc.getWindow().getGuiScale());
 	}
 
+	private static float[] delta(float[] a, float[] b) {
+		return b == null ? null : new float[] {Math.round(b[0] - a[0]), Math.round(b[1] - a[1])};
+	}
+
 	private static void dragFrom(ClientGameTestContext context, float[] from, double dx, double dy) {
 		dragFrom(context, from, dx, dy, 0);
 	}
@@ -122,9 +126,10 @@ final class StudioSteps {
 		int arm = context.computeOnClient(mc -> Studio.jointIndex(1, "right_arm"));
 		float[] jp = arm < 0 ? null : context.computeOnClient(mc -> Studio.screenPoint(1, arm));
 		if (jp != null) {
-			dragFrom(context, jp, 0, 60);
+			dragFrom(context, jp, -40, -20);
 			float[] e = context.computeOnClient(mc -> Studio.jointEdit(1, "right_arm"));
-			t.note(String.format(Locale.ROOT, "studio: right arm joint dragged 60 units down: rotate x %.1f y %.1f (1 degree a unit: -60, 0)", e[0], e[1]));
+			t.note(String.format(Locale.ROOT, "studio: right arm handle (at the elbow) dragged 40 left, 20 up: rotate x %.1f y %.1f z %.1f; the handle moved %s", e[0], e[1], e[2],
+					java.util.Arrays.toString(delta(jp, context.computeOnClient(mc -> Studio.screenPoint(1, arm))))));
 		} else {
 			t.note("studio: no right_arm joint point on screen (index " + arm + ")");
 		}
@@ -161,6 +166,13 @@ final class StudioSteps {
 			me.z += 3.0;
 			me.yaw += 180.0f;
 			Studio.testJoint(0, "right_arm", -120.0f, 0.0f, 0.0f);
+			Studio.testJoint(0, "right_arm_lower", -70.0f, 0.0f, 0.0f);
+			Studio.testJoint(0, "left_arm", 0.0f, 0.0f, -50.0f);
+			Studio.testJoint(0, "left_arm_lower", -90.0f, 0.0f, 0.0f);
+			Studio.testJoint(0, "left_leg", -50.0f, 0.0f, 0.0f);
+			Studio.testJoint(0, "left_leg_lower", 70.0f, 0.0f, 0.0f);
+			Studio.testJoint(0, "torso", 0.0f, 0.0f, 12.0f);
+			Studio.testJoint(0, "head", 0.0f, 25.0f, 0.0f);
 		});
 		context.waitTicks(10);
 		double[] pl2 = context.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()});

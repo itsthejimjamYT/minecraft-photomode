@@ -90,7 +90,7 @@ public final class SettingsPanelScreen extends Screen {
 	private static final int HINT_COLOR = 0xFF808080;
 	private static final int SUMMARY_COLOR = 0xFF6E6E6E;
 
-	private static final String[] BAR_BUTTONS = {"RESET ALL", "RESET PAGE", "HIDE PHOTOMODE"};
+	private static final String[] BAR_BUTTONS = {"RESET ALL", "RESET PAGE", "KEYS", "HIDE PHOTOMODE"};
 
 	/** Remembered across opens. */
 	private static int activeTab = 0;
@@ -99,6 +99,29 @@ public final class SettingsPanelScreen extends Screen {
 	private static final SideWindow STUDIO_WIN = new SideWindow("studio", 270.0f, 150.0f);
 	private static final SideWindow TIME_WIN = new SideWindow("time", 270.0f, 112.0f);
 	private static final SideWindow EDITOR_WIN = new SideWindow("editor", 310.0f, 140.0f);
+	private static final SideWindow CUSTOM_WIN = new SideWindow("custom", 310.0f, 140.0f);
+	private static final String[] VIGNETTE_OPTIONS = vignetteOptions();
+
+	private static String[] vignetteOptions() {
+		String[] o = new String[41];
+		for (int i = 0; i < o.length; i++) {
+			int v = i * 5 - 100;
+			o[i] = v == 0 ? "0" : String.format(Locale.ROOT, "%+d", v);
+		}
+		return o;
+	}
+
+	private static final String[] TWEAK_OPTIONS = {"-5", "-4", "-3", "-2", "-1", "+0", "+1", "+2", "+3", "+4", "+5"};
+
+	private static Cell tweakCell(String label, int which) {
+		return stepCell(label, TWEAK_OPTIONS, () -> Editor.tweak(which) + 5, i -> Editor.setTweak(which, i - 5), 5);
+	}
+
+	/** A cell over a list of steps: index in, index out, clamped at both ends. */
+	private static Cell stepCell(String label, String[] options, IntSupplier index, IntConsumer select, int def) {
+		return listCell(label, options, index, select,
+				d -> select.accept(Mth.clamp(index.getAsInt() + d, 0, options.length - 1)), () -> select.accept(def));
+	}
 
 	private final Tab[] tabs = buildTabs();
 	private final float[] tabX = new float[tabs.length * 2];
@@ -174,15 +197,36 @@ public final class SettingsPanelScreen extends Screen {
 								FilterSession::freezeOpenIndex, FilterSession::setFreezeOpenIndex,
 								FilterSession::stepFreezeOpen, FilterSession::resetFreezeOpen)),
 				}),
-				new Tab("Recipes", new Cell[] {
+				new Tab("Recipes", new Cell[] {   // spec 3.4
 						listCell("Recipe", FilmParams.RECIPE_NAMES,
 								FilterSession::getRecipeIndex, FilterSession::setRecipeIndex,
 								FilterSession::stepRecipe, FilterSession::resetRecipe),
 						listCell("Strength", FilterSession.STRENGTH_OPTIONS,
 								FilterSession::strengthIndex, FilterSession::setStrengthIndex,
 								FilterSession::stepRecipeStrength, FilterSession::resetRecipeStrength),
-						knobCell("Grain", JbsConfig.GRAIN_AMOUNT),
-						knobCell("Grain Size", JbsConfig.GRAIN_SIZE),
+						tweakCell("Highlights", 0), tweakCell("Shadows", 1), tweakCell("Saturation", 2),
+						tweakCell("Warmth", 3), tweakCell("Clarity", 4),
+						stepCell("Grain", steps(0, 100, 5, "%"), () -> Editor.full(Editor.GRAIN) / 5,
+								i -> Editor.setFull(Editor.GRAIN, i * 5), 0),
+						stepCell("Grain Size", Editor.GRAIN_SIZES, () -> Editor.full(Editor.GRAIN_SIZE),
+								i -> Editor.setFull(Editor.GRAIN_SIZE, i), 0),
+						stepCell("Grain Roughness", steps(0, 100, 5, "%"), () -> Editor.full(Editor.GRAIN_ROUGH) / 5,
+								i -> Editor.setFull(Editor.GRAIN_ROUGH, i * 5), 10),
+						stepCell("Vignette", VIGNETTE_OPTIONS, () -> (Editor.vignette() + 100) / 5,
+								i -> Editor.setVignette(i * 5 - 100), 20),
+						stepCell("Bloom", FilterSession.TOGGLE, () -> Editor.bloom() ? 1 : 0, i -> Editor.setBloom(i != 0), 0),
+						stepCell("Bloom Strength", steps(0, 100, 5, "%"), () -> Editor.effect(0) / 5,
+								i -> Editor.setEffect(0, i * 5), 6),
+						stepCell("Bloom Size", steps(0, 100, 5, "%"), () -> Editor.effect(1) / 5,
+								i -> Editor.setEffect(1, i * 5), 10),
+						stepCell("Bloom Threshold", steps(0, 100, 5, "%"), () -> Editor.effect(2) / 5,
+								i -> Editor.setEffect(2, i * 5), 12),
+						stepCell("Chromatic Aberration", FilterSession.TOGGLE, () -> Editor.ca() ? 1 : 0,
+								i -> Editor.setCa(i != 0), 0),
+						stepCell("CA Strength", steps(0, 100, 5, "%"), () -> Editor.effect(3) / 5,
+								i -> Editor.setEffect(3, i * 5), 6),
+						action("Save / Export Recipe", () -> "Save", Editor::exportDialog, () -> false),
+						action("Import Recipe", () -> "Open", Editor::importDialog, () -> false),
 				}),
 				new Tab("Shot", new Cell[] {   // spec 3.5 (File Type is left out: this game's photos are 8-bit)
 						cell("Photo Size", Framing::sizeLabel, Framing.SIZE_OPTIONS,
@@ -207,6 +251,7 @@ public final class SettingsPanelScreen extends Screen {
 				new Tab("Studio", new Cell[0]),   // spec 3.1: side-window tabs have no strip cells
 				new Tab("Time / Weather", new Cell[0]),
 				new Tab("Lights", new Cell[0]),
+				new Tab("Editor", new Cell[0]),
 				new Tab("Display", new Cell[] {
 						listCell("Grid", FilterSession.GRID_TYPES,
 								FilterSession::gridIndex, FilterSession::setGridIndex,
@@ -494,7 +539,7 @@ public final class SettingsPanelScreen extends Screen {
 	/** The side window showing now, or null. */
 	private SideWindow sideWindow() {
 		return isTab("Lights") ? LIGHT_WIN : isTab("Studio") ? STUDIO_WIN : isTab("Time / Weather") ? TIME_WIN
-				: (recipeEditor() ? EDITOR_WIN : null);
+				: isTab("Editor") ? EDITOR_WIN : (recipeEditor() ? CUSTOM_WIN : null);
 	}
 
 	private Cell[] shownCells() {
@@ -613,6 +658,12 @@ public final class SettingsPanelScreen extends Screen {
 		float[] p = null;
 		if (name.equals("@shutter")) {
 			p = new float[] {Ui.w() / 2.0f, Ui.h() - ROW_H / 2.0f};
+		} else if (name.startsWith("@bar:")) {
+			for (int i = 0; i < BAR_BUTTONS.length; i++) {
+				if (BAR_BUTTONS[i].equals(name.substring(5))) {
+					p = new float[] {(sc.barBtnX[i * 2] + sc.barBtnX[i * 2 + 1]) / 2.0f, top + 8.0f};
+				}
+			}
 		} else if (name.startsWith("#")) {
 			SideWindow w = sc.sideWindow();
 			p = w == null ? null : w.rowCentre(name.substring(1));
@@ -651,6 +702,8 @@ public final class SettingsPanelScreen extends Screen {
 		JbsConfig.saveIfDirty();
 		Lights.release();
 		Studio.release();
+		Editor.release();
+		Keys.setOpen(false);
 		FreeCam.menuLeftHeld = false;
 		super.onClose();
 	}
@@ -695,6 +748,9 @@ public final class SettingsPanelScreen extends Screen {
 		if (isTab("Studio")) {
 			Studio.draw(gr, mx, my);
 		}
+		if (isTab("Editor")) {
+			Editor.drawMasks(gr);
+		}
 
 		Ui.fill(gr, 0, top, w, h, BG);
 		Ui.fill(gr, 0, top, w, top + px, BORDER);
@@ -707,7 +763,8 @@ public final class SettingsPanelScreen extends Screen {
 			need += Ui.textW(t.name().toUpperCase(Locale.ROOT)) + 18.0f;
 		}
 		for (int i = 0; i < btn.length; i++) {
-			btn[i] = i == 2 ? BAR_BUTTONS[i] + "  " + Photomode.cleanKeyName().toUpperCase(Locale.ROOT) : BAR_BUTTONS[i];
+			btn[i] = i == 3 ? BAR_BUTTONS[i] + "  " + Photomode.cleanKeyName().toUpperCase(Locale.ROOT)
+					: i == 2 ? BAR_BUTTONS[i] + "  " + Photomode.helpKeyName() : BAR_BUTTONS[i];
 			need += Ui.textW(btn[i]) + 14.0f;
 		}
 		float bk = need > w ? Math.max(0.5f, w / need) : 1.0f;
@@ -802,6 +859,11 @@ public final class SettingsPanelScreen extends Screen {
 			win.draw(gr, "TIME / WEATHER", false, TimeWeather.rows(), "Changes the picture only, not the world",
 					SideWindow.DIM, mx, my, top);
 		} else if (win == EDITOR_WIN) {
+			win.plus = true;
+			win.plusEnabled = Editor.maskCount() < Editor.MAX_MASKS;
+			win.draw(gr, Editor.title(), false, Editor.rows(), Editor.footer(), SideWindow.DIM, mx, my, top);
+			Editor.drawMenu(gr, mx, my);
+		} else if (win == CUSTOM_WIN) {
 			String title = CustomRecipes.slotName(CustomRecipes.editingSlot(FilterSession.getRecipeIndex()))
 					.toUpperCase(Locale.ROOT);
 			win.draw(gr, title, false, editorRows(), "Scroll for more  /  Double-click a slider to reset",
@@ -811,6 +873,7 @@ public final class SettingsPanelScreen extends Screen {
 		if (openCell != null) {
 			drawPopup(gr, top, mx, my);
 		}
+		Keys.draw(gr, mx, my);
 	}
 
 	private void drawPopup(GuiGraphicsExtractor gr, float panelTop, float mx, float my) {
@@ -901,7 +964,17 @@ public final class SettingsPanelScreen extends Screen {
 		FreeCam.menuLeftHeld |= left;
 		SideWindow win = sideWindow();
 
+		if (Keys.isOpen()) {
+			Keys.click(mx, my, event.button());
+			return true;
+		}
+		if (win == EDITOR_WIN && Editor.menuOpen()) {
+			if (Editor.menuClick(mx, my) || left) {
+				return true;
+			}
+		}
 		if (event.button() == 1) {
+			Editor.release();
 			closePopup();          // right click closes a list; held, it looks around (mouseDragged)
 			if (win != null) {
 				win.closeLists();
@@ -928,6 +1001,11 @@ public final class SettingsPanelScreen extends Screen {
 			int res = win.click(mx, my, event.button(), shift);
 			if (res == 2) {
 				setTab(0);
+				return true;
+			}
+			if (res == 3) {
+				float[] at = win.plusBox();
+				Editor.openMenu(at[0], at[1]);
 				return true;
 			}
 			if (res == 1) {
@@ -991,6 +1069,8 @@ public final class SettingsPanelScreen extends Screen {
 				leftHeldOnPicture = true;
 			} else if (isTab("Studio")) {
 				Studio.press(mx, my);   // pick / drag a character or a joint
+			} else if (isTab("Editor")) {
+				Editor.press(mx, my);   // every click on the picture is the Editor's (it never sets the focus)
 			} else {
 				FilterSession.setFocus(mx / Ui.w(), 1.0f - my / Ui.h());
 			}
@@ -1021,6 +1101,8 @@ public final class SettingsPanelScreen extends Screen {
 			}
 			LIGHT_WIN.release();
 			EDITOR_WIN.release();
+			CUSTOM_WIN.release();
+			Editor.release();
 			FreeCam.menuLeftHeld = false;
 			STUDIO_WIN.release();
 			TIME_WIN.release();
@@ -1060,6 +1142,10 @@ public final class SettingsPanelScreen extends Screen {
 				Studio.drag(mx, my, shift, ctrl || event.hasControlDown());
 				return true;
 			}
+			if (Editor.dragging()) {
+				Editor.drag(mx, my);
+				return true;
+			}
 		}
 		return super.mouseDragged(event, dx, dy);
 	}
@@ -1073,6 +1159,9 @@ public final class SettingsPanelScreen extends Screen {
 		float mx = Ui.fromGui(gx);
 		float my = Ui.fromGui(gy);
 		int dir = sy > 0 ? 1 : -1;
+		if (Keys.isOpen()) {
+			return true;
+		}
 		if (openCell != null && inPopup(mx, my)) {
 			openScroll -= dir;
 			return true;
@@ -1117,6 +1206,7 @@ public final class SettingsPanelScreen extends Screen {
 				commitEdits();
 				Toast.show(tabs[activeTab].name() + " reset");
 			}
+			case 2 -> Keys.setOpen(true);
 			default -> Photomode.setCleanView(true);
 		}
 	}
@@ -1148,6 +1238,10 @@ public final class SettingsPanelScreen extends Screen {
 			ctrl = true;
 		}
 		SideWindow win = sideWindow();
+		if (Keys.isOpen()) {
+			Keys.key(event);
+			return true;
+		}
 		if (openCell != null) {
 			if (event.isEscape()) {
 				closePopup();
@@ -1175,6 +1269,9 @@ public final class SettingsPanelScreen extends Screen {
 		KeyMapping open = Photomode.panelKey();
 		if (open != null && open.matches(event)) {
 			this.onClose();
+			return true;
+		}
+		if (Photomode.zoomKey(event)) {
 			return true;
 		}
 		if (key == GLFW.GLFW_KEY_PAGE_UP || key == GLFW.GLFW_KEY_PAGE_DOWN) {

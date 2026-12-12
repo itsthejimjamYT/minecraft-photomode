@@ -278,3 +278,54 @@ All checked by `bash tools/bgtest.sh` plain and with Iris + Alpha Piscium (both 
   Motion, Show Depth; Focus Follows Target; Studio's pose / expression libraries, items, effects, backdrop; 16-bit PNG.
 - Known, unchanged: Alpha Piscium night photos are black in the test world (see above). The Lights test's
   "nothing called 'Brightness' on this page" note is expected (that strip cell is gone).
+
+## 2026-12-12 evening: posing rebuilt, Editor tab, Recipes rows, KEYS window (James: "do both, as well as fix the posing")
+All built; `bash tools/bgtest.sh` and `bash tools/bgtest.sh iris "Alpha Piscium v1.10.0-Beta2.zip"` both pass
+(pictures `ed*`, `st*` in `build/run/clientGameTest/pmtest`). James has NOT tried it yet.
+- **Posing (`Rig.java`, new; `Studio.java` calls it).** A model with head, body, two arms, two legs gets ten joints
+  with plain names: Head, Torso, Left / Right Arm, Left / Right Elbow, Left / Right Leg, Left / Right Knee. Other
+  models (cow ...) keep the game's parts, names capitalised.
+  - Elbows / knees: the game's arm and leg are one box each. The box is rebuilt as two at its middle (a whole
+    texture row) with the game's own `ModelPart.Cube` constructor (upper half: same texture offset; lower half: one
+    box for the four sides with the offset moved down by the upper height + one box for the two end faces with the
+    original offset) and the lower half hangs on the upper as a new child part. The box's declaration (texture
+    offset / size, inflation, mirror) is not stored by the game: `derive()` finds it by building candidates and
+    comparing faces; no match = that limb stays in one piece (log "keeps one piece"). Done through the constructor
+    because Sodium (needed by Iris) draws boxes from the constructor's numbers, not from the faces. Sleeve / pants
+    layers are cut the same way. Models are shared by all characters of a kind: the new parts are set straight on
+    every model set-up and bent only for posed characters.
+  - Torso = body + head + arms turned together about the waist (their place and rotation are recomputed).
+  - Drag: in Rotate, the dragged handle sits at the END of what the joint moves (elbow for Arm, hand for Elbow, a
+    point in front of the face for Head) and the joint turns so that end follows the mouse (each axis tried by 1
+    degree, damped least squares; elbows / knees bend on one axis). Before, a drag was "1 degree per unit" on fixed
+    axes whatever the camera angle: that is why nothing moved properly. Test: handle dragged (-40, -20) moved
+    (-25, -26).
+  - Still not Zelda's: pose and expression libraries, Look at Camera for eyes, saved poses.
+- **Editor tab (`Editor.java`, spec 3.10 / 7.3).** Rows, ranges, defaults, chips, + menu (Radial, Linear Gradient,
+  Subject (Depth), Vignette; up to 4), folding sections, tone-curve graph (click adds, drag moves, double click
+  deletes), mask handles on the picture, Imported LUT (.cube). Each layer's colour edit is baked on the CPU into a
+  32x32x32 table (texture `textures/effect/editor_lut.png`, 1024x160, five layers; written with
+  `writeToTexture` whenever a value changes) read by `blit.fsh`; clarity, grain, bloom, vignette, chromatic
+  aberration, mask shapes are in the shader (uniform block `EditConfig`). Masks are in photo coordinates (the
+  framed part in the live view, the whole picture in a capture): checked, the saved photo matches the live view.
+  - **ESTIMATE: the colour maths is this mod's own** (photomode's is GPL and the spec did not transcribe it): how
+    strong a slider step looks will differ from the Zelda build. Also ESTIMATES: SHOW EDIT / EDIT OPACITY cover the
+    colour edit and masks but not grain / bloom / vignette / CA; linear-gradient feather; the Subject mask uses the
+    blur amount of each pixel (it needs blur on: at f/22 everything counts as subject); SIZE = radius in % of width.
+  - Not built: undo in the Editor; 8-bit table (fine for 8-bit photos).
+- **Recipes tab (spec 3.4): all 19 cells.** Highlights / Shadows / Saturation / Warmth / Clarity (-5..+5) are added
+  to the recipe's own values (ESTIMATE: 1 step = 1 unit of the recipe scale; Warmth = WB red +1, blue -1; on
+  "Standard" the tweaks alone show). Grain / Grain Size / Grain Roughness / Vignette / Bloom x4 / CA x2 are the
+  Editor's Effects values. Save / Export and Import use the system file dialog, `.pmrecipe` (INI, folder
+  `photomode/recipes`) or `.cube`; the file's keys are this mod's own, so files are NOT interchangeable with the
+  Zelda build's. The old Grain / Grain Size knob cells are gone (ISO grain itself is unchanged). The old
+  custom-recipe-slot window still opens on the Recipes tab for Custom slots (its own window now).
+- **KEYS (`Keys.java`, spec 3.12).** Bar button `KEYS  Ctrl+H`, window with CAMERA / TIME & TOOLS rows, MOUSE &
+  FLYING text, click to rebind (combos with Ctrl / Shift / Alt), middle / right click = default, clash mark,
+  Reset All Keys. Hotkeys are still the game's key mappings (also in Options > Controls) plus a modifier mask in
+  `config/photomode_keys.properties`; modifiers must match exactly. New keys: Zoom In / Out (Ctrl+PageUp / Down,
+  repeat while held), Game HUD (F6), Help (Ctrl+H). Record Gameplay row left out (no replay). Not exercised by the
+  test: rebinding by real key presses (only the bar button, the window and a bind in code), zoom keys, F6.
+- Editor state is kept in `config/photomode_editor.ini`; RESET ALL clears it.
+- **Still NOT the same as Zelda:** Save State, Replay, Display FPS Counter, Advanced Blur Quality / Smooth Motion /
+  Show Depth, Focus Follows Target, pose / expression libraries, items, effects, backdrop, 16-bit PNG.

@@ -152,6 +152,7 @@ public final class FilterSession {
 		}
 		Histogram.clear();
 		PhotoCapture.reset();
+		Editor.saveIfChanged();
 		// as the Zelda build on closing: lights deleted, placed characters removed, the game's own weather back
 		Lights.forget();
 		Studio.onClose();
@@ -770,6 +771,7 @@ public final class FilterSession {
 		resetFilterNd();
 		resetRecipe();
 		resetRecipeStrength();
+		Editor.resetAll();
 		resetPolarizer();
 		resetMist();
 		resetGrid();
@@ -936,6 +938,7 @@ public final class FilterSession {
 				getExposureComp(), getWhiteBalance(), ndStops());
 		FilmParams.apply(chain, getRecipeIndex(), getRecipeStrength(), getPolarizer(), getMist());
 		AidParams.apply(chain);
+		Editor.apply(chain);
 		LightParams.apply(chain);
 	}
 

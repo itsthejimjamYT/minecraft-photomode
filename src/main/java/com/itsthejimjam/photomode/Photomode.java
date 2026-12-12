@@ -44,6 +44,11 @@ public final class Photomode implements ClientModInitializer {
 	private static boolean cleanView = false;
 	private static boolean reopenMenu = false;
 	private static KeyMapping freezeKey;
+	private static KeyMapping zoomInKey;
+	private static KeyMapping zoomOutKey;
+	private static KeyMapping hudKey;
+	private static KeyMapping helpKey;
+	private static int zoomHeld;
 
 	/** The "open settings panel" mapping, so the panel can close on the same key. */
 	public static KeyMapping panelKey() {
@@ -65,13 +70,34 @@ public final class Photomode implements ClientModInitializer {
 		addLightKey = register("add_light", GLFW.GLFW_KEY_L);
 		snapLightKey = register("snap_light", GLFW.GLFW_KEY_K);
 		blurKey = register("blur_preview", GLFW.GLFW_KEY_B);
+		zoomInKey = register("zoom_in", GLFW.GLFW_KEY_PAGE_UP);
+		zoomOutKey = register("zoom_out", GLFW.GLFW_KEY_PAGE_DOWN);
+		hudKey = register("game_hud", GLFW.GLFW_KEY_F6);
+		helpKey = register("help", GLFW.GLFW_KEY_H);
+		// the KEYS window's rows, in its order (spec 3.12); Record Gameplay is left out: no replay in this mod yet
+		Keys.add("camera", "Camera", photoKey, 0, 0);
+		Keys.add("settings", "Settings", panelKey, 0, 0);
+		Keys.add("clean_view", "Clean View", cleanKey, 0, 0);
+		Keys.add("shoot", "Shoot", shootKey, 0, 0);
+		Keys.add("focus", "Focus", focusKey, 0, 0);
+		Keys.add("zoom_in", "Zoom In", zoomInKey, Keys.CTRL, 0);
+		Keys.add("zoom_out", "Zoom Out", zoomOutKey, Keys.CTRL, 0);
+		Keys.add("hide_hud", "Game HUD", hudKey, 0, 0);
+		Keys.add("freeze", "Freeze Time", freezeKey, 0, 1);
+		Keys.add("floating_camera", "Float Cam", floatKey, 0, 1);
+		Keys.add("add_light", "+ Light", addLightKey, 0, 1);
+		Keys.add("snap_light", "Snap Light To Camera", snapLightKey, 0, 1);
+		Keys.add("preview_blur", "Blur While Editing", blurKey, 0, 1);
+		Keys.add("help", "Help (Keys)", helpKey, Keys.CTRL, 1);
+		Keys.load();
+		Editor.load();
 
 		HudElementRegistry.addLast(id("overlay"), new SettingsOverlay());
 
 		ClientTickEvents.START_CLIENT_TICK.register(mc -> {
 			Studio.tick(mc);
 			TimeWeather.tick(mc);
-			while (photoKey.consumeClick()) {
+			if (clicked(photoKey)) {
 				if (FilterSession.isActive()) {
 					cleanView = false;
 					FilterSession.exit();
@@ -91,27 +117,28 @@ public final class Photomode implements ClientModInitializer {
 				}
 				while (floatKey.consumeClick() || freezeKey.consumeClick() || shootKey.consumeClick()
 						|| cleanKey.consumeClick() || addLightKey.consumeClick() || snapLightKey.consumeClick()
-						|| blurKey.consumeClick()) {
+						|| blurKey.consumeClick() || zoomInKey.consumeClick() || zoomOutKey.consumeClick()
+						|| hudKey.consumeClick() || helpKey.consumeClick()) {
 					// no-op
 				}
 				cleanView = false;
 				return;
 			}
 
-			while (panelKey.consumeClick()) {
+			if (clicked(panelKey)) {
 				// Keybinds aren't polled while a screen is open, so this only ever opens;
 				// SettingsPanelScreen handles its own Tab/Esc to close. Also leaves Clean View.
 				cleanView = false;
 				mc.setScreenAndShow(new SettingsPanelScreen());
 			}
-			while (shootKey.consumeClick()) {
+			if (clicked(shootKey)) {
 				PhotoCapture.request();
 			}
-			while (cleanKey.consumeClick()) {
+			if (clicked(cleanKey)) {
 				setCleanView(!cleanView);
 			}
 
-			while (focusKey.consumeClick()) {
+			if (clicked(focusKey)) {
 				if (FilterSession.isFocusPicking()) {
 					FilterSession.cancelFocusPick();
 				} else {
@@ -119,20 +146,41 @@ public final class Photomode implements ClientModInitializer {
 				}
 			}
 
-			while (floatKey.consumeClick()) {
+			if (clicked(floatKey)) {
 				FreeCam.toggle();
 			}
-			while (freezeKey.consumeClick()) {
+			if (clicked(freezeKey)) {
 				toggleFreeze();
 			}
-			while (addLightKey.consumeClick()) {
+			if (clicked(addLightKey)) {
 				Lights.add();
 			}
-			while (snapLightKey.consumeClick()) {
+			if (clicked(snapLightKey)) {
 				Lights.snapToCamera();
 			}
-			while (blurKey.consumeClick()) {
+			if (clicked(blurKey)) {
 				toggleBlurPreview();
+			}
+			if (clicked(hudKey)) {
+				FilterSession.setGameHudShown(!FilterSession.gameHudShown());
+			}
+			if (clicked(helpKey)) {
+				cleanView = false;
+				mc.setScreenAndShow(new SettingsPanelScreen());
+				Keys.setOpen(true);
+			}
+			// Zoom In / Out repeat while held: at once, after 0.40 s, then every tick (spec 1.1: every 0.06 s)
+			clicked(zoomInKey);
+			clicked(zoomOutKey);
+			int zoom = zoomInKey.isDown() && Keys.modsHeld(zoomInKey) ? 1
+					: zoomOutKey.isDown() && Keys.modsHeld(zoomOutKey) ? -1 : 0;
+			if (zoom != 0) {
+				if (zoomHeld == 0 || zoomHeld >= 8) {
+					FilterSession.adjustZoom(zoom);
+				}
+				zoomHeld++;
+			} else {
+				zoomHeld = 0;
 			}
 
 			// While the camera floats every key is kept from the game (Zelda: input mode 2):
@@ -152,6 +200,7 @@ public final class Photomode implements ClientModInitializer {
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
 			CustomRecipes.save();
 			JbsConfig.saveIfDirty();
+			Editor.saveIfChanged();
 		});
 
 		LOGGER.info("[Photomode] client ready");
@@ -160,7 +209,7 @@ public final class Photomode implements ClientModInitializer {
 	private static void toggleBlurPreview() {
 		DofParams.setPreviewBlur(!DofParams.previewBlur());
 		Toast.show(DofParams.previewBlur() ? "Blur shown in the preview"
-				: "Blur off in the preview (photos keep it; " + blurKey.getTranslatedKeyMessage().getString()
+				: "Blur off in the preview (photos keep it; " + Keys.name(blurKey)
 						+ " turns it back on)");
 	}
 
@@ -173,25 +222,29 @@ public final class Photomode implements ClientModInitializer {
 
 	/** Photo mode's own keys while its menu is open (key mappings are not polled then). */
 	public static boolean menuKey(net.minecraft.client.input.KeyEvent event) {
-		if (shootKey.matches(event)) {
+		if (Keys.matches(shootKey, event)) {
 			PhotoCapture.request();
-		} else if (freezeKey.matches(event)) {
+		} else if (Keys.matches(freezeKey, event)) {
 			toggleFreeze();
-		} else if (floatKey.matches(event)) {
+		} else if (Keys.matches(floatKey, event)) {
 			FreeCam.toggle();
-		} else if (cleanKey.matches(event)) {
+		} else if (Keys.matches(cleanKey, event)) {
 			setCleanView(true);
-		} else if (addLightKey.matches(event)) {
+		} else if (Keys.matches(addLightKey, event)) {
 			Lights.add();
-		} else if (snapLightKey.matches(event)) {
+		} else if (Keys.matches(snapLightKey, event)) {
 			Lights.snapToCamera();
-		} else if (blurKey.matches(event)) {
+		} else if (Keys.matches(blurKey, event)) {
 			toggleBlurPreview();
-		} else if (photoKey.matches(event)) {
+		} else if (Keys.matches(hudKey, event)) {
+			FilterSession.setGameHudShown(!FilterSession.gameHudShown());
+		} else if (Keys.matches(helpKey, event)) {
+			Keys.setOpen(true);
+		} else if (Keys.matches(photoKey, event)) {
 			Minecraft.getInstance().setScreenAndShow(null);
 			cleanView = false;
 			FilterSession.exit();
-		} else if (focusKey.matches(event)) {
+		} else if (Keys.matches(focusKey, event)) {
 			var mc = Minecraft.getInstance();
 			double mx = mc.mouseHandler.xpos() / Math.max(1, mc.getWindow().getScreenWidth());
 			double my = mc.mouseHandler.ypos() / Math.max(1, mc.getWindow().getScreenHeight());
@@ -229,7 +282,33 @@ public final class Photomode implements ClientModInitializer {
 	}
 
 	public static String cleanKeyName() {
-		return cleanKey.getTranslatedKeyMessage().getString();
+		return Keys.name(cleanKey);
+	}
+
+	public static String helpKeyName() {
+		return Keys.name(helpKey);
+	}
+
+	public static boolean isHelpKey(net.minecraft.client.input.KeyEvent event) {
+		return Keys.matches(helpKey, event);
+	}
+
+	/** Zoom In / Out while the menu is open (the system's own key repeat repeats it). */
+	public static boolean zoomKey(net.minecraft.client.input.KeyEvent event) {
+		int dir = Keys.matches(zoomInKey, event) ? 1 : Keys.matches(zoomOutKey, event) ? -1 : 0;
+		if (dir != 0) {
+			FilterSession.adjustZoom(dir);
+		}
+		return dir != 0;
+	}
+
+	/** Every queued press of a key is taken; true if one came with exactly the hotkey's modifier keys. */
+	private static boolean clicked(KeyMapping k) {
+		boolean any = false;
+		while (k.consumeClick()) {
+			any |= Keys.modsHeld(k);
+		}
+		return any;
 	}
 
 	public static String keyName(String which) {
@@ -239,7 +318,7 @@ public final class Photomode implements ClientModInitializer {
 			case "shoot" -> shootKey;
 			default -> photoKey;
 		};
-		return k.getTranslatedKeyMessage().getString();
+		return Keys.name(k);
 	}
 
 	private static KeyMapping register(String name, int defaultKey) {

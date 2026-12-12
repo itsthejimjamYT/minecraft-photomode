@@ -299,14 +299,21 @@ public final class FilmParams {
 
 		if (idx < RECIPES.length) {
 			FilmRecipe r = RECIPES[idx];
-			write(r.base(), r.dr(), r.highlight(), r.shadow(), r.color(), r.clarity(),
-					r.chrome(), r.fxBlue(), r.wbR(), r.wbB(), r.grain(), r.grainLarge(),
-					r.fade(), r.monoToneWarm(), r.split(), r.splitAmt(),
-					r.strength() * Math.max(0.0f, userStrength));
+			// Recipes tab: Highlights, Shadows, Saturation, Warmth, Clarity go on top of the recipe's own values.
+			// ESTIMATE: one step = one unit of the recipe's own scale; Warmth = WB shift red +1, blue -1.
+			int th = Editor.tweak(0), ts = Editor.tweak(1), tc = Editor.tweak(2), tw = Editor.tweak(3), tk = Editor.tweak(4);
+			float strength = r.strength() * Math.max(0.0f, userStrength);
+			if (r.strength() == 0.0f && (th != 0 || ts != 0 || tc != 0 || tw != 0)) {
+				strength = Math.max(0.0f, userStrength);   // "Standard" is the clean picture: only the tweaks show
+			}
+			write(r.base(), r.dr(), r.highlight() + th, r.shadow() + ts, r.color() + tc, r.clarity() + tk,
+					r.chrome(), r.fxBlue(), r.wbR() + tw, r.wbB() - tw, r.grain(), r.grainLarge(),
+					r.fade(), r.monoToneWarm(), r.split(), r.splitAmt(), strength);
 		} else {
 			CustomRecipes.Slot s = CustomRecipes.slot(idx - RECIPES.length);
-			write(base(s.base), dr(s.dr), s.highlight, s.shadow, s.color, s.clarity,
-					tri(s.chrome), tri(s.fxBlue), s.wbR, s.wbB, tri(s.grain), s.grainLarge,
+			write(base(s.base), dr(s.dr), s.highlight + Editor.tweak(0), s.shadow + Editor.tweak(1),
+					s.color + Editor.tweak(2), s.clarity + Editor.tweak(4),
+					tri(s.chrome), tri(s.fxBlue), s.wbR + Editor.tweak(3), s.wbB - Editor.tweak(3), tri(s.grain), s.grainLarge,
 					s.fade, s.monoToneWarm, splitTone(s.split), tri(s.splitAmt),
 					Math.max(0.0f, userStrength));
 		}

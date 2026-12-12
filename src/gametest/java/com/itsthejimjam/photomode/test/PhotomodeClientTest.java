@@ -155,6 +155,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			ExtraSteps.run(context, world, this);
 			MenuSteps.run(context, world, this);
 			StudioSteps.run(context, world, this);
+			EditorSteps.run(context, world, this);
 		FreeCamSteps.run(context, world, this);
 
 			context.getInput().pressKey(GLFW.GLFW_KEY_P);

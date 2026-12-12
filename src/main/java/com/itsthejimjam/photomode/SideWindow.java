@@ -15,7 +15,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * coordinates are {@link Ui} units.
  */
 public final class SideWindow {
-	public static final int CHOICE = 0, SLIDER = 1, HUE = 2, SAT = 3, TEMP = 4, BUTTON = 5, HEADING = 7, CHECK = 10;
+	public static final int CHOICE = 0, SLIDER = 1, HUE = 2, SAT = 3, TEMP = 4, BUTTON = 5, HEADING = 7, CHECK = 10, CUSTOM = 11;
 
 	public static final int WIN_BG = 0xDE0C0C10;
 	public static final int ACCENT = 0xFFFFE24D;
@@ -46,6 +46,27 @@ public final class SideWindow {
 		Runnable press;
 		Runnable press2;
 		Runnable reset;
+		String shown;            // text drawn as the label when it differs from the row's name
+		float height;            // CUSTOM
+		Painter paint;
+		Mouse mouse;
+
+		String text() {
+			return shown != null ? shown : label;
+		}
+
+		/** The row keeps {@code label} as its name (unique in the window) and shows this text. */
+		public Row shown(String s) {
+			this.shown = s;
+			return this;
+		}
+
+		public Row folding(boolean isOpen, Runnable toggle) {
+			this.folding = true;
+			this.open = isOpen;
+			this.press = toggle;
+			return this;
+		}
 
 		public Row enabled(boolean e) {
 			this.enabled = e;
@@ -113,6 +134,27 @@ public final class SideWindow {
 		return r;
 	}
 
+	/** A row that draws itself: x0, y0, x1, y1 = its box. */
+	public interface Painter {
+		void draw(GuiGraphicsExtractor gr, float x0, float y0, float x1, float y1, float mx, float my);
+	}
+
+	/** Mouse on a row that draws itself: phase 0 press, 1 drag, 2 release, 3 double click. */
+	public interface Mouse {
+		void at(int phase, float mx, float my, float x0, float y0, float x1, float y1);
+	}
+
+	public static Row custom(String name, float height, Painter paint, Mouse mouse) {
+		Row r = new Row();
+		r.kind = CUSTOM;
+		r.label = name;
+		r.shown = "";
+		r.height = height;
+		r.paint = paint;
+		r.mouse = mouse;
+		return r;
+	}
+
 	public static Row heading(String label) {
 		Row r = new Row();
 		r.kind = HEADING;
@@ -147,6 +189,16 @@ public final class SideWindow {
 
 	// geometry of the last frame
 	private float x0, y0, x1, y1, rowsTop, rowsBottom, contentH;
+	/** A square + button right of the title (the Editor's "add a mask"); a click on it returns 3. */
+	public boolean plus;
+	public boolean plusEnabled = true;
+	private float plusX0, plusX1;
+
+	/** Left edge and bottom of the + button, for the menu it opens. */
+	public float[] plusBox() {
+		return new float[] {plusX0, y0 + 20.0f};
+	}
+
 	private final List<Row> rows = new ArrayList<>();
 	private final List<float[]> rowY = new ArrayList<>();
 	private float[] drop;          // x0, y0, x1, y1 of the open list
@@ -187,7 +239,7 @@ public final class SideWindow {
 	}
 
 	private float rowH(Row r) {
-		return r.kind == HEADING ? 23.0f : 17.0f;
+		return r.kind == HEADING ? 23.0f : r.kind == CUSTOM ? r.height : 17.0f;
 	}
 
 	// ------------------------------------------------------------------ drawing
@@ -240,6 +292,15 @@ public final class SideWindow {
 			tx = x0 + 24.0f;
 		}
 		Ui.text(gr, title, tx, y0 + 4.0f, fs * 1.35f, ACCENT, false);
+		if (plus) {
+			plusX0 = tx + Ui.textW(title, fs * 1.35f) + 8.0f;
+			plusX1 = plusX0 + 14.0f;
+			boolean hot = plusEnabled && mx >= plusX0 && mx < plusX1 && my >= y0 + 5.0f && my < y0 + 19.0f;
+			int pc = !plusEnabled ? DIM : hot ? ACCENT : LABEL;
+			Ui.frame(gr, plusX0, y0 + 5.0f, plusX1, y0 + 19.0f, 1.0f, pc);
+			Ui.fill(gr, plusX0 + 3.5f, y0 + 11.4f, plusX1 - 3.5f, y0 + 12.6f, pc);
+			Ui.fill(gr, plusX0 + 6.4f, y0 + 8.5f, plusX0 + 7.6f, y0 + 15.5f, pc);
+		}
 		String back = "< CAMERA";
 		float bw = Ui.textW(back, fs * 0.92f);
 		backX1 = x1 - 18.0f;
@@ -301,14 +362,18 @@ public final class SideWindow {
 					}
 					hx = x0 + 24.0f;
 				}
-				Ui.text(gr, r.label, hx, ty + 2.0f, fs, ACCENT, false);
+				Ui.text(gr, r.text(), hx, ty + 2.0f, fs, ACCENT, false);
 				Ui.fill(gr, x0 + 8.0f, ry1 - 2.0f, x1 - 8.0f, ry1 - 2.0f + px, 0x2DFFFFFF);
 				continue;
 			}
-			float lw = Ui.textW(r.label, fs);
+			if (r.kind == CUSTOM) {
+				r.paint.draw(gr, x0 + 10.0f, ry0, vx1, ry1, mx, my);
+				continue;
+			}
+			float lw = Ui.textW(r.text(), fs);
 			float maxL = labelCol - 14.0f;
 			float lk = lw > maxL ? Math.max(0.7f, maxL / lw) : 1.0f;
-			Ui.text(gr, r.label, x0 + 10.0f, ty + fs * (1.0f - lk) * 0.6f, fs * lk, lc, false);
+			Ui.text(gr, r.text(), x0 + 10.0f, ty + fs * (1.0f - lk) * 0.6f, fs * lk, lc, false);
 			float cy = (ry0 + ry1) * 0.5f;
 			int vc = r.enabled ? VALUE : DIM;
 			switch (r.kind) {
@@ -497,6 +562,9 @@ public final class SideWindow {
 				folded = !folded;
 				return 1;
 			}
+			if (plus && mx >= plusX0 - 2.0f && mx < plusX1 + 2.0f) {
+				return 3;
+			}
 			if (lastClickLabel.equals("@title") && now - lastClickMs < 500) {
 				fx = -1.0f;
 				fy = -1.0f;
@@ -594,6 +662,16 @@ public final class SideWindow {
 					r.press.run();
 				}
 			}
+			case CUSTOM -> {
+				if (r.mouse != null) {
+					float[] ry = rowY.get(ri);
+					dragLabel = r.label;
+					r.mouse.at(dbl ? 3 : 0, mx, my, x0 + 10.0f, ry[0], vx1, ry[1]);
+					if (dbl) {
+						lastClickLabel = "";
+					}
+				}
+			}
 			default -> {
 			}
 		}
@@ -615,7 +693,12 @@ public final class SideWindow {
 		if (dragLabel == null) {
 			return;
 		}
-		for (Row r : rows) {
+		for (int i = 0; i < rows.size(); i++) {
+			Row r = rows.get(i);
+			if (r.label.equals(dragLabel) && r.kind == CUSTOM && r.mouse != null) {
+				float[] ry = rowY.get(i);
+				r.mouse.at(1, mx, my, x0 + 10.0f, ry[0], x1 - 10.0f, ry[1]);
+			}
 			if (r.label.equals(dragLabel) && r.set != null && r.enabled) {
 				float nx = x0 + labelCol + 40.0f;
 				float vx1 = x1 - 10.0f;
@@ -635,6 +718,11 @@ public final class SideWindow {
 	/** @return true if a drag ended (one undo step). */
 	public boolean release() {
 		boolean was = dragLabel != null;
+		for (Row r : rows) {
+			if (was && r.label.equals(dragLabel) && r.kind == CUSTOM && r.mouse != null) {
+				r.mouse.at(2, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+			}
+		}
 		dragLabel = null;
 		moving = false;
 		resizing = false;
