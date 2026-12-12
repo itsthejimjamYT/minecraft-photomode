@@ -90,10 +90,20 @@ Zelda strip's sizes and colours (the Zelda menu was modelled on James's Minecraf
     takes them all. ESTIMATE: the shares are a design choice; the live blur is grainier than the photo.
     With Iris + Alpha Piscium at 4K the pack is most of the cost: photo mode off 42; on with blur off 33-36; blur
     f/2.8 34 (22 with every sample); f/1.4 30-32 (was 14); defaults 33 (was 21); menu open on Lights 32.
-  - **OPEN, found in the Iris run (not from this work, NOT proven):** a photo at the DEFAULT size (4K x Supersample
-    x2 = 7680x5120) with Alpha Piscium ended the game process with no error in any log, after a 10 s stall; the same
-    steps with Photo Size FHD / x1 pass. Graphics memory is the suspect. Until checked: a smaller default with a
-    shader pack on, or a memory check before the big frame. All earlier Iris photo checks used FHD / x1.
+  - **FIXED 2026-12-12: a big photo with a shader pack closed the game.** Cause PROVEN: the NVIDIA driver's event
+    in the Windows Application log, "A TDR has been detected. The application must close. Error code 7" (the card
+    ran out of memory and timed out; Java writes nothing). Measured (`GpuMemory`, free before minus lowest during,
+    over the added pixels, RTX 5070): plain game 61-62 bytes a drawn pixel at every size; Iris + Alpha Piscium
+    603-639 (422 once at 9.8 megapixels). So 7680x5120 with that pack needs about 24 GB: not possible in one frame.
+    `PhotoCapture.plan()` now decides the drawn size when the shutter is pressed: asks the driver for free memory
+    (NVIDIA GL_NVX_gpu_memory_info, AMD GL_ATI_meminfo), keeps 1 GB back (this mod's choice), then drops the
+    supersampling, then makes the photo smaller until it fits, and says so in the toast ("Supersample x1 used: not
+    enough graphics memory for x2" / "Photo made WxH: ..."). The per-pixel figure for a pack is re-measured at each
+    photo. Long exposures go through the same plan. Drivers with no query (Intel): 2560x1708 at most with a pack
+    (ESTIMATE). Log lines "photo size:" and "photo memory:". With 8 GB free and Alpha Piscium: 4K x2 becomes 4K x1,
+    8K becomes about 4160x2776. Checked: `PM_BIG=1 bash tools/bgtest.sh iris "<pack>"` (six growing sizes, twice)
+    and both full runs. Free memory on this PC swung 1.5..10 GB between runs (James's other programs).
+    NOT built: photos larger than memory allows with a pack (would need tiles, as the Zelda build does).
 - **NOT like Zelda yet (the list to work through, in this order unless James says otherwise):**
   1. Studio: the parts listed above as not there; poses could come from the Skin Renderer's 48 (not looked at).
   2. Recipes: only Recipe + Strength (+ the Custom slot window); Zelda has 19 cells and 21 recipes (spec 3.4, 7b.5).
@@ -223,7 +233,6 @@ Background test client, Iris 1.11.2 + Sodium 0.9.1, 854x480 window, photos 1920x
   tab's labels run into each other ("NEAR / FARBRIGHTNESS") and the "saved" line prints over the status line.
 
 ## Exact next step
-James tries the 2026-12-11 night jar (Zelda-look menu, LIGHTING window, Studio, Time / Weather, faster blur). First
-open item: the default-size photo with a shader pack (see OPEN above). Then the "NOT like Zelda yet" list from item
+James tries the 2026-12-11 night jar (Zelda-look menu, LIGHTING window, Studio, Time / Weather, faster blur). Then the "NOT like Zelda yet" list from item
 1, reading the spec section before each; run `bash tools/bgtest.sh` and `bash tools/bgtest.sh iris "Alpha Piscium
 v1.10.0-Beta2.zip"` after each step.

@@ -84,6 +84,13 @@ public final class PhotoCapture {
 		return savedCount;
 	}
 
+	private static volatile String lastNote = "";
+
+	/** What the last photo did about its size (test and log). */
+	public static String lastNote() {
+		return lastNote;
+	}
+
 	public static void request() {
 		if (phase != IDLE) {
 			return;
@@ -95,6 +102,7 @@ public final class PhotoCapture {
 		totalExposureMs = Math.round(sec * 1000.0);
 		stacked = 0;
 		warmupLeft = 3;
+		plan();
 		phase = RESIZING;
 		grabQueued = false;
 		chainReady = false;
@@ -149,27 +157,87 @@ public final class PhotoCapture {
 		return renderSize()[1];
 	}
 
-	private static int[] renderSize() {
-		// Long exposure accumulates full frames on the CPU, so it renders at output size
-		// (no supersample) and caps the long edge to keep memory sane.
-		if (longExposure) {
-			int w = Framing.outputWidth();
-			int h = Framing.outputHeight();
-			int edge = Math.max(w, h);
-			if (edge > LongExposure.MAX_EDGE) {
-				double s = (double) LongExposure.MAX_EDGE / edge;
-				w = (int) Math.round(w * s) & ~1;
-				h = (int) Math.round(h * s) & ~1;
-			}
-			return new int[] {w, h};
-		}
+	// ---- the size this photo is drawn at, decided once when the shutter is pressed ----
+	/** Graphics memory one drawn pixel of the big frame takes, in bytes. MEASURED 2026-12-12 on an RTX 5070 (free
+	 *  memory before the photo minus the lowest during it, over the added pixels): plain game 61-62 at every size;
+	 *  Iris + Alpha Piscium 608-632 at 2 megapixels, 422 at 9.8. Other packs differ: after each photo the figure
+	 *  measured for the pack in use replaces the starting one. */
+	static final double BYTES_PER_PIXEL_PACK = 640.0;
+	static final double BYTES_PER_PIXEL_PLAIN = 64.0;
+	private static double learnedPack = 0.0;
+	/** Memory left alone for the rest of the PC (this mod's choice, not a measurement). */
+	static final int RESERVE_MB = 1024;
+	/** Where the driver can't say how much is free (not NVIDIA or AMD): the most pixels drawn with a shader pack,
+	 *  2560x1708 = about 2.7 GB at the measured 640 bytes a pixel. ESTIMATE: what such a card has free is not known. */
+	static final long BLIND_PIXELS_PACK = 2560L * 1708L;
+
+	private static int planW, planH, planSs = 1;
+	private static int freeBeforeMb = -1, freeLowMb = -1;
+
+	/** Pick the drawn size for the photo about to be taken: the chosen size, then less supersampling, then a
+	 *  smaller photo, until the frame fits the free graphics memory. */
+	private static void plan() {
+		int outW = Framing.outputWidth(), outH = Framing.outputHeight();
 		int ss = Framing.effectiveSupersample();
-		return new int[] {Framing.outputWidth() * ss, Framing.outputHeight() * ss};
+		if (longExposure) {
+			// a long exposure adds up whole frames on the CPU: drawn at the photo's size, long edge capped
+			ss = 1;
+			int edge = Math.max(outW, outH);
+			if (edge > LongExposure.MAX_EDGE) {
+				double k = (double) LongExposure.MAX_EDGE / edge;
+				outW = (int) Math.round(outW * k) & ~1;
+				outH = (int) Math.round(outH * k) & ~1;
+			}
+		}
+		boolean pack = ShaderPackCompat.shaderPackActive();
+		double bpp = pack ? (learnedPack > 0 ? learnedPack : BYTES_PER_PIXEL_PACK) : BYTES_PER_PIXEL_PLAIN;
+		planPack = pack;
+		int free = GpuMemory.freeMb();
+		freeBeforeMb = free;
+		freeLowMb = free;
+		long most = free >= 0 ? (long) (Math.max(0, free - RESERVE_MB) * 1048576.0 / bpp)
+				: pack ? BLIND_PIXELS_PACK : Long.MAX_VALUE;
+		Window win = Minecraft.getInstance().getWindow();
+		most = Math.max(most, (long) win.getScreenWidth() * win.getScreenHeight());   // never below the live view
+		int ss0 = ss;
+		while (ss > 1 && (long) outW * ss * outH * ss > most) {
+			ss >>= 1;
+		}
+		int w = outW, h = outH;
+		if ((long) w * h > most) {
+			double k = Math.sqrt((double) most / ((double) w * h));
+			w = Math.max(2, (int) (w * k) & ~1);
+			h = Math.max(2, (int) (h * k) & ~1);
+		}
+		planSs = ss;
+		planW = w * ss;
+		planH = h * ss;
+		sizeNote = "";
+		if (w != outW) {
+			sizeNote = "Photo made " + w + "×" + h + ": not enough graphics memory for " + outW + "×" + outH;
+		} else if (ss != ss0) {
+			sizeNote = "Supersample ×" + ss + " used: not enough graphics memory for ×" + ss0;
+		}
+		lastNote = String.format(java.util.Locale.ROOT, "asked %dx%d x%d, drawn %dx%d (x%d), free %d MB, %s%s",
+				outW, outH, ss0, planW, planH, ss, free, pack ? "shader pack" : "plain", longExposure ? ", long exposure" : "");
+		Photomode.LOGGER.info("[Photomode] photo size: {}", lastNote);
+		Photomode.LOGGER.info("[Photomode] driver memory figures: {}", GpuMemory.describe());
+	}
+
+	private static String sizeNote = "";
+	private static boolean planPack = false;
+
+	private static int[] renderSize() {
+		if (phase == IDLE) {
+			int ss = Framing.effectiveSupersample();
+			return new int[] {Framing.outputWidth() * ss, Framing.outputHeight() * ss};
+		}
+		return new int[] {planW, planH};
 	}
 
 	/** Downscale applied when grabbing (1 for long exposure — it renders at output size). */
 	private static int grabDownscale() {
-		return longExposure ? 1 : Framing.effectiveSupersample();
+		return planSs;
 	}
 
 	public static void ensureWindowSized() {
@@ -232,6 +300,12 @@ public final class PhotoCapture {
 			return;
 		}
 		boolean atSize = mainTarget.width == overrideWidth() && mainTarget.height == overrideHeight();
+		if (freeBeforeMb >= 0) {
+			int f = GpuMemory.freeMb();
+			if (f >= 0 && f < freeLowMb) {
+				freeLowMb = f;
+			}
+		}
 
 		if (phase == RESIZING) {
 			if (!atSize) {
@@ -343,6 +417,19 @@ public final class PhotoCapture {
 		}
 
 		grabQueued = true;
+		if (freeBeforeMb >= 0) {
+			int f = GpuMemory.freeMb();
+			freeLowMb = f >= 0 ? Math.min(freeLowMb, f) : freeLowMb;
+			Window win = Minecraft.getInstance().getWindow();
+			long extra = (long) mainTarget.width * mainTarget.height - (long) savedWinW * savedWinH;
+			double measured = extra > 0 ? (freeBeforeMb - freeLowMb) * 1048576.0 / extra : 0.0;
+			if (planPack && extra > 1_000_000L && measured > 32.0) {
+				learnedPack = Math.min(measured, 4096.0);
+			}
+			lastNote += String.format(java.util.Locale.ROOT, "; lowest free %d MB = %.0f bytes a pixel", freeLowMb, measured);
+			Photomode.LOGGER.info("[Photomode] photo memory: {}", lastNote);
+		}
+		String note = sizeNote;
 		int ss = grabDownscale();
 		int outW = mainTarget.width / ss;
 		int outH = mainTarget.height / ss;
@@ -366,7 +453,7 @@ public final class PhotoCapture {
 						image.writeToFile(file);
 						lastSaved = file;
 						savedCount++;
-						mc.execute(() -> announce(mc, "Saved  " + file.getName() + "   " + outW + "×" + outH + modeNote));
+						mc.execute(() -> announce(mc, note.isEmpty() ? "Saved  " + file.getName() + "   " + outW + "×" + outH + modeNote : note));
 					} catch (Exception e) {
 						Photomode.LOGGER.error("[Photomode] failed to save photo", e);
 						mc.execute(() -> announce(mc, "Photo save failed — see log"));

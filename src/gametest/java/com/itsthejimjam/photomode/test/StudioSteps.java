@@ -63,10 +63,8 @@ final class StudioSteps {
 		context.runOnClient(mc -> {
 			FilterSession.resetAll();
 			FilterSession.setFocalIndex(2);   // 18 mm
-			// small photos, as the other steps: the default 4K x SS2 frame ended the game process with
-			// Iris + Alpha Piscium (2026-12-11, no error in the log: graphics memory is the suspect, NOT proven)
-			com.itsthejimjam.photomode.Framing.setTierIndex(0);
-			com.itsthejimjam.photomode.Framing.setSsIndex(0);
+			// the default photo size (4K x2) on purpose: this is the photo that ended the game with a shader pack
+			com.itsthejimjam.photomode.Framing.resetOutput();
 		});
 		context.waitTicks(40);
 		context.getInput().pressKey(GLFW.GLFW_KEY_TAB);

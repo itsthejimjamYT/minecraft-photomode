@@ -91,6 +91,25 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			context.waitTicks(80);
 			photo(context, "2_f22");
 
+			// PM_BIG=1: only the big-photo steps (growing photo sizes, to find where a shader pack runs out)
+			if (System.getenv("PM_BIG") != null) {
+				int[][] sizes = {{0, 1}, {2, 0}, {2, 1}, {4, 0}, {4, 1}, {4, 2}};   // tier, supersample index
+				for (int[] z : sizes) {
+					context.runOnClient(mc -> {
+						Framing.setAspectIndex(4);   // 3:2, the default
+						FilterSession.setApertureIndex(0);   // f/1.4: a short shutter, so no long exposure
+						Framing.setTierIndex(z[0]);
+						Framing.setSsIndex(z[1]);
+					});
+					context.waitTicks(10);
+					note("big: asking for " + context.computeOnClient(mc -> Framing.label() + ", drawn at "
+							+ PhotoCapture.overrideWidth() + "x" + PhotoCapture.overrideHeight()));
+					photo(context, "big_" + z[0] + "_" + z[1]);
+					note("big: after it: " + context.computeOnClient(mc -> PhotoCapture.lastNote()));
+					context.waitTicks(20);
+				}
+				return;
+			}
 			ExtraSteps.run(context, world, this);
 			MenuSteps.run(context, world, this);
 			StudioSteps.run(context, world, this);
