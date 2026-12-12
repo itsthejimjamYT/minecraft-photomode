@@ -20,8 +20,7 @@ final class MenuSteps {
 		world.getServer().runCommand("time set noon");
 		context.runOnClient(mc -> {
 			FilterSession.resetAll();
-			Framing.setTierIndex(0);
-			Framing.setSsIndex(0);
+			Framing.setSizeIndex(0);   // Screen
 		});
 		context.waitTicks(20);
 		context.getInput().pressKey(GLFW.GLFW_KEY_TAB);

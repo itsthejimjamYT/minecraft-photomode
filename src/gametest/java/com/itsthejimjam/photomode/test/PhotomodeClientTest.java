@@ -77,9 +77,8 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				FilterSession.setRealisticIndex(1);   // the camera model the earlier checks were made with
 				FilterSession.setShootModeIndex(1);   // A: the shutter follows the meter
 				FilterSession.setApertureIndex(0);
-				Framing.setTierIndex(0);   // FHD
-				Framing.setSsIndex(0);     // x1
-				Framing.setAspectIndex(3); // 16:9
+				Framing.setSizeIndex(0);   // Screen
+				Framing.setAspect("16:9");
 			});
 			note("lens: " + context.computeOnClient(mc -> FilterSession.focalLengthMm() + " mm f/"
 					+ FilterSession.getAperture()));
@@ -91,23 +90,66 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			context.waitTicks(80);
 			photo(context, "2_f22");
 
+			// PM_CHAR=1: only the character checks (focus on a character, a light on a character), with both of a
+			// shader pack's depth pictures
+			if (System.getenv("PM_CHAR") != null) {
+				context.runOnClient(mc -> {
+					Framing.setAspect("Native");
+					Framing.setSizeIndex(0);
+					FilterSession.setApertureIndex(0);
+					com.itsthejimjam.photomode.Studio.addSelf();
+				});
+				context.waitTicks(30);
+				context.runOnClient(mc -> {
+					var c = com.itsthejimjam.photomode.Studio.get(1);
+					c.x = 1.3;   // in the gap left of the log
+					c.z = 3.5;
+				});
+				context.waitTicks(10);
+				float[] uv = context.computeOnClient(mc -> {
+					float[] q = com.itsthejimjam.photomode.Studio.screenPoint(1, -1);
+					return q == null ? null : new float[] {q[0] / com.itsthejimjam.photomode.Ui.w(),
+							1.0f - q[1] / com.itsthejimjam.photomode.Ui.h()};
+				});
+				note("char: the copy is at picture uv " + (uv == null ? "none" : uv[0] + ", " + uv[1]) + "; "
+						+ context.computeOnClient(mc -> com.itsthejimjam.photomode.Studio.describe(1)));
+				for (String kind : new String[] {"FULL", "NO_TRANSLUCENTS"}) {
+					context.runOnClient(mc -> {
+						com.itsthejimjam.photomode.ShaderPackCompat.depthKind =
+								com.itsthejimjam.photomode.ShaderPackCompat.DepthKind.valueOf(kind);
+						com.itsthejimjam.photomode.Lights.clear();
+						FilterSession.setFocus(0.22f, 0.40f);   // on the character's chest (read off the picture)
+					});
+					context.waitTicks(20);
+					photo(context, "char_" + kind + "_focus");
+					context.runOnClient(mc -> {
+						var a = com.itsthejimjam.photomode.Studio.get(1);
+						// a light 1 block to the camera's side of the character, at chest height, aimed at it
+						com.itsthejimjam.photomode.Lights.addAt(0.9, 201.5, 0.6, (float) -Math.toDegrees(Math.atan2(a.x - 0.9, a.z - 0.6)), 5.0f).power = 8.0f;
+					});
+					context.waitTicks(60);
+					photo(context, "char_" + kind + "_light");
+				}
+				return;
+			}
+
 			// PM_BIG=1: only the big-photo steps (growing photo sizes, to find where a shader pack runs out)
 			if (System.getenv("PM_BIG") != null) {
-				int[][] sizes = {{0, 1}, {2, 0}, {2, 1}, {4, 0}, {4, 1}, {4, 2}};   // tier, supersample index
+				// size index, route (1 = one big frame, 2 = tiles)
+				int[][] sizes = {{0, 1}, {1, 1}, {1, 3}, {1, 2}, {3, 2}, {3, 0}};
 				for (int[] z : sizes) {
 					context.runOnClient(mc -> {
-						Framing.setAspectIndex(4);   // 3:2, the default
+						Framing.setAspect("3:2");
 						FilterSession.setApertureIndex(0);   // f/1.4: a short shutter, so no long exposure
-						Framing.setTierIndex(z[0]);
-						Framing.setSsIndex(z[1]);
+						Framing.setSizeIndex(z[0]);
+						PhotoCapture.testRoute = z[1];
 					});
 					context.waitTicks(10);
-					note("big: asking for " + context.computeOnClient(mc -> Framing.label() + ", drawn at "
-							+ PhotoCapture.overrideWidth() + "x" + PhotoCapture.overrideHeight()));
 					photo(context, "big_" + z[0] + "_" + z[1]);
-					note("big: after it: " + context.computeOnClient(mc -> PhotoCapture.lastNote()));
+					note("big: " + context.computeOnClient(mc -> PhotoCapture.lastNote()));
 					context.waitTicks(20);
 				}
+				context.runOnClient(mc -> PhotoCapture.testRoute = 0);
 				return;
 			}
 			ExtraSteps.run(context, world, this);

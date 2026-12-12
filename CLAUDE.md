@@ -236,3 +236,45 @@ Background test client, Iris 1.11.2 + Sodium 0.9.1, 854x480 window, photos 1920x
 James tries the 2026-12-11 night jar (Zelda-look menu, LIGHTING window, Studio, Time / Weather, faster blur). Then the "NOT like Zelda yet" list from item
 1, reading the spec section before each; run `bash tools/bgtest.sh` and `bash tools/bgtest.sh iris "Alpha Piscium
 v1.10.0-Beta2.zip"` after each step.
+
+## 2026-12-12 afternoon: James's list ("THE SAME EXACT MENUS, FUNCTIONS, AND UI AS OUR ZELDA MOD") - what was done
+All checked by `bash tools/bgtest.sh` plain and with Iris + Alpha Piscium (both BUILD SUCCESSFUL); James has NOT tried it.
+- **Your own character is in the Studio scene** (first row, named after the player, `Actor.real`): Edit only, no Remove;
+  moved / turned / posed in the picture only (render state offsets; the player itself moved 0.000 blocks). The body is
+  drawn once the camera is 0.75 block from the head as it stands in the picture. "Add Yourself" is no strip button
+  any more; a copy of yourself is still the "+ Add" row under Main Characters.
+- **Strip as Zelda (spec 3.1): Studio, Time / Weather and Lights have NO strip cells**, only the shutter; all their
+  controls are in the side windows.
+- **Shader packs: focus and lights on players FIXED, measured A/B** (`PM_CHAR=1 bash tools/bgtest.sh iris "<pack>"`,
+  pictures `char_*`): players are in neither of the pack's spare depth pictures (NO_TRANSLUCENTS, NO_HAND), and the
+  pack's "full" depth is already cleared when our effects run (blur and lights did nothing at all with it). Now
+  `ShaderPackCompat.captureDepth` copies the game's depth in a frame-graph pass (`photomode_depth`, LevelPostMixin)
+  after the world is drawn; `DepthKind.FULL` = that copy. Result: focus on a character holds, a light lights it and
+  it throws a shadow.
+- **Shot tab = spec 3.5:** Photo Size (Screen, 2x, 3x, 4x of the framed picture), Aspect (Native + the 12 ratios,
+  default 3:2; tall frames use the window's long side), Double Exposure (+ Exposure Blend, Second Shot while on),
+  Save To (folder dialog; kept in `config/photomode.json` `photoDir`). **Supersample and the FHD..8K tiers are gone.**
+  File Type is left out: photos here are 8-bit (no 16-bit path). Double exposure's Screen / Lighten / Darken weighting
+  by Second Shot is an ESTIMATE (Zelda's formula not looked up). Double exposure and Save To were NOT run by the test.
+- **Tiled photos (plain game only):** when the photo does not fit one frame (free graphics memory, max texture size),
+  it is drawn as N x N frames of the screen's size, each with a 48 px margin, by an off-centre projection
+  (`CameraTileMixin` on `Camera.extractRenderState`), picture AND depth copied into big textures (`TileBlit`), then blur
+  / lights / look run ONCE over the whole photo (`PhotoCapture.runFinal`). Time is frozen for the shot. Measured:
+  a 2x2 tiled photo is pixel-identical to the one-frame photo (mean difference 0.00); 4x4 saved; about 25..50 bytes a
+  pixel against 62 for one frame. `PM_BIG=1 bash tools/bgtest.sh` runs the sizes (`PhotoCapture.testRoute`: 1 one
+  frame, 2 tiles, 3 tiles without effects).
+  - **With a shader pack tiles are NOT used** (measured, Alpha Piscium: every tile has its own brightness and shadows,
+    also with 60 settle frames a tile). There the photo stays one frame, sized to the free graphics memory as before.
+  - The game's `copyTextureToTexture` passes width / height as the far corner (26.2): only right for 0,0 -> 0,0 copies.
+    `TileBlit` does the copy itself (OpenGL only; on another backend tiles are not offered).
+- **Fixed in passing:** a plain-game photo with an Aspect narrower than the window showed MORE than the bars (the
+  field of view was worked out from the photo's size, not the window's). Now from the window as it was at the shutter.
+- **Camera tab:** + Focus Follows (Point (+) / the player; the spec's Target is NOT built), + Camera Collision (stop
+  gap 0.15 block = ESTIMATE; a kept setting). **Advanced Settings = Game HUD, Settle Frames, Live Blur** (spec 3.8;
+  the old mod's knobs are out of the menu: Clip Warning, Focus Peaking, Polarizer, Mist, blur / highlight knobs, Grain
+  ISO, Star Trails; they keep their saved values). Recipes: + Grain, Grain Size (the old knobs, not Zelda's ranges).
+- **Still NOT the same as Zelda (told to James):** Editor tab / window, Save State, Replay; the KEYS button and window;
+  Recipes rows 3-7, 10-19 (Highlights .. Import Recipe); Display's FPS Counter; Advanced's Blur Quality, Smooth
+  Motion, Show Depth; Focus Follows Target; Studio's pose / expression libraries, items, effects, backdrop; 16-bit PNG.
+- Known, unchanged: Alpha Piscium night photos are black in the test world (see above). The Lights test's
+  "nothing called 'Brightness' on this page" note is expected (that strip cell is gone).

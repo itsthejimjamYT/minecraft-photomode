@@ -232,6 +232,29 @@ public final class JbsConfig {
 		dirty = true;
 	}
 
+	/** Shot tab, Save To: where photos go; empty = the game's screenshots folder. */
+	private String photoDir = "";
+
+	public static String photoDir() {
+		return c().photoDir;
+	}
+
+	public static void setPhotoDir(String dir) {
+		c().photoDir = dir == null ? "" : dir;
+		save();
+	}
+
+	private boolean cameraCollision = true;
+
+	public static boolean cameraCollision() {
+		return c().cameraCollision;
+	}
+
+	public static void setCameraCollision(boolean on) {
+		c().cameraCollision = on;
+		dirty = true;
+	}
+
 	// ---- load / save ----
 
 	/** Persist if a panel edit changed anything (called when the panel closes). */

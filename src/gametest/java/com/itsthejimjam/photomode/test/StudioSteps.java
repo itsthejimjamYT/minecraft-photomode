@@ -74,38 +74,37 @@ final class StudioSteps {
 		context.waitTicks(3);
 		t.note("studio: tab after a click: " + context.computeOnClient(mc -> SettingsPanelScreen.testTabName()));
 		t.shot(context, "st1_empty");
-		t.point(context, "Add Yourself");
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		// the player's own character is in the scene from the start (index 0); a copy is added through the list's own path
+		t.note("studio: on opening: characters " + context.computeOnClient(mc -> Studio.count()) + ", first: "
+				+ context.computeOnClient(mc -> Studio.describe(0)));
+		context.runOnClient(mc -> Studio.addSelf());
 		context.waitTicks(15);
+		context.runOnClient(mc -> Studio.get(1).x += 1.0);   // out from under the Studio window
+		context.waitTicks(5);
 		int n = context.computeOnClient(mc -> Studio.count());
-		t.note("studio: Add Yourself clicked: characters " + n);
-		if (n == 0) {
-			context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
-			context.waitTicks(5);
-			return;
-		}
-		t.note("studio: " + context.computeOnClient(mc -> Studio.describe(0)));
+		t.note("studio: a copy added: characters " + n);
+		t.note("studio: " + context.computeOnClient(mc -> Studio.describe(1)));
 		t.shot(context, "st2_added");
 		where(context, t, "after adding");
 
 		// drag it 40 units to the right, then Shift-drag 30 units (= 30 degrees)
-		double[] before = context.computeOnClient(mc -> new double[] {Studio.get(0).x, Studio.get(0).y, Studio.get(0).z, Studio.get(0).yaw});
-		float[] at = context.computeOnClient(mc -> Studio.screenPoint(0, -1));
+		double[] before = context.computeOnClient(mc -> new double[] {Studio.get(1).x, Studio.get(1).y, Studio.get(1).z, Studio.get(1).yaw});
+		float[] at = context.computeOnClient(mc -> Studio.screenPoint(1, -1));
 		dragFrom(context, at, 40, 0);
-		float[] now = context.computeOnClient(mc -> Studio.screenPoint(0, -1));
-		double[] after = context.computeOnClient(mc -> new double[] {Studio.get(0).x, Studio.get(0).y, Studio.get(0).z, Studio.get(0).yaw});
+		float[] now = context.computeOnClient(mc -> Studio.screenPoint(1, -1));
+		double[] after = context.computeOnClient(mc -> new double[] {Studio.get(1).x, Studio.get(1).y, Studio.get(1).z, Studio.get(1).yaw});
 		t.note(String.format(Locale.ROOT, "studio: dragged 40 units right: on screen it moved %.1f, %.1f; in the world %.2f blocks, height change %.3f",
 				now[0] - at[0], now[1] - at[1], Math.hypot(after[0] - before[0], after[2] - before[2]), after[1] - before[1]));
 		dragFrom(context, now, 30, 0, GLFW.GLFW_KEY_LEFT_SHIFT);
 		t.note(String.format(Locale.ROOT, "studio: Shift-dragged 30 units: turned %.1f degrees",
-				context.computeOnClient(mc -> (double) Studio.get(0).yaw) - after[3]));
+				context.computeOnClient(mc -> (double) Studio.get(1).yaw) - after[3]));
 		context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_CONTROL);
 		context.getInput().pressKey(GLFW.GLFW_KEY_Z);
 		context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_CONTROL);
 		context.waitTicks(3);
 		t.note(String.format(Locale.ROOT, "studio: camera height after the Shift-drag: %.2f (201.62 before)", context.<Double, RuntimeException>computeOnClient(mc -> mc.gameRenderer.mainCamera().position().y)));
 		t.note(String.format(Locale.ROOT, "studio: Ctrl+Z: turn is back to %.1f (was %.1f before the turn)",
-				context.computeOnClient(mc -> (double) Studio.get(0).yaw), after[3]));
+				context.computeOnClient(mc -> (double) Studio.get(1).yaw), after[3]));
 
 		where(context, t, "after the drags and Ctrl+Z");
 		t.shot(context, "st2b_after_drags");
@@ -120,18 +119,18 @@ final class StudioSteps {
 		}
 		t.note("studio: EDIT JOINTS row clicked: editing " + context.computeOnClient(mc -> Studio.editingJoints())
 				+ ", joints " + context.computeOnClient(mc -> Studio.jointCount()));
-		int arm = context.computeOnClient(mc -> Studio.jointIndex(0, "right_arm"));
-		float[] jp = arm < 0 ? null : context.computeOnClient(mc -> Studio.screenPoint(0, arm));
+		int arm = context.computeOnClient(mc -> Studio.jointIndex(1, "right_arm"));
+		float[] jp = arm < 0 ? null : context.computeOnClient(mc -> Studio.screenPoint(1, arm));
 		if (jp != null) {
 			dragFrom(context, jp, 0, 60);
-			float[] e = context.computeOnClient(mc -> Studio.jointEdit(0, "right_arm"));
+			float[] e = context.computeOnClient(mc -> Studio.jointEdit(1, "right_arm"));
 			t.note(String.format(Locale.ROOT, "studio: right arm joint dragged 60 units down: rotate x %.1f y %.1f (1 degree a unit: -60, 0)", e[0], e[1]));
 		} else {
 			t.note("studio: no right_arm joint point on screen (index " + arm + ")");
 		}
 		context.runOnClient(mc -> {
-			Studio.testJoint(0, "left_arm", -150.0f, 0.0f, -20.0f);
-			Studio.testJoint(0, "head", 0.0f, 30.0f, 0.0f);
+			Studio.testJoint(1, "left_arm", -150.0f, 0.0f, -20.0f);
+			Studio.testJoint(1, "head", 0.0f, 30.0f, 0.0f);
 		});
 		context.waitTicks(5);
 		t.shot(context, "st3_joints");
@@ -143,8 +142,8 @@ final class StudioSteps {
 			Studio.addById("cow");
 		});
 		context.waitTicks(15);
-		t.note("studio: " + context.computeOnClient(mc -> Studio.describe(1)));
 		t.note("studio: " + context.computeOnClient(mc -> Studio.describe(2)));
+		t.note("studio: " + context.computeOnClient(mc -> Studio.describe(3)));
 		double[] back = context.computeOnClient(mc -> SettingsPanelScreen.testPoint("#Character List"));
 		if (back != null) {
 			t.point(context, "#Character List");
@@ -154,6 +153,21 @@ final class StudioSteps {
 		context.getInput().setCursorPos(40, 40);
 		context.waitTicks(2);
 		t.shot(context, "st4_scene_list");
+		// the player's own character: put 3 blocks in front of the camera (in the picture only), turned and posed
+		double[] pl = context.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+		context.runOnClient(mc -> {
+			Studio.Actor me = Studio.get(0);
+			me.x += 1.4;
+			me.z += 3.0;
+			me.yaw += 180.0f;
+			Studio.testJoint(0, "right_arm", -120.0f, 0.0f, 0.0f);
+		});
+		context.waitTicks(10);
+		double[] pl2 = context.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+		t.note(String.format(Locale.ROOT, "studio: own character moved 1.4 / 3.0 in the picture: the player itself moved %.3f blocks; %s",
+				Math.sqrt((pl2[0] - pl[0]) * (pl2[0] - pl[0]) + (pl2[1] - pl[1]) * (pl2[1] - pl[1]) + (pl2[2] - pl[2]) * (pl2[2] - pl[2])),
+				context.computeOnClient(mc -> Studio.describe(0))));
+		t.shot(context, "st4b_me");
 		context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
 		context.waitTicks(5);
 		t.photo(context, "st5_photo");

@@ -62,6 +62,10 @@ public final class Studio {
 		float spawnYaw;
 		double ox, oy, oz;         // where it was when its page opened (slider ranges)
 		boolean lookHead;
+		/** The player's own character: never spawned or removed; moved and turned only in the picture. */
+		boolean real;
+		double lpx, lpy, lpz;      // real: where the player itself stood at the last tick
+		float lyaw;
 		/** part name -> rotate x, y, z (degrees), move x, y, z (blocks). */
 		final Map<String, float[]> joints = new LinkedHashMap<>();
 		List<String> jointNames;   // from the game's model, the first time it is drawn
@@ -71,15 +75,17 @@ public final class Studio {
 		Object[] state() {
 			Map<String, float[]> j = new LinkedHashMap<>();
 			joints.forEach((k, v) -> j.put(k, v.clone()));
-			return new Object[] {x, y, z, yaw, lookHead, j};
+			// the player's own character is kept as its offset from where the player stands
+			return real ? new Object[] {x - lpx, y - lpy, z - lpz, yaw - lyaw, lookHead, j}
+					: new Object[] {x, y, z, yaw, lookHead, j};
 		}
 
 		@SuppressWarnings("unchecked")
 		void restore(Object[] s) {
-			x = (double) s[0];
-			y = (double) s[1];
-			z = (double) s[2];
-			yaw = (float) s[3];
+			x = (double) s[0] + (real ? lpx : 0);
+			y = (double) s[1] + (real ? lpy : 0);
+			z = (double) s[2] + (real ? lpz : 0);
+			yaw = (float) s[3] + (real ? lyaw : 0);
 			lookHead = (boolean) s[4];
 			joints.clear();
 			((Map<String, float[]>) s[5]).forEach((k, v) -> joints.put(k, v.clone()));
@@ -119,6 +125,20 @@ public final class Studio {
 
 	public static int count() {
 		return LIST.size();
+	}
+
+	/** Where your own character's head is in the picture (with the Studio's move), or null. */
+	public static double[] ownHead() {
+		var p = Minecraft.getInstance().player;
+		if (p == null) {
+			return null;
+		}
+		for (Actor a : LIST) {
+			if (a.real) {
+				return new double[] {a.x, a.y + p.getEyeHeight(), a.z};
+			}
+		}
+		return null;
 	}
 
 	public static Actor get(int i) {
@@ -191,8 +211,9 @@ public final class Studio {
 	private static String sig() {
 		StringBuilder b = new StringBuilder();
 		for (Actor a : LIST) {
-			b.append(System.identityHashCode(a)).append(',').append(a.x).append(',').append(a.y).append(',')
-					.append(a.z).append(',').append(a.yaw).append(',').append(a.lookHead);
+			Object[] st = a.state();
+			b.append(System.identityHashCode(a)).append(',').append(st[0]).append(',').append(st[1]).append(',')
+					.append(st[2]).append(',').append(st[3]).append(',').append(a.lookHead);
 			a.joints.forEach((k, v) -> b.append(k).append(java.util.Arrays.toString(v)));
 			b.append('|');
 		}
@@ -316,17 +337,46 @@ public final class Studio {
 		if (i < 0 || i >= LIST.size()) {
 			return;
 		}
+		if (LIST.get(i).real) {
+			resetActor(LIST.get(i));
+			commit();
+			return;
+		}
 		despawn(LIST.remove(i));
 		selected = Math.min(selected, LIST.size() - 1);
 		page = false;
 		commit();
 	}
 
+	private static void resetActor(Actor a) {
+		a.joints.clear();
+		a.lookHead = false;
+		a.yaw = a.real ? a.lyaw : a.spawnYaw;
+		if (a.real) {
+			a.x = a.lpx;
+			a.y = a.lpy;
+			a.z = a.lpz;
+		}
+	}
+
+	/** What sig() gives when the player's own character is untouched and nothing else is in the scene. */
+	private static String restSig() {
+		if (LIST.size() != 1 || !LIST.get(0).real) {
+			return "";
+		}
+		Actor a = LIST.get(0);
+		return a.joints.isEmpty() && !a.lookHead && a.x == a.lpx && a.y == a.lpy && a.z == a.lpz && a.yaw == a.lyaw
+				? sig() : "";
+	}
+
 	public static void clear() {
 		for (Actor a : LIST) {
 			despawn(a);
 		}
-		LIST.clear();
+		LIST.removeIf(a -> !a.real);
+		if (!LIST.isEmpty()) {
+			resetActor(LIST.get(0));
+		}
 		selected = -1;
 		page = false;
 		commit();
@@ -357,7 +407,7 @@ public final class Studio {
 	}
 
 	private static void despawn(Actor a) {
-		if (a.entity != null && world != null) {
+		if (!a.real && a.entity != null && world != null) {
 			world.removeEntity(a.entity.getId(), Entity.RemovalReason.DISCARDED);
 		}
 		a.entity = null;
@@ -397,17 +447,23 @@ public final class Studio {
 		}
 	}
 
+	/** Look at Camera: Head. {head turn from the body, pitch}. The head turns as far as the game lets a head turn
+	 *  (ESTIMATE: 75 degrees sideways, 60 up / down; Zelda's limits were not found). */
+	private static float[] headTo(Actor a, float eyeHeight) {
+		double dx = View.px - a.x, dy = View.py - (a.y + eyeHeight), dz = View.pz - a.z;
+		float want = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		return new float[] {Mth.clamp(Mth.wrapDegrees(want - a.yaw), -75.0f, 75.0f),
+				Mth.clamp((float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))), -60.0f, 60.0f)};
+	}
+
 	private static void place(Actor a) {
 		LivingEntity e = a.entity;
 		float headYaw = a.yaw;
 		float pitch = 0.0f;
 		if (a.lookHead && View.ok) {
-			// Look at Camera: Head. The head turns as far as the game lets a head turn
-			// (ESTIMATE: 75 degrees sideways, 60 up / down; Zelda's limits were not found).
-			double dx = View.px - a.x, dy = View.py - (a.y + e.getEyeHeight()), dz = View.pz - a.z;
-			float want = (float) Math.toDegrees(Math.atan2(-dx, dz));
-			headYaw = a.yaw + Mth.clamp(Mth.wrapDegrees(want - a.yaw), -75.0f, 75.0f);
-			pitch = Mth.clamp((float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))), -60.0f, 60.0f);
+			float[] h = headTo(a, e.getEyeHeight());
+			headYaw = a.yaw + h[0];
+			pitch = h[1];
 		}
 		e.snapTo(a.x, a.y, a.z, a.yaw, pitch);
 		e.setDeltaMovement(Vec3.ZERO);
@@ -428,7 +484,42 @@ public final class Studio {
 			return;
 		}
 		boolean up = FilterSession.isActive();
+		if (up) {
+			// the player's own character is always the first in the scene
+			Actor me = LIST.isEmpty() || !LIST.get(0).real ? null : LIST.get(0);
+			var p = mc.player;
+			if (me == null) {
+				me = new Actor();
+				me.real = true;
+				me.name = p.getName().getString();
+				me.x = me.lpx = p.getX();
+				me.y = me.lpy = p.getY();
+				me.z = me.lpz = p.getZ();
+				me.yaw = me.lyaw = me.spawnYaw = p.yBodyRot;
+				LIST.add(0, me);
+				if (selected >= 0) {
+					selected++;
+				}
+				committed = snap();
+				committedSig = sig();
+			}
+			// it stays where the menu put it, relative to where the player itself is
+			double ox = me.x - me.lpx, oy = me.y - me.lpy, oz = me.z - me.lpz;
+			float oyaw = me.yaw - me.lyaw;
+			me.lpx = p.getX();
+			me.lpy = p.getY();
+			me.lpz = p.getZ();
+			me.lyaw = p.yBodyRot;
+			me.x = me.lpx + ox;
+			me.y = me.lpy + oy;
+			me.z = me.lpz + oz;
+			me.yaw = me.lyaw + oyaw;
+			me.entity = p;
+		}
 		for (Actor a : LIST) {
+			if (a.real) {
+				continue;
+			}
 			if (up && a.entity == null) {
 				spawn(a, mc);
 			} else if (!up && a.entity != null) {
@@ -462,7 +553,21 @@ public final class Studio {
 	/** From the entity renderer, when it fills in a living thing's render state. */
 	public static void tag(Entity entity, Object state) {
 		Actor found = null;
-		if (entity.getId() <= -7_000_000) {
+		if (!LIST.isEmpty() && LIST.get(0).real && entity == LIST.get(0).entity && FilterSession.isActive()) {
+			// the player's own character: moved, turned and its head aimed only in what is drawn
+			found = LIST.get(0);
+			if (state instanceof LivingEntityRenderState ls) {
+				ls.x += found.x - found.lpx;
+				ls.y += found.y - found.lpy;
+				ls.z += found.z - found.lpz;
+				ls.bodyRot += found.yaw - found.lyaw;
+				if (found.lookHead && View.ok) {
+					float[] h = headTo(found, ls.eyeHeight);
+					ls.yRot = h[0];
+					ls.xRot = h[1];
+				}
+			}
+		} else if (entity.getId() <= -7_000_000) {
 			for (Actor a : LIST) {
 				if (a.entity == entity) {
 					found = a;
@@ -555,12 +660,13 @@ public final class Studio {
 		r.add(SideWindow.heading("Scene (" + LIST.size() + "/" + MAX + ")"));
 		for (int i = 0; i < LIST.size(); i++) {
 			int idx = i;
-			r.add(SideWindow.button(LIST.get(i).name, "Edit", () -> {
+			SideWindow.Row row = SideWindow.button(LIST.get(i).name, "Edit", () -> {
 				selected = idx;
 				openPage();
-			}).second("Remove", () -> remove(idx)));
+			});
+			r.add(LIST.get(i).real ? row : row.second("Remove", () -> remove(idx)));
 		}
-		if (!LIST.isEmpty()) {
+		if (LIST.size() > (LIST.isEmpty() || !LIST.get(0).real ? 0 : 1) || !sig().equals(restSig())) {
 			boolean armed = System.currentTimeMillis() < clearArmed;
 			r.add(SideWindow.button("Clear Scene", armed ? "Confirm Clear?" : "Clear", () -> {
 				if (System.currentTimeMillis() < clearArmed) {
@@ -624,7 +730,7 @@ public final class Studio {
 		r.add(axis("POSITION X", a.x, a.ox, 10.0, v -> a.x = v));
 		r.add(axis("POSITION Y", a.z, a.oz, 10.0, v -> a.z = v));
 		r.add(axis("HEIGHT", a.y, a.oy, 12.0, v -> a.y = v));
-		r.add(angle("ROTATE Z", Mth.wrapDegrees(a.yaw), Mth.wrapDegrees(a.spawnYaw), v -> a.yaw = (float) v));
+		r.add(angle("ROTATE Z", Mth.wrapDegrees(a.yaw), Mth.wrapDegrees(a.real ? a.lyaw : a.spawnYaw), v -> a.yaw = (float) v));
 		r.add(SideWindow.heading("Pose and Expression"));
 		r.add(SideWindow.choice("LOOK AT CAMERA", a.lookHead ? "Head" : "Off", d -> a.lookHead = !a.lookHead)
 				.options(new String[] {"Off", "Head"}, a.lookHead ? 1 : 0, i -> a.lookHead = i == 1));
@@ -668,12 +774,12 @@ public final class Studio {
 			}
 		}
 		r.add(SideWindow.button("RESET ACTOR", "Reset", () -> {
-			a.joints.clear();
-			a.lookHead = false;
-			a.yaw = a.spawnYaw;
+			resetActor(a);
 			Toast.show("Actor reset to default");
 		}));
-		r.add(SideWindow.button("REMOVE ACTOR", "Remove", () -> remove(selected)));
+		if (!a.real) {
+			r.add(SideWindow.button("REMOVE ACTOR", "Remove", () -> remove(selected)));
+		}
 		return r;
 	}
 

@@ -26,9 +26,8 @@ final class ExtraSteps {
 			FilterSession.resetAll();
 			FilterSession.setRealisticIndex(1);
 			FilterSession.setFocalIndex(2);   // 18 mm: wide enough for the light placement check
-			Framing.setTierIndex(0);
-			Framing.setSsIndex(0);
-			Framing.setAspectIndex(3);
+			Framing.setSizeIndex(0);   // Screen
+			Framing.setAspect("16:9");
 		});
 		context.waitTicks(20);
 

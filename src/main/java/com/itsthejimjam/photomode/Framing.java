@@ -1,25 +1,22 @@
 package com.itsthejimjam.photomode;
 
+import com.mojang.blaze3d.platform.Window;
+
+import net.minecraft.client.Minecraft;
+
 /**
- * Capture output settings shared by the on-screen overlay and the shutter: aspect
- * ratio, resolution tier (by long edge), and supersampling. What the letterbox shows is
- * what the saved file contains.
+ * The photo's shape and size, as the Zelda build's Shot tab has them (spec 3.5, 7.2, 7b.4): Aspect draws the bars
+ * and crops the photo; Photo Size is Screen or 2x / 3x / 4x of the framed picture. What the bars show is what the
+ * saved file contains.
  */
 public final class Framing {
 
-	/** name, long-edge pixels. Long edge so it works for any aspect. */
-	public record ResTier(String label, int longEdge) {
-	}
-
-	/** name, width units, height units. */
+	/** name, width units, height units; w 0 = Native (the window's own shape). */
 	public record Aspect(String label, int w, int h) {
-		double ratio() {
-			return (double) w / (double) h;
-		}
 	}
 
-	// Ordered widest → tallest.
 	private static final Aspect[] ASPECTS = {
+			new Aspect("Native", 0, 0),
 			new Aspect("2.39:1", 239, 100),
 			new Aspect("21:9", 21, 9),
 			new Aspect("1.85:1", 185, 100),
@@ -33,46 +30,16 @@ public final class Framing {
 			new Aspect("2:3", 2, 3),
 			new Aspect("9:16", 9, 16),
 	};
-
-	private static final ResTier[] TIERS = {
-			new ResTier("FHD", 1920),
-			new ResTier("2K", 2560),
-			new ResTier("4K", 3840),
-			new ResTier("6K", 6144),
-			new ResTier("8K", 7680),
-	};
-
-	private static final int[] SUPERSAMPLE = {1, 2, 4};
-
-	private static final int ASPECT_BASE = 4; // 3:2
-	private static final int TIER_BASE = 2;   // 4K
-	private static final int SS_BASE = 1;     // x2
+	private static final int ASPECT_BASE = 5;   // 3:2
+	public static final String[] SIZE_OPTIONS = {"Screen", "2x", "3x", "4x"};
 
 	private static int aspectIndex = ASPECT_BASE;
-	private static int tierIndex = TIER_BASE;
-	private static int ssIndex = SS_BASE;
+	private static int sizeIndex = 0;
 
 	private Framing() {
 	}
 
-	/** Step through the list; dir may be negative. Wraps at both ends. */
-	public static void stepAspect(int dir) {
-		aspectIndex = Math.floorMod(aspectIndex + dir, ASPECTS.length);
-	}
-
-	public static void stepTier(int dir) {
-		tierIndex = Math.floorMod(tierIndex + dir, TIERS.length);
-	}
-
-	public static void stepSupersample(int dir) {
-		ssIndex = Math.floorMod(ssIndex + dir, SUPERSAMPLE.length);
-	}
-
-	// --- option lists + index accessors for the settings panel's pick-a-value menus ---
-
 	public static final String[] ASPECT_OPTIONS = aspectNames();
-	public static final String[] TIER_OPTIONS = tierNames();
-	public static final String[] SS_OPTIONS = {"×1", "×2", "×4"};
 
 	private static String[] aspectNames() {
 		String[] out = new String[ASPECTS.length];
@@ -82,12 +49,8 @@ public final class Framing {
 		return out;
 	}
 
-	private static String[] tierNames() {
-		String[] out = new String[TIERS.length];
-		for (int i = 0; i < TIERS.length; i++) {
-			out[i] = TIERS[i].label();
-		}
-		return out;
+	public static void stepAspect(int dir) {
+		aspectIndex = Math.floorMod(aspectIndex + dir, ASPECTS.length);
 	}
 
 	public static int getAspectIndex() {
@@ -98,113 +61,120 @@ public final class Framing {
 		aspectIndex = Math.floorMod(i, ASPECTS.length);
 	}
 
-	public static int getTierIndex() {
-		return tierIndex;
-	}
-
-	public static void setTierIndex(int i) {
-		tierIndex = Math.floorMod(i, TIERS.length);
-	}
-
-	public static int getSsIndex() {
-		return ssIndex;
-	}
-
-	public static void setSsIndex(int i) {
-		ssIndex = Math.floorMod(i, SUPERSAMPLE.length);
-	}
-
-	/** Short resolution label for the settings panel, e.g. {@code "4K·3840×2160"}. */
-	public static String tierLabel() {
-		int[] d = dimensions();
-		return String.format("%s·%d×%d", TIERS[tierIndex].label(), d[0], d[1]);
+	/** By its name ("16:9"); false when there is no such aspect. */
+	public static boolean setAspect(String label) {
+		for (int i = 0; i < ASPECTS.length; i++) {
+			if (ASPECTS[i].label().equals(label)) {
+				aspectIndex = i;
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static void resetAspect() {
 		aspectIndex = ASPECT_BASE;
 	}
 
-	public static void resetTier() {
-		tierIndex = TIER_BASE;
+	public static void stepSize(int dir) {
+		sizeIndex = Math.floorMod(sizeIndex + dir, SIZE_OPTIONS.length);
 	}
 
-	public static void resetSupersample() {
-		ssIndex = SS_BASE;
+	public static int getSizeIndex() {
+		return sizeIndex;
 	}
 
-	/** Reset the output framing (aspect / resolution / supersample) to defaults. */
+	public static void setSizeIndex(int i) {
+		sizeIndex = Math.floorMod(i, SIZE_OPTIONS.length);
+	}
+
+	public static void resetSize() {
+		sizeIndex = 0;
+	}
+
+	/** 1 for Screen, else 2, 3, 4. */
+	public static int factor() {
+		return sizeIndex + 1;
+	}
+
 	public static void resetOutput() {
 		aspectIndex = ASPECT_BASE;
-		tierIndex = TIER_BASE;
-		ssIndex = SS_BASE;
+		sizeIndex = 0;
 	}
 
 	public static Aspect aspect() {
 		return ASPECTS[aspectIndex];
 	}
 
-	public static double ratio() {
-		return aspect().ratio();
-	}
-
-	public static int supersample() {
-		return SUPERSAMPLE[ssIndex];
-	}
-
-	/** Long-edge cap for the internal capture render. A heavy shader pack renders its
-	 *  whole deferred pipeline at this size, so an unbounded value exhausts VRAM. */
-	private static final int MAX_CAPTURE_EDGE = 8192;
-
-	/** Supersample actually used for a capture: the chosen factor, halved as needed so
-	 *  the internal render stays within {@link #MAX_CAPTURE_EDGE}. */
-	public static int effectiveSupersample() {
-		int ss = supersample();
-		int[] d = dimensions();
-		int edge = Math.max(d[0], d[1]);
-		while (ss > 1 && (long) edge * ss > MAX_CAPTURE_EDGE) {
-			ss >>= 1;
+	/** The real window's pixels (during a photo: as they were before it). */
+	private static int[] window() {
+		if (PhotoCapture.wantsBigFrame() && PhotoCapture.savedWindowWidth() > 0) {
+			return new int[] {PhotoCapture.savedWindowWidth(), PhotoCapture.savedWindowHeight()};
 		}
-		return ss;
+		Window w = Minecraft.getInstance().getWindow();
+		return new int[] {Math.max(2, w.getWidth()), Math.max(2, w.getHeight())};
+	}
+
+	public static double ratio() {
+		Aspect a = aspect();
+		if (a.w() == 0) {
+			int[] w = window();
+			return (double) w[0] / (double) w[1];
+		}
+		return (double) a.w() / (double) a.h();
+	}
+
+	/**
+	 * The "Screen" photo in pixels: the framed picture as the window shows it. A frame taller than wide uses the
+	 * window's long side for its height, as the Zelda build's rolled vertical frame does (spec 7.2).
+	 */
+	public static int[] baseSize() {
+		int[] win = window();
+		double r = ratio();
+		int w;
+		int h;
+		if (r >= 1.0 || win[0] <= win[1]) {
+			int[] c = cropRect(win[0], win[1]);
+			w = c[2];
+			h = c[3];
+		} else {
+			h = win[0];
+			w = (int) Math.round(h * r);
+			if (w > win[1]) {
+				w = win[1];
+				h = (int) Math.round(w / r);
+			}
+		}
+		return new int[] {Math.max(2, w - (w & 1)), Math.max(2, h - (h & 1))};
 	}
 
 	/** Final saved-image width in pixels (even). */
 	public static int outputWidth() {
-		return dimensions()[0];
+		return baseSize()[0] * factor();
 	}
 
-	/** Final saved-image height in pixels (even). */
 	public static int outputHeight() {
-		return dimensions()[1];
+		return baseSize()[1] * factor();
 	}
 
-	private static int[] dimensions() {
-		int longEdge = TIERS[tierIndex].longEdge();
-		double r = ratio();
-		int w;
-		int h;
-		if (r >= 1.0) {
-			w = longEdge;
-			h = (int) Math.round(longEdge / r);
-		} else {
-			h = longEdge;
-			w = (int) Math.round(longEdge * r);
-		}
-		return new int[] {w - (w & 1), h - (h & 1)};
+	/** The Photo Size cell's value: {@code Screen 3840x2560}, {@code 2x 7680x5120}. */
+	public static String sizeLabel() {
+		return SIZE_OPTIONS[sizeIndex] + " " + outputWidth() + "x" + outputHeight();
 	}
 
-	/** e.g. {@code "16:9  ·  4K 3840×2160  ·  SS×2"} */
+	/** e.g. {@code 3:2  ·  2x 7680x5120} */
 	public static String label() {
-		int[] d = dimensions();
-		return String.format("%s  ·  %s %d×%d  ·  SS×%d",
-				aspect().label(), TIERS[tierIndex].label(), d[0], d[1], supersample());
+		return aspect().label() + "  ·  " + sizeLabel();
 	}
 
 	/**
 	 * The largest centred rectangle of the framing ratio that fits inside {@code w x h}.
-	 * Returns {@code [x, y, width, height]} in top-left pixel coordinates. Used for the
-	 * on-screen letterbox only.
+	 * Returns {@code [x, y, width, height]} in top-left pixel coordinates.
 	 */
 	public static int[] cropRect(int w, int h) {
+		if (aspect().w() == 0) {
+			return new int[] {0, 0, w, h};
+		}
 		double target = ratio();
 		double screen = (double) w / (double) h;
 		if (screen > target) {

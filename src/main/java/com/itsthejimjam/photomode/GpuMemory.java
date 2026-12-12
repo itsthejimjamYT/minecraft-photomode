@@ -15,6 +15,16 @@ public final class GpuMemory {
 	private GpuMemory() {
 	}
 
+	/** The longest side a texture can have on this card (16384 where the driver can't be asked). */
+	public static int maxTextureSize() {
+		try {
+			int v = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
+			return v > 0 ? v : 16384;
+		} catch (Throwable t) {
+			return 16384;
+		}
+	}
+
 	/** Every figure the driver gives, for the log. */
 	public static String describe() {
 		try {

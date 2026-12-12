@@ -199,9 +199,28 @@ public final class FreeCam {
 		if (f == 0 && r == 0 && u == 0 && vx * vx + vy * vy + vz * vz < 1e-6) {
 			vx = vy = vz = 0.0;
 		}
-		x += vx * dt;
-		y += vy * dt;
-		z += vz * dt;
+		double nx = x + vx * dt, ny = y + vy * dt, nz = z + vz * dt;
+		if (collision && mc.level != null && (nx != x || ny != y || nz != z)) {
+			// Camera Collision: the camera stops a little short of a block in its way
+			net.minecraft.world.phys.Vec3 from = new net.minecraft.world.phys.Vec3(x, y, z);
+			net.minecraft.world.phys.Vec3 step = new net.minecraft.world.phys.Vec3(nx - x, ny - y, nz - z);
+			double len = step.length();
+			net.minecraft.world.phys.Vec3 to = from.add(step.scale((len + COLLIDE_GAP) / len));
+			var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(from, to,
+					net.minecraft.world.level.ClipContext.Block.COLLIDER,
+					net.minecraft.world.level.ClipContext.Fluid.NONE,
+					net.minecraft.world.phys.shapes.CollisionContext.empty()));
+			if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+				double free = Math.max(0.0, hit.getLocation().distanceTo(from) - COLLIDE_GAP);
+				nx = x + step.x / len * free;
+				ny = y + step.y / len * free;
+				nz = z + step.z / len * free;
+				vx = vy = vz = 0.0;
+			}
+		}
+		x = nx;
+		y = ny;
+		z = nz;
 
 		// Camera Range: beyond the radius the camera is put back on the sphere (at 0.998 r).
 		double rangeM = RANGE_M[rangeIndex];
@@ -223,6 +242,28 @@ public final class FreeCam {
 	private static boolean keysAllowed(Minecraft mc) {
 		var screen = mc.gui.screen();
 		return mc.isWindowActive() && (screen == null || screen instanceof SettingsPanelScreen);
+	}
+
+	/** Camera page, Camera Collision (spec 3.3: default On, a kept preference). */
+	private static boolean collision = JbsConfig.cameraCollision();
+	/** ESTIMATE: how far from a block the camera stops; the Zelda build's own gap was not looked up. */
+	private static final double COLLIDE_GAP = 0.15;
+
+	public static int collisionIndex() { return collision ? 1 : 0; }
+
+	public static void setCollisionIndex(int i) {
+		collision = i != 0;
+		JbsConfig.setCameraCollision(collision);
+	}
+
+	/** How far in front of the camera a place in the world lies (along the view), or -1 with no free camera. */
+	public static float depthOf(double px, double py, double pz) {
+		if (!floating) {
+			return -1.0f;
+		}
+		double yr = Math.toRadians(yaw), pr = Math.toRadians(pitch);
+		double fx = -Math.sin(yr) * Math.cos(pr), fy = -Math.sin(pr), fz = Math.cos(yr) * Math.cos(pr);
+		return (float) ((px - x) * fx + (py - y) * fy + (pz - z) * fz);
 	}
 
 	private static final boolean[] HELD = new boolean[GLFW.GLFW_KEY_LAST + 1];

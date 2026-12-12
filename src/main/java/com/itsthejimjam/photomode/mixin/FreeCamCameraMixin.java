@@ -55,7 +55,10 @@ public abstract class FreeCamCameraMixin {
 		}
 		// Starting in first person the camera sits inside the player's head: the body is drawn
 		// only once the camera has left it (0.75 block from the eyes; the head is 0.5 wide).
-		double dx = FreeCam.x() - eye.x, dy = FreeCam.y() - eye.y, dz = FreeCam.z() - eye.z;
+		// (the head as it stands in the picture: the Studio can have moved your character away from the camera)
+		double[] head = com.itsthejimjam.photomode.Studio.ownHead();
+		double hx = head != null ? head[0] : eye.x, hy = head != null ? head[1] : eye.y, hz = head != null ? head[2] : eye.z;
+		double dx = FreeCam.x() - hx, dy = FreeCam.y() - hy, dz = FreeCam.z() - hz;
 		this.detached = this.detached || dx * dx + dy * dy + dz * dz > 0.75 * 0.75;
 	}
 }

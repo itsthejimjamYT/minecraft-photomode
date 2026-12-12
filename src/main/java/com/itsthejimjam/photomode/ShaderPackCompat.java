@@ -95,10 +95,55 @@ public final class ShaderPackCompat {
 	/** Which shader-pack depth buffer to sample. */
 	public enum DepthKind { FULL, NO_TRANSLUCENTS, NO_HAND }
 
-	public static DepthKind depthKind = DepthKind.NO_TRANSLUCENTS;
+	/**
+	 * FULL since 2026-12-12 = our own copy of the game's depth, taken right after the world is drawn
+	 * ({@link #captureDepth}). Measured with Alpha Piscium: players are in neither of the pack's spare depth
+	 * pictures (focus and lights went through them), and the pack's "full" depth is already cleared by the time our
+	 * effects run. NO_TRANSLUCENTS / NO_HAND = the pack's own pictures, kept for comparing.
+	 */
+	public static DepthKind depthKind = DepthKind.FULL;
+
+	private static GpuTexture ownDepth;
+	private static long ownDepthFrame = -1, frameNow;
+
+	/** From the frame's end hook: a new frame begins. */
+	public static void nextFrame() {
+		frameNow++;
+	}
+
+	/** From the world's frame graph, after everything in the world is drawn and before the game clears depth. */
+	public static void captureDepth(GpuTexture depth) {
+		if (depth == null || !TileBlit.usable(depth)) {
+			return;
+		}
+		try {
+			int w = depth.getWidth(0), h = depth.getHeight(0);
+			if (ownDepth == null || ownDepth.isClosed() || ownDepth.getWidth(0) != w || ownDepth.getHeight(0) != h
+					|| ownDepth.getFormat() != depth.getFormat()) {
+				if (ownDepth != null && !ownDepth.isClosed()) {
+					ownDepth.close();
+				}
+				ownDepth = RenderSystem.getDevice().createTexture("photomode scene depth",
+						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, depth.getFormat(), w, h, 1, 1);
+			}
+			TileBlit.copy(depth, ownDepth, 0, 0, 0, 0, w, h);
+			ownDepthFrame = frameNow;
+		} catch (Throwable t) {
+			ownDepthFrame = -1;
+			if (!copyWarned) {
+				copyWarned = true;
+				Photomode.LOGGER.warn("[Photomode] could not copy the scene depth: {}", t.toString());
+			}
+		}
+	}
+
+	private static boolean copyWarned;
 
 	/** The shader pack's current scene depth texture, or null if unavailable. */
 	public static GpuTexture sceneDepthTexture() {
+		if (depthKind == DepthKind.FULL && ownDepth != null && !ownDepth.isClosed() && ownDepthFrame == frameNow) {
+			return ownDepth;
+		}
 		init();
 		if (!reflectReady) {
 			return null;
@@ -114,7 +159,7 @@ public final class ShaderPackCompat {
 				return null;
 			}
 			Method m = switch (depthKind) {
-				case FULL -> getDepthTexture;
+				case FULL -> getDepthTextureNoTranslucents;   // no copy of our own this frame
 				case NO_TRANSLUCENTS -> getDepthTextureNoTranslucents;
 				case NO_HAND -> getDepthTextureNoHand;
 			};

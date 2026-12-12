@@ -3,7 +3,8 @@
 	"package": "com.itsthejimjam.photomode.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"CameraZoomMixin",
+		"CameraTileMixin",
+    "CameraZoomMixin",
 		"ClockOffsetMixin",
 		"FreeCamCameraMixin",
 		"FreeCamInputMixin",

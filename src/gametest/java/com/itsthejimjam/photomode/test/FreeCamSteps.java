@@ -22,9 +22,8 @@ final class FreeCamSteps {
 			FilterSession.resetAll();
 			FilterSession.setShootModeIndex(1);
 			FilterSession.setApertureIndex(24);
-			Framing.setTierIndex(0);
-			Framing.setSsIndex(0);
-			Framing.setAspectIndex(3);
+			Framing.setSizeIndex(0);   // Screen
+			Framing.setAspect("16:9");
 		});
 		context.waitTicks(40);
 		t.note("free camera floating after opening: " + context.computeOnClient(mc -> FreeCam.floating()));

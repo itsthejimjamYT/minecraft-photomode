@@ -65,7 +65,8 @@ public final class DofParams {
 		float blurStrength = (float) (6.0 + 1.5 * focalFactor / clampAperture);
 		blurStrength = Math.max(6.0f, Math.min(40.0f, blurStrength));
 		blurStrength *= JbsConfig.blurIntensity();
-		boolean dofOff = !FilterSession.depthOfField();
+		// Live Blur off (spec 3.8): the blur shows only in the photo
+		boolean dofOff = !FilterSession.depthOfField() || (!FilterSession.liveBlur() && !PhotoCapture.wantsBigFrame());
 
 		// Peak bokeh radius: grows with focal length, opens with aperture. Below the
 		// reference lens it collapses steeply (a wide virtual lens ~ everything sharp);

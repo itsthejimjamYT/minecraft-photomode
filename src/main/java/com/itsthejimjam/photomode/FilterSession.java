@@ -709,6 +709,37 @@ public final class FilterSession {
 	public static void stepFreezeOpen(int dir) { freezeWhenOpened = dir > 0; }
 	public static void resetFreezeOpen() { freezeWhenOpened = false; }
 
+	// Focus Follows (spec 3.3 #11): Point (+) = autofocus at the + mark; the player = focus stays on your character
+	// (the Zelda build's "Link"). The spec's third choice, Target, is not built.
+	private static int focusFollows = 0;
+	public static String[] focusFollowsOptions() {
+		var p = net.minecraft.client.Minecraft.getInstance().player;
+		return new String[] {"Point (+)", p == null ? "Player" : p.getName().getString()};
+	}
+	public static int focusFollowsIndex() { return focusFollows; }
+	public static void setFocusFollowsIndex(int i) { focusFollows = Mth.clamp(i, 0, 1); }
+
+	/** Distance to focus at when focus follows the player (the head of your character as it stands in the
+	 *  picture), or -1. */
+	private static float followDistance() {
+		var p = net.minecraft.client.Minecraft.getInstance().player;
+		if (focusFollows != 1 || p == null) {
+			return -1.0f;
+		}
+		double[] at = Studio.ownHead();
+		float d = at != null ? FreeCam.depthOf(at[0], at[1], at[2])
+				: FreeCam.depthOf(p.getX(), p.getEyeY(), p.getZ());
+		return d > 0.05f ? d : -1.0f;
+	}
+
+	// Advanced Settings (spec 3.8)
+	private static boolean gameHudShown = false;
+	private static boolean liveBlur = true;
+	public static boolean gameHudShown() { return gameHudShown; }
+	public static void setGameHudShown(boolean on) { gameHudShown = on; }
+	public static boolean liveBlur() { return liveBlur; }
+	public static void setLiveBlur(boolean on) { liveBlur = on; }
+
 	public static int focusModeIndex() { return focusMode; }
 	public static void setFocusModeIndex(int i) { focusMode = Mth.clamp(i, 0, FOCUS_M.length); }
 	public static void stepFocusMode(int dir) { setFocusModeIndex(focusMode == 0 && dir > 0 ? FOCUS_MANUAL_BASE : focusMode + dir); }
@@ -898,7 +929,9 @@ public final class FilterSession {
 	/** Push every live setting into a loaded effect chain's uniform blocks. Both the
 	 *  vanilla and shader-pack render paths call this once per frame. */
 	public static void pushParams(PostChain chain) {
-		DofParams.apply(chain, getAperture(), getFocusU(), getFocusV(), focusManualDistance(), focusManual());
+		float follow = focusManual() ? -1.0f : followDistance();
+		DofParams.apply(chain, getAperture(), getFocusU(), getFocusV(),
+				follow > 0 ? follow : focusManualDistance(), focusManual() || follow > 0);
 		ExposureParams.apply(chain, getAperture(), getShutterSeconds(), getIso(),
 				getExposureComp(), getWhiteBalance(), ndStops());
 		FilmParams.apply(chain, getRecipeIndex(), getRecipeStrength(), getPolarizer(), getMist());

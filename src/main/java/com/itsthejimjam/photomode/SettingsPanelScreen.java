@@ -156,12 +156,20 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("Focus", FilterSession.FOCUS_OPTIONS,
 								FilterSession::focusModeIndex, FilterSession::setFocusModeIndex,
 								FilterSession::stepFocusMode, FilterSession::resetFocusMode),
+						cell("Focus Follows", () -> FilterSession.focusFollowsOptions()[FilterSession.focusFollowsIndex()],
+								FilterSession.focusFollowsOptions(), FilterSession::focusFollowsIndex,
+								FilterSession::setFocusFollowsIndex,
+								d -> FilterSession.setFocusFollowsIndex(FilterSession.focusFollowsIndex() + d),
+								() -> FilterSession.setFocusFollowsIndex(0)),
 						listCell("Depth of Field", FilterSession.TOGGLE,
 								FilterSession::dofIndex, FilterSession::setDofIndex,
 								FilterSession::stepDof, FilterSession::resetDof),
 						listCell("Camera Range", FreeCam.RANGE_OPTIONS,
 								FreeCam::rangeIndex, FreeCam::setRangeIndex,
 								FreeCam::stepRange, FreeCam::resetRange),
+						listCell("Camera Collision", FilterSession.TOGGLE, FreeCam::collisionIndex,
+								FreeCam::setCollisionIndex, d -> FreeCam.setCollisionIndex(d > 0 ? 1 : 0),
+								() -> FreeCam.setCollisionIndex(1)),
 						hiddenUnless(FreeCam::canFreeze, listCell("Freeze When Opened", FilterSession.TOGGLE,
 								FilterSession::freezeOpenIndex, FilterSession::setFreezeOpenIndex,
 								FilterSession::stepFreezeOpen, FilterSession::resetFreezeOpen)),
@@ -173,31 +181,32 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("Strength", FilterSession.STRENGTH_OPTIONS,
 								FilterSession::strengthIndex, FilterSession::setStrengthIndex,
 								FilterSession::stepRecipeStrength, FilterSession::resetRecipeStrength),
+						knobCell("Grain", JbsConfig.GRAIN_AMOUNT),
+						knobCell("Grain Size", JbsConfig.GRAIN_SIZE),
 				}),
-				new Tab("Shot", new Cell[] {
-						cell("Photo Size", Framing::tierLabel, Framing.TIER_OPTIONS,
-								Framing::getTierIndex, Framing::setTierIndex,
-								Framing::stepTier, Framing::resetTier),
-						listCell("Supersample", Framing.SS_OPTIONS,
-								Framing::getSsIndex, Framing::setSsIndex,
-								Framing::stepSupersample, Framing::resetSupersample),
+				new Tab("Shot", new Cell[] {   // spec 3.5 (File Type is left out: this game's photos are 8-bit)
+						cell("Photo Size", Framing::sizeLabel, Framing.SIZE_OPTIONS,
+								Framing::getSizeIndex, Framing::setSizeIndex,
+								Framing::stepSize, Framing::resetSize),
 						listCell("Aspect", Framing.ASPECT_OPTIONS,
 								Framing::getAspectIndex, Framing::setAspectIndex,
 								Framing::stepAspect, Framing::resetAspect),
+						action("Double Exposure", PhotoCapture::doubleLabel, PhotoCapture::toggleDouble,
+								PhotoCapture::doubleOff, () -> false),
+						hiddenUnless(PhotoCapture::doubleOn, listCell("Exposure Blend", PhotoCapture.BLEND_OPTIONS,
+								() -> PhotoCapture.doubleBlend, i -> PhotoCapture.doubleBlend = i,
+								d -> PhotoCapture.doubleBlend = Math.floorMod(PhotoCapture.doubleBlend + d, 4),
+								() -> PhotoCapture.doubleBlend = 0)),
+						hiddenUnless(PhotoCapture::doubleOn, listCell("Second Shot", steps(10, 100, 10, "%"),
+								() -> PhotoCapture.doubleBalance, i -> PhotoCapture.doubleBalance = i,
+								d -> PhotoCapture.doubleBalance = Mth.clamp(PhotoCapture.doubleBalance + d, 0, 9),
+								() -> PhotoCapture.doubleBalance = 4)),
+						action("Save To", SettingsPanelScreen::saveToLabel, SettingsPanelScreen::pickSaveDir,
+								() -> PhotoCapture.setSaveDir(null), () -> false),
 				}),
-				new Tab("Studio", studioCells()),
-				new Tab("Time / Weather", new Cell[] {
-						hiddenUnless(FreeCam::canFreeze, cell("Freeze Time", () -> FreeCam.worldFrozen() ? "Frozen" : "Running",
-								new String[] {"Running", "Frozen"}, () -> FreeCam.worldFrozen() ? 1 : 0,
-								i -> FreeCam.setWorldFrozen(i == 1), d -> FreeCam.setWorldFrozen(!FreeCam.worldFrozen()),
-								() -> FreeCam.setWorldFrozen(false))),
-						cell("Day Time", () -> String.format(Locale.ROOT, "%02d:%02d", TimeWeather.hour(), TimeWeather.minute()),
-								hours(), TimeWeather::hour, TimeWeather::setHour, TimeWeather::stepHour, TimeWeather::resetTime),
-						listCell("Game Weather", TimeWeather.WEATHER, TimeWeather::weatherIndex, TimeWeather::setWeatherIndex,
-								d -> TimeWeather.setWeatherIndex(TimeWeather.weatherIndex() + d),
-								() -> TimeWeather.setWeatherIndex(0)),
-				}),
-				new Tab("Lights", lightCells()),
+				new Tab("Studio", new Cell[0]),   // spec 3.1: side-window tabs have no strip cells
+				new Tab("Time / Weather", new Cell[0]),
+				new Tab("Lights", new Cell[0]),
 				new Tab("Display", new Cell[] {
 						listCell("Grid", FilterSession.GRID_TYPES,
 								FilterSession::gridIndex, FilterSession::setGridIndex,
@@ -220,94 +229,18 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("UI Size", Ui.UI_SIZE_OPTIONS, Ui::uiSizeIndex, Ui::setUiSizeIndex,
 								d -> Ui.setUiSizeIndex(Ui.uiSizeIndex() + d), () -> Ui.setUiSizeIndex(1)),
 				}),
-				new Tab("Advanced Settings", new Cell[] {
-						listCell("Clip Warning", FilterSession.TOGGLE,
-								FilterSession::clipWarningIndex, FilterSession::setClipWarningIndex,
-								FilterSession::stepClipWarning, FilterSession::resetClipWarning),
-						listCell("Focus Peaking", FilterSession.TOGGLE,
-								FilterSession::peakingIndex, FilterSession::setPeakingIndex,
-								FilterSession::stepPeaking, FilterSession::resetPeaking),
-						listCell("Polarizer", FilterSession.PERCENT_OPTIONS,
-								FilterSession::polarizerIndex, FilterSession::setPolarizerIndex,
-								FilterSession::stepPolarizer, FilterSession::resetPolarizer),
-						listCell("Mist", FilterSession.PERCENT_OPTIONS,
-								FilterSession::mistIndex, FilterSession::setMistIndex,
-								FilterSession::stepMist, FilterSession::resetMist),
-						knobCell("Blur", JbsConfig.BLUR_INTENSITY),
-						knobCell("Blur Radius", JbsConfig.BLUR_RADIUS),
-						knobCell("BG Blur", JbsConfig.BACKGROUND_BLUR),
-						knobCell("Focus Soft", JbsConfig.FOCUS_SOFTNESS),
-						knobCell("HL Bloom", JbsConfig.HIGHLIGHT_BLOOM),
-						knobCell("HL Thresh", JbsConfig.HIGHLIGHT_THRESHOLD),
-						knobCell("Blur Onset", JbsConfig.BLUR_ONSET),
-						knobCell("Grain", JbsConfig.GRAIN_AMOUNT),
-						knobCell("Grain Size", JbsConfig.GRAIN_SIZE),
-						listCell("Grain ISO", JbsConfig.GRAIN_ISO_OPTIONS,
-								JbsConfig::grainOnsetIsoIndex, JbsConfig::setGrainOnsetIsoIndex,
-								JbsConfig::stepGrainOnsetIso, JbsConfig::resetGrainOnsetIso),
-						knobCell("Star Trails", JbsConfig.STAR_TRAILS),
+				new Tab("Advanced Settings", new Cell[] {   // spec 3.8, the cells this game can use
+						listCell("Game HUD", new String[] {"Shown", "Hidden"},
+								() -> FilterSession.gameHudShown() ? 0 : 1, i -> FilterSession.setGameHudShown(i == 0),
+								d -> FilterSession.setGameHudShown(d < 0), () -> FilterSession.setGameHudShown(false)),
+						listCell("Settle Frames", steps(0, 8, 1, " fr"),
+								() -> PhotoCapture.settleFrames, i -> PhotoCapture.settleFrames = i,
+								d -> PhotoCapture.settleFrames = Mth.clamp(PhotoCapture.settleFrames + d, 0, 8),
+								() -> PhotoCapture.settleFrames = 2),
+						listCell("Live Blur", FilterSession.TOGGLE,
+								() -> FilterSession.liveBlur() ? 1 : 0, i -> FilterSession.setLiveBlur(i != 0),
+								d -> FilterSession.setLiveBlur(d > 0), () -> FilterSession.setLiveBlur(true)),
 				}),
-		};
-	}
-
-	/** The Studio tab's strip cells (spec 6.8: 0.25 m and 15 degrees a step). */
-	private static Cell[] studioCells() {
-		BooleanSupplier none = () -> Studio.sel() == null;
-		return new Cell[] {
-				action("Add Yourself", () -> "+ Add  (" + Studio.count() + " of " + Studio.MAX + ")", Studio::addSelf,
-						() -> Studio.count() >= Studio.MAX),
-				move("Position X", none, d -> Studio.sel().x += 0.25 * d),
-				move("Position Y", none, d -> Studio.sel().z += 0.25 * d),
-				move("Height", none, d -> Studio.sel().y += 0.25 * d),
-				move("Rotate Z", none, d -> Studio.sel().yaw = Mth.wrapDegrees(Studio.sel().yaw + 15.0f * d)),
-				action("Remove", () -> Studio.sel() == null ? "-" : "Remove", Studio::deleteKey, none),
-		};
-	}
-
-	private static Cell move(String label, BooleanSupplier locked, IntConsumer step) {
-		return lockedWhen(locked, cell(label, () -> locked.getAsBoolean() ? "-" : "Current",
-				new String[] {"Decrease", "Increase"}, () -> 0, i -> step.accept(i == 0 ? -1 : 1), step, () -> { }));
-	}
-
-	/** The Lights tab's strip cells (spec 6.4, last paragraph); the LIGHTING window has the rest. */
-	private static Cell[] lightCells() {
-		BooleanSupplier none = () -> Lights.sel() == null;
-		BooleanSupplier fixed = () -> Lights.sel() == null || Lights.sel().follow;
-		return new Cell[] {
-				action("Add Light", () -> "+ Spot  (" + Lights.count() + " of " + Lights.MAX + ")", Lights::add, () -> false),
-				lockedWhen(() -> Lights.count() == 0, cell("Light",
-						() -> Lights.sel() == null ? "-" : (Lights.selectedIndex() + 1) + " of " + Lights.count(),
-						new String[] {"-", "+"}, () -> 0, i -> { }, Lights::stepSelected, () -> { })),
-				action("Delete Light", () -> Lights.sel() == null ? "-" : "Delete", Lights::deleteSelected, none),
-				near("Brightness", new String[] {"x0.25", "x0.5", "x0.75", "x1", "x1.5", "x2", "x3", "x4", "x6", "x8",
-						"x12", "x16", "x24"}, new double[] {0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24},
-						() -> Lights.sel().power, v -> Lights.sel().power = (float) v, 2.7, none),
-				lightColor(none),
-				nudge("Move L/R", 0, fixed),
-				nudge("Move Up/Down", 1, fixed),
-				nudge("Move Fwd/Back", 2, fixed),
-				near("Turn", steps(-180, 175, 5, " deg"), range(-180, 175, 5),
-						() -> Mth.wrapDegrees(Lights.sel().yaw), v -> Lights.sel().yaw = (float) v, 0, fixed),
-				near("Tilt", steps(-90, 90, 5, " deg"), range(-90, 90, 5),
-						() -> -Lights.sel().pitch, v -> Lights.sel().pitch = (float) -v, 0, fixed),
-				near("Reach", new String[] {"Very short", "Short", "Medium", "Normal", "Long", "Very long", "Huge"},
-						new double[] {1, 1.5, 2, 3, 4.5, 7, 10}, () -> Lights.sel().radius,
-						v -> Lights.sel().radius = (float) v, 3, none),
-				near("Beam", new String[] {"8 deg", "12 deg", "15 deg", "20 deg", "25 deg", "30 deg", "40 deg", "50 deg",
-						"60 deg"}, new double[] {8, 12, 15, 20, 25, 30, 40, 50, 60}, () -> Lights.sel().coneDeg,
-						v -> Lights.sel().coneDeg = (float) v, 20, none),
-				near("Beam Edge", new String[] {"Hard", "Firm", "Medium", "Soft", "Very soft"},
-						new double[] {0, 0.25, 0.5, 0.75, 1}, () -> Lights.sel().soft, v -> Lights.sel().soft = (float) v,
-						0.25, none),
-				near("Highlights", new String[] {"Off", "On"}, new double[] {0, 1}, () -> Lights.sel().spec ? 1 : 0,
-						v -> Lights.sel().spec = v > 0.5, 1, none),
-				near("Shadow", new String[] {"Off", "Contact"}, new double[] {0, 1}, () -> Lights.sel().shadow ? 1 : 0,
-						v -> Lights.sel().shadow = v > 0.5, 1, none),
-				near("Scene Darken", new String[] {"Off", "80%", "65%", "50%", "35%", "25%", "15%", "8%"},
-						new double[] {1, 0.8, 0.65, 0.5, 0.35, 0.25, 0.15, 0.08}, Lights::ambient,
-						v -> Lights.setAmbient((float) v), 1, () -> false),
-				action("Clear All Lights", () -> Lights.count() == 0 ? "-" : "Clear", Lights::clear,
-						() -> Lights.count() == 0),
 		};
 	}
 
@@ -407,7 +340,30 @@ public final class SettingsPanelScreen extends Screen {
 
 	private static boolean shiftHeld;
 
+	/** Spec 3.5: the folder path, shortened to "..." + the last 12 characters when longer than 15. */
+	private static String saveToLabel() {
+		String p = PhotoCapture.saveDir().getAbsolutePath();
+		return p.length() > 15 ? "..." + p.substring(p.length() - 12) : p;
+	}
+
+	private static void pickSaveDir() {
+		try {
+			String got = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_selectFolderDialog(
+					"Photomode: save photos and clips to", PhotoCapture.saveDir().getAbsolutePath());
+			if (got != null && !got.isEmpty()) {
+				PhotoCapture.setSaveDir(new java.io.File(got));
+			}
+		} catch (Throwable t) {
+			Photomode.LOGGER.warn("[Photomode] folder picker failed: {}", t.toString());
+		}
+	}
+
 	private static Cell action(String label, Supplier<String> value, Runnable run, BooleanSupplier locked) {
+		return action(label, value, run, () -> { }, locked);
+	}
+
+	private static Cell action(String label, Supplier<String> value, Runnable run, Runnable reset,
+			BooleanSupplier locked) {
 		return new Cell() {
 			@Override public String label() { return label; }
 			@Override public String value() { return value.get(); }
@@ -415,7 +371,7 @@ public final class SettingsPanelScreen extends Screen {
 			@Override public int index() { return 0; }
 			@Override public void select(int i) { }
 			@Override public void step(int dir) { }
-			@Override public void reset() { }
+			@Override public void reset() { reset.run(); }
 			@Override public boolean button() { return true; }
 			@Override public void press() { run.run(); }
 			@Override public boolean locked() { return locked.getAsBoolean(); }
@@ -922,7 +878,7 @@ public final class SettingsPanelScreen extends Screen {
 		String recStr = FilterSession.getRecipeIndex() == 0 ? "" : "  ·  " + FilterSession.getRecipeName();
 		return String.format(Locale.ROOT, "%s%s · %s · ISO %s · %dmm%s%s%s%s  ·  %s",
 				mode, ap, sh, FilterSession.isoDisplay(), FilterSession.focalLengthMm(),
-				evStr, wbStr, ndStr, recStr, Framing.tierLabel());
+				evStr, wbStr, ndStr, recStr, Framing.sizeLabel());
 	}
 
 	private static void commitEdits() {

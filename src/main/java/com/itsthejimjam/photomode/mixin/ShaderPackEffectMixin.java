@@ -46,7 +46,26 @@ public class ShaderPackEffectMixin {
 					value = "INVOKE",
 					target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
 	private void photomode$afterLevel(CallbackInfo ci) {
-		if (!FilterSession.isActive() || PhotoCapture.isLongExposureStacking()) {
+		if (FilterSession.isActive() && PhotoCapture.tiling()) {
+			Minecraft client = Minecraft.getInstance();
+			boolean withPack = ShaderPackCompat.shaderPackActive();
+			if (withPack) {
+				PhotoCapture.copyTile(client.gameRenderer.mainRenderTarget().getColorTexture(),
+						ShaderPackCompat.sceneDepthTexture());
+			}
+			if (PhotoCapture.wantsFinal()) {
+				PostChain all = null;
+				try {
+					all = client.getShaderManager().getPostChain(Photomode.id(withPack ? "dof_shaderpack" : "dof"),
+							LevelTargetBundle.MAIN_TARGETS);
+				} catch (Throwable t) {
+					Photomode.LOGGER.error("[Photomode] effect chain failed to load for the tiled photo", t);
+				}
+				PhotoCapture.runFinal(all);
+			}
+			return;
+		}
+		if (!FilterSession.isActive() || PhotoCapture.holdsChain()) {
 			return;
 		}
 		if (!FilterSession.afterLevelLogged) {

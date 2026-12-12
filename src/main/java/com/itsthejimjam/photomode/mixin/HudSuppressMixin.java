@@ -37,7 +37,7 @@ public class HudSuppressMixin {
 			at = @At("HEAD"),
 			cancellable = true)
 	private void photomode$suppressVanillaHud(CallbackInfo ci) {
-		if (FilterSession.isActive()) {
+		if (FilterSession.isActive() && (!FilterSession.gameHudShown() || PhotoCapture.wantsBigFrame())) {
 			ci.cancel();
 		}
 	}

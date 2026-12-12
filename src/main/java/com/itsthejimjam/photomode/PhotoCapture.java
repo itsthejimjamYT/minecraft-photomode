@@ -103,6 +103,10 @@ public final class PhotoCapture {
 		stacked = 0;
 		warmupLeft = 3;
 		plan();
+		if (tiled && FreeCam.canFreeze() && !FreeCam.worldFrozen()) {
+			FreeCam.setWorldFrozen(true);   // spec 7b.4: time is frozen for a tiled photo and let go after
+			frozeForShot = true;
+		}
 		phase = RESIZING;
 		grabQueued = false;
 		chainReady = false;
@@ -141,12 +145,16 @@ public final class PhotoCapture {
 
 	/** Real window size before the capture resize (0 if not resized yet / fullscreen). */
 	public static int savedWindowWidth() {
-		return savedWinW;
+		return phase != IDLE ? realW : savedWinW;
 	}
 
 	public static int savedWindowHeight() {
-		return savedWinH;
+		return phase != IDLE ? realH : savedWinH;
 	}
+
+	/** The window as it was when the photo was asked for: the field of view of every frame of the photo is worked
+	 *  out from it, so the photo holds what the bars showed. */
+	private static int realW, realH;
 
 	/** The window/framebuffer size the capture renders at. Long exposure is capped smaller. */
 	public static int overrideWidth() {
@@ -174,14 +182,75 @@ public final class PhotoCapture {
 	private static int planW, planH, planSs = 1;
 	private static int freeBeforeMb = -1, freeLowMb = -1;
 
-	/** Pick the drawn size for the photo about to be taken: the chosen size, then less supersampling, then a
-	 *  smaller photo, until the frame fits the free graphics memory. */
+	// ---- tiled photo (spec 7b.4): N x N frames of the framed picture, each drawn with a margin, put together on the
+	// graphics card (picture and depth), then blur / lights / look run once over the whole photo ----
+	/** Margin drawn round each tile and thrown away, so a shader pack's screen effects have picture to read past the
+	 *  tile's edge (the Zelda build overlaps its tiles by 48 px). */
+	private static final int TILE_MARGIN = 48;
+	private static final int TILING = 4;
+	private static final int FINAL = 5;
+	private static boolean tiled;
+	private static int tN, tIndex, tSettle, tMx, tMy, tBw, tBh;
+	private static boolean tCopyNow, tCopied, frozeForShot;
+	private static GpuTexture bigColor, bigDepth;
+	private static GpuTextureView bigColorView, bigDepthView;
+	private static com.mojang.blaze3d.pipeline.TextureTarget bigTarget;
+	/** Advanced Settings, Settle Frames: frames waited before a tile is taken (spec 3.8: 0..8, default 2). */
+	public static int settleFrames = 2;
+	/** Test only: 1 = always one big frame, 2 = always tiles, 3 = tiles with no effects (the bare stitch). */
+	public static int testRoute = 0;
+
+	public static boolean tiling() {
+		return phase == TILING || phase == FINAL;
+	}
+
+	/** While a tiled photo is taken the chain does not run on the game's frames. */
+	public static boolean holdsChain() {
+		return isLongExposureStacking() || tiling() || (tiled && phase == RESIZING);
+	}
+
+	/** What to put in front of the game's projection this frame, or null. */
+	public static org.joml.Matrix4f tileMatrix() {
+		if (!tiled || phase == IDLE) {
+			return null;
+		}
+		// the game built its projection for the tile's shape (with margins); the whole photo has the frame's shape
+		float sx = ((float) planW / planH) / ((float) tBw / tBh);
+		org.joml.Matrix4f m = new org.joml.Matrix4f();
+		if (phase == TILING && tIndex < tN * tN) {
+			int i = tIndex % tN, j = tIndex / tN;   // j counts from the bottom
+			float hx = (float) planW / (tN * tBw), hy = (float) planH / (tN * tBh);
+			float cx = (2 * i + 1) / (float) tN - 1.0f, cy = (2 * j + 1) / (float) tN - 1.0f;
+			m.scale(1.0f / hx, 1.0f / hy, 1.0f).translate(-cx, -cy, 0.0f);
+		}
+		return m.scale(sx, 1.0f, 1.0f);
+	}
+
+	/** Pick the drawn size for the photo about to be taken: one big frame where it fits the free graphics memory,
+	 *  else tiles, else a smaller photo. */
 	private static void plan() {
-		int outW = Framing.outputWidth(), outH = Framing.outputHeight();
-		int ss = Framing.effectiveSupersample();
+		realW = Minecraft.getInstance().getWindow().getWidth();
+		realH = Minecraft.getInstance().getWindow().getHeight();
+		int[] base = Framing.baseSize();
+		int n = doubleExposure != 0 ? 1 : Framing.factor();
+		int outW = base[0] * n, outH = base[1] * n;
+		boolean pack = ShaderPackCompat.shaderPackActive();
+		double bpp = pack ? (learnedPack > 0 ? learnedPack : BYTES_PER_PIXEL_PACK) : BYTES_PER_PIXEL_PLAIN;
+		planPack = pack;
+		int free = GpuMemory.freeMb();
+		freeBeforeMb = free;
+		freeLowMb = free;
+		double budget = free >= 0 ? Math.max(0, free - RESERVE_MB) * 1048576.0 : -1;
+		long most = free >= 0 ? (long) (budget / bpp) : pack ? BLIND_PIXELS_PACK : Long.MAX_VALUE;
+		Window win = Minecraft.getInstance().getWindow();
+		long live = (long) win.getScreenWidth() * win.getScreenHeight();
+		most = Math.max(most, live);   // never below the live view
+		int maxEdge = GpuMemory.maxTextureSize();
+		tiled = false;
+		sizeNote = "";
+		int asked = n;
 		if (longExposure) {
-			// a long exposure adds up whole frames on the CPU: drawn at the photo's size, long edge capped
-			ss = 1;
+			// a long exposure adds up whole frames on the CPU: long edge capped; never tiled (spec 7b.4)
 			int edge = Math.max(outW, outH);
 			if (edge > LongExposure.MAX_EDGE) {
 				double k = (double) LongExposure.MAX_EDGE / edge;
@@ -189,39 +258,63 @@ public final class PhotoCapture {
 				outH = (int) Math.round(outH * k) & ~1;
 			}
 		}
-		boolean pack = ShaderPackCompat.shaderPackActive();
-		double bpp = pack ? (learnedPack > 0 ? learnedPack : BYTES_PER_PIXEL_PACK) : BYTES_PER_PIXEL_PLAIN;
-		planPack = pack;
-		int free = GpuMemory.freeMb();
-		freeBeforeMb = free;
-		freeLowMb = free;
-		long most = free >= 0 ? (long) (Math.max(0, free - RESERVE_MB) * 1048576.0 / bpp)
-				: pack ? BLIND_PIXELS_PACK : Long.MAX_VALUE;
-		Window win = Minecraft.getInstance().getWindow();
-		most = Math.max(most, (long) win.getScreenWidth() * win.getScreenHeight());   // never below the live view
-		int ss0 = ss;
-		while (ss > 1 && (long) outW * ss * outH * ss > most) {
-			ss >>= 1;
+		boolean oneFrame = (long) outW * outH <= most && Math.max(outW, outH) <= maxEdge;
+		if (testRoute == 1) {
+			oneFrame = true;
+		} else if (testRoute >= 2 && n > 1 && !longExposure) {
+			oneFrame = false;
 		}
-		int w = outW, h = outH;
-		if ((long) w * h > most) {
-			double k = Math.sqrt((double) most / ((double) w * h));
-			w = Math.max(2, (int) (w * k) & ~1);
-			h = Math.max(2, (int) (h * k) & ~1);
+		// No tiles with a shader pack (measured with Alpha Piscium, 2026-12-12: every tile comes out with its own
+		// brightness and shadows, also after 60 settle frames a tile: the pack sets exposure and lighting per view).
+		// There the photo is one frame, made as big as the free graphics memory allows.
+		boolean canTile = TileBlit.usable(Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTexture())
+				&& (!pack || testRoute >= 2);
+		if (!oneFrame && n > 1 && !longExposure && canTile) {
+			// tiles: each frame is the screen's size; what must fit is the whole photo's picture, depth and our own
+			// passes (the plain game's measured figure covers those)
+			long mostBig = free >= 0 ? (long) (budget / BYTES_PER_PIXEL_PLAIN) : Long.MAX_VALUE;
+			while (n > 1 && ((long) base[0] * n * base[1] * n > mostBig || Math.max(base[0], base[1]) * n > maxEdge)
+					&& testRoute < 2) {
+				n--;
+			}
+			if (n > 1) {
+				tiled = true;
+				tN = n;
+				tBw = base[0];
+				tBh = base[1];
+				tMx = TILE_MARGIN;
+				tMy = Math.max(2, Math.round(TILE_MARGIN * (float) tBh / tBw) & ~1);
+				planW = tBw + 2 * tMx;
+				planH = tBh + 2 * tMy;
+				planSs = 1;
+				outW = base[0] * n;
+				outH = base[1] * n;
+			} else {
+				outW = base[0];
+				outH = base[1];
+			}
+			if (n != asked) {
+				sizeNote = "Photo Size " + Framing.SIZE_OPTIONS[n - 1] + " used: not enough graphics memory for "
+						+ Framing.SIZE_OPTIONS[asked - 1];
+			}
 		}
-		planSs = ss;
-		planW = w * ss;
-		planH = h * ss;
-		sizeNote = "";
-		if (w != outW) {
-			sizeNote = "Photo made " + w + "×" + h + ": not enough graphics memory for " + outW + "×" + outH;
-		} else if (ss != ss0) {
-			sizeNote = "Supersample ×" + ss + " used: not enough graphics memory for ×" + ss0;
+		if (!tiled) {
+			int w = outW, h = outH;
+			if (((long) w * h > most || Math.max(w, h) > maxEdge) && testRoute != 1) {
+				double k = Math.min(Math.sqrt((double) most / ((double) w * h)), (double) maxEdge / Math.max(w, h));
+				w = Math.max(2, (int) (w * k) & ~1);
+				h = Math.max(2, (int) (h * k) & ~1);
+				sizeNote = "Photo made " + w + "x" + h + ": not enough graphics memory for " + outW + "x" + outH;
+			}
+			planSs = 1;
+			planW = w;
+			planH = h;
 		}
-		lastNote = String.format(java.util.Locale.ROOT, "asked %dx%d x%d, drawn %dx%d (x%d), free %d MB, %s%s",
-				outW, outH, ss0, planW, planH, ss, free, pack ? "shader pack" : "plain", longExposure ? ", long exposure" : "");
+		lastNote = String.format(java.util.Locale.ROOT, "asked %s %dx%d, %s, drawn %dx%d, free %d MB, %s%s",
+				Framing.SIZE_OPTIONS[asked - 1], base[0] * asked, base[1] * asked,
+				tiled ? tN + "x" + tN + " tiles" : "one frame", planW, planH, free, pack ? "shader pack" : "plain",
+				longExposure ? ", long exposure" : "");
 		Photomode.LOGGER.info("[Photomode] photo size: {}", lastNote);
-		Photomode.LOGGER.info("[Photomode] driver memory figures: {}", GpuMemory.describe());
 	}
 
 	private static String sizeNote = "";
@@ -229,8 +322,7 @@ public final class PhotoCapture {
 
 	private static int[] renderSize() {
 		if (phase == IDLE) {
-			int ss = Framing.effectiveSupersample();
-			return new int[] {Framing.outputWidth() * ss, Framing.outputHeight() * ss};
+			return new int[] {Framing.outputWidth(), Framing.outputHeight()};
 		}
 		return new int[] {planW, planH};
 	}
@@ -318,6 +410,16 @@ public final class PhotoCapture {
 				}
 				return;
 			}
+			if (tiled) {
+				// the first tile waits a little longer (spec 7b.4: 4 frames before the first)
+				phase = TILING;
+				tIndex = 0;
+				tSettle = perTileSettle() + 4;
+				tCopyNow = false;
+				tCopied = false;
+				Toast.show("Shooting tile 1/" + tN * tN + " (" + tBw * tN + "x" + tBh * tN + ")");
+				return;
+			}
 			if (!longExposure) {
 				grabIfReady(mainTarget);
 				return;
@@ -377,6 +479,141 @@ public final class PhotoCapture {
 		if (phase == DEVELOP) {
 			grabIfReady(mainTarget);
 		}
+		if (phase == TILING && atSize) {
+			if (tCopied) {
+				tCopied = false;
+				tIndex++;
+				tSettle = perTileSettle();
+				if (tIndex >= tN * tN) {
+					phase = FINAL;
+				} else {
+					Toast.show("Shooting tile " + (tIndex + 1) + "/" + tN * tN);
+				}
+			} else if (tSettle > 0) {
+				tSettle--;
+			} else {
+				tCopyNow = true;   // the next frame is this tile, settled: its hook copies it
+			}
+		}
+	}
+
+	/** Spec 7b.4: 8 frames a tile; the plain game has nothing that builds up over frames, so the Settle Frames
+	 *  setting alone there. */
+	private static int perTileSettle() {
+		return planPack ? Math.max(8, settleFrames) : settleFrames;
+	}
+
+	/** From the frame hooks, with this frame's finished picture and depth: put the tile in its place. */
+	public static void copyTile(GpuTexture color, GpuTexture depth) {
+		if (phase != TILING || !tCopyNow || color == null || depth == null
+				|| color.getWidth(0) != planW || color.getHeight(0) != planH
+				|| depth.getWidth(0) != planW || depth.getHeight(0) != planH) {
+			return;
+		}
+		try {
+			int outW = tBw * tN, outH = tBh * tN;
+			if (bigColor == null) {
+				var dev = RenderSystem.getDevice();
+				bigColor = dev.createTexture("photomode tiled picture",
+						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING, color.getFormat(), outW, outH, 1, 1);
+				bigDepth = dev.createTexture("photomode tiled depth",
+						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, depth.getFormat(), outW, outH, 1, 1);
+			}
+			int i = tIndex % tN, j = tIndex / tN;
+			TileBlit.copy(color, bigColor, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
+			TileBlit.copy(depth, bigDepth, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
+			tCopyNow = false;
+			tCopied = true;
+		} catch (Throwable t) {
+			Photomode.LOGGER.error("[Photomode] tiled photo: tile copy failed", t);
+			Toast.show("Not enough memory for a tiled photo that big");
+			reset();
+		}
+	}
+
+	public static boolean wantsFinal() {
+		return phase == FINAL && !grabQueued;
+	}
+
+	/** After the last tile: blur, lights and the look run once over the whole photo, then it is saved. */
+	public static void runFinal(net.minecraft.client.renderer.PostChain chain) {
+		if (!wantsFinal() || bigColor == null) {
+			return;
+		}
+		grabQueued = true;
+		int outW = tBw * tN, outH = tBh * tN;
+		try {
+			var dev = RenderSystem.getDevice();
+			bigColorView = dev.createTextureView(bigColor);
+			bigDepthView = dev.createTextureView(bigDepth);
+			bigTarget = new com.mojang.blaze3d.pipeline.TextureTarget("photomode tiled photo", outW, outH, true,
+					GpuFormat.RGBA8_UNORM);
+			dev.createCommandEncoder().copyTextureToTexture(bigColor, bigTarget.getColorTexture(), 0, 0, 0, 0, 0, outW, outH);
+			if (chain != null && testRoute != 3) {
+				FilterSession.pushParams(chain);
+				FilterSession.setColorViewOverride(bigColorView);
+				FilterSession.setDepthViewOverride(bigDepthView);
+				try {
+					chain.process(bigTarget, com.mojang.blaze3d.resource.GraphicsResourceAllocator.UNPOOLED);
+				} finally {
+					FilterSession.setColorViewOverride(null);
+					FilterSession.setDepthViewOverride(null);
+				}
+			}
+			noteMemory(outW, outH);
+			Toast.show("Tiled photo " + outW + "x" + outH + " captured, saving...");
+			String note = sizeNote;
+			Screenshot.takeScreenshot(bigTarget, 1, image -> {
+				finishCapture();
+				save(image, outW, outH, "", note, "tiled" + tN + "x" + tN);
+			});
+		} catch (Throwable t) {
+			Photomode.LOGGER.error("[Photomode] tiled photo failed", t);
+			Toast.show("Tiled photo failed (see the log)");
+			reset();
+		}
+	}
+
+	private static void closeBig() {
+		for (AutoCloseable c : new AutoCloseable[] {bigColorView, bigDepthView, bigColor, bigDepth}) {
+			try {
+				if (c != null) {
+					c.close();
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+		if (bigTarget != null) {
+			try {
+				bigTarget.destroyBuffers();
+			} catch (Throwable ignored) {
+			}
+		}
+		bigColorView = null;
+		bigDepthView = null;
+		bigColor = null;
+		bigDepth = null;
+		bigTarget = null;
+		if (frozeForShot) {
+			frozeForShot = false;
+			FreeCam.setWorldFrozen(false);
+		}
+		tiled = false;
+	}
+
+	private static void noteMemory(int w, int h) {
+		if (freeBeforeMb < 0) {
+			return;
+		}
+		int f = GpuMemory.freeMb();
+		freeLowMb = f >= 0 ? Math.min(freeLowMb, f) : freeLowMb;
+		long extra = (long) w * h - (long) savedWinW * savedWinH;
+		double measured = extra > 0 ? (freeBeforeMb - freeLowMb) * 1048576.0 / extra : 0.0;
+		if (planPack && !tiled && extra > 1_000_000L && measured > 32.0) {
+			learnedPack = Math.min(measured, 4096.0);
+		}
+		lastNote += String.format(java.util.Locale.ROOT, "; lowest free %d MB = %.0f bytes a pixel", freeLowMb, measured);
+		Photomode.LOGGER.info("[Photomode] photo memory: {}", lastNote);
 	}
 
 	private static void developStack(int w, int h) {
@@ -417,57 +654,171 @@ public final class PhotoCapture {
 		}
 
 		grabQueued = true;
-		if (freeBeforeMb >= 0) {
-			int f = GpuMemory.freeMb();
-			freeLowMb = f >= 0 ? Math.min(freeLowMb, f) : freeLowMb;
-			Window win = Minecraft.getInstance().getWindow();
-			long extra = (long) mainTarget.width * mainTarget.height - (long) savedWinW * savedWinH;
-			double measured = extra > 0 ? (freeBeforeMb - freeLowMb) * 1048576.0 / extra : 0.0;
-			if (planPack && extra > 1_000_000L && measured > 32.0) {
-				learnedPack = Math.min(measured, 4096.0);
-			}
-			lastNote += String.format(java.util.Locale.ROOT, "; lowest free %d MB = %.0f bytes a pixel", freeLowMb, measured);
-			Photomode.LOGGER.info("[Photomode] photo memory: {}", lastNote);
-		}
+		noteMemory(mainTarget.width, mainTarget.height);
 		String note = sizeNote;
 		int ss = grabDownscale();
 		int outW = mainTarget.width / ss;
 		int outH = mainTarget.height / ss;
 		String modeNote = longExposure ? "  (long exposure · " + lastStackFrames + " frames)" : "";
+		String tag = String.format(java.util.Locale.ROOT, "f%d_%ss_iso%d", Math.round(FilterSession.getAperture() * 10.0f),
+				FilterSession.getShutterLabel().replace('/', '-').replace("\"", ""), FilterSession.getIso());
 
 		Screenshot.takeScreenshot(mainTarget, ss, image -> {
 			finishCapture();
-			try {
-				Minecraft mc = Minecraft.getInstance();
-				File dir = new File(mc.gameDirectory, "screenshots");
-				// the time stamp is to the second: a second photo in the same second gets _2, _3 ...
-				String stamp = Util.getFilenameFormattedDateTime();
-				File named = new File(dir, stamp + ".png");
-				for (int n = 2; named.exists(); n++) {
-					named = new File(dir, stamp + "_" + n + ".png");
-				}
-				File file = named;
-				Util.ioPool().execute(() -> {
-					try (image) {
-						dir.mkdirs();
-						image.writeToFile(file);
-						lastSaved = file;
-						savedCount++;
-						mc.execute(() -> announce(mc, note.isEmpty() ? "Saved  " + file.getName() + "   " + outW + "×" + outH + modeNote : note));
-					} catch (Exception e) {
-						Photomode.LOGGER.error("[Photomode] failed to save photo", e);
-						mc.execute(() -> announce(mc, "Photo save failed — see log"));
-					}
-				});
-			} catch (Exception e) {
-				Photomode.LOGGER.error("[Photomode] capture failed", e);
-				image.close();
-			}
+			save(image, outW, outH, modeNote, note, tag);
 		});
+	}
+
+	// ---- double exposure (spec 7b.3): the first photo is kept, the second is blended with it and saved ----
+	/** 0 off, 1 waiting for the first photo, 2 waiting for the second. */
+	private static int doubleExposure = 0;
+	private static NativeImage firstExposure;
+	public static final String[] BLEND_OPTIONS = {"Even", "Screen", "Lighten", "Darken"};
+	public static int doubleBlend = 0;
+	/** Second shot's share = (index + 1) x 10 %. */
+	public static int doubleBalance = 4;
+
+	public static boolean doubleOn() {
+		return doubleExposure != 0;
+	}
+
+	public static String doubleLabel() {
+		return doubleExposure == 0 ? "Off" : doubleExposure == 1 ? "First shot" : "Second shot";
+	}
+
+	public static void toggleDouble() {
+		if (doubleExposure != 0) {
+			doubleOff();
+		} else {
+			doubleExposure = 1;
+			Toast.show("Double exposure: take two photos at screen size");
+		}
+	}
+
+	public static void doubleOff() {
+		doubleExposure = 0;
+		if (firstExposure != null) {
+			firstExposure.close();
+			firstExposure = null;
+		}
+	}
+
+	private static double lin(int c) {
+		double v = c / 255.0;
+		return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+	}
+
+	private static int srgb(double v) {
+		v = Math.max(0.0, Math.min(1.0, v));
+		return (int) Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1.0 / 2.4) - 0.055) * 255.0);
+	}
+
+	/** Blend the second photo into the first, in place of the second, in linear light. */
+	private static void blend(NativeImage first, NativeImage second) {
+		double k = (doubleBalance + 1) / 10.0;
+		double[] lut = new double[256];
+		for (int i = 0; i < 256; i++) {
+			lut[i] = lin(i);
+		}
+		for (int y = 0; y < second.getHeight(); y++) {
+			for (int x = 0; x < second.getWidth(); x++) {
+				int a = first.getPixel(x, y), b = second.getPixel(x, y);
+				int out = 0xFF000000;
+				for (int sh = 0; sh <= 16; sh += 8) {
+					double p = lut[(a >> sh) & 0xFF], q = lut[(b >> sh) & 0xFF];
+					double m = switch (doubleBlend) {
+						case 1 -> 1.0 - (1.0 - p) * (1.0 - q);
+						case 2 -> Math.max(p, q);
+						case 3 -> Math.min(p, q);
+						default -> -1.0;
+					};
+					// Even: a mix by the share. The others: the plain blend at 50 %, leaning to the first photo below
+					// that and to the second above (ESTIMATE: how the Zelda build weights these three was not found)
+					double r = m < 0 ? p * (1.0 - k) + q * k
+							: k <= 0.5 ? p * (1.0 - 2.0 * k) + m * 2.0 * k : m * (2.0 - 2.0 * k) + q * (2.0 * k - 1.0);
+					out |= srgb(r) << sh;
+				}
+				second.setPixel(x, y, out);
+			}
+		}
+	}
+
+	// ---- where photos go (Shot tab, Save To) ----
+	private static File saveDir;
+
+	public static File saveDir() {
+		if (saveDir == null) {
+			String s = JbsConfig.photoDir();
+			saveDir = s == null || s.isEmpty() ? defaultDir() : new File(s);
+		}
+		return saveDir;
+	}
+
+	public static File defaultDir() {
+		return new File(Minecraft.getInstance().gameDirectory, "screenshots");
+	}
+
+	public static void setSaveDir(File dir) {
+		saveDir = dir == null ? defaultDir() : dir;
+		JbsConfig.setPhotoDir(dir == null ? "" : dir.getAbsolutePath());
+		Toast.show("Photos go to " + saveDir.getAbsolutePath());
+	}
+
+	/** Write the photo on the game's file thread and say so. */
+	private static void save(NativeImage image, int outW, int outH, String modeNote, String note, String tag) {
+		try {
+			Minecraft mc = Minecraft.getInstance();
+			if (doubleExposure == 1) {
+				firstExposure = image;
+				doubleExposure = 2;
+				mc.execute(() -> announce(mc, "First exposure saved. Reframe and take the second photo."));
+				return;
+			}
+			boolean second = doubleExposure == 2 && firstExposure != null;
+			if (second && (firstExposure.getWidth() != image.getWidth() || firstExposure.getHeight() != image.getHeight())) {
+				image.close();
+				mc.execute(() -> announce(mc, "Use the first exposure's aspect and render size, or cancel Double Exposure"));
+				return;
+			}
+			NativeImage first = second ? firstExposure : null;
+			if (second) {
+				firstExposure = null;
+				doubleExposure = 0;
+			}
+			File dir = saveDir();
+			// the time stamp is to the second: a second photo in the same second gets _2, _3 ...
+			String stamp = Util.getFilenameFormattedDateTime() + "_" + (second ? "double" : tag);
+			File named = new File(dir, stamp + ".png");
+			for (int n = 2; named.exists(); n++) {
+				named = new File(dir, stamp + "_" + n + ".png");
+			}
+			File file = named;
+			Util.ioPool().execute(() -> {
+				try (image) {
+					if (first != null) {
+						try (first) {
+							blend(first, image);
+						}
+					}
+					dir.mkdirs();
+					image.writeToFile(file);
+					lastSaved = file;
+					savedCount++;
+					mc.execute(() -> announce(mc, note.isEmpty() ? "Saved " + file.getName() + modeNote : note));
+				} catch (Exception e) {
+					Photomode.LOGGER.error("[Photomode] failed to save photo", e);
+					mc.execute(() -> announce(mc, "Saving failed: " + file.getName()));
+				}
+			});
+		} catch (Exception e) {
+			Photomode.LOGGER.error("[Photomode] capture failed", e);
+			image.close();
+		}
 	}
 
 	/** Runs in the screenshot callback: tear the capture state down. */
 	private static void finishCapture() {
+		closeBig();
 		FilterSession.setColorViewOverride(null);
 		closeStackView();
 		STACK.reset();
@@ -478,6 +829,7 @@ public final class PhotoCapture {
 	}
 
 	public static void reset() {
+		closeBig();
 		FilterSession.setColorViewOverride(null);
 		closeStackView();
 		STACK.reset();

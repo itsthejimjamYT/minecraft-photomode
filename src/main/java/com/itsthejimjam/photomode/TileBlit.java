@@ -1,0 +1,53 @@
+package com.itsthejimjam.photomode;
+
+import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.blaze3d.textures.GpuTexture;
+
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
+
+/**
+ * Copies a rectangle of one texture to a place in another. The game's own copyTextureToTexture hands the width and
+ * height to the driver as the far corner (read from its code, 26.2), so it is only right for copies from 0,0 to 0,0.
+ * OpenGL only; {@link #usable} says no on another backend, and tiled photos are then not offered.
+ */
+public final class TileBlit {
+
+	private static int readFbo, drawFbo;
+
+	private TileBlit() {
+	}
+
+	public static boolean usable(GpuTexture t) {
+		return t instanceof GlTexture;
+	}
+
+	public static void copy(GpuTexture src, GpuTexture dst, int srcX, int srcY, int dstX, int dstY, int w, int h) {
+		boolean depth = src.getFormat().hasDepthAspect();
+		int s = ((GlTexture) src).glId(), d = ((GlTexture) dst).glId();
+		if (readFbo == 0) {
+			readFbo = GL30.glGenFramebuffers();
+			drawFbo = GL30.glGenFramebuffers();
+		}
+		int oldRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+		int oldDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+		GlStateManager._disableScissorTest();
+		int point = depth ? GL30.GL_DEPTH_ATTACHMENT : GL30.GL_COLOR_ATTACHMENT0;
+		int other = depth ? GL30.GL_COLOR_ATTACHMENT0 : GL30.GL_DEPTH_ATTACHMENT;
+		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
+		GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, other, GL11.GL_TEXTURE_2D, 0, 0);
+		GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, point, GL11.GL_TEXTURE_2D, s, 0);
+		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo);
+		GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, other, GL11.GL_TEXTURE_2D, 0, 0);
+		GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, point, GL11.GL_TEXTURE_2D, d, 0);
+		GL30.glBlitFramebuffer(srcX, srcY, srcX + w, srcY + h, dstX, dstY, dstX + w, dstY + h,
+				depth ? GL11.GL_DEPTH_BUFFER_BIT : GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldRead);
+		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDraw);
+		int err = GL11.glGetError();
+		if (err != 0) {
+			throw new IllegalStateException("tile copy: OpenGL error " + err);
+		}
+	}
+}

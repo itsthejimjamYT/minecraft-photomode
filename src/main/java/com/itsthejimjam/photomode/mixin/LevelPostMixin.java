@@ -44,8 +44,31 @@ public class LevelPostMixin {
 		// While a long exposure is stacking raw sub-frames, the chain is held off too —
 		// each sub-frame must be the raw scene; DoF/grade/grain run once, later, on the
 		// developed (averaged) result (see PhotoCapture.developStack).
-		if (!FilterSession.isActive() || ShaderPackCompat.shaderPackActive()
-				|| PhotoCapture.isLongExposureStacking()) {
+		if (!FilterSession.isActive()) {
+			return;
+		}
+		if (ShaderPackCompat.shaderPackActive()) {
+			// a shader pack: our effects run later, on its finished picture; the depth is copied here, where it
+			// still holds everything drawn in the world (players too)
+			com.mojang.blaze3d.framegraph.FramePass pass = frame.addPass("photomode_depth");
+			this.targets.main = pass.readsAndWrites(this.targets.main);
+			com.mojang.blaze3d.resource.ResourceHandle<com.mojang.blaze3d.pipeline.RenderTarget> main = this.targets.main;
+			pass.executes(() -> ShaderPackCompat.captureDepth(main.get().getDepthTexture()));
+			return;
+		}
+		if (PhotoCapture.tiling()) {
+			// a tiled photo: no effects on the tile; its picture and depth are copied out here, where the depth is
+			// still the scene's
+			com.mojang.blaze3d.framegraph.FramePass pass = frame.addPass("photomode_tile");
+			this.targets.main = pass.readsAndWrites(this.targets.main);
+			com.mojang.blaze3d.resource.ResourceHandle<com.mojang.blaze3d.pipeline.RenderTarget> main = this.targets.main;
+			pass.executes(() -> {
+				com.mojang.blaze3d.pipeline.RenderTarget t = main.get();
+				PhotoCapture.copyTile(t.getColorTexture(), t.getDepthTexture());
+			});
+			return;
+		}
+		if (PhotoCapture.holdsChain()) {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
