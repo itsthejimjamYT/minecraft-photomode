@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import com.itsthejimjam.photomode.FilterSession;
+import com.itsthejimjam.photomode.FreeCam;
 import com.itsthejimjam.photomode.Framing;
 import com.itsthejimjam.photomode.PhotoCapture;
 
@@ -153,6 +154,48 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				shot(context, "mt_live2");
 				return;
 			}
+			// PM_DOUBLE=1: a double exposure over water, and the same two views as plain photos
+			if (System.getenv("PM_DOUBLE") != null) {
+				note("blend table: " + context.computeOnClient(mc -> PhotoCapture.testBlendText()));
+				world.getServer().runCommand("fill -5 199 5 5 199 13 minecraft:water");
+				world.getServer().runCommand("fill -2 200 9 -2 202 9 minecraft:red_wool");
+				context.runOnClient(mc -> {
+					Framing.setAspect("3:2");
+					Framing.setSizeIndex(0);
+					FilterSession.setApertureIndex(6);
+				});
+				float[][] views = {{0.5f, 202.5f, 1.0f, 0.0f, 35.0f}, {0.5f, 201.2f, 1.0f, 25.0f, 2.0f}};
+				for (int v = 0; v < 2; v++) {
+					float[] w = views[v];
+					context.runOnClient(mc -> FreeCam.goTo(w[0], w[1], w[2], w[3], w[4], 0.0f));
+					context.waitTicks(120);
+					photo(context, "dx_view" + v);
+				}
+				java.io.File parts = outDir.toFile();
+				context.runOnClient(mc -> PhotoCapture.doublePartsDir = parts);
+				for (int mode : new int[] {0, 1}) {
+					context.runOnClient(mc -> {
+						PhotoCapture.doubleBlend = mode;
+						PhotoCapture.doubleBalance = 4;
+						PhotoCapture.toggleDouble();
+					});
+					for (int v = 0; v < 2; v++) {
+						float[] w = views[v];
+						context.runOnClient(mc -> FreeCam.goTo(w[0], w[1], w[2], w[3], w[4], 0.0f));
+						context.waitTicks(120);
+						if (v == 0) {
+							context.getInput().pressKey(GLFW.GLFW_KEY_F8);
+							for (int i = 0; i < 600 && !"Second shot".equals(context.computeOnClient(mc -> PhotoCapture.doubleLabel())); i++) {
+								context.waitTicks(2);
+							}
+							note("double " + mode + ": " + context.computeOnClient(mc -> PhotoCapture.doubleLabel()));
+						} else {
+							photo(context, "dx_double" + mode);
+						}
+					}
+				}
+				return;
+			}
 			// PM_BIG=1: only the big-photo steps (growing photo sizes, to find where a shader pack runs out)
 			if (System.getenv("PM_BIG") != null) {
 				// size index, route (1 = one big frame, 2 = tiles)
@@ -163,8 +206,10 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 					});
 					context.waitTicks(200);
 					shot(context, "big_live");
+					java.io.File dd = outDir.toFile();
+					context.runOnClient(mc -> com.itsthejimjam.photomode.TileMatch.dumpDir = dd);
 				}
-				int[][] sizes = "tiles".equals(System.getenv("PM_BIG")) ? new int[][] {{1, 1}, {0, 1}}
+				int[][] sizes = "tiles".equals(System.getenv("PM_BIG")) ? new int[][] {{3, 2}, {1, 2}, {1, 1}}
 						: new int[][] {{0, 1}, {1, 1}, {1, 3}, {1, 2}, {3, 2}, {3, 0}};
 				for (int[] z : sizes) {
 					context.runOnClient(mc -> {

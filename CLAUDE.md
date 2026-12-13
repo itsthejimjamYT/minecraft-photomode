@@ -414,10 +414,27 @@ was why "poses and joints do nothing on the player" and "mobs have way too many 
   exposure / clouds again on a resize. Measured with Alpha Piscium (PM_MATCH=1): frame 0 wall 76 vs live 92, no clouds
   at the top; 30 frames 91; 90 and 180 frames 97 (stopped changing). Now 90 frames at the photo's size before the shot
   when a pack is on and the size differs from the live picture (`packSettleFrames`, toast "Developing...").
-- **Photo size with a pack:** his log: 2x and 4x both came out 2272x3410 (4.7 GB free, the pack needs ~630..800 bytes a
-  pixel). Tiles stay off with a pack: re-measured with 90 frames a tile and margins of 1/8: dark bands at the tile
-  borders (the pack's own vignette / bloom / exposure in each tile). Plain game: tiles as before.
+- **Photo size with a pack: FIXED (James: "fix. the. problems.") - tiled photos now work with a shader pack.**
+  His log: 2x and 4x had both come out 2272x3410 (4.7 GB free, the pack needs ~630..800 bytes a pixel, tiles were off).
+  `TileMatch.java`: before the tiles one frame of the WHOLE photo is drawn (tile -1, `tRef`, toast "Metering the whole
+  photo"), settled like a one-frame photo, read back at the tile size. Each tile is then read back (glReadPixels; the
+  game leaves a pixel-pack buffer bound: unbind it, else the driver crashes) and given the reference's broad light:
+  out = local mean of the reference + gain x (tile - local mean of the tile), per colour, display values, gain from
+  the local spread of brightness (0.5..2), all measured at the reference's resolution with a box blur x3 of radius
+  `TileMatch.sigma` = 6 reference pixels (ESTIMATE, checked by picture), then uploaded into the big picture. A plain
+  brightness factor (first try) left the tiles flatter: the pack's tone curve squeezes a brighter-metered tile.
+  Plain game: no reference, tiles as before. Measured (Alpha Piscium, 3:2): raw 4x4 tiles patchy with seams; the
+  assembled matched tiles within 0.6 / 0.7 of 255 of the reference (2x2 / 4x4); finished photos 4x4, 2x2 and one
+  frame 155.6 / 155.7 / 155.5 mean, live view the same picture. (A first run in the order 1x, 2x2, 4x4 had the 4x4
+  9 darker: the game's daylight moved between shots; in reverse order all three equal.) Plain 4x4 / 2x2 / 1x: 127.0
+  each. Test: `PM_BIG=tiles` (now 4x4, 2x2, one frame); `TileMatch.dumpDir` writes the reference and raw / fixed tiles.
 - **Freeze with a pack:** the Iris timer's frame still runs (frameTime real), only frameTimeCounter is held, so no
   jump when unfreezing.
-- **Double exposure "seeing through water":** not reproduced; Zelda blends the same way (Even = mix of both photos).
-  His photos were taken on unsettled frames (above); to check again with him.
+- **Double exposure "seeing through water":** Even (the default) is a 50/50 mix in linear light in Zelda too, so each
+  shot shows through the other everywhere, water included (his `..09.27.38_double.png`: the second shot's bright water
+  band over the first shot's character and logs). Screen / Lighten / Darken were NOT Zelda's: ours used a guessed
+  weighting in linear light. Now exactly Zelda's `Accumulator::Blend` (Shutter.cpp): display values, second shot x
+  2 x share. `PhotoCapture.testBlendText()` gives the same 24 numbers as Zelda's formulas worked by hand. `PM_DOUBLE=1`
+  (water pool, two views, plain photos and doubles, `doublePartsDir` writes the two shots): the saved double = blend
+  of its two shots within 0.26 of 255. Its first shot was 26 darker than the plain photo of that view taken right
+  after the world loaded (the pack still adapting then, seen before), not a double-exposure fault.

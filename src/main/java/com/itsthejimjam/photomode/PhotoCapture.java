@@ -204,6 +204,8 @@ public final class PhotoCapture {
 	private static boolean tiled;
 	private static int tN, tIndex, tSettle, tMx, tMy, tBw, tBh;
 	private static boolean tCopyNow, tCopied, frozeForShot;
+	/** A shader pack's tiled photo: first a frame of the whole photo (tile -1), then every tile matched to it. */
+	private static boolean tRef;
 	private static GpuTexture bigColor, bigDepth;
 	private static GpuTextureView bigColorView, bigDepthView;
 	private static com.mojang.blaze3d.pipeline.TextureTarget bigTarget;
@@ -229,7 +231,9 @@ public final class PhotoCapture {
 		// the game built its projection for the tile's shape (with margins); the whole photo has the frame's shape
 		float sx = ((float) planW / planH) / ((float) tBw / tBh);
 		org.joml.Matrix4f m = new org.joml.Matrix4f();
-		if (phase == TILING && tIndex < tN * tN) {
+		if (phase == TILING && tIndex < 0) {
+			// the reference: the whole photo filling the render (only the shape correction below)
+		} else if (phase == TILING && tIndex < tN * tN) {
 			int i = tIndex % tN, j = tIndex / tN;   // j counts from the bottom
 			float hx = (float) planW / (tN * tBw), hy = (float) planH / (tN * tBh);
 			float cx = (2 * i + 1) / (float) tN - 1.0f, cy = (2 * j + 1) / (float) tN - 1.0f;
@@ -259,6 +263,7 @@ public final class PhotoCapture {
 		most = Math.max(most, live);   // never below the live view
 		int maxEdge = GpuMemory.maxTextureSize();
 		tiled = false;
+		tRef = false;
 		sizeNote = "";
 		int asked = n;
 		if (longExposure) {
@@ -276,13 +281,10 @@ public final class PhotoCapture {
 		} else if (testRoute >= 2 && n > 1 && !longExposure) {
 			oneFrame = false;
 		}
-		// No tiles with a shader pack (measured with Alpha Piscium, 2026-12-12: every tile comes out with its own
-		// brightness and shadows, also after 60 settle frames a tile: the pack sets exposure and lighting per view;
-		// 2026-12-13 again with 90 frames a tile and margins of 1/8 of the tile: dark bands at the tile borders, the
-		// pack's own vignette / bloom / exposure are drawn into every tile).
-		// There the photo is one frame, made as big as the free graphics memory allows.
-		boolean canTile = TileBlit.usable(Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTexture())
-				&& (!pack || testRoute >= 2);
+		// With a shader pack each tile is matched to a frame of the whole photo first (TileMatch): without it the
+		// pack's own exposure / vignette / bloom drew dark bands at every tile border (measured with Alpha Piscium,
+		// 2026-12-12 and 12-13, also with 90 settle frames a tile and margins of 1/8).
+		boolean canTile = TileBlit.usable(Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTexture());
 		if (!oneFrame && n > 1 && !longExposure && canTile) {
 			// tiles: each frame is the screen's size; what must fit is the whole photo's picture, depth and our own
 			// passes (the plain game's measured figure covers those)
@@ -293,6 +295,7 @@ public final class PhotoCapture {
 			}
 			if (n > 1) {
 				tiled = true;
+				tRef = pack;
 				tN = n;
 				tBw = base[0];
 				tBh = base[1];
@@ -427,11 +430,13 @@ public final class PhotoCapture {
 			if (tiled) {
 				// the first tile waits a little longer (spec 7b.4: 4 frames before the first)
 				phase = TILING;
-				tIndex = 0;
+				tIndex = tRef ? -1 : 0;
 				tSettle = perTileSettle() + 4;
 				tCopyNow = false;
 				tCopied = false;
-				Toast.show("Shooting tile 1/" + tN * tN + " (" + tBw * tN + "x" + tBh * tN + ")");
+				TileMatch.clear();
+				Toast.show(tRef ? "Metering the whole photo (" + tBw * tN + "x" + tBh * tN + ")"
+						: "Shooting tile 1/" + tN * tN + " (" + tBw * tN + "x" + tBh * tN + ")");
 				return;
 			}
 			if (!longExposure) {
@@ -533,8 +538,18 @@ public final class PhotoCapture {
 				bigDepth = dev.createTexture("photomode tiled depth",
 						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, depth.getFormat(), outW, outH, 1, 1);
 			}
+			if (tIndex < 0) {
+				TileMatch.takeReference(color, planW, planH, tBw, tBh);
+				tCopyNow = false;
+				tCopied = true;
+				return;
+			}
 			int i = tIndex % tN, j = tIndex / tN;
-			TileBlit.copy(color, bigColor, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
+			if (tRef && TileMatch.haveReference()) {
+				TileMatch.placeTile(color, bigColor, planW, planH, tMx, tMy, tBw, tBh, i, j, tN);
+			} else {
+				TileBlit.copy(color, bigColor, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
+			}
 			TileBlit.copy(depth, bigDepth, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
 			tCopyNow = false;
 			tCopied = true;
@@ -589,6 +604,7 @@ public final class PhotoCapture {
 	}
 
 	private static void closeBig() {
+		TileMatch.clear();
 		for (AutoCloseable c : new AutoCloseable[] {bigColorView, bigDepthView, bigColor, bigDepth}) {
 			try {
 				if (c != null) {
@@ -613,6 +629,7 @@ public final class PhotoCapture {
 			FreeCam.setWorldFrozen(false);
 		}
 		tiled = false;
+		tRef = false;
 	}
 
 	private static void noteMemory(int w, int h) {
@@ -693,6 +710,8 @@ public final class PhotoCapture {
 	// ---- double exposure (spec 7b.3): the first photo is kept, the second is blended with it and saved ----
 	/** 0 off, 1 waiting for the first photo, 2 waiting for the second. */
 	private static int doubleExposure = 0;
+	/** Test switch: a folder to write the two shots of a double exposure to, before the blend (null = off). */
+	public static File doublePartsDir;
 	private static NativeImage firstExposure;
 	public static final String[] BLEND_OPTIONS = {"Even", "Screen", "Lighten", "Darken"};
 	public static int doubleBlend = 0;
@@ -734,34 +753,65 @@ public final class PhotoCapture {
 		return (int) Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1.0 / 2.4) - 0.055) * 255.0);
 	}
 
-	/** Blend the second photo into the first, in place of the second, in linear light. */
+	/**
+	 * Blend the second photo into the first, in place of the second: the Zelda build's Accumulator::Blend
+	 * (core\src\logic\Shutter.cpp). Even = a mix by the second shot's share in linear light; Screen / Lighten /
+	 * Darken work on the display values with the second shot scaled by twice its share (50 % = the plain blend).
+	 */
 	private static void blend(NativeImage first, NativeImage second) {
-		double k = (doubleBalance + 1) / 10.0;
+		float share = Math.max(0.0f, Math.min(1.0f, (doubleBalance + 1) / 10.0f));
+		float k = share * 2.0f;
 		double[] lut = new double[256];
 		for (int i = 0; i < 256; i++) {
 			lut[i] = lin(i);
 		}
 		for (int y = 0; y < second.getHeight(); y++) {
 			for (int x = 0; x < second.getWidth(); x++) {
-				int a = first.getPixel(x, y), b = second.getPixel(x, y);
+				int pa = first.getPixel(x, y), pb = second.getPixel(x, y);
 				int out = 0xFF000000;
 				for (int sh = 0; sh <= 16; sh += 8) {
-					double p = lut[(a >> sh) & 0xFF], q = lut[(b >> sh) & 0xFF];
-					double m = switch (doubleBlend) {
-						case 1 -> 1.0 - (1.0 - p) * (1.0 - q);
-						case 2 -> Math.max(p, q);
-						case 3 -> Math.min(p, q);
-						default -> -1.0;
-					};
-					// Even: a mix by the share. The others: the plain blend at 50 %, leaning to the first photo below
-					// that and to the second above (ESTIMATE: how the Zelda build weights these three was not found)
-					double r = m < 0 ? p * (1.0 - k) + q * k
-							: k <= 0.5 ? p * (1.0 - 2.0 * k) + m * 2.0 * k : m * (2.0 - 2.0 * k) + q * (2.0 * k - 1.0);
-					out |= srgb(r) << sh;
+					out |= blendChannel((pa >> sh) & 0xFF, (pb >> sh) & 0xFF, lut, share, k) << sh;
 				}
 				second.setPixel(x, y, out);
 			}
 		}
+	}
+
+	private static int blendChannel(int ca, int cb, double[] lut, float share, float k) {
+		if (doubleBlend <= 0) {
+			return srgb(lut[ca] * (1.0 - share) + lut[cb] * share);
+		}
+		float a = ca / 255.0f, b = cb / 255.0f, o;
+		if (doubleBlend == 1) {
+			o = 1.0f - (1.0f - a) * (1.0f - Math.min(1.0f, b * k));
+		} else if (doubleBlend == 2) {
+			o = Math.max(a, Math.min(1.0f, b * k));
+		} else {
+			o = Math.min(a, Math.max(0.0f, Math.min(1.0f, 1.0f - (1.0f - b) * k)));
+		}
+		return Math.round(Math.max(0.0f, Math.min(1.0f, o)) * 255.0f);
+	}
+
+	/** Test: each blend at 30 % and 50 % for the channel pairs (40, 200), (200, 40), (128, 128). */
+	public static String testBlendText() {
+		double[] lut = new double[256];
+		for (int i = 0; i < 256; i++) {
+			lut[i] = lin(i);
+		}
+		int keep = doubleBlend;
+		StringBuilder sb = new StringBuilder();
+		for (int m = 0; m < 4; m++) {
+			doubleBlend = m;
+			sb.append(BLEND_OPTIONS[m]).append(':');
+			for (float share : new float[] {0.3f, 0.5f}) {
+				for (int[] p : new int[][] {{40, 200}, {200, 40}, {128, 128}}) {
+					sb.append(' ').append(blendChannel(p[0], p[1], lut, share, share * 2.0f));
+				}
+			}
+			sb.append("  ");
+		}
+		doubleBlend = keep;
+		return sb.toString().trim();
 	}
 
 	// ---- where photos go (Shot tab, Save To) ----
@@ -818,6 +868,10 @@ public final class PhotoCapture {
 				try (image) {
 					if (first != null) {
 						try (first) {
+							if (doublePartsDir != null) {
+								first.writeToFile(new File(doublePartsDir, "dx_part1.png"));
+								image.writeToFile(new File(doublePartsDir, "dx_part2.png"));
+							}
 							blend(first, image);
 						}
 					}
