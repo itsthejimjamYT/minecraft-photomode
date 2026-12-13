@@ -51,6 +51,10 @@ final class EditorSteps {
 		});
 		context.waitTicks(4);
 		t.shot(context, "ed1_basic");
+		// a point on the left edge is the curve's start: lifted to 0.2 it must not bend down next to it
+		context.runOnClient(mc -> Editor.testCurve(0.0f, 0.2f));
+		context.waitTicks(4);
+		t.shot(context, "ed1b_corner");
 
 		// a row by the real mouse: a click in the middle of the Contrast slider
 		if (t.point(context, "#Basic/Contrast")) {
@@ -58,6 +62,13 @@ final class EditorSteps {
 			t.note("editor: " + context.computeOnClient(mc -> Editor.describe()));
 		} else {
 			t.note("editor: the Contrast row was not found");
+		}
+		// the middle mouse button on a slider puts it back to its default (Saturation was set to +60 above)
+		if (t.point(context, "#Basic/Saturation")) {
+			t.note("editor: before the middle click: " + context.computeOnClient(mc -> Editor.describe()));
+			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
+			context.waitTicks(3);
+			t.note("editor: after the middle click: " + context.computeOnClient(mc -> Editor.describe()));
 		}
 
 		// masks: the + button and its menu by the mouse, then a darker radial and a grey linear gradient

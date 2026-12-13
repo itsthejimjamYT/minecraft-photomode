@@ -42,6 +42,14 @@ public final class PhotoCapture {
 	private static volatile boolean grabQueued = false;
 	private static volatile boolean chainReady = false;
 	private static int waitFrames = 0;
+	/**
+	 * With a shader pack, frames drawn at the photo's size before it is taken: a pack starts its own exposure, clouds
+	 * and other smoothing over frames again when the picture changes size, so the first frame at the new size is
+	 * darker and has no clouds (James 2026-12-13: "in game preview vs actual photo, much different").
+	 */
+	public static int packSettleFrames = 90;
+	private static int packSettled = 0;
+	private static boolean packNeedsSettle = false;
 	private static final int MAX_WAIT_FRAMES = 24;
 	/** Hard ceiling on the resize wait so a stuck resize fails loudly instead of hanging. */
 	private static int resizeWaitFrames = 0;
@@ -111,6 +119,10 @@ public final class PhotoCapture {
 		grabQueued = false;
 		chainReady = false;
 		waitFrames = 0;
+		packSettled = 0;
+		var live = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+		packNeedsSettle = ShaderPackCompat.shaderPackActive() && !longExposure
+				&& (live == null || live.width != planW || live.height != planH);
 		resizeWaitFrames = 0;
 		windowResized = false;
 		readbackInFlight = false;
@@ -265,7 +277,9 @@ public final class PhotoCapture {
 			oneFrame = false;
 		}
 		// No tiles with a shader pack (measured with Alpha Piscium, 2026-12-12: every tile comes out with its own
-		// brightness and shadows, also after 60 settle frames a tile: the pack sets exposure and lighting per view).
+		// brightness and shadows, also after 60 settle frames a tile: the pack sets exposure and lighting per view;
+		// 2026-12-13 again with 90 frames a tile and margins of 1/8 of the tile: dark bands at the tile borders, the
+		// pack's own vignette / bloom / exposure are drawn into every tile).
 		// There the photo is one frame, made as big as the free graphics memory allows.
 		boolean canTile = TileBlit.usable(Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTexture())
 				&& (!pack || testRoute >= 2);
@@ -500,7 +514,7 @@ public final class PhotoCapture {
 	/** Spec 7b.4: 8 frames a tile; the plain game has nothing that builds up over frames, so the Settle Frames
 	 *  setting alone there. */
 	private static int perTileSettle() {
-		return planPack ? Math.max(8, settleFrames) : settleFrames;
+		return planPack ? Math.max(packSettleFrames, settleFrames) : settleFrames;
 	}
 
 	/** From the frame hooks, with this frame's finished picture and depth: put the tile in its place. */
@@ -651,6 +665,13 @@ public final class PhotoCapture {
 		if (!chainReady) {
 			Photomode.LOGGER.warn(
 					"[Photomode] capturing without a confirmed effect-chain pass");
+		}
+		if (packNeedsSettle && packSettled < packSettleFrames) {
+			if (packSettled == 0) {
+				Toast.show("Developing...");
+			}
+			packSettled++;
+			return;
 		}
 
 		grabQueued = true;

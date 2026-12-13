@@ -391,15 +391,30 @@ public final class Rig {
 				note(in, t, "torso", tips);
 			}
 		}
+		// another character (creeper, villager, animals ...): a turned or moved "body" carries the head, arms, wings,
+		// tail and the rest at the top of the model, as the player's torso does; legs stay where they stand
+		Matrix4f carry = null;
+		float[] bj = joints.get("body");
+		ModelPart bodyPart = top.get("body");
+		if (!seg.humanoid && bj != null && bodyPart != null) {
+			ModelPart b = bodyPart;
+			Matrix4f before = new Matrix4f().translate(b.x / 16.0f, b.y / 16.0f, b.z / 16.0f)
+					.rotateZYX(b.zRot, b.yRot, b.xRot);
+			Matrix4f after = new Matrix4f().translate(b.x / 16.0f + bj[3], b.y / 16.0f + bj[4], b.z / 16.0f + bj[5])
+					.rotateZYX(b.zRot + rad(bj[2]), b.yRot + rad(bj[1]), b.xRot + rad(bj[0]));
+			carry = after.mul(before.invert());
+		}
 		for (Map.Entry<String, ModelPart> c : top.entrySet()) {
 			String n = c.getKey();
-			boolean upper = torso != null && (n.equals("head") || n.equals("body") || n.endsWith("_arm"));
+			boolean upper = seg.humanoid ? torso != null && (n.equals("head") || n.equals("body") || n.endsWith("_arm"))
+					: carry != null && !n.equals("body") && !n.contains("leg");
+			Matrix4f turn = seg.humanoid ? torso : carry;
 			Matrix4f pm = rootM == null ? null : new Matrix4f(rootM);
 			if (upper && pm != null) {
-				pm.mul(torso);
+				pm.mul(turn);
 			}
 			part(seg, n, c.getValue(), joints, pm, infos, tips, seg.humanoid && n.equals("body"));
-			Matrix4f pre = !upper ? whole : (whole == null ? torso : new Matrix4f(whole).mul(torso));
+			Matrix4f pre = !upper ? whole : (whole == null ? turn : new Matrix4f(whole).mul(turn));
 			if (pre != null) {
 				// the tilt and the torso's turn go on top of the part's own place and rotation
 				ModelPart p = c.getValue();

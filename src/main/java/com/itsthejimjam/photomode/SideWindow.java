@@ -170,6 +170,9 @@ public final class SideWindow {
 	private float fx = -1.0f;      // place as fractions of the screen; < 0 = default
 	private float fy = -1.0f;
 	private float width;
+	private float userH = -1.0f;   // rows' height set with the corner grip; < 0 = fit the rows (Zelda's lay.hgt)
+	/** The hint line under the window sits on a strip of the window's own background (Zelda's Studio notice). */
+	public boolean footerBox;
 	private boolean folded;
 	private float scroll;
 	private int selected = -1;     // keyboard row
@@ -265,8 +268,12 @@ public final class SideWindow {
 		float limit = y0 < panelTop ? panelTop - 22.0f : sh - 8.0f;
 		rowsTop = y0 + titleH;
 		float avail = Math.max(34.0f, limit - rowsTop);
+		if (userH > 0.0f) {
+			avail = Math.max(34.0f, Math.min(userH, sh - 8.0f - rowsTop));
+			userH = avail;
+		}
 		boolean scrolls = contentH > avail;
-		rowsBottom = folded ? rowsTop : rowsTop + Math.min(contentH, avail);
+		rowsBottom = folded ? rowsTop : rowsTop + (userH > 0.0f ? avail : Math.min(contentH, avail));
 		y1 = folded ? y0 + titleH : rowsBottom + 6.0f;
 		scroll = scrolls ? Math.max(0.0f, Math.min(contentH - avail, scroll)) : 0.0f;
 
@@ -337,6 +344,15 @@ public final class SideWindow {
 			float ry1 = y + h;
 			y = ry1;
 			boolean vis = ry1 > rowsTop + 0.5f && ry0 < rowsBottom - 0.5f && ry0 >= rowsTop - 0.5f && ry1 <= rowsBottom + 0.5f;
+			if (!vis && r.kind == CUSTOM && ry1 > rowsTop + 0.5f && ry0 < rowsBottom - 0.5f) {
+				// a tall row (the tone curve) partly in view is drawn cut at the window's edge, not left out
+				rowY.add(new float[] {ry0, ry1});
+				gr.enableScissor((int) Math.floor(x0), (int) Math.ceil(rowsTop), (int) Math.ceil(x1),
+						(int) Math.floor(rowsBottom));
+				r.paint.draw(gr, x0 + 10.0f, ry0, vx1, ry1, mx, my);
+				gr.disableScissor();
+				continue;
+			}
 			rowY.add(vis ? new float[] {ry0, ry1} : new float[] {-1.0f, -1.0f});
 			if (!vis) {
 				continue;
@@ -471,8 +487,14 @@ public final class SideWindow {
 		}
 		if (footer != null && !footer.isEmpty()) {
 			float fw = Ui.textW(footer, fs * 0.92f);
-			float fk = fw > width ? Math.max(0.6f, width / fw) : 1.0f;
-			Ui.text(gr, footer, x0 + 2.0f, y1 + 4.0f, fs * 0.92f * fk, footerColor, true);
+			if (footerBox) {
+				float fk = fw + 20.0f > width ? Math.max(0.6f, (width - 20.0f) / fw) : 1.0f;
+				Ui.fill(gr, x0, y1, x1, y1 + 17.0f, WIN_BG);
+				Ui.text(gr, footer, x0 + 10.0f, y1 + 3.0f, fs * 0.92f * fk, LABEL, false);
+			} else {
+				float fk = fw > width ? Math.max(0.6f, width / fw) : 1.0f;
+				Ui.text(gr, footer, x0 + 2.0f, y1 + 4.0f, fs * 0.92f * fk, footerColor, true);
+			}
 		}
 
 		drop = null;
@@ -507,7 +529,7 @@ public final class SideWindow {
 	// ------------------------------------------------------------------ input
 
 	private int rowAt(float mx, float my) {
-		if (folded || mx < x0 || mx >= x1) {
+		if (folded || mx < x0 || mx >= x1 || my < rowsTop || my >= rowsBottom) {
 			return -1;
 		}
 		for (int i = 0; i < rowY.size() && i < rows.size(); i++) {
@@ -569,6 +591,7 @@ public final class SideWindow {
 				fx = -1.0f;
 				fy = -1.0f;
 				width = defaultWidth;
+				userH = -1.0f;
 				lastClickLabel = "";
 				return 1;
 			}
@@ -597,6 +620,13 @@ public final class SideWindow {
 		if (button == 2) {
 			if (r.reset != null) {
 				r.reset.run();
+				PanelSounds.resetClick();
+			} else if (r.set != null && (r.kind == SLIDER || r.kind == HUE || r.kind == SAT || r.kind == TEMP)) {
+				r.set.accept(r.def);   // a slider with no own reset goes back to its default, as a double-click does
+				PanelSounds.resetClick();
+			} else if (r.kind == CUSTOM && r.mouse != null) {
+				float[] ry = rowY.get(ri);
+				r.mouse.at(3, mx, my, x0 + 10.0f, ry[0], vx1, ry[1]);   // the same as a double-click (tone curve ...)
 				PanelSounds.resetClick();
 			}
 			return 1;
@@ -688,6 +718,7 @@ public final class SideWindow {
 		}
 		if (resizing) {
 			width = Math.max(200.0f, Math.min(Ui.w() - 8.0f, mx - x0));
+			userH = Math.max(34.0f, my - 6.0f - rowsTop);   // the corner follows the mouse both ways
 			return;
 		}
 		if (dragLabel == null) {

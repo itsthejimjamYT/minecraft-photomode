@@ -274,13 +274,18 @@ public final class Editor {
 		if (pts.isEmpty()) {
 			return null;
 		}
-		int n = pts.size() + 2;
+		// a point standing on the left or right edge IS that end of the curve (as Zelda's PointCurve): the fixed
+		// corners (0,0) / (1,1) are only added where no point stands on that edge
+		boolean ownStart = pts.get(0)[0] <= 0.0005f;
+		boolean ownEnd = pts.get(pts.size() - 1)[0] >= 0.9995f;
+		int first = ownStart ? 0 : 1;
+		int n = pts.size() + first + (ownEnd ? 0 : 1);
 		float[] x = new float[n], y = new float[n];
 		x[n - 1] = 1.0f;
 		y[n - 1] = 1.0f;
 		for (int i = 0; i < pts.size(); i++) {
-			x[i + 1] = pts.get(i)[0];
-			y[i + 1] = pts.get(i)[1];
+			x[i + first] = pts.get(i)[0];
+			y[i + first] = pts.get(i)[1];
 		}
 		float[] d = new float[n - 1], m = new float[n];
 		for (int i = 0; i < n - 1; i++) {
@@ -998,7 +1003,7 @@ public final class Editor {
 		}
 		Ui.line(gr, gx0, gy1, gx1, gy0, 1.0f, 0x30FFFFFF);
 		float[] table = curveTable(L.curve);
-		float lx = gx0, ly = gy1;
+		float lx = gx0, ly = gy1 - (gy1 - gy0) * (table == null ? 0.0f : table[0]);
 		for (int i = 1; i <= 48; i++) {
 			float t = i / 48.0f, v = table == null ? t : look(table, t);
 			float cx = gx0 + (gx1 - gx0) * t, cy = gy1 - (gy1 - gy0) * v;
@@ -1030,6 +1035,19 @@ public final class Editor {
 					hit = i;
 				}
 			}
+			// the two fixed corners can be taken and moved: a click on one makes it a point standing on that edge,
+			// which replaces the corner, so no extra bend appears next to it
+			if (hit < 0 && phase == 0 && L.curve.size() < 12) {
+				boolean hasStart = !L.curve.isEmpty() && L.curve.get(0)[0] <= 0.0005f;
+				boolean hasEnd = !L.curve.isEmpty() && L.curve.get(L.curve.size() - 1)[0] >= 0.9995f;
+				if (!hasStart && Math.hypot(mx - x0, my - gy1) < 8.0) {
+					L.curve.add(0, new float[] {0.0f, 0.0f});
+					hit = 0;
+				} else if (!hasEnd && Math.hypot(mx - x1, my - gy0) < 8.0) {
+					L.curve.add(new float[] {1.0f, 1.0f});
+					hit = L.curve.size() - 1;
+				}
+			}
 			if (phase == 3 && hit >= 0) {
 				L.curve.remove(hit);   // double click deletes a point
 				curveDrag = -1;
@@ -1044,8 +1062,8 @@ public final class Editor {
 				curveDrag = at;
 			}
 		} else if (curveDrag >= 0 && curveDrag < L.curve.size()) {
-			float lo = curveDrag > 0 ? L.curve.get(curveDrag - 1)[0] + 0.01f : 0.01f;
-			float hi = curveDrag < L.curve.size() - 1 ? L.curve.get(curveDrag + 1)[0] - 0.01f : 0.99f;
+			float lo = curveDrag > 0 ? L.curve.get(curveDrag - 1)[0] + 0.01f : 0.0f;
+			float hi = curveDrag < L.curve.size() - 1 ? L.curve.get(curveDrag + 1)[0] - 0.01f : 1.0f;
 			L.curve.get(curveDrag)[0] = Mth.clamp(px, lo, Math.max(lo, hi));
 			L.curve.get(curveDrag)[1] = py;
 		}
@@ -1234,7 +1252,7 @@ public final class Editor {
 		for (String pt : s.split(";")) {
 			String[] xy = pt.split(",");
 			if (xy.length == 2) {
-				L.curve.add(new float[] {Mth.clamp(Float.parseFloat(xy[0]), 0.01f, 0.99f), Mth.clamp(Float.parseFloat(xy[1]), 0, 1)});
+				L.curve.add(new float[] {Mth.clamp(Float.parseFloat(xy[0]), 0.0f, 1.0f), Mth.clamp(Float.parseFloat(xy[1]), 0, 1)});
 			}
 		}
 		L.curve.sort((a, b) -> Float.compare(a[0], b[0]));
@@ -1552,6 +1570,16 @@ public final class Editor {
 		}
 	}
 
+	/** The curve through (0, 0.2), (0.5, 0.6) and the fixed (1, 1), read at nine places (a test of the end points). */
+	public static String testCurveText() {
+		float[] t = curveTable(List.of(new float[] {0.0f, 0.2f}, new float[] {0.5f, 0.6f}));
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i <= 8; i++) {
+			sb.append(String.format(java.util.Locale.ROOT, "%.3f ", look(t, i / 8.0f)));
+		}
+		return sb.toString().trim();
+	}
+
 	public static void testCurve(float x, float y) {
 		FULL.curve.add(new float[] {x, y});
 		FULL.curve.sort((a, b) -> Float.compare(a[0], b[0]));
@@ -1564,6 +1592,6 @@ public final class Editor {
 
 	public static String describe() {
 		return "masks " + MASKS.size() + ", picked " + picked + ", full frame plain " + FULL.plainColour(false)
-				+ ", vignette " + vignette + ", bloom " + bloom + ", ca " + ca + ", grain " + Math.round(FULL.v[GRAIN]);
+				+ ", saturation " + Math.round(FULL.v[SATURATION]) + ", vignette " + vignette + ", bloom " + bloom + ", ca " + ca + ", grain " + Math.round(FULL.v[GRAIN]);
 	}
 }

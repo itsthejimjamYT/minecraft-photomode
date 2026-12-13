@@ -392,3 +392,32 @@ was why "poses and joints do nothing on the player" and "mobs have way too many 
   frame rate, NOT measured). Checked on the test log at 85 mm. Still there: the depth-blind pre-blur lets a sharp
   subject's colour leak a little into the blurred background next to it.
 - The test run hung once at exit (7 min timeout) and passed on the next three: not explained.
+
+## James's second play test (2026-12-13, 09:25..09:28 in his log), and the fixes
+- **Middle-click reset:** side-window sliders with no reset of their own (every Editor slider, many Lights / Studio
+  rows) did nothing on a middle click; now they go to their default like a double-click; a custom row (tone curve)
+  gets the double-click action. Test: Saturation +60 -> 0 by a real middle click.
+- **Studio window:** the corner grip now sizes height too (`SideWindow.userH`, Zelda's `lay.hgt`; double-click on the
+  title puts size back; not saved, as width). The hint line ("Select a character ...") sits on a strip of window
+  background under it, indented 10, label colour (Zelda's Studio notice; `footerBox`). Height drag NOT tested by mouse.
+- **Tone curve:** a tall row partly in view is drawn clipped (`enableScissor`), not left out ("invisible unless i
+  scroll"). The fixed corners can be taken: a click on (0,0) / (1,1) adds a point ON the edge, which replaces the corner
+  (Zelda's `PointCurve` does the same), so no extra bend; points may go to x 0 / 1. Test: (0,0.2),(0.5,0.6) gives
+  0.2 .. 1.0 in even steps.
+- **Mobs:** a turned / moved `body` of a non-humanoid model carries every other top-level part except legs
+  (`Rig.apply`, `carry`); picture: creeper tipped 35 deg, head follows, legs stay. Look at Camera shook some mobs: the
+  mob's own tick turns its body after its head; the render state of a placed character now gets body / head turns
+  directly (`Studio.tag`); two pictures 15 ticks apart identical but for the toast.
+- **Drag a character:** now moves by how far the ground (at the character's height) moved under the mouse, at most
+  64 blocks away and at most max(0.25, 5 % of the distance) a mouse event (was a speed that grew with distance).
+- **Photo vs preview (shader pack):** the photo was taken on the first frame at the photo's size; the pack starts its
+  exposure / clouds again on a resize. Measured with Alpha Piscium (PM_MATCH=1): frame 0 wall 76 vs live 92, no clouds
+  at the top; 30 frames 91; 90 and 180 frames 97 (stopped changing). Now 90 frames at the photo's size before the shot
+  when a pack is on and the size differs from the live picture (`packSettleFrames`, toast "Developing...").
+- **Photo size with a pack:** his log: 2x and 4x both came out 2272x3410 (4.7 GB free, the pack needs ~630..800 bytes a
+  pixel). Tiles stay off with a pack: re-measured with 90 frames a tile and margins of 1/8: dark bands at the tile
+  borders (the pack's own vignette / bloom / exposure in each tile). Plain game: tiles as before.
+- **Freeze with a pack:** the Iris timer's frame still runs (frameTime real), only frameTimeCounter is held, so no
+  jump when unfreezing.
+- **Double exposure "seeing through water":** not reproduced; Zelda blends the same way (Even = mix of both photos).
+  His photos were taken on unsettled frames (above); to check again with him.

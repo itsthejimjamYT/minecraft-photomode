@@ -98,6 +98,71 @@ final class SceneSteps {
 		context.waitTicks(10);
 		t.shot(context, "pl2_creeper");
 		t.note("mob: " + context.computeOnClient(mc -> Studio.describe(1)));
+		// the creeper's body tipped forward 35 degrees: its head must go with it, its legs stay (seen from the side,
+		// left of the player, clear of the menu)
+		context.runOnClient(mc -> {
+			Studio.Actor c = Studio.get(1);
+			c.x = -2.2;
+			c.z = 1.2;
+			c.yaw = 90.0f;
+			Studio.testJoint(1, "head", 0.0f, 0.0f, 0.0f);
+			FreeCam.goTo(-1.6, 201.0, 4.6, 180.0f, 5.0f, 0.0f);
+		});
+		context.waitTicks(10);
+		t.shot(context, "pl2a_creeper_side");
+		context.runOnClient(mc -> Studio.testJoint(1, "body", 35.0f, 0.0f, 0.0f));
+		context.waitTicks(10);
+		t.shot(context, "pl2b_creeper_body");
+		// Look at Camera on a creeper and a pig: two pictures 15 ticks apart must be the same (no shaking)
+		context.runOnClient(mc -> {
+			Studio.testJoint(1, "body", 0.0f, 0.0f, 0.0f);
+			Studio.testJoint(1, "head", 0.0f, 0.0f, 0.0f);
+			Studio.get(1).yaw = 140.0f;
+			Studio.get(1).lookHead = true;
+			Studio.addById("pig");
+			Studio.Actor pig = Studio.get(2);
+			pig.x = -3.0;
+			pig.y = 200.0;
+			pig.z = 2.6;
+			pig.yaw = 230.0f;
+			pig.lookHead = true;
+		});
+		context.waitTicks(40);
+		t.shot(context, "pl2c_look_a");
+		context.waitTicks(15);
+		t.shot(context, "pl2c_look_b");
+		t.note("curve: a point at 0, 0.2 gives " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Editor.testCurveText()));
+		// a drag of the pig by the mouse: 6 steps of 20 units up the screen, then 6 of 20 to the right
+		String drag = context.computeOnClient(mc -> {
+			com.itsthejimjam.photomode.View.update();
+			Studio.Actor pig = Studio.get(2);
+			float[] s0 = com.itsthejimjam.photomode.View.project(pig.x, pig.y + 0.4, pig.z);
+			if (s0 == null) {
+				return "pig not on screen";
+			}
+			double x0 = pig.x, z0 = pig.z;
+			Studio.press(s0[0], s0[1]);
+			float mx = s0[0], my = s0[1];
+			StringBuilder out = new StringBuilder();
+			for (int i = 0; i < 12; i++) {
+				if (i < 6) {
+					my -= 20.0f;
+				} else {
+					mx += 20.0f;
+				}
+				Studio.drag(mx, my, false, false);
+				out.append(String.format(Locale.ROOT, " %.2f,%.2f", pig.x - x0, pig.z - z0));
+			}
+			Studio.release();
+			float[] s1 = com.itsthejimjam.photomode.View.project(pig.x, pig.y + 0.4, pig.z);
+			return "moved by" + out + "; pig on screen at " + (s1 == null ? "-" : Math.round(s1[0]) + "," + Math.round(s1[1]))
+					+ ", mouse at " + Math.round(mx) + "," + Math.round(my);
+		});
+		t.note("drag: " + drag);
+		context.runOnClient(mc -> {
+			Studio.get(1).lookHead = false;
+			Studio.remove(2);
+		});
 		context.runOnClient(mc -> FreeCam.setWorldFrozen(true));
 		context.waitTicks(20);
 		context.runOnClient(mc -> {

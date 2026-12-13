@@ -69,7 +69,7 @@ public final class Studio {
 		public float yaw;
 		float spawnYaw;
 		double ox, oy, oz;         // where it was when its page opened (slider ranges)
-		boolean lookHead;
+		public boolean lookHead;
 		/** The player's own character: never spawned or removed; moved and turned only in the picture. */
 		boolean real;
 		double lpx, lpy, lpz;      // real: where the player itself stood at the last tick
@@ -781,6 +781,19 @@ public final class Studio {
 					found = a;
 				}
 			}
+			if (found != null && state instanceof LivingEntityRenderState ls) {
+				// a placed character's body and head are set in what is drawn: the mob's own tick turns its body
+				// after its head (and its head to look around), which shook the body against place() every tick
+				ls.bodyRot = found.yaw;
+				if (found.lookHead && View.ok) {
+					float[] h = headTo(found, ls.eyeHeight);
+					ls.yRot = h[0];
+					ls.xRot = h[1];
+				} else {
+					ls.yRot = 0.0f;
+					ls.xRot = 0.0f;
+				}
+			}
 		}
 		if (found != null) {
 			TAGS.put(state, found);
@@ -1352,6 +1365,7 @@ public final class Studio {
 		dragMoved = true;
 		Actor a = LIST.get(dragActor);
 		float dx = mx - lastMx, dy = my - lastMy;
+		float oldMx = lastMx, oldMy = lastMy;
 		lastMx = mx;
 		lastMy = my;
 		if (dragJoint >= 0 && a.jointNames != null && dragJoint < a.jointNames.size()) {
@@ -1373,16 +1387,39 @@ public final class Studio {
 		} else if (ctrl) {
 			a.y -= dy * k;
 		} else {
-			double fl = Math.max(1e-6, Math.sqrt(View.fx * View.fx + View.fz * View.fz));
-			double rl = Math.max(1e-6, Math.sqrt(View.rx * View.rx + View.rz * View.rz));
-			a.x += (View.rx / rl * dx - View.fx / fl * dy) * k;
-			a.z += (View.rz / rl * dx - View.fz / fl * dy) * k;
+			// the ground under the mouse moves the character by as much as the ground moved under the mouse, so it
+			// stays under the cursor (a fixed speed per mouse unit, grown with the distance, ran away from the camera)
+			double[] h0 = ground(oldMx, oldMy, a.y), h1 = ground(mx, my, a.y);
+			if (h0 != null && h1 != null) {
+				double sx = h1[0] - h0[0], sz = h1[2] - h0[2];
+				double step = Math.sqrt(sx * sx + sz * sz), most = Math.max(0.25, 0.05 * dist(a));
+				if (step > most) {   // near the horizon one pixel is many blocks: never more than this a move
+					sx *= most / step;
+					sz *= most / step;
+				}
+				a.x += sx;
+				a.z += sz;
+			}
 		}
 		if (a.prop != null) {
 			placeItem(a);
 		} else if (a.entity != null) {
 			place(a);
 		}
+	}
+
+	/** Where the mouse's ray meets the level y = planeY, at most 64 blocks away; null when it does not. */
+	private static double[] ground(float mx, float my, double planeY) {
+		double[] r = View.ray(mx, my);
+		if (Math.abs(r[1]) < 1e-4) {
+			return null;
+		}
+		double t = (planeY - View.py) / r[1];
+		double len = t * Math.sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+		if (t <= 0.0 || len > 64.0) {
+			return null;
+		}
+		return new double[] {View.px + r[0] * t, planeY, View.pz + r[2] * t};
 	}
 
 	private static double dist(Actor a) {

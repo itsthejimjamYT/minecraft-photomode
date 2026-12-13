@@ -133,10 +133,39 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				return;
 			}
 
+			// PM_MATCH=1: the live picture against photos taken after 0 / 30 / 90 / 180 settle frames (a shader pack
+			// starts its exposure and clouds again when the picture changes size for the photo)
+			if (System.getenv("PM_MATCH") != null) {
+				context.runOnClient(mc -> {
+					Framing.setAspect("3:2");
+					FilterSession.setApertureIndex(0);
+					Framing.setSizeIndex(1);
+					com.itsthejimjam.photomode.FreeCam.goTo(0.5, 203.0, -6.0, 0.0f, -12.0f, 0.0f);
+				});
+				context.waitTicks(200);
+				shot(context, "mt_live");
+				for (int f : new int[] {0, 30, 90, 180}) {
+					context.runOnClient(mc -> PhotoCapture.packSettleFrames = f);
+					photo(context, "mt_p" + f);
+					note("match: settle " + f + ": " + context.computeOnClient(mc -> PhotoCapture.lastNote()));
+					context.waitTicks(200);
+				}
+				shot(context, "mt_live2");
+				return;
+			}
 			// PM_BIG=1: only the big-photo steps (growing photo sizes, to find where a shader pack runs out)
 			if (System.getenv("PM_BIG") != null) {
 				// size index, route (1 = one big frame, 2 = tiles)
-				int[][] sizes = {{0, 1}, {1, 1}, {1, 3}, {1, 2}, {3, 2}, {3, 0}};
+				if ("tiles".equals(System.getenv("PM_BIG"))) {
+					context.runOnClient(mc -> {
+						Framing.setAspect("3:2");
+						FilterSession.setApertureIndex(0);
+					});
+					context.waitTicks(200);
+					shot(context, "big_live");
+				}
+				int[][] sizes = "tiles".equals(System.getenv("PM_BIG")) ? new int[][] {{1, 1}, {0, 1}}
+						: new int[][] {{0, 1}, {1, 1}, {1, 3}, {1, 2}, {3, 2}, {3, 0}};
 				for (int[] z : sizes) {
 					context.runOnClient(mc -> {
 						Framing.setAspect("3:2");

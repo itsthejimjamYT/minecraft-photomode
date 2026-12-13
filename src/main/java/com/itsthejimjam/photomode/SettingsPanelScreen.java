@@ -97,6 +97,9 @@ public final class SettingsPanelScreen extends Screen {
 	private static int page = 0;
 	private static final SideWindow LIGHT_WIN = new SideWindow("lights", 270.0f, 112.0f);
 	private static final SideWindow STUDIO_WIN = new SideWindow("studio", 270.0f, 150.0f);
+	static {
+		STUDIO_WIN.footerBox = true;   // Zelda draws the Studio hint on a strip under the window
+	}
 	private static final SideWindow TIME_WIN = new SideWindow("time", 270.0f, 112.0f);
 	private static final SideWindow EDITOR_WIN = new SideWindow("editor", 310.0f, 140.0f);
 	private static final SideWindow CUSTOM_WIN = new SideWindow("custom", 310.0f, 140.0f);
