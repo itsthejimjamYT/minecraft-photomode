@@ -360,3 +360,35 @@ it); "finish getting the zelda mod stuff built into MC"; "no expressions needed,
 - **Still differs from Zelda / not built:** Replay tab (gameplay recording, timeline, video export: its own large job),
   expressions (dropped at James's word), IDLE ANIMATION, hands / fingers, NO COLLISION, Build Pose Bank, 16-bit PNG,
   effect PATTERN / TINT.
+
+## James's first play test of the 12-13 build, and the fixes (2026-12-13, later) - tested plain, shader pack, and with his model mods
+His profile runs **Entity Model Features + Entity Texture Features + Not Enough Animations with the Fresh Animations and
+FA+Player packs**: EMF swaps its own boxes / children into the very same model parts and animates after the game. That
+was why "poses and joints do nothing on the player" and "mobs have way too many joints".
+- **Posing with EMF:** `ModelMods.java` registers, by reflection, EMF's own `EMFAnimationApi.registerVanillaModelCondition`
+  + `registerPauseCondition`: a Studio character with any joint edit / pose, or with Edit Joints open, is drawn with the
+  GAME's model (so it loses the Fresh Animations look while posed). `Rig.apply` now re-checks a posed model every frame
+  (`LOWERS` finds the halves it made again, `NOCUT` remembers boxes it can't rebuild); `Studio.applyPose` re-reads the
+  joint list every frame for the main model. Test: `PM_EMF=1 bash tools/bgtest.sh` (mods + packs copied to
+  `_scratch/pm_emf`): player 10 joints + elbows, creeper 6 joints (were 6 without elbows / 30+ EMF parts).
+- **Torso / head handles** were on one spot: the torso's handle is now mid-chest (`Rig` tip = half the body).
+- **Alt + wheel** (flight speed) also works with the menu open and when not floating (the menu ate the wheel before).
+- **Block outline** hidden in photo mode (`BlockOutlineMixin`, `LevelRenderer.submitBlockOutline`).
+- **Freeze Time** additionally holds the game's moving textures (`WorldFreezeMixin`, `TextureManager.tick`) and, with a
+  shader pack, the pack's clock (`ShaderClockMixin` on Iris `SystemTimeUniforms$Timer.beginFrame`: waving leaves, water,
+  clouds). NOT checked by picture (needs two frames compared in his world). Other mods' own motion (Physics Mod, Sway,
+  interactive foliage) is not touched. **Frame accumulation (Zelda's frozen-view blending / real lens positions) is NOT
+  built**: this mod's blur is a one-pass gather; a persistent accumulation target is its own job.
+- **Effects with time frozen:** the game moves no particles then, so nothing appeared. Now a new / changed effect is
+  developed in one go (particles cleared, 60 ticks run), then stands still (`Effects.tick`). Seen in a picture.
+- **Backdrop "covers too much":** starts 10 m wide, 5 m high, floor 5 m (own sizes, ESTIMATE; Zelda starts Endless; the
+  sliders still go to Endless); new row FLOOR DEPTH (Sweep only, not in Zelda); the floor only replaces ground within
+  8 cm of it, so grass / blocks / trunks standing on it are no longer cut (was a 1 % depth tolerance).
+- **Add Character** groups are Minecraft's: All (with headings) / Players / Villagers & Golems / Hostile Mobs / Animals /
+  Water Animals (from each mob's spawn group), A to Z, Quick Jump kept.
+- **Blur (dof.glsl):** thin line round sharp subjects / grass = the nearest-of-neighbours depth made a 2 px ring of
+  background count as the subject; now the pixel's own depth or the neighbourhood's, whichever blurs more. New
+  "foreground spread" pass: a blurred nearer object spills over what is behind it (24..128 depth taps a pixel: costs
+  frame rate, NOT measured). Checked on the test log at 85 mm. Still there: the depth-blind pre-blur lets a sharp
+  subject's colour leak a little into the blurred background next to it.
+- The test run hung once at exit (7 min timeout) and passed on the next three: not explained.

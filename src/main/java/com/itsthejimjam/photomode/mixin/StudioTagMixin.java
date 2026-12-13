@@ -27,6 +27,6 @@ public abstract class StudioTagMixin {
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Ljava/lang/Object;)V"))
 	private void photomode$pose(EntityModel<?> model, Object state, Operation<Void> original) {
 		original.call(model, state);
-		Studio.applyPose(model, state);
+		Studio.applyPose(model, state, true);
 	}
 }

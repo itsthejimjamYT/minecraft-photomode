@@ -3,6 +3,7 @@
 	"package": "com.itsthejimjam.photomode.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"BlockOutlineMixin",
 		"CameraTileMixin",
     "CameraZoomMixin",
 		"ClockOffsetMixin",
@@ -23,10 +24,12 @@
 		"PostPassAccessor",
 		"PostPassInputMixin",
 		"ShaderPackEffectMixin",
+		"ShaderClockMixin",
 		"ShutterMixin",
 		"StudioPoseMixin",
 		"StudioTagMixin",
-		"WindowSizeMixin"
+		"WindowSizeMixin",
+		"WorldFreezeMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

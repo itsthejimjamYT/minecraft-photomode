@@ -29,7 +29,10 @@ public final class Backdrop {
 	static int colour = 2, style = 1, behind = 2, edge = 1;
 	static double x, y, z, ox, oy, oz;
 	static float baseYaw, turn;
-	static float width = 20.0f, height = 15.0f;
+	// The Zelda build starts Endless (20 / 15); here that hid the whole world (James, 2026-12-13: "covers too
+	// much"), so a wall starts 10 m wide, 5 m high with 5 m of floor: this mod's own sizes (ESTIMATE).
+	static final float START_W = 10.0f, START_H = 5.0f, START_FLOOR = 5.0f;
+	static float width = START_W, height = START_H, floor = START_FLOOR;
 	static float hue, sat, light = 18.0f;
 
 	public static boolean on() {
@@ -47,8 +50,9 @@ public final class Backdrop {
 		behind = 2;
 		edge = 1;
 		turn = 0;
-		width = 20.0f;
-		height = 15.0f;
+		width = START_W;
+		height = START_H;
+		floor = START_FLOOR;
 		hue = 0;
 		sat = 0;
 		light = 18.0f;
@@ -102,6 +106,11 @@ public final class Backdrop {
 		return width >= 19.99f ? 1.0e6f : width * 0.5f;
 	}
 
+	/** 0 = a flat wall (no floor); else how far the floor reaches in front of the wall, blocks. */
+	static float floorReach() {
+		return !sweep() ? 0.0f : floor >= 19.99f ? 1.0e6f : floor;
+	}
+
 	static float tall() {
 		return height >= 14.99f ? 1.0e6f : height;
 	}
@@ -137,10 +146,15 @@ public final class Backdrop {
 		}));
 		r.add(pick("EDGE", EDGES, edge, i -> edge = i));
 		r.add(SideWindow.button("Place Wall", "Behind Subj", Backdrop::place));
-		r.add(lin("WALL WIDTH", width >= 19.99f ? "Endless" : SideWindow.fmt("%.1f m", width), width, 0.5f, 20.0f, 20.0f,
+		r.add(lin("WALL WIDTH", width >= 19.99f ? "Endless" : SideWindow.fmt("%.1f m", width), width, 0.5f, 20.0f, START_W,
 				v -> width = (float) v));
 		r.add(lin("WALL HEIGHT", height >= 14.99f ? "Endless" : SideWindow.fmt("%.1f m", height), height, 0.5f, 15.0f,
-				15.0f, v -> height = (float) v));
+				START_H, v -> height = (float) v));
+		if (sweep()) {
+			// not in the Zelda build (its floor is endless): how far the sweep's floor reaches in front of the wall
+			r.add(lin("FLOOR DEPTH", floor >= 19.99f ? "Endless" : SideWindow.fmt("%.1f m", floor), floor, 0.5f, 20.0f,
+					START_FLOOR, v -> floor = (float) v));
+		}
 		r.add(lin("WALL TURN", SideWindow.fmt("%.1f°", turn), turn, -180.0f, 180.0f, 0.0f, v -> turn = (float) v));
 		r.add(lin("WALL X", SideWindow.fmt("%.1f m", x), (float) (x - ox), -10.0f, 10.0f, 0.0f, v -> x = ox + v));
 		r.add(lin("WALL Y", SideWindow.fmt("%.1f m", z), (float) (z - oz), -10.0f, 10.0f, 0.0f, v -> z = oz + v));
@@ -165,8 +179,8 @@ public final class Backdrop {
 	// ------------------------------------------------------------------ saved scenes
 
 	static String write() {
-		return String.format(Locale.ROOT, "backdrop %d %d %d %d %.4f %.4f %.4f %.3f %.3f %.3f %.3f %.3f %.3f %.3f", colour,
-				style, behind, edge, x, y, z, baseYaw, turn, width, height, hue, sat, light);
+		return String.format(Locale.ROOT, "backdrop %d %d %d %d %.4f %.4f %.4f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f", colour,
+				style, behind, edge, x, y, z, baseYaw, turn, width, height, hue, sat, light, floor);
 	}
 
 	static void read(String[] f) {
@@ -184,6 +198,7 @@ public final class Backdrop {
 		hue = Float.parseFloat(f[12]);
 		sat = Float.parseFloat(f[13]);
 		light = Float.parseFloat(f[14]);
+		floor = f.length > 15 ? Float.parseFloat(f[15]) : 20.0f;
 		on = true;
 	}
 

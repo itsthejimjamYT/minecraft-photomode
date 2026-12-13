@@ -56,6 +56,62 @@ final class SceneSteps {
 		click(context);
 
 		// every shared pose on a copy of the player: one picture each, for a contact sheet
+		// blur edges: the log close to the camera, sharp against a blurred background, then blurred against a
+		// sharp one (its outline has to go soft)
+		context.runOnClient(mc -> {
+			FreeCam.goTo(1.1, 201.0, 2.6, 0.0f, 0.0f, 0.0f);
+			int f = java.util.Arrays.asList(FilterSession.FOCAL_OPTIONS).indexOf("85mm");
+			FilterSession.setFocalIndex(Math.max(f, 0));
+			FilterSession.setApertureIndex(0);
+			FilterSession.setFocus(0.2f, 0.5f);
+		});
+		context.waitTicks(15);
+		t.shot(context, "dof1_subject_sharp");
+		context.runOnClient(mc -> FilterSession.setFocus(0.8f, 0.5f));
+		context.waitTicks(15);
+		t.shot(context, "dof2_foreground_blurred");
+		t.photo(context, "dof3_foreground_photo");
+		context.runOnClient(mc -> FilterSession.setFocus(0.5f, 0.5f));
+
+		// the player's own character posed (the one another mod's model can stand in for), a mob's joints, and an
+		// effect added while time is frozen
+		context.runOnClient(mc -> {
+			FreeCam.goTo(0.5, 201.3, 4.0, 180.0f, 5.0f, 0.0f);
+			FilterSession.setFocalIndex(5);
+		});
+		context.waitTicks(10);
+		t.shot(context, "pl0_player");
+		t.note("player: before a pose: " + context.computeOnClient(mc -> Studio.describe(0)));
+		context.runOnClient(mc -> Studio.testPose(0, "Action: Victory"));
+		context.waitTicks(10);
+		t.shot(context, "pl1_player_pose");
+		t.note("player: posed: " + context.computeOnClient(mc -> Studio.describe(0)));
+		context.runOnClient(mc -> {
+			Studio.addById("creeper");
+			Studio.Actor c = Studio.get(1);
+			c.x = 2.0;
+			c.y = 200.0;
+			c.z = 1.0;
+			c.yaw = 180.0f;
+			Studio.testJoint(1, "head", 0.0f, 40.0f, 0.0f);
+		});
+		context.waitTicks(10);
+		t.shot(context, "pl2_creeper");
+		t.note("mob: " + context.computeOnClient(mc -> Studio.describe(1)));
+		context.runOnClient(mc -> FreeCam.setWorldFrozen(true));
+		context.waitTicks(20);
+		context.runOnClient(mc -> {
+			FilterSession.setFocus(0.3f, 0.45f);
+			Effects.add(0);
+		});
+		context.waitTicks(10);
+		t.shot(context, "pl3_frozen_effect");
+		t.note("frozen: " + context.computeOnClient(mc -> mc.particleEngine.countParticles()) + " particles with time frozen");
+		context.runOnClient(mc -> {
+			FreeCam.setWorldFrozen(false);
+			Studio.clear();
+		});
+		context.waitTicks(10);
 		context.runOnClient(mc -> {
 			FreeCam.goTo(7.5, 201.25, 3.0, 0.0f, 3.0f, 0.0f);   // open floor, looking down the corridor
 			FilterSession.setFocalIndex(5);

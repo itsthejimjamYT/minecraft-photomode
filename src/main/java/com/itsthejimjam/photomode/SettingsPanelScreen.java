@@ -1201,6 +1201,9 @@ public final class SettingsPanelScreen extends Screen {
 		if (Keys.isOpen()) {
 			return true;
 		}
+		if (FreeCam.modifierWheel(sy, false)) {
+			return true;   // Alt + wheel: flight speed, also with the menu open
+		}
 		if (openCell != null && inPopup(mx, my)) {
 			openScroll -= dir;
 			return true;

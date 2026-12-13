@@ -203,6 +203,7 @@ public final class Photomode implements ClientModInitializer {
 			Editor.saveIfChanged();
 		});
 
+		ModelMods.init();
 		LOGGER.info("[Photomode] client ready");
 	}
 

@@ -144,12 +144,20 @@ void main() {
         focusInf = isSkyRaw(focusRaw);
         focusDist = focusInf ? FAR_CLAMP : stableDist(FocusUV, texel);
     }
-    float here = isSkyRaw(rawHere) ? FAR_CLAMP : stableDist(texCoord, texel);
+    // The nearest-of-neighbours distance (stableDist) closes the gaps in cut-out leaves, but on its own it also
+    // made a ring of background round a sharp subject count as the subject, so that ring stayed unblurred: a
+    // thin line round characters and grass. Of the pixel's own distance and the neighbourhood's, the one that
+    // blurs more is taken.
+    float dRaw = isSkyRaw(rawHere) ? FAR_CLAMP : toDist(rawHere);
+    float dNear = stableDist(texCoord, texel);
     // "No depth" pixels (real sky, or depthless far LOD terrain) blur as if they sit at
     // the far clamp — a graduated amount that scales with how far focus is from infinity,
     // not a hard slam to the cap. Sharp when focusing at infinity.
     float skyCoc = focusInf ? 0.0 : cocFar(focusDist);
-    float cc = isSkyRaw(rawHere) ? skyCoc : coc(here, focusDist);
+    float cRaw = isSkyRaw(rawHere) ? skyCoc : coc(dRaw, focusDist);
+    float cNear = coc(dNear, focusDist);
+    float here = cNear > cRaw ? dNear : dRaw;
+    float cc = max(cRaw, cNear);
 
     float rPx = cc * MaxRadiusFrac * res.y;
     // Show Depth (Advanced Settings; live view only) rides in the tens of Quality: 10 = Depth, 20 = Focus.
@@ -170,14 +178,14 @@ void main() {
     // height so the in-focus slab is the same at any resolution.
     float rRef = rPx * (1440.0 / res.y);
     float onset = smoothstep(0.5, max(OnsetMaxPx, 0.75), rRef);
-    if (onset <= 0.0) {
-        fragColor = vec4(sharp, 0.0);
-        return;
-    }
+    vec3 result = sharp;
+    float aOut = 0.0;
+    float quality = clamp(Quality - 10.0 * showMode, 0.05, 1.0);
+    if (onset > 0.0) {
 
     float rFrac = cc * MaxRadiusFrac;
     // The live view takes a share of the samples (Quality); a photo takes them all.
-    int taps = max(24, int(clamp(rPx * 3.5, float(MIN_TAPS), float(MAX_TAPS)) * clamp(Quality - 10.0 * showMode, 0.05, 1.0)));
+    int taps = max(24, int(clamp(rPx * 3.5, float(MIN_TAPS), float(MAX_TAPS)) * quality));
 
     // Gather source: at a small blur read the sharp frame (so a lightly-mixed gather
     // can't drag pre-blur mud over near-sharp foliage — the aperture-dependent grey
@@ -219,5 +227,41 @@ void main() {
     }
 
     vec3 gathered = sum / max(wsum, 1e-4);
-    fragColor = vec4(mix(sharp, gathered, onset), cc * onset);
+    result = mix(sharp, gathered, onset);
+    aOut = cc * onset;
+    }
+
+    // Foreground spread: something blurred that is nearer than this pixel spills over it, as through a real
+    // lens (before, a blurred foreground object kept a hard outline against what lay behind). Each sample
+    // that is clearly nearer, in front of the focus plane, and whose own blur disc reaches this pixel adds its
+    // colour, weighted by how thinly its light is spread (1 / disc area). Samples are denser near the centre
+    // (radius ~ u instead of sqrt(u)); the weight 2 R r / rs^2 makes up for that.
+    float maxNear = coc(NEAR, focusDist) * MaxRadiusFrac;
+    if (maxNear * res.y > 1.0) {
+        int n2 = 24 + int(104.0 * quality);
+        vec2 cp2 = vec2(hash12(texCoord * res + 7.3), hash12(texCoord * res + 41.1));
+        vec3 fsum = vec3(0.0);
+        float fw = 0.0;
+        for (int i = 0; i < n2; i++) {
+            vec2 u = fract(cp2 + R2 * float(i + 1));
+            float r = max(u.x, 1e-3) * maxNear;
+            float a = u.y * 6.28318530718;
+            vec2 suv = texCoord + vec2(cos(a) / aspect, sin(a)) * r;
+            float sraw = texture(MainDepthSampler, suv).r;
+            if (isSkyRaw(sraw)) continue;
+            float sd = toDist(sraw);
+            if (sd > here * 0.85 || sd > focusDist * 0.95) continue;
+            float rs = coc(sd, focusDist) * MaxRadiusFrac;
+            if (rs < r || rs * res.y < 1.0) continue;
+            float w = 2.0 * maxNear * r / (rs * rs);
+            fsum += texture(PreSampler, suv).rgb * w;
+            fw += w;
+        }
+        float cover = clamp(fw / float(n2), 0.0, 1.0);
+        if (cover > 0.0) {
+            result = mix(result, fsum / fw, cover);
+            aOut = max(aOut, cover);
+        }
+    }
+    fragColor = vec4(result, aOut);
 }

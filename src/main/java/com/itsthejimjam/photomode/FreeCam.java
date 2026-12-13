@@ -123,7 +123,11 @@ public final class FreeCam {
 
 	/** Alt + wheel: flight speed; Ctrl + wheel: look sensitivity. True when the wheel was used here. */
 	public static boolean modifierWheel(double dy) {
-		if (!floating() || dy == 0.0) {
+		return modifierWheel(dy, true);
+	}
+
+	public static boolean modifierWheel(double dy, boolean withCtrl) {
+		if (dy == 0.0) {
 			return false;
 		}
 		Window w = Minecraft.getInstance().getWindow();
@@ -137,7 +141,7 @@ public final class FreeCam {
 			Toast.show(String.format("Flight speed x%.2f", flightScale));
 			return true;
 		}
-		if (ctrl) {
+		if (ctrl && withCtrl) {
 			lookScale = Mth.clamp(lookScale * (dy > 0 ? 1.25 : 0.8), 0.1, 5.0);
 			if (Math.abs(lookScale - 1.0) < 0.03) {
 				lookScale = 1.0;

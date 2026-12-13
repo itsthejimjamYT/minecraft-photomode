@@ -136,7 +136,7 @@ public final class LightParams {
 					Backdrop.halfWidth());
 			// along the wall = its facing turned a quarter round the vertical
 			b.putVec4(-(nz * left.x() - nx * left.z()), nz * up.x() - nx * up.z(), nz * fwd.x() - nx * fwd.z(),
-					Backdrop.sweep() ? 1.0f : 0.0f);
+					Backdrop.floorReach());
 			b.putVec4(-left.y(), up.y(), fwd.y(), Backdrop.tall());
 			b.putVec4(col[0], col[1], col[2], Backdrop.edgeBlocks());
 		} else {

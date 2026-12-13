@@ -56,6 +56,10 @@ public final class Rig {
 	}
 
 	private static final Map<ModelPart, Seg> SEGS = new WeakHashMap<>();
+	/** Every lower half made here, by its part: found again when another mod swaps a model's parts in and out. */
+	private static final Map<ModelPart, Lower> LOWERS = new WeakHashMap<>();
+	/** Boxes that could not be rebuilt (another mod's own kind): not tried again every frame. */
+	private static final java.util.Set<ModelPart.Cube> NOCUT = java.util.Collections.newSetFromMap(new WeakHashMap<>());
 	private static final String[] LIMBS = {"left_arm", "right_arm", "left_leg", "right_leg"};
 	private static final String[] SKIP = {"hat", "jacket", "sleeve", "pants", "cloak", "ear", "armor", "saddle"};
 
@@ -203,8 +207,13 @@ public final class Rig {
 		for (String n : LIMBS) {
 			try {
 				ModelPart limb = top.get(n);
+				ModelPart had = acc(limb).photomode$children().get(n + "_lower");
+				if (had != null && LOWERS.containsKey(had)) {
+					seg.lowers.put(n, LOWERS.get(had));   // already cut
+					continue;
+				}
 				List<ModelPart.Cube> cubes = acc(limb).photomode$cubes();
-				if (cubes.isEmpty()) {
+				if (cubes.isEmpty() || NOCUT.contains(cubes.get(0))) {
 					continue;
 				}
 				ModelPart.Cube main = cubes.get(0);
@@ -226,6 +235,7 @@ public final class Rig {
 					}
 				}
 				if (!ok) {
+					NOCUT.add(main);
 					Photomode.LOGGER.info("[Photomode] {} keeps one piece: its boxes could not be rebuilt", n);
 					continue;
 				}
@@ -249,6 +259,7 @@ public final class Rig {
 				kids.put(lw.name, lw.part);
 				acc(limb).photomode$setChildren(kids);
 				seg.lowers.put(n, lw);
+				LOWERS.put(lw.part, lw);
 			} catch (Throwable t) {
 				Photomode.LOGGER.warn("[Photomode] could not give {} a middle joint: {}", n, t.toString());
 			}
@@ -330,10 +341,12 @@ public final class Rig {
 	public static void apply(ModelPart root, Map<String, float[]> joints, Matrix4f rootM, Map<String, Info> infos,
 			Map<String, double[]> tips) {
 		Seg seg = SEGS.get(root);
-		if (seg == null) {
-			if (joints == null) {
-				return;
-			}
+		if (seg == null && joints == null) {
+			return;
+		}
+		if (joints != null) {
+			// every frame for a posed character: another mod (Entity Model Features) swaps the boxes and children
+			// of the very same parts between its own model and the game's
 			seg = segment(root);
 			SEGS.put(root, seg);
 		}
@@ -374,7 +387,7 @@ public final class Rig {
 				in.py = wy + (t == null ? 0 : t[4]);
 				in.pz = wz + (t == null ? 0 : t[5]);
 				in.bx = in.by = in.bz = 0.0f;
-				in.tip.set(0.0f, -seg.bodyBottom / 16.0f, 0.0f);
+				in.tip.set(0.0f, -seg.bodyBottom / 32.0f, 0.0f);   // its handle: the middle of the chest
 				note(in, t, "torso", tips);
 			}
 		}

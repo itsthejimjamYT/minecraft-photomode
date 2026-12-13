@@ -15,6 +15,19 @@ if [ "$1" = iris ]; then
   printf 'enableShaders=true\nshaderPack=%s\ndisableUpdateMessage=true\n' "$PACK" > $RUN/config/iris.properties
   echo "with Iris, pack $PACK"
 fi
+# PM_EMF=1: also Entity Model Features + Entity Texture Features + Not Enough Animations with the Fresh Animations
+# packs (files from _scratch/pm_emf: copies of what James's profile runs), to test posing against them.
+EMF=/e/Claude/Minecraft/_scratch/pm_emf
+rm -f $RUN/mods/entity_*.jar $RUN/mods/notenoughanimations-*.jar
+if [ -n "$PM_EMF" ]; then
+  mkdir -p $RUN/resourcepacks
+  cp $EMF/mods/*.jar $RUN/mods/; cp $EMF/resourcepacks/*.zip $RUN/resourcepacks/
+  [ -f $RUN/options.txt ] || echo 'resourcePacks:[]' > $RUN/options.txt
+  sed -i 's|^resourcePacks:.*|resourcePacks:["vanilla","fabric","file/FreshAnimations_v1.10.5.zip","file/FA+Player-v1.1.zip"]|' $RUN/options.txt
+  echo "with Entity Model Features + Fresh Animations"
+else
+  [ -f $RUN/options.txt ] && sed -i 's|^resourcePacks:.*|resourcePacks:[]|' $RUN/options.txt
+fi
 timeout 420 ./gradlew runClientGameTest --console=plain > /e/Claude/Minecraft/_scratch/pm_gametest.log 2>&1
 rc=$?; echo "exit=$rc"; [ $rc = 124 ] && echo "TIMED OUT after 7 min: check for a hung java.exe (the test client) and end it"
 grep -E "\[pmtest\]|\[Photomode\]|BUILD|ERROR" /e/Claude/Minecraft/_scratch/pm_gametest.log | cut -c1-260 | tail -60

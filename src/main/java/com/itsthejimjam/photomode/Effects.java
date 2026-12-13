@@ -81,11 +81,40 @@ public final class Effects {
 		f.z = s[2];
 	}
 
-	/** Every client tick while photo mode is up and time runs. */
+	private static String developed = "";
+
+	private static String sig() {
+		List<String> s = new ArrayList<>();
+		write(s);
+		return String.join(";", s);
+	}
+
+	/**
+	 * Every client tick while photo mode is up. With time running each effect gives off particles. With time
+	 * frozen the game moves no particles at all, so a new or changed effect is "developed" in one go: the
+	 * particles are cleared and three seconds of them are run, then they stand still like everything else.
+	 */
 	static void tick(Minecraft mc) {
-		if (mc.level == null || LIST.isEmpty() || FreeCam.worldFrozen() || mc.isPaused()) {
+		if (mc.level == null || mc.isPaused()) {
 			return;
 		}
+		if (FreeCam.worldFrozen()) {
+			String now = sig();
+			if (!now.equals(developed)) {
+				developed = now;
+				mc.particleEngine.clearParticles();
+				for (int i = 0; i < 60 && !LIST.isEmpty(); i++) {
+					emit(mc);
+					mc.particleEngine.tick();
+				}
+			}
+			return;
+		}
+		developed = sig();
+		emit(mc);
+	}
+
+	private static void emit(Minecraft mc) {
 		for (Fx f : LIST) {
 			// ESTIMATE: at 100 % four particles a tick (an explosion puff is big: a fifth of that)
 			float rate = f.strength / 100.0f * (f.kind == 1 ? 0.8f : 4.0f);

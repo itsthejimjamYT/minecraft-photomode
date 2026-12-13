@@ -17,6 +17,6 @@ public abstract class StudioPoseMixin {
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/Model;setupAnim(Ljava/lang/Object;)V"))
 	private void photomode$pose(Model<?> model, Object state, Operation<Void> original) {
 		original.call(model, state);
-		Studio.applyPose(model, state);
+		Studio.applyPose(model, state, false);
 	}
 }

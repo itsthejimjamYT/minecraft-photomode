@@ -219,10 +219,13 @@ float backdrop(vec2 uv, float z, out vec3 hit, out vec3 nrm) {
         float du = dot(d, up);
         if (abs(du) > 1e-5) {
             float t = dot(B0.xyz, up) / du;
-            // the floor lies where the ground is: it also takes the ground's place
-            if (t > 0.05 && t < z * 1.01 + 0.03) {
+            // The floor lies where the ground is, so it also takes the place of ground within 8 cm of it; what
+            // stands on the ground (grass, blocks, characters) stays in front.
+            float above = abs(dot(d * z - B0.xyz, B3.xyz));
+            if (t > 0.05 && (t < z || above < 0.08)) {
                 vec3 q = d * t - B0.xyz;
-                float a = fadeIn(B1.w - abs(dot(q, B2.xyz)), B4.w) * step(0.0, dot(q, n));
+                float f = dot(q, n);   // how far in front of the wall
+                float a = fadeIn(B1.w - abs(dot(q, B2.xyz)), B4.w) * step(0.0, f) * fadeIn(B2.w - f, max(B4.w, 0.02));
                 if (a > 0.0 && (cover <= 0.0 || t < nearest)) {
                     cover = a;
                     hit = d * t;

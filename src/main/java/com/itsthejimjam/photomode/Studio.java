@@ -197,7 +197,9 @@ public final class Studio {
 	private record Entry(String name, EntityType<?> type, int category) {
 	}
 
-	private static final String[] CATEGORIES = {"Main Characters", "NPCs", "Monsters", "Animals"};
+	// The Zelda build's categories are its own game's; these are Minecraft's (from each mob's spawn group).
+	private static final String[] CATEGORIES = {"All", "Players", "Villagers & Golems", "Hostile Mobs", "Animals",
+			"Water Animals"};
 	private static final String[] JUMPS = {"All", "A - D", "E - H", "I - L", "M - P", "Q - T", "U - Z"};
 	private static List<Entry> catalog;
 	private static int category;
@@ -211,7 +213,8 @@ public final class Studio {
 					continue;   // only living things have a posable model
 				}
 				MobCategory mc = t.getCategory();
-				int cat = mc == MobCategory.MONSTER ? 2 : (mc == MobCategory.MISC ? 1 : 3);
+				int cat = mc == MobCategory.MONSTER ? 3 : mc == MobCategory.MISC ? 2
+						: mc == MobCategory.CREATURE || mc == MobCategory.AMBIENT ? 4 : 5;
 				c.add(new Entry(t.getDescription().getString(), t, cat));
 			}
 			c.sort(Comparator.comparing(Entry::name));
@@ -790,16 +793,37 @@ public final class Studio {
 	}
 
 	/** Right after the game set a model up for drawing: add this character's joint edits. */
-	public static void applyPose(Model<?> model, Object state) {
+	/** A posed character, or one whose joints are open: drawn with the game's own model (see ModelMods). */
+	static boolean wantsGameModel(Entity e) {
+		if (!FilterSession.isActive()) {
+			return false;
+		}
+		for (int i = 0; i < LIST.size(); i++) {
+			Actor a = LIST.get(i);
+			if (a.entity == e) {
+				return !a.joints.isEmpty() || (i == selected && pageOpen() && editJoints);
+			}
+		}
+		return false;
+	}
+
+	/** @param mainModel the character's own model (not a layer's: armour, held things) */
+	public static void applyPose(Model<?> model, Object state, boolean mainModel) {
 		Actor a = TAGS.get(state);
 		ModelPart root = model.root();
 		if (a == null || a.entity == null) {
 			Rig.apply(root, null, null, null, null);   // the elbows and knees of a shared model go straight again
 			return;
 		}
-		boolean first = a.jointNames == null;
+		boolean first = a.jointNames == null || (mainModel && root != a.mainRoot);
 		if (first) {
+			// also when another mod swapped the model: its joints are read again
+			if (a.jointNames != null && sel() == a) {
+				joint = -1;
+			}
 			a.mainRoot = root;
+			a.jointPos.clear();
+			a.info.clear();
 		}
 		boolean main = root == a.mainRoot && state instanceof LivingEntityRenderState;
 		Matrix4f m = null;
@@ -811,8 +835,14 @@ public final class Studio {
 					.translate(0.0f, -1.501f, 0.0f);
 		}
 		Rig.apply(root, a.joints, m, a.info, main ? a.jointPos : null);
-		if (first) {
-			a.jointNames = Rig.names(root);
+		if (main) {
+			List<String> now = Rig.names(root);
+			if (!now.equals(a.jointNames)) {
+				if (a.jointNames != null && sel() == a) {
+					joint = -1;   // the model changed under us (another mod's model in or out)
+				}
+				a.jointNames = now;
+			}
 		}
 	}
 
@@ -932,15 +962,21 @@ public final class Studio {
 			r.add(SideWindow.choice("Category", CATEGORIES[category],
 					d -> category = Math.floorMod(category + d, CATEGORIES.length)).options(CATEGORIES, category,
 							i -> category = i));
-			if (category == 0) {
-				var p = Minecraft.getInstance().player;
-				r.add(SideWindow.button(p == null ? "You" : p.getName().getString(), "+ Add", Studio::addSelf)
-						.enabled(!full));
-			} else {
-				r.add(SideWindow.choice("Quick Jump", JUMPS[jump], d -> jump = Math.floorMod(jump + d, JUMPS.length))
-						.options(JUMPS, jump, i -> jump = i));
+			r.add(SideWindow.choice("Quick Jump", JUMPS[jump], d -> jump = Math.floorMod(jump + d, JUMPS.length))
+					.options(JUMPS, jump, i -> jump = i));
+			// "All": every group under its own heading, names A to Z inside each
+			for (int cat = 1; cat < CATEGORIES.length; cat++) {
+				if (category != 0 && category != cat) {
+					continue;
+				}
+				List<SideWindow.Row> rows = new ArrayList<>();
+				if (cat == 1) {
+					var p = Minecraft.getInstance().player;
+					rows.add(SideWindow.button(p == null ? "You" : p.getName().getString(), "+ Add", Studio::addSelf)
+							.enabled(!full));
+				}
 				for (Entry e : catalog()) {
-					if (e.category != category) {
+					if (e.category != cat) {
 						continue;
 					}
 					if (jump > 0) {
@@ -950,7 +986,13 @@ public final class Studio {
 							continue;
 						}
 					}
-					r.add(SideWindow.button(e.name, "+ Add", () -> add(e.type, e.name)).enabled(!full));
+					rows.add(SideWindow.button(e.name, "+ Add", () -> add(e.type, e.name)).enabled(!full));
+				}
+				if (!rows.isEmpty()) {
+					if (category == 0) {
+						r.add(SideWindow.heading(CATEGORIES[cat]));
+					}
+					r.addAll(rows);
 				}
 			}
 		} else if (section == 2) {
