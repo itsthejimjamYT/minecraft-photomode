@@ -349,6 +349,16 @@ public final class Rig {
 		}
 		Matrix4f torso = null;
 		Map<String, ModelPart> top = acc(root).photomode$children();
+		// "root": the whole character tilted about the point between its feet (the model's floor is 24 px down)
+		Matrix4f whole = null;
+		float[] rt = joints.get("root");
+		if (rt != null) {
+			whole = new Matrix4f().translate(rt[3], 1.5f + rt[4], rt[5]).rotateZYX(rad(rt[2]), rad(rt[1]), rad(rt[0]))
+					.translate(0.0f, -1.5f, 0.0f);
+			if (rootM != null) {
+				rootM = new Matrix4f(rootM).mul(whole);
+			}
+		}
 		if (seg.humanoid) {
 			ModelPart body = top.get("body");
 			float wx = body.x / 16.0f, wy = (body.y + seg.bodyBottom) / 16.0f, wz = body.z / 16.0f;
@@ -376,17 +386,32 @@ public final class Rig {
 				pm.mul(torso);
 			}
 			part(seg, n, c.getValue(), joints, pm, infos, tips, seg.humanoid && n.equals("body"));
-			if (upper) {
-				// the torso's turn goes on top of the part's own place and rotation
+			Matrix4f pre = !upper ? whole : (whole == null ? torso : new Matrix4f(whole).mul(torso));
+			if (pre != null) {
+				// the tilt and the torso's turn go on top of the part's own place and rotation
 				ModelPart p = c.getValue();
-				Matrix4f m = new Matrix4f(torso).translate(p.x / 16.0f, p.y / 16.0f, p.z / 16.0f)
+				Matrix4f m = new Matrix4f(pre).translate(p.x / 16.0f, p.y / 16.0f, p.z / 16.0f)
 						.rotateZYX(p.zRot, p.yRot, p.xRot);
 				Vector3f pos = m.getTranslation(new Vector3f());
-				Vector3f e = m.getEulerAnglesZYX(new Vector3f());
+				Vector3f e = eulerZYX(m);
 				p.setPos(pos.x * 16.0f, pos.y * 16.0f, pos.z * 16.0f);
 				p.setRotation(e.x, e.y, e.z);
 			}
 		}
+	}
+
+	/**
+	 * The x, y, z turns (applied z after y after x, as a model part takes them) of a matrix. The library's own
+	 * reading loses the turn when y is a quarter turn (a limb twisted by exactly 90 degrees came out untwisted
+	 * once a torso turn was on top), so that case is read here with z = 0.
+	 */
+	private static Vector3f eulerZYX(Matrix4f m) {
+		float sy = -m.m02();
+		if (Math.abs(sy) > 0.99999f) {
+			float s = Math.signum(sy);
+			return new Vector3f((float) Math.atan2(m.m10() * s, m.m11()), s * (float) (Math.PI / 2.0), 0.0f);
+		}
+		return m.getEulerAnglesZYX(new Vector3f());
 	}
 
 	private static float rad(float deg) {

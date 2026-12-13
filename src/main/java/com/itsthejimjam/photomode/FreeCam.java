@@ -102,6 +102,15 @@ public final class FreeCam {
 		needsStart = false;
 	}
 
+	/** A saved camera placement: the camera floats there (whether or not it was floating). */
+	public static void goTo(double px, double py, double pz, float yawDeg, float pitchDeg, float rollDeg) {
+		floating = true;
+		setPose(px, py, pz, yawDeg, pitchDeg, rollDeg);
+		ox = px;
+		oy = py;
+		oz = pz;
+	}
+
 	/** Mouse movement, in the units {@code Entity.turn} gets (it turns 0.15 degree per unit). */
 	public static void look(double dYaw, double dPitch) {
 		if (PhotoCapture.wantsBigFrame()) {

@@ -329,3 +329,34 @@ All built; `bash tools/bgtest.sh` and `bash tools/bgtest.sh iris "Alpha Piscium 
 - Editor state is kept in `config/photomode_editor.ini`; RESET ALL clears it.
 - **Still NOT the same as Zelda:** Save State, Replay, Display FPS Counter, Advanced Blur Quality / Smooth Motion /
   Show Depth, Focus Follows Target, pose / expression libraries, items, effects, backdrop, 16-bit PNG.
+
+## Save Scene tab, Studio items / effects / backdrop / pose library (2026-12-13) - tested plain and with Alpha Piscium
+James: "Save state" becomes **Save Scene**, plus **Save Camera Placement** (set a composition, edit the scene, go back to
+it); "finish getting the zelda mod stuff built into MC"; "no expressions needed, characters dont really have faces".
+- **Save Scene tab** (after Editor): Save Scene / Scene / Load Scene / Delete Scene and Save Camera Placement / Camera
+  Placement / Load Camera Placement / Delete Camera Placement (`SaveStates.java`). Files in `<game dir>/photomode/states/`:
+  `scenes.txt` (lights + every Studio character, item, pose, backdrop, effect), `cameras.txt` (camera position, turn, roll,
+  lens, aspect, focus point), `poses.txt` (custom poses). Each record carries its world + dimension; only the current
+  world's are listed. Names are automatic (`Scene {n}`, `Camera {n}`).
+- **Studio list sections** (spec 6.6): Scene | Add Character | Add Items | Add Effects | Backdrop; Scene Backup Save /
+  Load Last. **Items**: any game item as an ItemDisplay entity (move, ROTATE X / Y / Z, SIZE), or put in a placed
+  character's right hand / left hand / head (not the real player's). **Effects** (`Effects.java`): 8 kinds, each a spot
+  that emits the game's own particles while time runs (rates ESTIMATE; PATTERN / TINT left out; nothing new appears while
+  time is frozen). **Backdrop** (`Backdrop.java` + `lights.glsl` B0..B4): Flat wall or Sweep (wall + floor), 8 colours +
+  custom, lit by photomode lights; this mod's own shader code, look is ESTIMATE (edge fade distances too).
+- **Poses** (`Poses.java`): the Zelda pose labels (39) with angles written for the ten Minecraft joints: OWN values, not
+  Zelda's data (different skeleton). Checked by picture on a contact sheet (`pose_00..38.png`); custom poses save / delete;
+  ROTATE X / Y tilt the whole character (hidden `root` joint in `Rig.java`). Fixed on the way: `Rig.eulerZYX` (the
+  library's reading lost a limb's twist at exactly 90 deg under a torso turn: hand-on-hip poses came out wrong).
+- **Display**: FPS Counter + FPS box (spec colours / size). **Advanced**: Blur Quality (Zelda's four labels; here they
+  scale the live view's share of samples x0.5 / 1 / 2 / 4, NOT a literal tap count), Show Depth Off / Depth / Focus
+  (rides in the tens of the `Quality` uniform, live view only). **Focus Follows**: third option Target (Studio character /
+  item under the +, else that world spot). Smooth Motion left out (Zelda's frame generation).
+- **Test:** `SceneSteps.java`; `PM_SCENE=1 bash tools/bgtest.sh` runs only those steps (48 s). Verified in pictures, plain
+  and shader pack: poses, placed + held items, backdrop with a light (live and photo), effects, Load Scene and Load
+  Camera Placement by real mouse clicks restore scene and camera exactly, Show Depth.
+- **Not checked:** an ItemDisplay / effects with time FROZEN in a real world; Sweep vs Flat side by side; item list
+  Quick Jump by mouse; mobs with poses (humanoids only get the list); saved scenes across a game restart.
+- **Still differs from Zelda / not built:** Replay tab (gameplay recording, timeline, video export: its own large job),
+  expressions (dropped at James's word), IDLE ANIMATION, hands / fingers, NO COLLISION, Build Pose Bank, 16-bit PNG,
+  effect PATTERN / TINT.

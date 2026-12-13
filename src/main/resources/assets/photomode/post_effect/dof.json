@@ -35,7 +35,12 @@
                 { "name": "L5Pos", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
                 { "name": "L5Col", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
                 { "name": "L5Dir", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
-                { "name": "L5Ext", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] } ] }
+                { "name": "L5Ext", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "B0", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "B1", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "B2", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "B3", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] },
+                { "name": "B4", "type": "vec4", "value": [0.0, 0.0, 0.0, 0.0] } ] }
         },
         {
             "vertex_shader": "minecraft:core/screenquad",

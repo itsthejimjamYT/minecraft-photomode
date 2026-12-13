@@ -1,0 +1,209 @@
+package com.itsthejimjam.photomode.test;
+
+import java.util.List;
+import java.util.Locale;
+
+import com.itsthejimjam.photomode.Effects;
+import com.itsthejimjam.photomode.FilterSession;
+import com.itsthejimjam.photomode.Framing;
+import com.itsthejimjam.photomode.FreeCam;
+import com.itsthejimjam.photomode.Lights;
+import com.itsthejimjam.photomode.Poses;
+import com.itsthejimjam.photomode.SaveStates;
+import com.itsthejimjam.photomode.SettingsPanelScreen;
+import com.itsthejimjam.photomode.Studio;
+import com.itsthejimjam.photomode.Ui;
+
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.world.entity.EquipmentSlot;
+
+import org.lwjgl.glfw.GLFW;
+
+/** Poses, items, the backdrop, effects, saved scenes and camera placements, the FPS box and Show Depth. */
+final class SceneSteps {
+	private SceneSteps() {
+	}
+
+	private static void click(ClientGameTestContext context) {
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(3);
+	}
+
+	private static String cam(ClientGameTestContext context) {
+		return context.computeOnClient(mc -> {
+			var c = mc.gameRenderer.mainCamera();
+			return String.format(Locale.ROOT, "%.2f %.2f %.2f yaw %.1f pitch %.1f, lens %s, focus %.2f %.2f", c.position().x,
+					c.position().y, c.position().z, c.yRot(), c.xRot(), FilterSession.FOCAL_OPTIONS[FilterSession.focalIndex()],
+					FilterSession.getFocusU(), FilterSession.getFocusV());
+		});
+	}
+
+	static void run(ClientGameTestContext context, TestSingleplayerContext world, PhotomodeClientTest t) {
+		world.getServer().runCommand("time set noon");
+		context.runOnClient(mc -> {
+			FilterSession.resetAll();
+			Framing.setSizeIndex(0);
+			Framing.setAspect("3:2");
+			Studio.clear();
+		});
+		context.waitTicks(10);
+		if (!context.computeOnClient(mc -> SettingsPanelScreen.isOpen())) {
+			context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+			context.waitTicks(5);
+		}
+		t.point(context, "Studio");
+		click(context);
+
+		// every shared pose on a copy of the player: one picture each, for a contact sheet
+		context.runOnClient(mc -> {
+			FreeCam.goTo(7.5, 201.25, 3.0, 0.0f, 3.0f, 0.0f);   // open floor, looking down the corridor
+			FilterSession.setFocalIndex(5);
+		});
+		context.waitTicks(6);
+		context.runOnClient(mc -> {
+			Studio.addSelf();
+			Studio.Actor a = Studio.get(1);
+			a.x = 7.5;
+			a.y = 200.0;
+			a.z = 7.2;
+			a.yaw = 180.0f;   // facing the camera
+			Studio.setSection(0);
+		});
+		context.waitTicks(8);
+		t.note("poses: lens " + context.computeOnClient(mc -> FilterSession.FOCAL_OPTIONS[FilterSession.focalIndex()]));
+		float[] at = context.computeOnClient(mc -> Studio.screenPoint(1, -1));
+		double k = context.computeOnClient(mc -> (double) Ui.toGui(1.0f) * mc.getWindow().getGuiScale());
+		t.note("poses: the copy is at pixel " + (at == null ? "?" : Math.round(at[0] * k) + " " + Math.round(at[1] * k))
+				+ ", " + context.computeOnClient(mc -> Studio.describe(1)));
+		List<String> poses = context.computeOnClient(mc -> Poses.sharedNames());
+		for (int i = 0; i < poses.size(); i++) {
+			String label = poses.get(i);
+			context.runOnClient(mc -> Studio.testPose(1, label));
+			context.waitTicks(3);
+			t.shot(context, String.format(Locale.ROOT, "pose_%02d", i));
+		}
+		t.note("poses: " + poses.size() + " shared poses drawn: " + poses);
+		context.runOnClient(mc -> Studio.testPose(1, "Action: Point Ahead"));
+
+		// items: a sword placed, then in the copy's right hand; a pumpkin on its head
+		context.runOnClient(mc -> {
+			Studio.addItem("minecraft:diamond_sword");
+			Studio.setSection(0);
+		});
+		context.waitTicks(6);
+		t.shot(context, "sc1_item_placed");
+		context.runOnClient(mc -> {
+			Studio.testHold(2, 1, EquipmentSlot.MAINHAND);
+			Studio.addItem("minecraft:carved_pumpkin");
+			Studio.testHold(3, 1, EquipmentSlot.HEAD);
+			Studio.addItem("minecraft:lantern");
+			Studio.setSection(0);
+		});
+		context.waitTicks(8);
+		t.shot(context, "sc2_items_held");
+		t.note("items: " + context.computeOnClient(mc -> Studio.describeScene()));
+
+		// backdrop: grey sweep behind the copy, then with a light on it
+		context.runOnClient(mc -> Studio.testBackdrop(1, 3, 1));
+		context.waitTicks(6);
+		t.shot(context, "sc3_backdrop");
+		context.runOnClient(mc -> {
+			Studio.Actor a = Studio.get(1);
+			Lights.addAt(a.x + 1.5, a.y + 2.2, a.z - 1.5, 0.0f, 0.0f).aimAt(a.x, a.y + 1.0, a.z);
+		});
+		context.waitTicks(6);
+		t.shot(context, "sc4_backdrop_light");
+		t.photo(context, "sc4_backdrop_photo");
+
+		// effects: fire and smoke by the copy (time runs in the test world)
+		context.runOnClient(mc -> {
+			Effects.add(3);
+			Effects.add(0);
+		});
+		context.waitTicks(60);
+		t.shot(context, "sc5_effects");
+		t.note("effects: " + context.computeOnClient(mc -> Studio.describeScene()));
+
+		// save the scene and the camera placement, wreck both, load them back
+		String sceneBefore = context.computeOnClient(mc -> Studio.describeScene());
+		context.runOnClient(mc -> {
+			FreeCam.goTo(mc.gameRenderer.mainCamera().position().x + 1.0, mc.gameRenderer.mainCamera().position().y + 0.8,
+					mc.gameRenderer.mainCamera().position().z - 1.0, mc.gameRenderer.mainCamera().yRot() + 12.0f, 8.0f, 4.0f);
+			FilterSession.setFocalIndex(3);
+			FilterSession.setFocus(0.4f, 0.55f);
+		});
+		context.waitTicks(6);
+		String camBefore = cam(context);
+		context.runOnClient(mc -> {
+			SaveStates.saveScene();
+			SaveStates.saveCamera();
+		});
+		context.waitTicks(3);
+		t.shot(context, "sc6_saved");
+		context.runOnClient(mc -> {
+			Studio.clear();
+			Lights.clear();
+			FreeCam.goTo(mc.gameRenderer.mainCamera().position().x - 3.0, mc.gameRenderer.mainCamera().position().y + 2.0,
+					mc.gameRenderer.mainCamera().position().z, 90.0f, 30.0f, 0.0f);
+			FilterSession.setFocalIndex(6);
+			FilterSession.setFocus(0.5f, 0.5f);
+		});
+		context.waitTicks(6);
+		t.note("save: after clearing: " + context.computeOnClient(mc -> Studio.describeScene()) + "; camera " + cam(context));
+		t.point(context, "Save Scene");
+		click(context);
+		t.shot(context, "sc7_save_tab");
+		// by the real mouse: Load Scene, Load Camera Placement
+		boolean byMouse = t.point(context, "Load Scene");
+		if (byMouse) {
+			click(context);
+		} else {
+			context.runOnClient(mc -> SaveStates.loadScene());
+		}
+		if (t.point(context, "Load Camera Placement")) {
+			click(context);
+		} else {
+			byMouse = false;
+			context.runOnClient(mc -> SaveStates.loadCamera());
+		}
+		context.waitTicks(10);
+		String sceneAfter = context.computeOnClient(mc -> Studio.describeScene());
+		String camAfter = cam(context);
+		t.note("save: loaded " + (byMouse ? "by the mouse" : "in code") + ": scene the same " + sceneBefore.equals(sceneAfter)
+				+ " (" + sceneAfter + "); camera the same " + camBefore.equals(camAfter) + " (" + camAfter + ")");
+		t.shot(context, "sc8_loaded");
+		t.note("save: lists: scenes " + context.computeOnClient(mc -> SaveStates.sceneCount()) + ", camera placements "
+				+ context.computeOnClient(mc -> SaveStates.cameraCount()));
+		context.runOnClient(mc -> {
+			SaveStates.deleteScene();
+			SaveStates.deleteCamera();
+		});
+		t.note("save: after deleting: scenes " + context.computeOnClient(mc -> SaveStates.sceneCount())
+				+ ", camera placements " + context.computeOnClient(mc -> SaveStates.cameraCount()));
+
+		// focus follows a target; Show Depth
+		context.runOnClient(mc -> {
+			FilterSession.setFocus(0.5f, 0.5f);
+			FilterSession.setFocusFollowsIndex(2);
+		});
+		context.waitTicks(4);
+		t.note("focus: " + context.computeOnClient(mc -> FilterSession.focusFollowsLabel()));
+		context.runOnClient(mc -> {
+			FilterSession.setFocusFollowsIndex(0);
+			FilterSession.showDepth = 1;
+		});
+		context.waitTicks(4);
+		t.shot(context, "sc9_depth");
+		context.runOnClient(mc -> FilterSession.showDepth = 2);
+		context.waitTicks(4);
+		t.shot(context, "sc10_focus");
+		context.runOnClient(mc -> {
+			FilterSession.showDepth = 0;
+			Studio.clear();
+			Lights.clear();
+			FreeCam.stop();
+		});
+		context.waitTicks(5);
+	}
+}

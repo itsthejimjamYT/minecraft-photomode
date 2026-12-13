@@ -97,6 +97,19 @@ public final class SettingsOverlay implements HudElement {
 			gr.pose().popMatrix();
 		}
 
+		if (FilterSession.fpsCounter) {
+			// spec 4: "{fps} FPS", top-left of the frame, 8 in; green from 55, amber from 35, else red
+			int fps = net.minecraft.client.Minecraft.getInstance().getFps();
+			String t = fps + " FPS";
+			boolean histHere = FilterSession.histogramOn() && (FilterSession.hudAnchor() == 1
+					|| (FilterSession.hudAnchor() == 0 && SettingsPanelScreen.sideWindowShowing()));
+			float bx = fx0 + 8.0f, by = fy0 + 8.0f + (histHere ? Histogram.compactHeight() + 4.0f : 0.0f);
+			float bw = Ui.textW(t) + 12.0f;
+			Ui.fill(gr, bx, by, bx + bw, by + 18.0f, 0x90000000);
+			Ui.frame(gr, bx, by, bx + bw, by + 18.0f, Math.max(px, 0.5f), 0x55FFFFFF);
+			Ui.text(gr, t, bx + 6.0f, by + 5.5f, fps >= 55 ? METER_OK : fps >= 35 ? METER_WARN : METER_CLIP, false);
+		}
+
 		if (FilterSession.meterOn()) {
 			float mcx = (fx0 + fx1) / 2.0f;
 			drawMeter(gr, mcx, fy0 + 16.0f, Histogram.meterStops(), px);

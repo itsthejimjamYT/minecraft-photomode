@@ -216,6 +216,9 @@ public final class FilterSession {
 	public static void setFocus(float u, float v) {
 		focusU = Mth.clamp(u, 0.0f, 1.0f);
 		focusV = Mth.clamp(v, 0.0f, 1.0f);
+		if (focusFollows == 2) {
+			pickTarget();   // a new focus point picks the target again
+		}
 	}
 
 	/** Called from the turn-redirect mixin while picking: mouse delta moves the reticle. */
@@ -711,19 +714,49 @@ public final class FilterSession {
 	public static void resetFreezeOpen() { freezeWhenOpened = false; }
 
 	// Focus Follows (spec 3.3 #11): Point (+) = autofocus at the + mark; the player = focus stays on your character
-	// (the Zelda build's "Link"). The spec's third choice, Target, is not built.
+	// (the Zelda build's "Link"); Target = what the + mark is on when it is chosen (a Studio character or item,
+	// else that spot in the world), followed from then on (spec 7b.6).
 	private static int focusFollows = 0;
+	private static Object targetActor;
+	private static double[] targetSpot;
+	private static String targetName;
 	public static String[] focusFollowsOptions() {
 		var p = net.minecraft.client.Minecraft.getInstance().player;
-		return new String[] {"Point (+)", p == null ? "Player" : p.getName().getString()};
+		return new String[] {"Point (+)", p == null ? "Player" : p.getName().getString(), "Target (what the + is on)"};
+	}
+	public static String focusFollowsLabel() {
+		return focusFollows == 2 && targetName != null ? "Target: " + targetName : focusFollowsOptions()[focusFollows];
 	}
 	public static int focusFollowsIndex() { return focusFollows; }
-	public static void setFocusFollowsIndex(int i) { focusFollows = Mth.clamp(i, 0, 1); }
+	public static void setFocusFollowsIndex(int i) {
+		focusFollows = Mth.clamp(i, 0, 2);
+		if (focusFollows == 2) {
+			pickTarget();
+		} else if (focusFollows == 0) {
+			Toast.show("Focus follows the + mark");
+		}
+	}
+
+	/** Target mode: what is under the + mark now. Also run again when the focus point is moved. */
+	private static void pickTarget() {
+		targetActor = Studio.actorAtFocus();
+		targetSpot = targetActor == null ? Studio.focusPoint() : null;
+		targetName = targetActor != null ? Studio.nameOf(targetActor) : "the spot";
+		Toast.show("Focus follows " + targetName);
+	}
 
 	/** Distance to focus at when focus follows the player (the head of your character as it stands in the
 	 *  picture), or -1. */
 	private static float followDistance() {
 		var p = net.minecraft.client.Minecraft.getInstance().player;
+		if (focusFollows == 2) {
+			double[] c = targetActor != null ? Studio.centreOf(targetActor) : targetSpot;
+			if (c == null) {
+				return -1.0f;   // lost: back to the + mark's autofocus
+			}
+			float d = FreeCam.depthOf(c[0], c[1], c[2]);
+			return d > 0.05f ? d : -1.0f;
+		}
 		if (focusFollows != 1 || p == null) {
 			return -1.0f;
 		}
@@ -732,6 +765,13 @@ public final class FilterSession {
 				: FreeCam.depthOf(p.getX(), p.getEyeY(), p.getZ());
 		return d > 0.05f ? d : -1.0f;
 	}
+
+	// Display: FPS Counter (spec 3.7); Advanced: Blur Quality, Show Depth (spec 3.8)
+	public static boolean fpsCounter = true;
+	public static final String[] BLUR_QUALITY = {"16 samples", "32 samples", "64 samples", "128 samples"};
+	public static int blurQuality = 1;
+	public static final String[] SHOW_DEPTH = {"Off", "Depth", "Focus"};
+	public static int showDepth = 0;
 
 	// Advanced Settings (spec 3.8)
 	private static boolean gameHudShown = false;
@@ -772,6 +812,8 @@ public final class FilterSession {
 		resetRecipe();
 		resetRecipeStrength();
 		Editor.resetAll();
+		showDepth = 0;
+		blurQuality = 1;
 		resetPolarizer();
 		resetMist();
 		resetGrid();

@@ -12,6 +12,8 @@
 		"FrameEndCaptureMixin",
 		"HandRenderMixin",
 		"HudSuppressMixin",
+		"DisplayInvoker",
+		"ItemDisplayInvoker",
 		"ItemInHandMixin",
 		"LevelPostMixin",
 		"ModelPartAccessor",

@@ -10,7 +10,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
-import com.itsthejimjam.photomode.mixin.ModelPartAccessor;
+import com.itsthejimjam.photomode.mixin.DisplayInvoker;
+import com.itsthejimjam.photomode.mixin.ItemDisplayInvoker;
+import com.mojang.math.Transformation;
 import com.mojang.authlib.GameProfile;
 
 import net.minecraft.client.Minecraft;
@@ -22,6 +24,8 @@ import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -32,6 +36,9 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -39,6 +46,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
@@ -72,13 +80,27 @@ public final class Studio {
 		ModelPart mainRoot;
 		final Map<String, double[]> jointPos = new LinkedHashMap<>();
 		final Map<String, Rig.Info> info = new LinkedHashMap<>();   // world place of each joint, last frame
+		String pose = "Default";
+		/** Not null: a placed item (the game's id of it), not a character. */
+		String item;
+		Display.ItemDisplay prop;
+		String propSig = "";
+		float pitch, roll, size = 1.0f;   // items only
+		Actor holder;                     // items: the character that holds it
+		EquipmentSlot slot;
+		final Map<EquipmentSlot, String> applied = new LinkedHashMap<>();   // characters: what was last put in each slot
+
+		boolean isItem() {
+			return item != null;
+		}
 
 		Object[] state() {
 			Map<String, float[]> j = new LinkedHashMap<>();
 			joints.forEach((k, v) -> j.put(k, v.clone()));
+			float[] it = {pitch, roll, size};
 			// the player's own character is kept as its offset from where the player stands
-			return real ? new Object[] {x - lpx, y - lpy, z - lpz, yaw - lyaw, lookHead, j}
-					: new Object[] {x, y, z, yaw, lookHead, j};
+			return real ? new Object[] {x - lpx, y - lpy, z - lpz, yaw - lyaw, lookHead, j, it, holder, slot, pose}
+					: new Object[] {x, y, z, yaw, lookHead, j, it, holder, slot, pose};
 		}
 
 		@SuppressWarnings("unchecked")
@@ -90,6 +112,13 @@ public final class Studio {
 			lookHead = (boolean) s[4];
 			joints.clear();
 			((Map<String, float[]>) s[5]).forEach((k, v) -> joints.put(k, v.clone()));
+			float[] it = (float[]) s[6];
+			pitch = it[0];
+			roll = it[1];
+			size = it[2];
+			holder = (Actor) s[7];
+			slot = (EquipmentSlot) s[8];
+			pose = (String) s[9];
 		}
 	}
 
@@ -214,7 +243,9 @@ public final class Studio {
 		for (Actor a : LIST) {
 			Object[] st = a.state();
 			b.append(System.identityHashCode(a)).append(',').append(st[0]).append(',').append(st[1]).append(',')
-					.append(st[2]).append(',').append(st[3]).append(',').append(a.lookHead);
+					.append(st[2]).append(',').append(st[3]).append(',').append(a.lookHead).append(a.pitch).append(',')
+					.append(a.roll).append(',').append(a.size).append(',').append(System.identityHashCode(a.holder))
+					.append(a.slot);
 			a.joints.forEach((k, v) -> b.append(k).append(java.util.Arrays.toString(v)));
 			b.append('|');
 		}
@@ -308,6 +339,87 @@ public final class Studio {
 		return true;
 	}
 
+	/** A placed item, by the game's id of it ("minecraft:diamond_sword"): at the focus point, half a block up. */
+	public static boolean addItem(String id) {
+		if (LIST.size() >= MAX) {
+			Toast.show("32 characters is the most");
+			return false;
+		}
+		Item it = BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
+		if (it == null || it == Items.AIR) {
+			return false;
+		}
+		double[] s = focusPoint();
+		Actor a = new Actor();
+		a.item = id;
+		a.name = new ItemStack(it).getHoverName().getString();
+		a.x = s[0];
+		a.y = s[1] + 0.5;
+		a.z = s[2];
+		View.update();
+		a.yaw = (float) Math.toDegrees(Math.atan2(-(View.px - a.x), View.pz - a.z));
+		a.spawnYaw = a.yaw;
+		LIST.add(a);
+		selected = LIST.size() - 1;
+		openPage();
+		commit();
+		Toast.show(a.name + " added: drag to move, Shift: turn, Ctrl: height");
+		return true;
+	}
+
+	/** Where the focus point's ray meets the world (else 3 blocks ahead of the camera). */
+	static double[] focusPoint() {
+		View.update();
+		Ui.measure();
+		float sx = FilterSession.getFocusU() * Ui.w();
+		float sy = (1.0f - FilterSession.getFocusV()) * Ui.h();
+		double[] hit = View.ok ? View.hit(sx, sy, 60.0) : null;
+		if (hit != null) {
+			return hit;
+		}
+		var p = Minecraft.getInstance().player;
+		if (!View.ok) {
+			return p == null ? new double[3] : new double[] {p.getX(), p.getY(), p.getZ()};
+		}
+		double[] d = View.ray(sx, sy);
+		double dl = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+		return new double[] {View.px + d[0] / dl * 3.0, View.py + d[1] / dl * 3.0, View.pz + d[2] / dl * 3.0};
+	}
+
+	/** The Studio character or item under the focus point, or null. */
+	static Object actorAtFocus() {
+		View.update();
+		Ui.measure();
+		if (!View.ok) {
+			return null;
+		}
+		int i = actorAt(FilterSession.getFocusU() * Ui.w(), (1.0f - FilterSession.getFocusV()) * Ui.h());
+		return i < 0 ? null : LIST.get(i);
+	}
+
+	static String nameOf(Object actor) {
+		return ((Actor) actor).name;
+	}
+
+	/** The middle of a character (or an item's place); null once it has left the scene. */
+	static double[] centreOf(Object actor) {
+		Actor a = (Actor) actor;
+		if (!LIST.contains(a)) {
+			return null;
+		}
+		if (a.isItem() && a.holder != null) {
+			a = a.holder;
+		}
+		float h = a.isItem() ? 0.0f : a.entity != null ? a.entity.getBbHeight() : 1.8f;
+		return new double[] {a.x, a.y + h * 0.5, a.z};
+	}
+
+	/** The selected character's place, else the focus point's. */
+	static double[] subject() {
+		Actor a = sel();
+		return a != null ? new double[] {a.x, a.y, a.z} : focusPoint();
+	}
+
 	/** By the game's own id ("zombie", "cow"). */
 	public static boolean addById(String path) {
 		for (EntityType<?> t : BuiltInRegistries.ENTITY_TYPE) {
@@ -343,7 +455,14 @@ public final class Studio {
 			commit();
 			return;
 		}
-		despawn(LIST.remove(i));
+		Actor gone = LIST.remove(i);
+		despawn(gone);
+		for (Actor a : LIST) {
+			if (a.holder == gone) {
+				a.holder = null;   // what it held lies where it was placed again
+				a.slot = null;
+			}
+		}
 		selected = Math.min(selected, LIST.size() - 1);
 		page = false;
 		commit();
@@ -351,6 +470,10 @@ public final class Studio {
 
 	private static void resetActor(Actor a) {
 		a.joints.clear();
+		a.pose = "Default";
+		a.pitch = 0.0f;
+		a.roll = 0.0f;
+		a.size = 1.0f;
 		a.lookHead = false;
 		a.yaw = a.real ? a.lyaw : a.spawnYaw;
 		if (a.real) {
@@ -378,6 +501,8 @@ public final class Studio {
 		if (!LIST.isEmpty()) {
 			resetActor(LIST.get(0));
 		}
+		Backdrop.remove();
+		Effects.clear();
 		selected = -1;
 		page = false;
 		commit();
@@ -388,8 +513,11 @@ public final class Studio {
 	public static void forget() {
 		for (Actor a : LIST) {
 			a.entity = null;
+			a.prop = null;
 		}
 		LIST.clear();
+		Backdrop.remove();
+		Effects.clear();
 		selected = -1;
 		page = false;
 		editJoints = false;
@@ -412,6 +540,12 @@ public final class Studio {
 		if (!a.real && a.entity != null && world != null) {
 			world.removeEntity(a.entity.getId(), Entity.RemovalReason.DISCARDED);
 		}
+		if (a.prop != null && world != null) {
+			world.removeEntity(a.prop.getId(), Entity.RemovalReason.DISCARDED);
+		}
+		a.prop = null;
+		a.propSig = "";
+		a.applied.clear();
 		a.entity = null;
 		a.jointNames = null;
 		a.mainRoot = null;
@@ -419,7 +553,73 @@ public final class Studio {
 		a.info.clear();
 	}
 
+	private static ItemStack stack(String id) {
+		Item it = id == null ? null : BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
+		return it == null ? ItemStack.EMPTY : new ItemStack(it);
+	}
+
+	private static void spawnItem(Actor a, Minecraft mc) {
+		try {
+			Display.ItemDisplay d = net.minecraft.world.entity.EntityTypes.ITEM_DISPLAY.create(mc.level, EntitySpawnReason.COMMAND);
+			if (d == null) {
+				return;
+			}
+			d.setId(nextId--);
+			((ItemDisplayInvoker) d).photomode$setItemStack(stack(a.item));
+			a.prop = d;
+			a.propSig = "";
+			placeItem(a);
+			mc.level.addEntity(d);
+		} catch (RuntimeException ex) {
+			Photomode.LOGGER.warn("studio: could not place {}", a.name, ex);
+			a.prop = null;
+		}
+	}
+
+	/** A placed item: its place, and its turn and size (kept in the display's own transformation). */
+	private static void placeItem(Actor a) {
+		Display.ItemDisplay d = a.prop;
+		d.snapTo(a.x, a.y, a.z, 0.0f, 0.0f);
+		d.setOldPosAndRot();
+		String sig = a.yaw + "," + a.pitch + "," + a.roll + "," + a.size;
+		if (!sig.equals(a.propSig)) {
+			a.propSig = sig;
+			Quaternionf q = new Quaternionf().rotateY((float) Math.toRadians(180.0f - a.yaw))
+					.rotateX((float) Math.toRadians(a.pitch)).rotateZ((float) Math.toRadians(a.roll));
+			((DisplayInvoker) d).photomode$setTransformation(new Transformation(new Vector3f(), q,
+					new Vector3f(a.size, a.size, a.size), new Quaternionf()));
+		}
+		d.tick();   // the display takes its new values in its own tick (which a frozen world would not run)
+	}
+
+	/** What a character holds: the items "put on" it, else what it had. */
+	private static void syncHeld(Actor a, Minecraft mc) {
+		for (EquipmentSlot s : new EquipmentSlot[] {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD}) {
+			String want = null;
+			for (Actor it : LIST) {
+				if (it.holder == a && it.slot == s) {
+					want = it.item;
+				}
+			}
+			if (!java.util.Objects.equals(want, a.applied.get(s)) || (want == null && a.applied.containsKey(s))) {
+				if (want == null) {
+					a.applied.remove(s);
+					a.entity.setItemSlot(s, a.type == null ? mc.player.getItemBySlot(s).copy() : ItemStack.EMPTY);
+				} else {
+					a.applied.put(s, want);
+					a.entity.setItemSlot(s, stack(want));
+				}
+			}
+		}
+	}
+
 	private static void spawn(Actor a, Minecraft mc) {
+		if (a.isItem()) {
+			if (a.holder == null) {
+				spawnItem(a, mc);
+			}
+			return;
+		}
 		try {
 			LivingEntity e;
 			if (a.type == null) {
@@ -523,6 +723,17 @@ public final class Studio {
 			if (a.real) {
 				continue;
 			}
+			if (a.isItem()) {
+				if (a.prop != null && (!up || a.holder != null)) {
+					despawn(a);
+				} else if (up && a.prop == null && a.holder == null) {
+					spawnItem(a, mc);
+				}
+				if (a.prop != null) {
+					placeItem(a);
+				}
+				continue;
+			}
 			if (up && a.entity == null) {
 				spawn(a, mc);
 			} else if (!up && a.entity != null) {
@@ -530,7 +741,11 @@ public final class Studio {
 			}
 			if (a.entity != null) {
 				place(a);
+				syncHeld(a, mc);
 			}
+		}
+		if (up) {
+			Effects.tick(mc);
 		}
 	}
 
@@ -611,54 +826,148 @@ public final class Studio {
 		return pageOpen() ? pageRows() : listRows();
 	}
 
+	// ---- the list page: Scene | Add Character | Add Items | Add Effects | Backdrop (spec 6.6)
+
+	private static final String[] SECTIONS = {"Scene", "Add Character", "Add Items", "Add Effects", "Backdrop"};
+	private static int section;
+	private static final float[] sectionX = new float[SECTIONS.length * 3];   // x0, x1, line of each tab
+
+	private static String sectionLabel(int i) {
+		return i == 0 ? "Scene (" + LIST.size() + "/" + MAX + ")" : SECTIONS[i];
+	}
+
+	private static void drawSections(GuiGraphicsExtractor gr, float x0, float y0, float x1, float y1, float mx,
+			float my) {
+		float x = x0, line = 0;
+		for (int i = 0; i < SECTIONS.length; i++) {
+			String t = sectionLabel(i);
+			float w = Ui.textW(t) + 12.0f;
+			if (x + w > x1 && x > x0) {
+				x = x0;
+				line++;
+			}
+			float ty = y0 + line * 15.0f;
+			boolean hot = mx >= x && mx < x + w && my >= ty && my < ty + 14.0f;
+			if (i == section) {
+				Ui.fill(gr, x, ty + 1.0f, x + w - 3.0f, ty + 14.0f, 0xFFFFE24D);
+			} else {
+				Ui.frame(gr, x, ty + 1.0f, x + w - 3.0f, ty + 14.0f, 1.0f, hot ? 0xFFFFFFFF : 0x55FFFFFF);
+			}
+			Ui.text(gr, t, x + 4.5f, ty + 3.5f, i == section ? 0xFF000000 : (hot ? 0xFFFFFFFF : 0xFFBBBBBB), false);
+			sectionX[i * 3] = x;
+			sectionX[i * 3 + 1] = x + w;
+			sectionX[i * 3 + 2] = ty;
+			x += w;
+		}
+	}
+
+	private static void sectionMouse(int phase, float mx, float my, float x0, float y0, float x1, float y1) {
+		if (phase != 0) {
+			return;
+		}
+		for (int i = 0; i < SECTIONS.length; i++) {
+			if (mx >= sectionX[i * 3] && mx < sectionX[i * 3 + 1] && my >= sectionX[i * 3 + 2]
+					&& my < sectionX[i * 3 + 2] + 15.0f) {
+				section = i;
+			}
+		}
+	}
+
+	/** For the background test. */
+	public static void setSection(int i) {
+		section = Mth.clamp(i, 0, SECTIONS.length - 1);
+		page = false;
+	}
+
+	private record ItemEntry(String name, String id) {
+	}
+
+	private static List<ItemEntry> items;
+	private static int itemLetter;
+	private static final String[] LETTERS = "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z".split(" ");
+
+	private static List<ItemEntry> items() {
+		if (items == null) {
+			List<ItemEntry> c = new ArrayList<>();
+			for (Item it : BuiltInRegistries.ITEM) {
+				if (it != Items.AIR) {
+					c.add(new ItemEntry(new ItemStack(it).getHoverName().getString(), BuiltInRegistries.ITEM.getKey(it).toString()));
+				}
+			}
+			c.sort(Comparator.comparing(ItemEntry::name));
+			items = c;
+		}
+		return items;
+	}
+
 	private static List<SideWindow.Row> listRows() {
 		List<SideWindow.Row> r = new ArrayList<>();
-		r.add(SideWindow.heading("Scene (" + LIST.size() + "/" + MAX + ")"));
-		for (int i = 0; i < LIST.size(); i++) {
-			int idx = i;
-			SideWindow.Row row = SideWindow.button(LIST.get(i).name, "Edit", () -> {
-				selected = idx;
-				openPage();
-			});
-			r.add(LIST.get(i).real ? row : row.second("Remove", () -> remove(idx)));
-		}
-		if (LIST.size() > (LIST.isEmpty() || !LIST.get(0).real ? 0 : 1) || !sig().equals(restSig())) {
-			boolean armed = System.currentTimeMillis() < clearArmed;
-			r.add(SideWindow.button("Clear Scene", armed ? "Confirm Clear?" : "Clear", () -> {
-				if (System.currentTimeMillis() < clearArmed) {
-					clearArmed = 0;
-					clear();
-				} else {
-					clearArmed = System.currentTimeMillis() + 3500L;
-					Toast.show("Click Clear Scene again within 3s to confirm");
-				}
-			}));
-		}
-		r.add(SideWindow.heading("Add Character"));
-		r.add(SideWindow.choice("Category", CATEGORIES[category],
-				d -> category = Math.floorMod(category + d, CATEGORIES.length)).options(CATEGORIES, category,
-						i -> category = i));
+		r.add(SideWindow.custom("@sections", 31.0f, Studio::drawSections, Studio::sectionMouse));
 		boolean full = LIST.size() >= MAX;
-		if (category == 0) {
-			var p = Minecraft.getInstance().player;
-			r.add(SideWindow.button(p == null ? "You" : p.getName().getString(), "+ Add", Studio::addSelf)
-					.enabled(!full));
-		} else {
-			r.add(SideWindow.choice("Quick Jump", JUMPS[jump], d -> jump = Math.floorMod(jump + d, JUMPS.length))
-					.options(JUMPS, jump, i -> jump = i));
-			for (Entry e : catalog()) {
-				if (e.category != category) {
-					continue;
-				}
-				if (jump > 0) {
-					char c = Character.toUpperCase(e.name.isEmpty() ? 'A' : e.name.charAt(0));
-					int g = c < 'E' ? 1 : c < 'I' ? 2 : c < 'M' ? 3 : c < 'Q' ? 4 : c < 'U' ? 5 : 6;
-					if (g != jump) {
+		if (section == 0) {
+			for (int i = 0; i < LIST.size(); i++) {
+				int idx = i;
+				SideWindow.Row row = SideWindow.button((i + 1) + ": " + LIST.get(i).name, "Edit", () -> {
+					selected = idx;
+					openPage();
+				}).shown(LIST.get(i).name);
+				r.add(LIST.get(i).real ? row : row.second("Remove", () -> remove(idx)));
+			}
+			r.add(SideWindow.button("Scene Backup", "Save", SaveStates::saveScene).second("Load Last",
+					SaveStates::loadLastScene));
+			if (LIST.size() > (LIST.isEmpty() || !LIST.get(0).real ? 0 : 1) || !sig().equals(restSig()) || Backdrop.on()
+					|| Effects.count() > 0) {
+				boolean armed = System.currentTimeMillis() < clearArmed;
+				r.add(SideWindow.button("Clear Scene", armed ? "Confirm Clear?" : "Clear", () -> {
+					if (System.currentTimeMillis() < clearArmed) {
+						clearArmed = 0;
+						clear();
+					} else {
+						clearArmed = System.currentTimeMillis() + 3500L;
+						Toast.show("Click Clear Scene again within 3s to confirm");
+					}
+				}));
+			}
+		} else if (section == 1) {
+			r.add(SideWindow.choice("Category", CATEGORIES[category],
+					d -> category = Math.floorMod(category + d, CATEGORIES.length)).options(CATEGORIES, category,
+							i -> category = i));
+			if (category == 0) {
+				var p = Minecraft.getInstance().player;
+				r.add(SideWindow.button(p == null ? "You" : p.getName().getString(), "+ Add", Studio::addSelf)
+						.enabled(!full));
+			} else {
+				r.add(SideWindow.choice("Quick Jump", JUMPS[jump], d -> jump = Math.floorMod(jump + d, JUMPS.length))
+						.options(JUMPS, jump, i -> jump = i));
+				for (Entry e : catalog()) {
+					if (e.category != category) {
 						continue;
 					}
+					if (jump > 0) {
+						char c = Character.toUpperCase(e.name.isEmpty() ? 'A' : e.name.charAt(0));
+						int g = c < 'E' ? 1 : c < 'I' ? 2 : c < 'M' ? 3 : c < 'Q' ? 4 : c < 'U' ? 5 : 6;
+						if (g != jump) {
+							continue;
+						}
+					}
+					r.add(SideWindow.button(e.name, "+ Add", () -> add(e.type, e.name)).enabled(!full));
 				}
-				r.add(SideWindow.button(e.name, "+ Add", () -> add(e.type, e.name)).enabled(!full));
 			}
+		} else if (section == 2) {
+			// the game has some 1,400 items: one letter at a time
+			r.add(SideWindow.choice("Quick Jump", LETTERS[itemLetter],
+					d -> itemLetter = Math.floorMod(itemLetter + d, LETTERS.length)).options(LETTERS, itemLetter,
+							i -> itemLetter = i));
+			char want = LETTERS[itemLetter].charAt(0);
+			for (ItemEntry e : items()) {
+				if (!e.name.isEmpty() && Character.toUpperCase(e.name.charAt(0)) == want) {
+					r.add(SideWindow.button(e.id, "+ Add", () -> addItem(e.id)).shown(e.name).enabled(!full));
+				}
+			}
+		} else if (section == 3) {
+			Effects.rows(r);
+		} else {
+			Backdrop.rows(r);
 		}
 		return r;
 	}
@@ -675,10 +984,91 @@ public final class Studio {
 				(def + 180.0f) / 360.0f, t -> set.accept(t * 360.0f - 180.0f));
 	}
 
+	private static int holderPick;
+	private static int customPick;
+
+	/** The characters an item can be put on: placed ones that are in the world (not your own character:
+	 *  what the player holds is the game server's to say). */
+	private static List<Actor> holders() {
+		List<Actor> h = new ArrayList<>();
+		for (Actor a : LIST) {
+			if (!a.real && !a.isItem() && a.entity != null) {
+				h.add(a);
+			}
+		}
+		return h;
+	}
+
+	private static void itemRows(List<SideWindow.Row> r, Actor a) {
+		if (a.holder == null) {
+			r.add(SideWindow.heading("Move and Rotate"));
+			r.add(axis("POSITION X", a.x, a.ox, 10.0, v -> a.x = v));
+			r.add(axis("POSITION Y", a.z, a.oz, 10.0, v -> a.z = v));
+			r.add(axis("HEIGHT", a.y, a.oy, 12.0, v -> a.y = v));
+			r.add(angle("ROTATE X", a.pitch, 0.0f, v -> a.pitch = (float) v));
+			r.add(angle("ROTATE Y", a.roll, 0.0f, v -> a.roll = (float) v));
+			r.add(angle("ROTATE Z", Mth.wrapDegrees(a.yaw), Mth.wrapDegrees(a.spawnYaw), v -> a.yaw = (float) v));
+			// this mod's own row: 0.1 .. 4 times the item's size, log scale
+			double lo = Math.log(0.1), hi = Math.log(4.0);
+			r.add(SideWindow.slider(SideWindow.SLIDER, "SIZE", SideWindow.fmt("%.0f%%", a.size * 100.0f),
+					(float) ((Math.log(a.size) - lo) / (hi - lo)), (float) ((0.0 - lo) / (hi - lo)),
+					t -> a.size = (float) Math.exp(lo + (hi - lo) * t)));
+		}
+		r.add(SideWindow.heading("Put It On a Character"));
+		List<Actor> hs = holders();
+		if (hs.isEmpty()) {
+			r.add(SideWindow.heading("Add a character first"));
+		} else {
+			if (a.holder != null) {
+				holderPick = Math.max(0, hs.indexOf(a.holder));
+			}
+			holderPick = Math.min(holderPick, hs.size() - 1);
+			if (hs.size() > 1) {
+				String[] names = new String[hs.size()];
+				for (int i = 0; i < names.length; i++) {
+					names[i] = hs.get(i).name;
+				}
+				r.add(SideWindow.choice("CHARACTER", names[holderPick],
+						d -> holderPick = Math.floorMod(holderPick + d, names.length)).options(names, holderPick,
+								i -> holderPick = i));
+			}
+			Actor h = hs.get(holderPick);
+			boolean lefty = h.entity.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT;
+			EquipmentSlot right = lefty ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
+			EquipmentSlot left = lefty ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
+			String[] labels = {"Move to Right Hand", "Move to Left Hand", "Move to Head"};
+			EquipmentSlot[] slots = {right, left, EquipmentSlot.HEAD};
+			for (int i = 0; i < 3; i++) {
+				EquipmentSlot sl = slots[i];
+				boolean there = a.holder == h && a.slot == sl;
+				r.add(SideWindow.button(labels[i], there ? "Drop" : "Move", () -> {
+					if (there) {
+						a.holder = null;
+						a.slot = null;
+					} else {
+						for (Actor o : LIST) {
+							if (o != a && o.holder == h && o.slot == sl) {
+								o.holder = null;   // one thing a hand
+								o.slot = null;
+							}
+						}
+						a.holder = h;
+						a.slot = sl;
+					}
+				}));
+			}
+		}
+		r.add(SideWindow.button("REMOVE ITEM", "Remove", () -> remove(selected)));
+	}
+
 	private static List<SideWindow.Row> pageRows() {
 		List<SideWindow.Row> r = new ArrayList<>();
 		Actor a = sel();
 		r.add(SideWindow.button("Character List", "Back", () -> page = false));
+		if (a.isItem()) {
+			itemRows(r, a);
+			return r;
+		}
 		if (a.entity == null) {
 			r.add(SideWindow.heading("Could not spawn in this location"));
 		}
@@ -686,11 +1076,32 @@ public final class Studio {
 		r.add(axis("POSITION X", a.x, a.ox, 10.0, v -> a.x = v));
 		r.add(axis("POSITION Y", a.z, a.oz, 10.0, v -> a.z = v));
 		r.add(axis("HEIGHT", a.y, a.oy, 12.0, v -> a.y = v));
+		float[] whole = a.joints.getOrDefault("root", new float[6]);
+		r.add(angle("ROTATE X", whole[0], 0.0f, v -> edit(a, "root")[0] = (float) v));
+		r.add(angle("ROTATE Y", whole[2], 0.0f, v -> edit(a, "root")[2] = (float) v));
 		r.add(angle("ROTATE Z", Mth.wrapDegrees(a.yaw), Mth.wrapDegrees(a.real ? a.lyaw : a.spawnYaw), v -> a.yaw = (float) v));
-		r.add(SideWindow.heading("Pose and Expression"));
+		List<String> names = a.jointNames;
+		r.add(SideWindow.heading("Pose"));
+		if (names != null && names.contains("left_arm") && names.contains("torso")) {
+			List<String> shared = Poses.sharedNames();
+			String[] opts = new String[shared.size() + 1];
+			opts[0] = "Default";
+			for (int i = 0; i < shared.size(); i++) {
+				opts[i + 1] = shared.get(i);
+			}
+			int cur = Math.max(0, java.util.Arrays.asList(opts).indexOf(a.pose));
+			java.util.function.IntConsumer pick = i -> {
+				a.pose = opts[i];
+				a.joints.clear();
+				if (i > 0) {
+					a.joints.putAll(Poses.shared(opts[i]));
+				}
+			};
+			r.add(SideWindow.choice("POSE", opts[cur], d -> pick.accept(Math.floorMod(cur + d, opts.length)))
+					.options(opts, cur, pick));
+		}
 		r.add(SideWindow.choice("LOOK AT CAMERA", a.lookHead ? "Head" : "Off", d -> a.lookHead = !a.lookHead)
 				.options(new String[] {"Off", "Head"}, a.lookHead ? 1 : 0, i -> a.lookHead = i == 1));
-		List<String> names = a.jointNames;
 		if (names != null && !names.isEmpty()) {
 			r.add(SideWindow.heading("Joint Editor"));
 			r.add(SideWindow.choice("EDIT JOINTS", editJoints ? "On" : "Off", d -> editJoints = !editJoints));
@@ -713,7 +1124,8 @@ public final class Studio {
 				for (int k = 0; k < 3; k++) {
 					int kk = k;
 					if (tool == 1) {
-						r.add(angle("ROTATE " + ax[k], j[k], 0.0f, v -> edit(a, jn)[kk] = (float) v));
+						r.add(angle("JOINT ROTATE " + ax[k], j[k], 0.0f, v -> edit(a, jn)[kk] = (float) v)
+								.shown("ROTATE " + ax[k]));
 					} else {
 						r.add(SideWindow.slider(SideWindow.SLIDER, "MOVE " + ax[k], SideWindow.fmt("%.2f m", j[3 + k]),
 								j[3 + k] + 0.5f, 0.5f, t -> edit(a, jn)[3 + kk] = t - 0.5f));
@@ -726,8 +1138,38 @@ public final class Studio {
 						a.joints.remove(names.get(joint));
 					}
 				}).enabled(joint >= 0));
-				r.add(SideWindow.button("RESET JOINTS", "Reset", a.joints::clear));
+				r.add(SideWindow.button("RESET JOINTS", "Reset", () -> {
+					a.joints.keySet().removeIf(k -> !k.equals("root"));
+					a.pose = "Default";
+				}));
 			}
+			List<String> custom = Poses.customNames();
+			customPick = Math.max(0, Math.min(customPick, custom.size() - 1));
+			String picked = custom.isEmpty() ? null : custom.get(customPick);
+			String[] copts = custom.isEmpty() ? new String[] {"None saved"} : custom.toArray(new String[0]);
+			java.util.function.IntConsumer use = i -> {
+				if (!custom.isEmpty()) {
+					customPick = Math.floorMod(i, custom.size());
+					String n = custom.get(customPick);
+					a.joints.clear();
+					a.joints.putAll(Poses.custom(n));
+					a.pose = "Default";
+					Toast.show(n + " loaded");
+				}
+			};
+			r.add(SideWindow.choice("CUSTOM POSE", picked == null ? "None saved" : picked, d -> use.accept(customPick + d))
+					.options(copts, customPick, use).enabled(picked != null));
+			r.add(SideWindow.button("SAVE CUSTOM POSE", "Save", () -> {
+				String n = Poses.saveCustom(a.joints);
+				customPick = Poses.customNames().indexOf(n);
+				Toast.show(n + " saved");
+			}));
+			r.add(SideWindow.button("DELETE CUSTOM POSE", picked == null ? "None" : picked, () -> {
+				if (picked != null) {
+					Poses.deleteCustom(picked);
+					Toast.show(picked + " deleted");
+				}
+			}).enabled(picked != null));
 		}
 		r.add(SideWindow.button("RESET ACTOR", "Reset", () -> {
 			resetActor(a);
@@ -768,8 +1210,10 @@ public final class Studio {
 
 	/** {x0, y0, x1, y1, depth} of a character's box on screen, or null. */
 	private static float[] screenBox(Actor a) {
-		AABB b = a.entity != null ? a.entity.getBoundingBox()
-				: new AABB(a.x - 0.3, a.y, a.z - 0.3, a.x + 0.3, a.y + 1.8, a.z + 0.3);
+		double hs = 0.5 * a.size;
+		AABB b = a.isItem() ? new AABB(a.x - hs, a.y - hs, a.z - hs, a.x + hs, a.y + hs, a.z + hs)
+				: a.entity != null ? a.entity.getBoundingBox()
+						: new AABB(a.x - 0.3, a.y, a.z - 0.3, a.x + 0.3, a.y + 1.8, a.z + 0.3);
 		float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, depth = 0;
 		int n = 0;
 		for (int i = 0; i < 8; i++) {
@@ -792,6 +1236,9 @@ public final class Studio {
 		int best = -1;
 		float bestDepth = 1e9f;
 		for (int i = 0; i < LIST.size(); i++) {
+			if (LIST.get(i).isItem() && LIST.get(i).holder != null) {
+				continue;
+			}
 			float[] b = screenBox(LIST.get(i));
 			if (b == null) {
 				continue;
@@ -889,7 +1336,9 @@ public final class Studio {
 			a.x += (View.rx / rl * dx - View.fx / fl * dy) * k;
 			a.z += (View.rz / rl * dx - View.fz / fl * dy) * k;
 		}
-		if (a.entity != null) {
+		if (a.prop != null) {
+			placeItem(a);
+		} else if (a.entity != null) {
 			place(a);
 		}
 	}
@@ -945,21 +1394,25 @@ public final class Studio {
 		if (!pageOpen()) {
 			for (int i = 0; i < LIST.size(); i++) {
 				Actor a = LIST.get(i);
-				float h = a.entity != null ? a.entity.getBbHeight() : 1.8f;
+				if (a.isItem() && a.holder != null) {
+					continue;   // in a character's hand
+				}
+				float h = a.isItem() ? 0.0f : a.entity != null ? a.entity.getBbHeight() : 1.8f;
 				float[] c = View.project(a.x, a.y + h * 0.5, a.z);
 				if (c == null) {
 					continue;
 				}
 				boolean isSel = i == selected;
-				int col = a.entity == null ? 0xFFFF6969 : (isSel ? 0xFFFFE24D : 0xC8FFFFFF);
+				boolean missing = a.isItem() ? a.prop == null : a.entity == null;
+				int col = missing ? 0xFFFF6969 : (isSel ? 0xFFFFE24D : 0xC8FFFFFF);
 				Ui.ring(gr, c[0], c[1], 7.0f, 1.6f, col);
-				if (isSel || a.entity == null) {
+				if (isSel || missing) {
 					double yr = Math.toRadians(a.yaw);
 					float[] f = View.project(a.x - Math.sin(yr) * 0.9, a.y + h * 0.5, a.z + Math.cos(yr) * 0.9);
 					if (f != null) {
 						Ui.line(gr, c[0], c[1], f[0], f[1], 1.6f, col);
 					}
-					Ui.text(gr, a.entity == null ? a.name + " (spawn failed)" : a.name, c[0] + 11.0f, c[1] + 3.0f - 6.0f,
+					Ui.text(gr, missing ? a.name + " (spawn failed)" : a.name, c[0] + 11.0f, c[1] + 3.0f - 6.0f,
 							Ui.TEXT, col, true);
 				}
 			}
@@ -1016,6 +1469,148 @@ public final class Studio {
 	public static int jointIndex(int i, String part) {
 		Actor a = LIST.get(i);
 		return a.jointNames == null ? -1 : a.jointNames.indexOf(part);
+	}
+
+	// ------------------------------------------------------------------ saved scenes (SaveStates)
+
+	static void writeScene(List<String> out) {
+		for (Actor a : LIST) {
+			String kind = a.real ? "me" : a.isItem() ? "item" : a.type == null ? "self" : "mob";
+			String id = a.isItem() ? a.item : a.type == null ? "-" : EntityType.getKey(a.type).toString();
+			out.add(String.format(Locale.ROOT, "actor %s %s %.4f %.4f %.4f %.3f %d %.3f %.3f %.4f %d %s", kind, id, a.x, a.y,
+					a.z, a.yaw, a.lookHead ? 1 : 0, a.pitch, a.roll, a.size, a.holder == null ? -1 : LIST.indexOf(a.holder),
+					a.slot == null ? "-" : a.slot.getName()));
+			out.add("name " + a.name);
+			out.add("pose " + a.pose);
+			Poses.writeJoints(out, a.joints);
+		}
+		if (Backdrop.on()) {
+			out.add(Backdrop.write());
+		}
+		Effects.write(out);
+	}
+
+	/** The scene as a saved one describes it; what was there goes. */
+	static void readScene(List<String> lines) {
+		for (Actor a : LIST) {
+			despawn(a);
+		}
+		LIST.removeIf(a -> !a.real);
+		Backdrop.remove();
+		Effects.clear();
+		Actor me = LIST.isEmpty() ? null : LIST.get(0);
+		if (me != null) {
+			resetActor(me);
+		}
+		List<Actor> order = new ArrayList<>();
+		List<Integer> holderOf = new ArrayList<>();
+		Actor cur = null;
+		for (String line : lines) {
+			String[] f = line.trim().split(" +");
+			try {
+				switch (f[0]) {
+					case "actor" -> {
+						Actor a;
+						if (f[1].equals("me")) {
+							a = me;
+						} else {
+							a = new Actor();
+							if (f[1].equals("item")) {
+								a.item = f[2];
+							} else if (f[1].equals("mob")) {
+								a.type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(f[2]));
+							}
+							if (LIST.size() < MAX) {
+								LIST.add(a);
+							}
+						}
+						cur = a;
+						order.add(a);
+						holderOf.add(Integer.parseInt(f[11]));
+						if (a != null) {
+							a.x = Double.parseDouble(f[3]);
+							a.y = Double.parseDouble(f[4]);
+							a.z = Double.parseDouble(f[5]);
+							a.yaw = Float.parseFloat(f[6]);
+							if (!a.real) {
+								a.spawnYaw = a.yaw;
+							}
+							a.lookHead = f[7].equals("1");
+							a.pitch = Float.parseFloat(f[8]);
+							a.roll = Float.parseFloat(f[9]);
+							a.size = Float.parseFloat(f[10]);
+							a.slot = f[12].equals("-") ? null : EquipmentSlot.byName(f[12]);
+						}
+					}
+					case "name" -> {
+						if (cur != null && !cur.real) {
+							cur.name = line.trim().substring(5);
+						}
+					}
+					case "pose" -> {
+						if (cur != null) {
+							cur.pose = line.trim().substring(5);
+						}
+					}
+					case "joint" -> {
+						if (cur != null) {
+							Poses.readJoint(f, cur.joints);
+						}
+					}
+					case "backdrop" -> Backdrop.read(f);
+					case "fx" -> Effects.read(f);
+					default -> {
+					}
+				}
+			} catch (RuntimeException e) {
+				Photomode.LOGGER.warn("[Photomode] saved scene: line not read: {}", line);
+			}
+		}
+		for (int i = 0; i < order.size(); i++) {
+			int h = holderOf.get(i);
+			Actor a = order.get(i);
+			if (a != null && h >= 0 && h < order.size() && order.get(h) != null && a.slot != null) {
+				a.holder = order.get(h);
+			} else if (a != null) {
+				a.slot = null;
+			}
+		}
+		selected = -1;
+		page = false;
+		commit();
+	}
+
+	/** For the background test: a backdrop behind character i. */
+	public static void testBackdrop(int behindActor, int colour, int style) {
+		selected = behindActor;
+		Backdrop.add();
+		Backdrop.colour = colour;
+		Backdrop.style = style;
+		selected = -1;
+	}
+
+	public static String describeScene() {
+		int items = 0, held = 0, posed = 0;
+		for (Actor a : LIST) {
+			items += a.isItem() ? 1 : 0;
+			held += a.holder != null ? 1 : 0;
+			posed += a.joints.isEmpty() ? 0 : 1;
+		}
+		return String.format(Locale.ROOT, "%d in the scene (%d items, %d held, %d posed), backdrop %b, effects %d, lights %d",
+				LIST.size(), items, held, posed, Backdrop.on(), Effects.count(), Lights.count());
+	}
+
+	/** For the background test. */
+	public static void testPose(int i, String label) {
+		Actor a = LIST.get(i);
+		a.joints.clear();
+		a.joints.putAll(Poses.shared(label));
+		a.pose = label;
+	}
+
+	public static void testHold(int item, int holder, EquipmentSlot slot) {
+		LIST.get(item).holder = LIST.get(holder);
+		LIST.get(item).slot = slot;
 	}
 
 	public static String describe(int i) {

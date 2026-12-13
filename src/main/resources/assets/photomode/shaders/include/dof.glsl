@@ -152,6 +152,20 @@ void main() {
     float cc = isSkyRaw(rawHere) ? skyCoc : coc(here, focusDist);
 
     float rPx = cc * MaxRadiusFrac * res.y;
+    // Show Depth (Advanced Settings; live view only) rides in the tens of Quality: 10 = Depth, 20 = Focus.
+    float showMode = floor(Quality / 10.0 + 1e-3);
+    if (showMode > 0.5) {
+        if (showMode < 1.5) {
+            // near is bright, far is dark, no depth (sky) is black
+            float v = isSkyRaw(rawHere) ? 0.0 : 1.0 / (1.0 + here * 0.08);
+            fragColor = vec4(vec3(v), 0.0);
+        } else {
+            // the picture in grey, what is in focus in red
+            float sharpness = 1.0 - smoothstep(0.5, max(OnsetMaxPx, 0.75), rPx * (1440.0 / res.y));
+            fragColor = vec4(mix(vec3(luma(sharp)), vec3(1.0, 0.2, 0.15), 0.75 * sharpness), 0.0);
+        }
+        return;
+    }
     // onset / srcMix thresholds are in pixels; normalise them to a fixed reference
     // height so the in-focus slab is the same at any resolution.
     float rRef = rPx * (1440.0 / res.y);
@@ -163,7 +177,7 @@ void main() {
 
     float rFrac = cc * MaxRadiusFrac;
     // The live view takes a share of the samples (Quality); a photo takes them all.
-    int taps = max(24, int(clamp(rPx * 3.5, float(MIN_TAPS), float(MAX_TAPS)) * clamp(Quality, 0.05, 1.0)));
+    int taps = max(24, int(clamp(rPx * 3.5, float(MIN_TAPS), float(MAX_TAPS)) * clamp(Quality - 10.0 * showMode, 0.05, 1.0)));
 
     // Gather source: at a small blur read the sharp frame (so a lightly-mixed gather
     // can't drag pre-blur mud over near-sharp foliage — the aperture-dependent grey

@@ -185,7 +185,11 @@ public final class DofParams {
 		}
 		int h = net.minecraft.client.Minecraft.getInstance().getWindow().getHeight();
 		float q = h <= 1100 ? 0.5f : 0.5f * (1080.0f * 1080.0f) / ((float) h * h);
-		return Math.max(0.12f, q);
+		// Advanced > Blur Quality: the Zelda build's four steps; here half, the usual, twice and four times the
+		// live view's share (never more than a photo takes). Show Depth rides in the tens: 10 = Depth, 20 = Focus.
+		float[] step = {0.5f, 1.0f, 2.0f, 4.0f};
+		return Math.min(1.0f, Math.max(0.06f, Math.max(0.12f, q) * step[FilterSession.blurQuality]))
+				+ 10.0f * FilterSession.showDepth;
 	}
 
 	/** B key: blur shown in the live view (photos always have it). */

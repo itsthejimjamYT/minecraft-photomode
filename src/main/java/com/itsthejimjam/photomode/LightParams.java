@@ -29,7 +29,7 @@ import org.lwjgl.system.MemoryUtil;
 public final class LightParams {
 	private static final String BLOCK = "LightsConfig";
 	/** std140: 2 + 6 x 4 vec4 = 26 vec4 = 416 bytes. */
-	private static final int SIZE = 416;
+	private static final int SIZE = 496;
 	private static final ByteBuffer SCRATCH = MemoryUtil.memAlloc(SIZE);
 
 	/** How much a light of power 1 adds to a surface's own colour right at the light.
@@ -124,6 +124,25 @@ public final class LightParams {
 			b.putVec4(col[0] * l.power * POWER_GAIN, col[1] * l.power * POWER_GAIN, col[2] * l.power * POWER_GAIN, 1.0f);
 			b.putVec4(ax, ay, az, cosOuter);
 			b.putVec4(cosInner, l.shadow ? 1.0f : 0.0f, l.diffuse, l.spec ? 1.0f : 0.0f);
+		}
+		if (usable && Backdrop.on()) {
+			float bx = (float) (Backdrop.x - cp.x), by = (float) (Backdrop.y - cp.y), bz = (float) (Backdrop.z - cp.z);
+			double[] n = Backdrop.normal();
+			float nx = (float) n[0], nz = (float) n[2];
+			float[] col = Backdrop.rgb();
+			b.putVec4(-(bx * left.x() + by * left.y() + bz * left.z()), bx * up.x() + by * up.y() + bz * up.z(),
+					bx * fwd.x() + by * fwd.y() + bz * fwd.z(), 1.0f);
+			b.putVec4(-(nx * left.x() + nz * left.z()), nx * up.x() + nz * up.z(), nx * fwd.x() + nz * fwd.z(),
+					Backdrop.halfWidth());
+			// along the wall = its facing turned a quarter round the vertical
+			b.putVec4(-(nz * left.x() - nx * left.z()), nz * up.x() - nx * up.z(), nz * fwd.x() - nx * fwd.z(),
+					Backdrop.sweep() ? 1.0f : 0.0f);
+			b.putVec4(-left.y(), up.y(), fwd.y(), Backdrop.tall());
+			b.putVec4(col[0], col[1], col[2], Backdrop.edgeBlocks());
+		} else {
+			for (int i = 0; i < 5; i++) {
+				b.putVec4(0.0f, 0.0f, 0.0f, 0.0f);
+			}
 		}
 		SCRATCH.rewind();
 

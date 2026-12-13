@@ -186,6 +186,61 @@ public final class Lights {
 		Toast.show(redo ? "Redo" : "Undo");
 	}
 
+	// ------------------------------------------------------------------ saved scenes (SaveStates)
+
+	static void write(List<String> out) {
+		out.add(String.format(java.util.Locale.ROOT, "lights %.4f", ambient));
+		for (Light l : LIST) {
+			out.add(String.format(java.util.Locale.ROOT,
+					"light %.4f %.4f %.4f %.3f %.3f %d %d %.4f %.4f %.1f %.2f %.4f %.3f %.4f %.4f %d %d %.4f %.4f %.3f %.3f",
+					l.x, l.y, l.z, l.yaw, l.pitch, l.on ? 1 : 0, l.follow ? 1 : 0, l.power, l.radius, l.kelvin, l.hue, l.sat,
+					l.coneDeg, l.soft, l.diffuse, l.spec ? 1 : 0, l.shadow ? 1 : 0, l.defRadius, l.defDist, l.defYaw,
+					l.defPitch));
+		}
+	}
+
+	/** The lights of a saved scene take the place of the ones there. */
+	static void read(List<String> lines) {
+		LIST.clear();
+		ambient = 1.0f;
+		for (String line : lines) {
+			String[] f = line.split(" +");
+			try {
+				if (f[0].equals("lights")) {
+					ambient = Float.parseFloat(f[1]);
+				} else if (f[0].equals("light") && LIST.size() < MAX) {
+					Light l = new Light();
+					l.x = Double.parseDouble(f[1]);
+					l.y = Double.parseDouble(f[2]);
+					l.z = Double.parseDouble(f[3]);
+					l.yaw = Float.parseFloat(f[4]);
+					l.pitch = Float.parseFloat(f[5]);
+					l.on = f[6].equals("1");
+					l.follow = f[7].equals("1");
+					l.power = Float.parseFloat(f[8]);
+					l.radius = Float.parseFloat(f[9]);
+					l.kelvin = Float.parseFloat(f[10]);
+					l.hue = Float.parseFloat(f[11]);
+					l.sat = Float.parseFloat(f[12]);
+					l.coneDeg = Float.parseFloat(f[13]);
+					l.soft = Float.parseFloat(f[14]);
+					l.diffuse = Float.parseFloat(f[15]);
+					l.spec = f[16].equals("1");
+					l.shadow = f[17].equals("1");
+					l.defRadius = Float.parseFloat(f[18]);
+					l.defDist = Float.parseFloat(f[19]);
+					l.defYaw = Float.parseFloat(f[20]);
+					l.defPitch = Float.parseFloat(f[21]);
+					LIST.add(l);
+				}
+			} catch (RuntimeException e) {
+				Photomode.LOGGER.warn("[Photomode] saved scene: light not read: {}", line);
+			}
+		}
+		selected = Math.min(selected, LIST.size() - 1);
+		commit();
+	}
+
 	// ------------------------------------------------------------------ add / remove
 
 	/** Spec 6.5: by the subject at the focus point, alternating sides, aimed at it. */

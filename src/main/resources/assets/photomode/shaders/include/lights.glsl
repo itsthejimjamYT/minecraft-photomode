@@ -25,6 +25,11 @@ layout(std140) uniform LightsConfig {
     vec4 L3Pos; vec4 L3Col; vec4 L3Dir; vec4 L3Ext;
     vec4 L4Pos; vec4 L4Col; vec4 L4Dir; vec4 L4Ext;
     vec4 L5Pos; vec4 L5Col; vec4 L5Dir; vec4 L5Ext;
+    vec4 B0;      // backdrop wall: xyz its base point in view space        w 1 = there is a wall
+    vec4 B1;      // xyz the wall's facing direction (view space)           w half width in blocks
+    vec4 B2;      // xyz along the wall (view space)                        w 1 = sweep (a floor in front of it)
+    vec4 B3;      // xyz world up in view space                             w height in blocks
+    vec4 B4;      // rgb the wall's colour, linear                          w blocks the edge fades over
 };
 
 in vec2 texCoord;
@@ -161,11 +166,79 @@ vec4 oneLight(vec4 pos, vec4 col, vec4 aim, vec4 ext, vec3 p, vec3 n, vec2 fragP
     return vec4(col.rgb * k, hl * lum(col.rgb));
 }
 
+vec4 allLights(vec3 p, vec3 n, vec2 fragPx, float pixelBlocks) {
+    return oneLight(L0Pos, L0Col, L0Dir, L0Ext, p, n, fragPx, pixelBlocks)
+         + oneLight(L1Pos, L1Col, L1Dir, L1Ext, p, n, fragPx, pixelBlocks)
+         + oneLight(L2Pos, L2Col, L2Dir, L2Ext, p, n, fragPx, pixelBlocks)
+         + oneLight(L3Pos, L3Col, L3Dir, L3Ext, p, n, fragPx, pixelBlocks)
+         + oneLight(L4Pos, L4Col, L4Dir, L4Ext, p, n, fragPx, pixelBlocks)
+         + oneLight(L5Pos, L5Col, L5Dir, L5Ext, p, n, fragPx, pixelBlocks);
+}
+
+vec3 shoulder(vec3 lit) {
+    // Soft shoulder above 0.7 so a close light rolls off instead of clipping flat.
+    float peak = max(lit.r, max(lit.g, lit.b));
+    if (peak > 0.7) {
+        float rolled = 0.7 + 0.3 * (1.0 - exp(-(peak - 0.7) / 0.3));
+        lit *= rolled / peak;
+    }
+    return lit;
+}
+
+float fadeIn(float inside, float edge) {
+    return edge > 1e-4 ? smoothstep(0.0, edge, inside) : step(0.0, inside);
+}
+
+// The backdrop wall (and, as a sweep, a floor in front of it) where this pixel's ray meets it nearer than the
+// scene. Returns how much of the pixel it covers; hit = the point, nrm = its facing.
+float backdrop(vec2 uv, float z, out vec3 hit, out vec3 nrm) {
+    hit = vec3(0.0);
+    nrm = vec3(0.0, 0.0, -1.0);
+    if (B0.w < 0.5) return 0.0;
+    vec3 d = viewPos(uv, 1.0);
+    vec3 n = dot(B1.xyz, B0.xyz) > 0.0 ? -B1.xyz : B1.xyz;   // the side that faces the camera
+    float cover = 0.0;
+    float nearest = z;
+    float dn = dot(d, n);
+    if (abs(dn) > 1e-5) {
+        float t = dot(B0.xyz, n) / dn;
+        if (t > 0.05 && t < nearest) {
+            vec3 q = d * t - B0.xyz;
+            float a = fadeIn(B1.w - abs(dot(q, B2.xyz)), B4.w) * fadeIn(B3.w - dot(q, B3.xyz), B4.w)
+                    * step(0.0, dot(q, B3.xyz));
+            if (a > 0.0) {
+                cover = a;
+                nearest = t;
+                hit = d * t;
+                nrm = n;
+            }
+        }
+    }
+    if (B2.w > 0.5) {
+        vec3 up = dot(B3.xyz, B0.xyz) > 0.0 ? -B3.xyz : B3.xyz;
+        float du = dot(d, up);
+        if (abs(du) > 1e-5) {
+            float t = dot(B0.xyz, up) / du;
+            // the floor lies where the ground is: it also takes the ground's place
+            if (t > 0.05 && t < z * 1.01 + 0.03) {
+                vec3 q = d * t - B0.xyz;
+                float a = fadeIn(B1.w - abs(dot(q, B2.xyz)), B4.w) * step(0.0, dot(q, n));
+                if (a > 0.0 && (cover <= 0.0 || t < nearest)) {
+                    cover = a;
+                    hit = d * t;
+                    nrm = up;
+                }
+            }
+        }
+    }
+    return cover;
+}
+
 void main() {
     vec4 src = texture(MainSampler, texCoord);
     bool any = L0Pos.w > 0.0 || L1Pos.w > 0.0 || L2Pos.w > 0.0 || L3Pos.w > 0.0 || L4Pos.w > 0.0 || L5Pos.w > 0.0;
     float darken = clamp(Misc.z, 0.05, 1.0);
-    if (!any && darken > 0.999) {
+    if (!any && darken > 0.999 && B0.w < 0.5) {
         fragColor = src;
         return;
     }
@@ -174,19 +247,17 @@ void main() {
     float z = viewZ(texCoord);
     vec3 c = toLinear(src.rgb);
     vec3 lit = c * darken;      // Scene Darken: the game's own light, turned down
+    vec2 fragPx = texCoord * res;
 
-    if (any && z < SKY_Z * 0.5) {
+    vec3 wallAt;
+    vec3 wallN;
+    float wall = backdrop(texCoord, z, wallAt, wallN);
+
+    if (any && z < SKY_Z * 0.5 && wall < 0.999) {
         vec3 p = viewPos(texCoord, z);
         vec3 n = surfaceNormal(texCoord, p, px);
         float pixelBlocks = 2.0 * Cam.y * z / res.y;   // size of one pixel at this distance
-        vec2 fragPx = texCoord * res;
-
-        vec4 add = oneLight(L0Pos, L0Col, L0Dir, L0Ext, p, n, fragPx, pixelBlocks)
-                 + oneLight(L1Pos, L1Col, L1Dir, L1Ext, p, n, fragPx, pixelBlocks)
-                 + oneLight(L2Pos, L2Col, L2Dir, L2Ext, p, n, fragPx, pixelBlocks)
-                 + oneLight(L3Pos, L3Col, L3Dir, L3Ext, p, n, fragPx, pixelBlocks)
-                 + oneLight(L4Pos, L4Col, L4Dir, L4Ext, p, n, fragPx, pixelBlocks)
-                 + oneLight(L5Pos, L5Col, L5Dir, L5Ext, p, n, fragPx, pixelBlocks);
+        vec4 add = allLights(p, n, fragPx, pixelBlocks);
 
         if (add.r + add.g + add.b > 1e-5) {
             // The surface's own colour is not known: the pixel is already lit by the
@@ -203,14 +274,18 @@ void main() {
             vec3 albedo = c * gain;
             albedo /= max(1.0, max(albedo.r, max(albedo.g, albedo.b)));
 
-            lit += albedo * add.rgb + vec3(add.a);
-            // Soft shoulder above 0.7 so a close light rolls off instead of clipping flat.
-            float peak = max(lit.r, max(lit.g, lit.b));
-            if (peak > 0.7) {
-                float rolled = 0.7 + 0.3 * (1.0 - exp(-(peak - 0.7) / 0.3));
-                lit *= rolled / peak;
-            }
+            lit = shoulder(lit + albedo * add.rgb + vec3(add.a));
         }
+    }
+    if (wall > 0.0) {
+        // the wall's own colour is known; it shows as it is, plus what the lights add
+        vec3 w = B4.rgb * darken;
+        if (any) {
+            float pixelBlocks = 2.0 * Cam.y * wallAt.z / res.y;
+            vec4 add = allLights(wallAt, wallN, fragPx, pixelBlocks);
+            w = shoulder(w + B4.rgb * add.rgb);
+        }
+        lit = mix(lit, w, wall);
     }
     fragColor = vec4(toDisplay(lit), src.a);
 }

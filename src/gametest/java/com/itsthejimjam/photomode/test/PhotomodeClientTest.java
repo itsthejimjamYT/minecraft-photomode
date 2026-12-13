@@ -152,10 +152,20 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				context.runOnClient(mc -> PhotoCapture.testRoute = 0);
 				return;
 			}
+			// PM_SCENE=1: only the scene steps (poses, items, backdrop, effects, saved scenes)
+			if (System.getenv("PM_SCENE") != null) {
+				if (!context.computeOnClient(mc -> FilterSession.isActive())) {
+					context.getInput().pressKey(GLFW.GLFW_KEY_P);
+					context.waitTicks(20);
+				}
+				SceneSteps.run(context, world, this);
+				return;
+			}
 			ExtraSteps.run(context, world, this);
 			MenuSteps.run(context, world, this);
 			StudioSteps.run(context, world, this);
 			EditorSteps.run(context, world, this);
+			SceneSteps.run(context, world, this);
 		FreeCamSteps.run(context, world, this);
 
 			context.getInput().pressKey(GLFW.GLFW_KEY_P);

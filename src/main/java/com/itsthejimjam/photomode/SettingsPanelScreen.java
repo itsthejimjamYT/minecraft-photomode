@@ -179,7 +179,7 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("Focus", FilterSession.FOCUS_OPTIONS,
 								FilterSession::focusModeIndex, FilterSession::setFocusModeIndex,
 								FilterSession::stepFocusMode, FilterSession::resetFocusMode),
-						cell("Focus Follows", () -> FilterSession.focusFollowsOptions()[FilterSession.focusFollowsIndex()],
+						cell("Focus Follows", FilterSession::focusFollowsLabel,
 								FilterSession.focusFollowsOptions(), FilterSession::focusFollowsIndex,
 								FilterSession::setFocusFollowsIndex,
 								d -> FilterSession.setFocusFollowsIndex(FilterSession.focusFollowsIndex() + d),
@@ -252,6 +252,24 @@ public final class SettingsPanelScreen extends Screen {
 				new Tab("Time / Weather", new Cell[0]),
 				new Tab("Lights", new Cell[0]),
 				new Tab("Editor", new Cell[0]),
+				new Tab("Save Scene", new Cell[] {   // spec 3.6, as two kinds (James 2026-12-13)
+						action("Save Scene", () -> "Save (" + SaveStates.sceneCount() + " saved)", SaveStates::saveScene,
+								() -> false),
+						dynCell("Scene", SaveStates::sceneNames, SaveStates::scenePicked, SaveStates::pickScene,
+								() -> SaveStates.sceneCount() == 0),
+						action("Load Scene", () -> SaveStates.sceneCount() == 0 ? "-" : "Load", SaveStates::loadScene,
+								() -> SaveStates.sceneCount() == 0),
+						action("Delete Scene", () -> SaveStates.sceneCount() == 0 ? "-" : "Delete", SaveStates::deleteScene,
+								() -> SaveStates.sceneCount() == 0),
+						action("Save Camera Placement", () -> "Save (" + SaveStates.cameraCount() + " saved)",
+								SaveStates::saveCamera, () -> false),
+						dynCell("Camera Placement", SaveStates::cameraNames, SaveStates::cameraPicked, SaveStates::pickCamera,
+								() -> SaveStates.cameraCount() == 0),
+						action("Load Camera Placement", () -> SaveStates.cameraCount() == 0 ? "-" : "Load",
+								SaveStates::loadCamera, () -> SaveStates.cameraCount() == 0),
+						action("Delete Camera Placement", () -> SaveStates.cameraCount() == 0 ? "-" : "Delete",
+								SaveStates::deleteCamera, () -> SaveStates.cameraCount() == 0),
+				}),
 				new Tab("Display", new Cell[] {
 						listCell("Grid", FilterSession.GRID_TYPES,
 								FilterSession::gridIndex, FilterSession::setGridIndex,
@@ -262,6 +280,8 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("Meter", FilterSession.TOGGLE,
 								FilterSession::meterIndex, FilterSession::setMeterIndex,
 								FilterSession::stepMeter, FilterSession::resetMeter),
+						stepCell("FPS Counter", FilterSession.TOGGLE, () -> FilterSession.fpsCounter ? 1 : 0,
+								i -> FilterSession.fpsCounter = i != 0, 1),
 						listCell("Metering", FilterSession.METERING_OPTIONS,
 								FilterSession::meteringIndex, FilterSession::setMeteringIndex,
 								FilterSession::stepMetering, FilterSession::resetMetering),
@@ -278,6 +298,8 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("Game HUD", new String[] {"Shown", "Hidden"},
 								() -> FilterSession.gameHudShown() ? 0 : 1, i -> FilterSession.setGameHudShown(i == 0),
 								d -> FilterSession.setGameHudShown(d < 0), () -> FilterSession.setGameHudShown(false)),
+						stepCell("Blur Quality", FilterSession.BLUR_QUALITY, () -> FilterSession.blurQuality,
+								i -> FilterSession.blurQuality = i, 1),
 						listCell("Settle Frames", steps(0, 8, 1, " fr"),
 								() -> PhotoCapture.settleFrames, i -> PhotoCapture.settleFrames = i,
 								d -> PhotoCapture.settleFrames = Mth.clamp(PhotoCapture.settleFrames + d, 0, 8),
@@ -285,6 +307,8 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("Live Blur", FilterSession.TOGGLE,
 								() -> FilterSession.liveBlur() ? 1 : 0, i -> FilterSession.setLiveBlur(i != 0),
 								d -> FilterSession.setLiveBlur(d > 0), () -> FilterSession.setLiveBlur(true)),
+						stepCell("Show Depth", FilterSession.SHOW_DEPTH, () -> FilterSession.showDepth,
+								i -> FilterSession.showDepth = i, 0),
 				}),
 		};
 	}
@@ -463,6 +487,21 @@ public final class SettingsPanelScreen extends Screen {
 				i -> CustomRecipes.setParamIndex(p, i),
 				dir -> CustomRecipes.stepParam(p, dir),
 				() -> CustomRecipes.resetParam(p));
+	}
+
+	/** A cell over a list that changes while the menu is open (saved scenes ...). */
+	private static Cell dynCell(String label, Supplier<String[]> options, IntSupplier index, IntConsumer select,
+			BooleanSupplier locked) {
+		return new Cell() {
+			@Override public String label() { return label; }
+			@Override public String value() { return options.get()[index()]; }
+			@Override public String[] options() { return options.get(); }
+			@Override public int index() { return Mth.clamp(index.getAsInt(), 0, options.get().length - 1); }
+			@Override public void select(int i) { select.accept(i); }
+			@Override public void step(int dir) { select.accept(index() + dir); }
+			@Override public void reset() { }
+			@Override public boolean locked() { return locked.getAsBoolean(); }
+		};
 	}
 
 	private static Cell cell(String label, Supplier<String> value, String[] options,
