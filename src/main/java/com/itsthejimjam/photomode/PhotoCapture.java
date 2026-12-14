@@ -110,7 +110,7 @@ public final class PhotoCapture {
 		totalExposureMs = Math.round(sec * 1000.0);
 		stacked = 0;
 		warmupLeft = 3;
-		plan();
+		plan(false);
 		if (tiled && FreeCam.canFreeze() && !FreeCam.worldFrozen()) {
 			FreeCam.setWorldFrozen(true);   // spec 7b.4: time is frozen for a tiled photo and let go after
 			frozeForShot = true;
@@ -188,7 +188,7 @@ public final class PhotoCapture {
 	/** Memory left alone for the rest of the PC (this mod's choice, not a measurement). */
 	static final int RESERVE_MB = 1024;
 	/** Long-edge cap of a shader-pack photo: Realistic Digital Camera's MAX_CAPTURE_EDGE (Framing.java). */
-	static final int PACK_MAX_EDGE = 8192;
+	public static int PACK_MAX_EDGE = 8192;
 	/** Where the driver can't say how much is free (not NVIDIA or AMD): the most pixels drawn with a shader pack,
 	 *  2560x1708 = about 2.7 GB at the measured 640 bytes a pixel. ESTIMATE: what such a card has free is not known. */
 	static final long BLIND_PIXELS_PACK = 2560L * 1708L;
@@ -242,7 +242,7 @@ public final class PhotoCapture {
 
 	/** Pick the drawn size for the photo about to be taken: one big frame where it fits the free graphics memory,
 	 *  else tiles, else a smaller photo. */
-	private static void plan() {
+	private static void plan(boolean preview) {
 		realW = Minecraft.getInstance().getWindow().getWidth();
 		realH = Minecraft.getInstance().getWindow().getHeight();
 		int[] base = Framing.baseSize();
@@ -330,6 +330,9 @@ public final class PhotoCapture {
 			planW = w;
 			planH = h;
 		}
+		if (preview) {
+			return;
+		}
 		lastNote = String.format(java.util.Locale.ROOT, "asked %s %dx%d, %s, drawn %dx%d, free %d MB, %s%s",
 				Framing.SIZE_OPTIONS[asked - 1], base[0] * asked, base[1] * asked,
 				tiled ? tN + "x" + tN + " tiles" : "one frame", planW, planH, free, pack ? "shader pack" : "plain",
@@ -338,6 +341,35 @@ public final class PhotoCapture {
 	}
 
 	private static String sizeNote = "";
+	private static int[] previewSize;
+	private static long previewAt;
+	private static String previewKey;
+
+	/**
+	 * The size the photo will really be saved at, worked out the same way as when the shutter is pressed (shader pack
+	 * cap, graphics memory, tiles), for the Photo Size row: James 2026-12-14, "so people dont think theyre taking a
+	 * 10,000 pixel photo and end up with 8k". Worked out again when the size, frame or pack changes, and once a second (free memory moves).
+	 */
+	public static int[] realSize() {
+		if (phase != IDLE) {
+			return tiled ? new int[] {tBw * tN, tBh * tN} : new int[] {planW, planH};
+		}
+		long now = System.currentTimeMillis();
+		String key = Framing.outputWidth() + "x" + Framing.outputHeight() + " " + ShaderPackCompat.shaderPackActive()
+				+ " " + doubleExposure + " " + PACK_MAX_EDGE;
+		if (previewSize == null || now - previewAt > 1000 || !key.equals(previewKey)) {
+			previewAt = now;
+			previewKey = key;
+			try {
+				plan(true);   // only fills the plan fields, which nothing reads while no photo is being taken
+				previewSize = tiled ? new int[] {tBw * tN, tBh * tN} : new int[] {planW, planH};
+			} catch (Throwable t) {
+				previewSize = new int[] {Framing.outputWidth(), Framing.outputHeight()};
+			}
+			tiled = false;
+		}
+		return previewSize;
+	}
 	private static boolean planPack = false;
 
 	private static int[] renderSize() {

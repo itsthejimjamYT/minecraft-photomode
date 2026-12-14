@@ -452,6 +452,12 @@ was why "poses and joints do nothing on the player" and "mobs have way too many 
   PM_BIG_SCENE=sky`, pack): 4x = one 2880x1920 frame, same picture as 1x / 2x. NOT tried at his sizes (2x at his 21:9
   4K = 7680x3212, about 16 GB at the measured ~640 bytes a pixel on a 12 GB card: works only if the driver pages it, as
   his camera mod showed; 4x there is capped to 8192 wide).
+- **The real size is shown (James: "so people dont think theyre taking a 10,000 pixel photo and end up with 8k"):**
+  the Photo Size row and the strip (`Framing.sizeLabel`) show the size the photo will be saved at, from
+  `PhotoCapture.realSize()` = the shutter's own plan run without side effects (shader-pack cap, graphics memory, tiles),
+  with "(max)" when it is smaller than asked, e.g. "4x 8192x3426 (max)". Worked out again when size / frame / pack
+  change and once a second. Test (`PM_BIG=tiles`, `PM_BIG_CAP=2000` lowers the cap): pack row "4x 2000x1332 (max)",
+  photo 2000x1332; plain rows 2880x1920 / 1440x960 = the photos.
 - **Freeze with a pack:** the Iris timer's frame still runs (frameTime real), only frameTimeCounter is held, so no
   jump when unfreezing.
 - **Double exposure "seeing through water":** Even (the default) is a 50/50 mix in linear light in Zelda too, so each

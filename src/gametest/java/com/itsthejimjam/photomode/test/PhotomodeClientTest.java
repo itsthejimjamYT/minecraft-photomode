@@ -223,6 +223,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 						PhotoCapture.testRoute = z[1];
 					});
 					context.waitTicks(10);
+					if (System.getenv("PM_BIG_CAP") != null) {
+						context.runOnClient(mc -> PhotoCapture.PACK_MAX_EDGE = Integer.parseInt(System.getenv("PM_BIG_CAP")));
+						context.waitTicks(25);
+					}
+					note("size row: " + context.computeOnClient(mc -> Framing.sizeLabel()));
 					photo(context, "big_" + z[0] + "_" + z[1]);
 					note("big: " + context.computeOnClient(mc -> PhotoCapture.lastNote()));
 					context.waitTicks(20);

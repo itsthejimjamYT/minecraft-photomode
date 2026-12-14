@@ -159,7 +159,9 @@ public final class Framing {
 
 	/** The Photo Size cell's value: {@code Screen 3840x2560}, {@code 2x 7680x5120}. */
 	public static String sizeLabel() {
-		return SIZE_OPTIONS[sizeIndex] + " " + outputWidth() + "x" + outputHeight();
+		int[] real = PhotoCapture.realSize();
+		boolean capped = real[0] < outputWidth() || real[1] < outputHeight();
+		return SIZE_OPTIONS[sizeIndex] + " " + real[0] + "x" + real[1] + (capped ? " (max)" : "");
 	}
 
 	/** e.g. {@code 3:2  ·  2x 7680x5120} */
