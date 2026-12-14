@@ -211,8 +211,6 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 					});
 					context.waitTicks(200);
 					shot(context, "big_live");
-					java.io.File dd = outDir.toFile();
-					context.runOnClient(mc -> com.itsthejimjam.photomode.TileMatch.dumpDir = dd);
 					note("focus point " + context.computeOnClient(mc -> FilterSession.getFocusU() + " " + FilterSession.getFocusV()));
 				}
 				int[][] sizes = "tiles".equals(System.getenv("PM_BIG")) ? new int[][] {{3, 2}, {1, 2}, {1, 1}}

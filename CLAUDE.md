@@ -443,6 +443,15 @@ was why "poses and joints do nothing on the player" and "mobs have way too many 
   - Result, sky scene with a gold block close by: one frame, 2x2 and 4x4 show the same sky and clouds, no ghosts, no
     lines; the 4x4's block edges are sharper than the one-frame photo's. NOT tried in his world / at 4K yet (the CPU
     work per tile at 3938x1648 is not measured).
+- **REPLACED the same day (James: "idk if changing the entire method of tiling is the move... maybe we just go back to
+  hotsampling" / "we had it working fine with my camera mod"):** with a shader pack a photo is now ONE frame at the
+  asked size, as Realistic Digital Camera does it (read only: its `Framing.MAX_CAPTURE_EDGE` 8192, its note "a heavy
+  shader pack at 4K x SS4 (15360 px) hard-crashed a 12 GB card"): no free-memory cut (`most` unlimited), long edge
+  capped at `PhotoCapture.PACK_MAX_EDGE` 8192, no tiles (TileMatch and the 2-px size change removed). There was no
+  supersampling to remove (planSs was already 1). The plain game keeps the memory plan and tiles. Test (`PM_BIG=tiles
+  PM_BIG_SCENE=sky`, pack): 4x = one 2880x1920 frame, same picture as 1x / 2x. NOT tried at his sizes (2x at his 21:9
+  4K = 7680x3212, about 16 GB at the measured ~640 bytes a pixel on a 12 GB card: works only if the driver pages it, as
+  his camera mod showed; 4x there is capped to 8192 wide).
 - **Freeze with a pack:** the Iris timer's frame still runs (frameTime real), only frameTimeCounter is held, so no
   jump when unfreezing.
 - **Double exposure "seeing through water":** Even (the default) is a 50/50 mix in linear light in Zelda too, so each

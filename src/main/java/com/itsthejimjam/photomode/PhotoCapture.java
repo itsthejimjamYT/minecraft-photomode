@@ -187,6 +187,8 @@ public final class PhotoCapture {
 	private static double learnedPack = 0.0;
 	/** Memory left alone for the rest of the PC (this mod's choice, not a measurement). */
 	static final int RESERVE_MB = 1024;
+	/** Long-edge cap of a shader-pack photo: Realistic Digital Camera's MAX_CAPTURE_EDGE (Framing.java). */
+	static final int PACK_MAX_EDGE = 8192;
 	/** Where the driver can't say how much is free (not NVIDIA or AMD): the most pixels drawn with a shader pack,
 	 *  2560x1708 = about 2.7 GB at the measured 640 bytes a pixel. ESTIMATE: what such a card has free is not known. */
 	static final long BLIND_PIXELS_PACK = 2560L * 1708L;
@@ -204,8 +206,6 @@ public final class PhotoCapture {
 	private static boolean tiled;
 	private static int tN, tIndex, tSettle, tMx, tMy, tBw, tBh;
 	private static boolean tCopyNow, tCopied, frozeForShot;
-	/** A shader pack's tiled photo: first a frame of the whole photo (tile -1), then every tile matched to it. */
-	private static boolean tRef;
 	private static GpuTexture bigColor, bigDepth;
 	private static GpuTextureView bigColorView, bigDepthView;
 	private static com.mojang.blaze3d.pipeline.TextureTarget bigTarget;
@@ -229,14 +229,11 @@ public final class PhotoCapture {
 			return null;
 		}
 		// the game built its projection for the tile's shape (with margins); the whole photo has the frame's shape
-		int cw = planW + bump(), ch = planH + bump();
-		float sx = ((float) cw / ch) / ((float) tBw / tBh);
+		float sx = ((float) planW / planH) / ((float) tBw / tBh);
 		org.joml.Matrix4f m = new org.joml.Matrix4f();
-		if (phase == TILING && tIndex < 0) {
-			// the reference: the whole photo filling the render (only the shape correction below)
-		} else if (phase == TILING && tIndex < tN * tN) {
+		if (phase == TILING && tIndex < tN * tN) {
 			int i = tIndex % tN, j = tIndex / tN;   // j counts from the bottom
-			float hx = (float) cw / (tN * tBw), hy = (float) ch / (tN * tBh);
+			float hx = (float) planW / (tN * tBw), hy = (float) planH / (tN * tBh);
 			float cx = (2 * i + 1) / (float) tN - 1.0f, cy = (2 * j + 1) / (float) tN - 1.0f;
 			m.scale(1.0f / hx, 1.0f / hy, 1.0f).translate(-cx, -cy, 0.0f);
 		}
@@ -263,8 +260,15 @@ public final class PhotoCapture {
 		long live = (long) win.getScreenWidth() * win.getScreenHeight();
 		most = Math.max(most, live);   // never below the live view
 		int maxEdge = GpuMemory.maxTextureSize();
+		if (pack) {
+			// With a shader pack: one frame at the size asked for (hotsampling), as James's Realistic Digital Camera
+			// does it ("we had it working fine with my camera mod", 2026-12-14): no free-memory cut (the driver pages
+			// what doesn't fit), long edge capped at its MAX_CAPTURE_EDGE 8192 (its note: 15360 crashed a 12 GB card).
+			// No tiles: the pack's own exposure, clouds and frame-to-frame smoothing differ in every tile.
+			most = Long.MAX_VALUE;
+			maxEdge = Math.min(maxEdge, PACK_MAX_EDGE);
+		}
 		tiled = false;
-		tRef = false;
 		sizeNote = "";
 		int asked = n;
 		if (longExposure) {
@@ -282,10 +286,8 @@ public final class PhotoCapture {
 		} else if (testRoute >= 2 && n > 1 && !longExposure) {
 			oneFrame = false;
 		}
-		// With a shader pack each tile is matched to a frame of the whole photo first (TileMatch): without it the
-		// pack's own exposure / vignette / bloom drew dark bands at every tile border (measured with Alpha Piscium,
-		// 2026-12-12 and 12-13, also with 90 settle frames a tile and margins of 1/8).
-		boolean canTile = TileBlit.usable(Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTexture());
+		boolean canTile = !pack
+				&& TileBlit.usable(Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTexture());
 		if (!oneFrame && n > 1 && !longExposure && canTile) {
 			// tiles: each frame is the screen's size; what must fit is the whole photo's picture, depth and our own
 			// passes (the plain game's measured figure covers those)
@@ -296,7 +298,6 @@ public final class PhotoCapture {
 			}
 			if (n > 1) {
 				tiled = true;
-				tRef = pack;
 				tN = n;
 				tBw = base[0];
 				tBh = base[1];
@@ -322,7 +323,8 @@ public final class PhotoCapture {
 				double k = Math.min(Math.sqrt((double) most / ((double) w * h)), (double) maxEdge / Math.max(w, h));
 				w = Math.max(2, (int) (w * k) & ~1);
 				h = Math.max(2, (int) (h * k) & ~1);
-				sizeNote = "Photo made " + w + "x" + h + ": not enough graphics memory for " + outW + "x" + outH;
+				sizeNote = "Photo made " + w + "x" + h + (pack ? ": " + PACK_MAX_EDGE + " pixels is the most with a shader pack"
+						: ": not enough graphics memory for " + outW + "x" + outH);
 			}
 			planSs = 1;
 			planW = w;
@@ -342,19 +344,9 @@ public final class PhotoCapture {
 		if (phase == IDLE) {
 			return new int[] {Framing.outputWidth(), Framing.outputHeight()};
 		}
-		return new int[] {planW + bump(), planH + bump()};
+		return new int[] {planW, planH};
 	}
 
-	/**
-	 * A shader pack's tiled photo: every other frame of it (reference, tile 0, tile 1 ...) is drawn 2 pixels bigger
-	 * all round, so the size changes from one to the next. A pack blends each frame with the ones before it (clouds,
-	 * temporal smoothing) and those came from another tile: James's 2026-12-14 2x2 had ghost copies of the
-	 * character in the sky and a smeared character. A size change makes Iris make the pack's buffers again, so each
-	 * tile starts with no history; the brightness the pack then starts over with is evened out by TileMatch.
-	 */
-	private static int bump() {
-		return phase == TILING && tRef && ((tIndex + 1) & 1) != 0 ? 2 : 0;
-	}
 
 	/** Downscale applied when grabbing (1 for long exposure — it renders at output size). */
 	private static int grabDownscale() {
@@ -442,13 +434,11 @@ public final class PhotoCapture {
 			if (tiled) {
 				// the first tile waits a little longer (spec 7b.4: 4 frames before the first)
 				phase = TILING;
-				tIndex = tRef ? -1 : 0;
+				tIndex = 0;
 				tSettle = perTileSettle() + 4;
 				tCopyNow = false;
 				tCopied = false;
-				TileMatch.clear();
-				Toast.show(tRef ? "Metering the whole photo (" + tBw * tN + "x" + tBh * tN + ")"
-						: "Shooting tile 1/" + tN * tN + " (" + tBw * tN + "x" + tBh * tN + ")");
+				Toast.show("Shooting tile 1/" + tN * tN + " (" + tBw * tN + "x" + tBh * tN + ")");
 				return;
 			}
 			if (!longExposure) {
@@ -515,9 +505,6 @@ public final class PhotoCapture {
 				tCopied = false;
 				tIndex++;
 				tSettle = perTileSettle();
-				if (tRef) {
-					Minecraft.getInstance().framebufferSizeChanged();   // the next frame's size (bump())
-				}
 				if (tIndex >= tN * tN) {
 					phase = FINAL;
 				} else {
@@ -539,10 +526,9 @@ public final class PhotoCapture {
 
 	/** From the frame hooks, with this frame's finished picture and depth: put the tile in its place. */
 	public static void copyTile(GpuTexture color, GpuTexture depth) {
-		int cw = planW + bump(), ch = planH + bump(), mx = tMx + bump() / 2, my = tMy + bump() / 2;
 		if (phase != TILING || !tCopyNow || color == null || depth == null
-				|| color.getWidth(0) != cw || color.getHeight(0) != ch
-				|| depth.getWidth(0) != cw || depth.getHeight(0) != ch) {
+				|| color.getWidth(0) != planW || color.getHeight(0) != planH
+				|| depth.getWidth(0) != planW || depth.getHeight(0) != planH) {
 			return;
 		}
 		try {
@@ -554,19 +540,9 @@ public final class PhotoCapture {
 				bigDepth = dev.createTexture("photomode tiled depth",
 						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, depth.getFormat(), outW, outH, 1, 1);
 			}
-			if (tIndex < 0) {
-				TileMatch.takeReference(color, cw, ch, tBw, tBh);
-				tCopyNow = false;
-				tCopied = true;
-				return;
-			}
 			int i = tIndex % tN, j = tIndex / tN;
-			if (tRef && TileMatch.haveReference()) {
-				TileMatch.placeTile(color, bigColor, cw, ch, mx, my, tBw, tBh, i, j, tN);
-			} else {
-				TileBlit.copy(color, bigColor, mx, my, i * tBw, j * tBh, tBw, tBh);
-			}
-			TileBlit.copy(depth, bigDepth, mx, my, i * tBw, j * tBh, tBw, tBh);
+			TileBlit.copy(color, bigColor, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
+			TileBlit.copy(depth, bigDepth, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
 			tCopyNow = false;
 			tCopied = true;
 		} catch (Throwable t) {
@@ -620,7 +596,6 @@ public final class PhotoCapture {
 	}
 
 	private static void closeBig() {
-		TileMatch.clear();
 		for (AutoCloseable c : new AutoCloseable[] {bigColorView, bigDepthView, bigColor, bigDepth}) {
 			try {
 				if (c != null) {
@@ -645,7 +620,6 @@ public final class PhotoCapture {
 			FreeCam.setWorldFrozen(false);
 		}
 		tiled = false;
-		tRef = false;
 	}
 
 	private static void noteMemory(int w, int h) {
