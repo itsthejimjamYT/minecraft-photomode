@@ -229,13 +229,14 @@ public final class PhotoCapture {
 			return null;
 		}
 		// the game built its projection for the tile's shape (with margins); the whole photo has the frame's shape
-		float sx = ((float) planW / planH) / ((float) tBw / tBh);
+		int cw = planW + bump(), ch = planH + bump();
+		float sx = ((float) cw / ch) / ((float) tBw / tBh);
 		org.joml.Matrix4f m = new org.joml.Matrix4f();
 		if (phase == TILING && tIndex < 0) {
 			// the reference: the whole photo filling the render (only the shape correction below)
 		} else if (phase == TILING && tIndex < tN * tN) {
 			int i = tIndex % tN, j = tIndex / tN;   // j counts from the bottom
-			float hx = (float) planW / (tN * tBw), hy = (float) planH / (tN * tBh);
+			float hx = (float) cw / (tN * tBw), hy = (float) ch / (tN * tBh);
 			float cx = (2 * i + 1) / (float) tN - 1.0f, cy = (2 * j + 1) / (float) tN - 1.0f;
 			m.scale(1.0f / hx, 1.0f / hy, 1.0f).translate(-cx, -cy, 0.0f);
 		}
@@ -341,7 +342,18 @@ public final class PhotoCapture {
 		if (phase == IDLE) {
 			return new int[] {Framing.outputWidth(), Framing.outputHeight()};
 		}
-		return new int[] {planW, planH};
+		return new int[] {planW + bump(), planH + bump()};
+	}
+
+	/**
+	 * A shader pack's tiled photo: every other frame of it (reference, tile 0, tile 1 ...) is drawn 2 pixels bigger
+	 * all round, so the size changes from one to the next. A pack blends each frame with the ones before it (clouds,
+	 * temporal smoothing) and those came from another tile: James's 2026-12-14 2x2 had ghost copies of the
+	 * character in the sky and a smeared character. A size change makes Iris make the pack's buffers again, so each
+	 * tile starts with no history; the brightness the pack then starts over with is evened out by TileMatch.
+	 */
+	private static int bump() {
+		return phase == TILING && tRef && ((tIndex + 1) & 1) != 0 ? 2 : 0;
 	}
 
 	/** Downscale applied when grabbing (1 for long exposure — it renders at output size). */
@@ -503,6 +515,9 @@ public final class PhotoCapture {
 				tCopied = false;
 				tIndex++;
 				tSettle = perTileSettle();
+				if (tRef) {
+					Minecraft.getInstance().framebufferSizeChanged();   // the next frame's size (bump())
+				}
 				if (tIndex >= tN * tN) {
 					phase = FINAL;
 				} else {
@@ -524,9 +539,10 @@ public final class PhotoCapture {
 
 	/** From the frame hooks, with this frame's finished picture and depth: put the tile in its place. */
 	public static void copyTile(GpuTexture color, GpuTexture depth) {
+		int cw = planW + bump(), ch = planH + bump(), mx = tMx + bump() / 2, my = tMy + bump() / 2;
 		if (phase != TILING || !tCopyNow || color == null || depth == null
-				|| color.getWidth(0) != planW || color.getHeight(0) != planH
-				|| depth.getWidth(0) != planW || depth.getHeight(0) != planH) {
+				|| color.getWidth(0) != cw || color.getHeight(0) != ch
+				|| depth.getWidth(0) != cw || depth.getHeight(0) != ch) {
 			return;
 		}
 		try {
@@ -539,18 +555,18 @@ public final class PhotoCapture {
 						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, depth.getFormat(), outW, outH, 1, 1);
 			}
 			if (tIndex < 0) {
-				TileMatch.takeReference(color, planW, planH, tBw, tBh);
+				TileMatch.takeReference(color, cw, ch, tBw, tBh);
 				tCopyNow = false;
 				tCopied = true;
 				return;
 			}
 			int i = tIndex % tN, j = tIndex / tN;
 			if (tRef && TileMatch.haveReference()) {
-				TileMatch.placeTile(color, bigColor, planW, planH, tMx, tMy, tBw, tBh, i, j, tN);
+				TileMatch.placeTile(color, bigColor, cw, ch, mx, my, tBw, tBh, i, j, tN);
 			} else {
-				TileBlit.copy(color, bigColor, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
+				TileBlit.copy(color, bigColor, mx, my, i * tBw, j * tBh, tBw, tBh);
 			}
-			TileBlit.copy(depth, bigDepth, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
+			TileBlit.copy(depth, bigDepth, mx, my, i * tBw, j * tBh, tBw, tBh);
 			tCopyNow = false;
 			tCopied = true;
 		} catch (Throwable t) {

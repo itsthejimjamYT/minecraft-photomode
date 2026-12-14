@@ -30,6 +30,11 @@ public final class TileMatch {
 	 *  more of the tile's own vignette near its edges. */
 	static int sigma = 6;
 
+	/** Summed colour difference (0..3, display values) between the matched tile and the reference in one reference
+	 *  pixel, below which the tile's detail is used in full and above {@link #DISAGREE} not at all. ESTIMATE, set by
+	 *  picture with Alpha Piscium (2026-12-14). */
+	static float AGREE = 0.06f, DISAGREE = 0.16f;
+
 	private static int refW, refH;
 	private static float[] ref;          // reference, linear RGB, refW x refH
 	private static ByteBuffer buf;
@@ -204,7 +209,35 @@ public final class TileMatch {
 			float vr = Math.max(0.0f, rl2[c * 3 + 1] - rl2[c * 3] * rl2[c * 3]);
 			gain[c] = (float) Math.max(0.5, Math.min(2.0, Math.sqrt((vr + 2e-4) / (vt + 2e-4))));
 		}
-		// apply to the tile's own part, in place
+		// The tile matched to the reference, per cell; where it still disagrees with the reference (a pack draws
+		// clouds, reflections and its temporal smoothing differently in every view: 2026-12-14, solid clouds cut at
+		// the tile edges and ghost copies of the character in James's 2x2) the tile's detail is not used there.
+		float[] mc = new float[cells * 3];
+		float[] dis = new float[cells * 3];
+		float[] ew = new float[cells];
+		for (int c = 0; c < cells; c++) {
+			if (wt[c] <= 0.0f) {
+				continue;
+			}
+			for (int k = 0; k < 3; k++) {
+				mc[c * 3 + k] = mr[c * 3 + k] + gain[c] * (low[c * 3 + k] - mt[c * 3 + k]);
+			}
+			float e = Math.abs(mc[c * 3] - rr[c * 3]) + Math.abs(mc[c * 3 + 1] - rr[c * 3 + 1])
+					+ Math.abs(mc[c * 3 + 2] - rr[c * 3 + 2]);
+			dis[c * 3] = e;
+			ew[c] = 1.0f;
+		}
+		int keep = sigma;
+		sigma = 1;
+		blur(dis, ew, gw, gh);
+		sigma = keep;
+		float[] use = new float[cells];
+		for (int c = 0; c < cells; c++) {
+			float e = dis[c * 3];
+			float t = Math.max(0.0f, Math.min(1.0f, (e - AGREE) / (DISAGREE - AGREE)));
+			use[c] = 1.0f - t * t * (3.0f - 2.0f * t);
+		}
+		// out = the reference, enlarged + the tile's own finer detail where they agree
 		for (int y = my; y < my + th; y++) {
 			double v = (by0 + y + 0.5) / n - 0.5 - gy0;
 			int vy = (int) Math.floor(v);
@@ -218,11 +251,15 @@ public final class TileMatch {
 				int c00 = y0 * gw + x0, c01 = y0 * gw + x1, c10 = y1 * gw + x0, c11 = y1 * gw + x1;
 				float w00 = (1 - fx) * (1 - fy), w01 = fx * (1 - fy), w10 = (1 - fx) * fy, w11 = fx * fy;
 				float g = gain[c00] * w00 + gain[c01] * w01 + gain[c10] * w10 + gain[c11] * w11;
+				float on = use[c00] * w00 + use[c01] * w01 + use[c10] * w10 + use[c11] * w11;
 				int p = (y * rw + x) * 4;
 				for (int k = 0; k < 3; k++) {
 					float at = mt[c00 * 3 + k] * w00 + mt[c01 * 3 + k] * w01 + mt[c10 * 3 + k] * w10 + mt[c11 * 3 + k] * w11;
 					float ar = mr[c00 * 3 + k] * w00 + mr[c01 * 3 + k] * w01 + mr[c10 * 3 + k] * w10 + mr[c11 * 3 + k] * w11;
-					float val = ar + g * ((b.get(p + k) & 0xFF) / 255.0f - at);
+					float up = rr[c00 * 3 + k] * w00 + rr[c01 * 3 + k] * w01 + rr[c10 * 3 + k] * w10 + rr[c11 * 3 + k] * w11;
+					float upm = mc[c00 * 3 + k] * w00 + mc[c01 * 3 + k] * w01 + mc[c10 * 3 + k] * w10 + mc[c11 * 3 + k] * w11;
+					float matched = ar + g * ((b.get(p + k) & 0xFF) / 255.0f - at);
+					float val = up + on * (matched - upm);
 					b.put(p + k, (byte) Math.round(Math.max(0.0f, Math.min(1.0f, val)) * 255.0f));
 				}
 			}

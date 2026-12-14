@@ -199,6 +199,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			// PM_BIG=1: only the big-photo steps (growing photo sizes, to find where a shader pack runs out)
 			if (System.getenv("PM_BIG") != null) {
 				// size index, route (1 = one big frame, 2 = tiles)
+				if ("sky".equals(System.getenv("PM_BIG_SCENE"))) {
+					// a near subject against the sky, as in James's 2026-12-14 tiled photo
+					world.getServer().runCommand("fill 0 200 5 0 202 5 minecraft:gold_block");
+					context.runOnClient(mc -> FreeCam.goTo(0.5, 201.6, 1.0, 0.0f, -18.0f, 0.0f));
+				}
 				if ("tiles".equals(System.getenv("PM_BIG"))) {
 					context.runOnClient(mc -> {
 						Framing.setAspect("3:2");
@@ -208,6 +213,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 					shot(context, "big_live");
 					java.io.File dd = outDir.toFile();
 					context.runOnClient(mc -> com.itsthejimjam.photomode.TileMatch.dumpDir = dd);
+					note("focus point " + context.computeOnClient(mc -> FilterSession.getFocusU() + " " + FilterSession.getFocusV()));
 				}
 				int[][] sizes = "tiles".equals(System.getenv("PM_BIG")) ? new int[][] {{3, 2}, {1, 2}, {1, 1}}
 						: new int[][] {{0, 1}, {1, 1}, {1, 3}, {1, 2}, {3, 2}, {3, 0}};

@@ -428,6 +428,21 @@ was why "poses and joints do nothing on the player" and "mobs have way too many 
   frame 155.6 / 155.7 / 155.5 mean, live view the same picture. (A first run in the order 1x, 2x2, 4x4 had the 4x4
   9 darker: the game's daylight moved between shots; in reverse order all three equal.) Plain 4x4 / 2x2 / 1x: 127.0
   each. Test: `PM_BIG=tiles` (now 4x4, 2x2, one frame); `TileMatch.dumpDir` writes the reference and raw / fixed tiles.
+- **"tiling is broken" (James, 2026-12-14, his 2x2 `2026-12-14_17.39.32_tiled2x2.png`, 21:9 3840x1606 base, 4.3 GB
+  free): ghost copies of the character in the sky, faint lines, the character smeared, against a sharp one-frame
+  photo 26 s later. FIXED (background tests only):**
+  - Cause 1: the pack blends every frame with the ones before (temporal smoothing, cloud build-up) and those were
+    other tiles' views. Now every other frame of a pack's tiled photo is drawn 2 pixels bigger all round
+    (`PhotoCapture.bump()`, `Minecraft.framebufferSizeChanged()` between tiles), so Iris makes the pack's buffers
+    again and each tile starts with no history.
+  - Cause 2, seen once the history was gone (raw tiles, `PM_BIG_SCENE=sky`): Alpha Piscium draws its clouds
+    differently in every view (solid small clouds, cut at the tile edges, where the whole-photo frame has soft
+    wisps). So the picture is now built from the whole-photo frame, enlarged, plus each tile's finer detail only where
+    the tile (matched as before) agrees with that frame: per reference pixel the summed colour difference, under 0.06
+    the tile's detail in full, over 0.16 none (`TileMatch.AGREE / DISAGREE`, ESTIMATE set by picture).
+  - Result, sky scene with a gold block close by: one frame, 2x2 and 4x4 show the same sky and clouds, no ghosts, no
+    lines; the 4x4's block edges are sharper than the one-frame photo's. NOT tried in his world / at 4K yet (the CPU
+    work per tile at 3938x1648 is not measured).
 - **Freeze with a pack:** the Iris timer's frame still runs (frameTime real), only frameTimeCounter is held, so no
   jump when unfreezing.
 - **Double exposure "seeing through water":** Even (the default) is a 50/50 mix in linear light in Zelda too, so each
