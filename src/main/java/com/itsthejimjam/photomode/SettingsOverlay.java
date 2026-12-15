@@ -122,7 +122,7 @@ public final class SettingsOverlay implements HudElement {
 		if (toast != null) {
 			int a = Math.round(255 * Toast.alpha());
 			Ui.textFit(gr, toast, w / 2.0f, h - (menu ? 62.0f + 30.0f : 44.0f), Ui.TEXT, w - 12.0f,
-					(a << 24) | 0xFFFFFF, true);
+					(a << 24) | (Toast.isError() ? 0xF25C5C : 0xFFFFFF), true);
 		}
 
 		if (menu) {

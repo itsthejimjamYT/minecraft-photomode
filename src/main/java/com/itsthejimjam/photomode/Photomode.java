@@ -249,8 +249,14 @@ public final class Photomode implements ClientModInitializer {
 			var mc = Minecraft.getInstance();
 			double mx = mc.mouseHandler.xpos() / Math.max(1, mc.getWindow().getScreenWidth());
 			double my = mc.mouseHandler.ypos() / Math.max(1, mc.getWindow().getScreenHeight());
-			FilterSession.setFocus((float) mx, 1.0f - (float) my);
-			Toast.show("Focus set at the pointer");
+			// spec 7b.6: only over the picture, not over the menu strip or a side window
+			if (SettingsPanelScreen.pointerOverPicture(mc.mouseHandler.xpos() / Math.max(1, mc.getWindow().getScreenWidth()) * Ui.w(),
+					mc.mouseHandler.ypos() / Math.max(1, mc.getWindow().getScreenHeight()) * Ui.h())) {
+				FilterSession.setFocus((float) mx, 1.0f - (float) my);
+				Toast.show("Focus set at the pointer");
+			} else {
+				Toast.error("Point at the scene, then press the focus key");
+			}
 		} else {
 			return false;
 		}

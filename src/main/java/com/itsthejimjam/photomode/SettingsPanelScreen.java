@@ -614,6 +614,23 @@ public final class SettingsPanelScreen extends Screen {
 	}
 
 	/** The side window showing now, or null. */
+	/** The focus key with the menu open (spec 7b.6): only when the pointer is over the picture, not over the strip,
+	 *  a side window or the Replay timeline. Units as Ui. */
+	public static boolean pointerOverPicture(double mx, double my) {
+		if (!(Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen p)) {
+			return true;
+		}
+		Ui.measure();
+		if (my >= Ui.h() - panelH() || mx < 0 || my < 0 || mx > Ui.w()) {
+			return false;
+		}
+		SideWindow w = p.sideWindow();
+		if (w != null && w.contains((float) mx, (float) my)) {
+			return false;
+		}
+		return !(replayFront && TimelineUi.contains((float) mx, (float) my));
+	}
+
 	private SideWindow sideWindow() {
 		return isTab("Lights") ? LIGHT_WIN : isTab("Studio") ? STUDIO_WIN : isTab("Time / Weather") ? TIME_WIN
 				: isTab("Editor") ? EDITOR_WIN : (recipeEditor() ? CUSTOM_WIN : null);

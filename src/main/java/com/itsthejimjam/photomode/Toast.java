@@ -4,13 +4,26 @@ package com.itsthejimjam.photomode;
 public final class Toast {
 	private static String text = "";
 	private static long until = 0L;
+	private static boolean error;
 
 	private Toast() {
 	}
 
 	public static void show(String s) {
 		text = s;
+		error = false;
 		until = System.currentTimeMillis() + 2500L;
+	}
+
+	/** An error (spec: ERROR_COLOR 0xFFF25C5C, shown 5 s). */
+	public static void error(String s) {
+		text = s;
+		error = true;
+		until = System.currentTimeMillis() + 5000L;
+	}
+
+	public static boolean isError() {
+		return error;
 	}
 
 	public static String current() {

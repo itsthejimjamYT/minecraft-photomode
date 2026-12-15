@@ -90,6 +90,9 @@ public class LevelPostMixin {
 			} else {
 				chain.addToFrame(frame, w, h, this.targets);
 			}
+			if (com.itsthejimjam.photomode.AutoFocus.wantsProbe()) {
+				com.itsthejimjam.photomode.AutoFocus.addToFrame(frame, w, h, this.targets);
+			}
 			if (w == PhotoCapture.overrideWidth() && h == PhotoCapture.overrideHeight()) {
 				PhotoCapture.markChainReady();
 			}

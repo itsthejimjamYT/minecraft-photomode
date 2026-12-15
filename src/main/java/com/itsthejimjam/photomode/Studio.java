@@ -402,6 +402,41 @@ public final class Studio {
 		return new double[] {View.px + d[0] / dl * 3.0, View.py + d[1] / dl * 3.0, View.pz + d[2] / dl * 3.0};
 	}
 
+	/** Focus Follows Target, the world spot under the + mark (spec 7b.6): at the held autofocus distance (camera
+	 *  depth), else where a ray through the mark first meets a block or a thing (to 250 m), else null. */
+	static double[] focusHit() {
+		View.update();
+		Ui.measure();
+		if (!View.ok) {
+			return null;
+		}
+		float sx = FilterSession.getFocusU() * Ui.w();
+		float sy = (1.0f - FilterSession.getFocusV()) * Ui.h();
+		float z = AutoFocus.held();
+		if (z > 0.15f && z < 250.0f) {
+			double[] d = View.ray(sx, sy);
+			return new double[] {View.px + d[0] * z, View.py + d[1] * z, View.pz + d[2] * z};
+		}
+		double[] hit = View.hit(sx, sy, 250.0);
+		return hit == null ? null : new double[] {hit[0], hit[1], hit[2]};
+	}
+
+	/** Autofocus: changes when a Studio character or item appears, goes or moves (10 cm steps). */
+	static long placeSignature() {
+		long sig = 1469598103934665603L;
+		for (Actor a : LIST) {
+			sig = (sig ^ System.identityHashCode(a)) * 1099511628211L;
+			LivingEntity e = a.entity;
+			sig = (sig ^ (e != null ? 1 : 0)) * 1099511628211L;
+			if (e != null) {
+				sig = (sig ^ Math.round(e.getX() * 10.0)) * 1099511628211L;
+				sig = (sig ^ Math.round(e.getY() * 10.0)) * 1099511628211L;
+				sig = (sig ^ Math.round(e.getZ() * 10.0)) * 1099511628211L;
+			}
+		}
+		return sig;
+	}
+
 	/** The Studio character or item under the focus point, or null. */
 	static Object actorAtFocus() {
 		View.update();

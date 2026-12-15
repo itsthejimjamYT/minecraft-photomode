@@ -237,6 +237,80 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 						+ com.itsthejimjam.photomode.Toast.current()));
 				return;
 			}
+			// PM_AF=1: autofocus measured once and held (spec 7b.6), its toasts and errors
+			if (System.getenv("PM_AF") != null) {
+				world.getServer().runCommand("fill 30 199 -4 52 199 20 minecraft:stone");
+				world.getServer().runCommand("fill 30 200 -4 52 210 20 minecraft:air");
+				world.getServer().runCommand("fill 34 200 10 46 205 10 minecraft:white_wool");
+				world.getServer().runCommand("time set 1000");
+				world.getServer().runCommand("summon minecraft:husk 40.5 200 8 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f],Tags:[\"afh\"]}");
+				context.runOnClient(mc -> {
+					FilterSession.resetAll();
+					Framing.setAspect("16:9");
+					com.itsthejimjam.photomode.FreeCam.goTo(40.5, 201.2, 3.0, 0.0f, 0.0f, 0.0f);
+				});
+				context.waitTicks(40);
+				java.util.function.Supplier<String> st = () -> context.computeOnClient(mc -> String.format(java.util.Locale.ROOT,
+						"held %.2f, last %.2f, toast \"%s\"%s", com.itsthejimjam.photomode.AutoFocus.held(),
+						com.itsthejimjam.photomode.AutoFocus.lastMeasured, com.itsthejimjam.photomode.Toast.current(),
+						com.itsthejimjam.photomode.Toast.isError() ? " (error)" : ""));
+				context.runOnClient(mc -> FilterSession.setFocus(0.5f, 0.5f));   // the + on the husk's body
+				context.waitTicks(10);
+				note("af: new point on the husk (expected about 4.5 m: its front 0.3 m before z 8, camera at z 3): " + st.get());
+				note("af: check: " + context.computeOnClient(mc -> {
+					com.itsthejimjam.photomode.View.update();
+					com.itsthejimjam.photomode.Ui.measure();
+					double[] h = com.itsthejimjam.photomode.View.hit(com.itsthejimjam.photomode.Ui.w() / 2, com.itsthejimjam.photomode.Ui.h() / 2, 60);
+					var cam = mc.gameRenderer.mainCamera();
+					var husk = mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.zombie.Husk.class,
+							new net.minecraft.world.phys.AABB(30, 190, -10, 60, 220, 30)).stream().findFirst().orElse(null);
+					return "camera " + cam.position() + " yaw " + cam.yRot() + " pitch " + cam.xRot() + "; ray hit " + (h == null ? "none"
+							: String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f at %.2f", h[0], h[1], h[2], h[3]))
+							+ "; husk " + (husk == null ? "none" : husk.position() + " box " + husk.getBoundingBox());
+				}));
+				shot(context, "af_view");
+				context.runOnClient(mc -> FilterSession.setFocus(0.9f, 0.5f));   // the wall beside it
+				context.waitTicks(10);
+				note("af: new point on the wall (expected 7.0 m): " + st.get());
+				context.runOnClient(mc -> FilterSession.setFocus(0.5f, 0.5f));
+				context.waitTicks(10);
+				context.runOnClient(mc -> FilterSession.setFocalIndex(5));
+				context.waitTicks(10);
+				note("af: after a zoom (kept): " + st.get());
+				world.getServer().runCommand("tp @e[tag=afh] 44 200 8");   // not a Studio thing: the hold stays
+				context.waitTicks(20);
+				note("af: husk walked out, camera still (held, not measured again): " + st.get());
+				context.runOnClient(mc -> com.itsthejimjam.photomode.FreeCam.goTo(40.5, 201.2, 3.4, 0.0f, 0.0f, 0.0f));
+				context.waitTicks(1);
+				note("af: camera moved 0.4 m (let go): " + st.get());
+				context.waitTicks(20);
+				note("af: still for 1 s (measured again: the wall now, about 6.6 m): " + st.get());
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.addById("husk"));
+				context.waitTicks(1);
+				note("af: a Studio character added (let go): " + st.get());
+				context.waitTicks(30);
+				note("af: 1.5 s later (measured again): " + st.get());
+				// Target errors and the focus key over the strip
+				context.runOnClient(mc -> {
+					com.itsthejimjam.photomode.FreeCam.goTo(40.5, 201.2, 3.0, 0.0f, -80.0f, 0.0f);   // the sky
+				});
+				context.waitTicks(20);
+				context.runOnClient(mc -> FilterSession.setFocusFollowsIndex(2));
+				note("af: Target picked at the sky: " + st.get() + "; mode now " + context.computeOnClient(mc -> FilterSession.focusFollowsLabel()));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.FreeCam.goTo(40.5, 201.2, 3.0, 0.0f, 0.0f, 0.0f));
+				context.waitTicks(20);
+				context.runOnClient(mc -> FilterSession.setFocusFollowsIndex(2));
+				note("af: Target picked at the wall: " + st.get() + "; mode now " + context.computeOnClient(mc -> FilterSession.focusFollowsLabel()));
+				context.runOnClient(mc -> FilterSession.setFocusFollowsIndex(0));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Camera"));
+				context.waitTicks(5);
+				note("af: pointer over picture? centre " + context.computeOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen
+						.pointerOverPicture(com.itsthejimjam.photomode.Ui.w() / 2.0, com.itsthejimjam.photomode.Ui.h() / 2.0))
+						+ ", strip " + context.computeOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen
+						.pointerOverPicture(com.itsthejimjam.photomode.Ui.w() / 2.0, com.itsthejimjam.photomode.Ui.h() - 5.0)));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.clear());
+				return;
+			}
 			// PM_SIDEWIN=1: Time / Weather section tabs; side-window place and size kept
 			if (System.getenv("PM_SIDEWIN") != null) {
 				context.runOnClient(mc -> {

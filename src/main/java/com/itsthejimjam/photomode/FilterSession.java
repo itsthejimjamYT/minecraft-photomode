@@ -210,6 +210,10 @@ public final class FilterSession {
 		focusU = Mth.clamp(cursorU, 0.0f, 1.0f);
 		focusV = Mth.clamp(cursorV, 0.0f, 1.0f);
 		focusPicking = false;
+		AutoFocus.newPoint();
+		if (focusFollows == 2) {
+			pickTarget();   // a new focus point picks the target again
+		}
 	}
 
 	/** Set the focus point directly from a screen UV (origin bottom-left) — used when the
@@ -233,6 +237,7 @@ public final class FilterSession {
 	public static void setFocus(float u, float v) {
 		focusU = Mth.clamp(u, 0.0f, 1.0f);
 		focusV = Mth.clamp(v, 0.0f, 1.0f);
+		AutoFocus.newPoint();
 		if (focusFollows == 2) {
 			pickTarget();   // a new focus point picks the target again
 		}
@@ -775,20 +780,41 @@ public final class FilterSession {
 	}
 	public static int focusFollowsIndex() { return focusFollows; }
 	public static void setFocusFollowsIndex(int i) {
+		int before = focusFollows;
 		focusFollows = Mth.clamp(i, 0, 2);
 		if (focusFollows == 2) {
-			pickTarget();
+			if (!pickTarget()) {
+				focusFollows = before;
+				Toast.error("Aim the + at something first");
+			}
 		} else if (focusFollows == 0) {
 			Toast.show("Focus follows the + mark");
 		}
 	}
 
 	/** Target mode: what is under the + mark now. Also run again when the focus point is moved. */
-	private static void pickTarget() {
-		targetActor = Studio.actorAtFocus();
-		targetSpot = targetActor == null ? Studio.focusPoint() : null;
-		targetName = targetActor != null ? Studio.nameOf(targetActor) : "the spot";
-		Toast.show("Focus follows " + targetName);
+	private static boolean pickTarget() {
+		// spec 7b.6: a Studio character under the mark, else the world spot at the measured distance there
+		View.update();
+		if (!View.ok) {
+			Toast.error("Camera unavailable for focus lock");
+			return false;
+		}
+		Object actor = Studio.actorAtFocus();
+		double[] spot = null;
+		if (actor == null) {
+			spot = Studio.focusHit();
+			if (spot == null) {
+				Toast.error("Aim at a surface (or press F to pick a spot) first");
+				return false;
+			}
+		}
+		targetActor = actor;
+		targetSpot = spot;
+		targetName = actor != null ? Studio.nameOf(actor) : "the spot";
+		float d = followDistance();
+		Toast.show(d > 0 ? String.format(Locale.ROOT, "Focus follows %s (%.2f m)", targetName, d) : "Focus follows " + targetName);
+		return true;
 	}
 
 	/** Distance to focus at when focus follows the player (the head of your character as it stands in the
@@ -1020,8 +1046,10 @@ public final class FilterSession {
 	 *  vanilla and shader-pack render paths call this once per frame. */
 	public static void pushParams(PostChain chain) {
 		float follow = focusManual() ? -1.0f : followDistance();
+		AutoFocus.update();
+		float af = focusManual() || follow > 0 ? 0.0f : AutoFocus.held();
 		DofParams.apply(chain, getAperture(), getFocusU(), getFocusV(),
-				follow > 0 ? follow : focusManualDistance(), focusManual() || follow > 0);
+				follow > 0 ? follow : af > 0 ? af : focusManualDistance(), focusManual() || follow > 0 || af > 0);
 		ExposureParams.apply(chain, getAperture(), getShutterSeconds(), getIso(),
 				getExposureComp(), getWhiteBalance(), ndStops());
 		FilmParams.apply(chain, getRecipeIndex(), getRecipeStrength(), getPolarizer(), getMist());

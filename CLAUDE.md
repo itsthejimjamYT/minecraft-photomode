@@ -589,7 +589,22 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
   it. Time / Weather shows `Time Controls` | `Weather Effects` as section tabs (`SideWindow.tabs`, drawn as Studio's
   list-page tabs). Checked (bgtest PM_SIDEWIN): both sections in pictures; a window moved to 0.05, 0.3 at 330 wide
   came back at the same place after the config was read again (as at a game start).
-- [ ] Autofocus hold / re-measure, "Focus <distance>" toast, Target errors, "AF n/a", focus-key error toast.
+- [x] Autofocus hold / re-measure, "Focus <distance>" toast, Target errors, focus-key error toast (2026-12-15).
+  `AutoFocus.java`, after Zelda's UpdateFocusLock: the distance at the + mark is measured once and held; zoom keeps
+  it; moving / turning the camera (> 1e-3 blocks, > 0.02 deg) or moving the mark lets go (then the blur focuses at the
+  mark each frame, as before); measured again once still 0.25 s; not while still; a Studio character appearing /
+  going / moving (10 cm steps) lets go and measures 0.5 s later; Replay playing = every frame; a photo in progress
+  keeps it. Measuring = a depth probe: `post_effect/afprobe.json` writes the raw depth under the mark, its 32 bits
+  packed into one RGBA8 pixel of a 1x1 picture of ours, read back (this game's GPU layer cannot read a depth picture
+  back: it attaches the source as a colour target). Sky = infinity. A new point (F pick, click, focus key with the
+  menu open) toasts `Focus <distance>` with Zelda's FocusLabel rounding. Target: `Aim the + at something first`
+  (red error toast, 5 s, mode stays) when nothing is under the mark; `Focus follows the spot (7.00 m)`; `Camera
+  unavailable for focus lock` when the view is unknown. Focus key with the menu open over the strip / a side window
+  / the timeline: `Point at the scene, then press the focus key`. Errors are now red and last 5 s (spec). `AF n/a`
+  is not needed: this game always has depth. Checked (bgtest PM_AF): husk 5.37 m (its chest at z 8.375, camera z 3:
+  exact), wall 7.00 m; zoom kept 5.37; husk teleported away with the camera still: still 5.37 (held); camera moved
+  0.4 m: let go, re-measured 6.60 m after 1 s; Studio husk added: let go, re-measured; Target at the sky: error;
+  pointer over the picture true, over the strip false.
 - [ ] Lock marker "value · A" (grey), readout line order + LONG / DOF / HOTSAMPLE + "· PM n ms", menu pointer
       on open at 50 % / 55 %, photo file-name tag check.
 - [ ] Build Pose Bank (from the game's own animation states) or record why not.

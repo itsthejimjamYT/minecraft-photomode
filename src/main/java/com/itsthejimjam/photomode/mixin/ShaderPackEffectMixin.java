@@ -101,6 +101,9 @@ public class ShaderPackEffectMixin {
 			FilterSession.pushParams(chain);
 			FilterSession.setDepthViewOverride(sceneDepth);
 			try {
+				if (com.itsthejimjam.photomode.AutoFocus.wantsProbe()) {
+					com.itsthejimjam.photomode.AutoFocus.process(mc.gameRenderer.mainRenderTarget(), this.resourcePool);
+				}
 				if (sixteen) {
 					com.itsthejimjam.photomode.Photo16.process(chain, mc.gameRenderer.mainRenderTarget(), this.resourcePool);
 				} else {
