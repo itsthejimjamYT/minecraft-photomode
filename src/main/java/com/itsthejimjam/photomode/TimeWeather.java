@@ -30,6 +30,15 @@ public final class TimeWeather {
 
 	/** Ticks added to every clock this client shows (0 = the game's own time). */
 	private static long offset;
+	/** HOLD DAYTIME (spec 3.11: On while the camera is up): the shown time of day stands still. */
+	private static boolean hold = true;
+	private static long heldTicks, openTicks;
+	/** The time being typed (digits and one ':'), or null. */
+	private static String typed;
+	/** SLOW MOTION: the server's tick rate while on (5 = x0.25; ESTIMATE, Zelda's rate for it was not read). */
+	private static final float SLOW_RATE = 5.0f;
+	private static boolean slow;
+	private static float rateBefore = 20.0f;
 	private static int weather;
 	private static float savedRain, savedThunder;
 
@@ -52,16 +61,128 @@ public final class TimeWeather {
 	}
 
 	public static void setHour(int h) {
-		long want = Math.floorMod(h + 18, 24) * 1000L;
+		setShown(Math.floorMod(h + 18, 24) * 1000L);
+	}
+
+	/** Shows this tick of the day (0 = 06:00). */
+	private static void setShown(long want) {
+		want = Math.floorMod(want, 24000L);
 		offset = Math.floorMod(offset + want - dayTicks(), 24000L);
+		heldTicks = want;
+	}
+
+	/** Camera opened: Hold Daytime on, at the time shown now (the DAY TIME reset goes back to it). */
+	public static void onOpen() {
+		offset = 0L;
+		hold = true;
+		openTicks = dayTicks();
+		heldTicks = openTicks;
+		typed = null;
+	}
+
+	public static boolean holding() {
+		return hold;
+	}
+
+	public static void setHold(boolean on) {
+		hold = on;
+		heldTicks = dayTicks();
+	}
+
+	// ---- typing a time (spec 3.11: digits and one ':', at most 5; Enter applies HH:MM, HHMM, HMM or HH; Esc cancels)
+
+	public static boolean typing() {
+		return typed != null;
+	}
+
+	/** A key while the Time / Weather window is up; {@code overDayTime} = the pointer is on the DAY TIME row. */
+	public static boolean typeKey(int key, boolean shift, boolean overDayTime) {
+		boolean digit = key >= org.lwjgl.glfw.GLFW.GLFW_KEY_0 && key <= org.lwjgl.glfw.GLFW.GLFW_KEY_9
+				|| key >= org.lwjgl.glfw.GLFW.GLFW_KEY_KP_0 && key <= org.lwjgl.glfw.GLFW.GLFW_KEY_KP_9;
+		boolean colon = key == org.lwjgl.glfw.GLFW.GLFW_KEY_SEMICOLON && shift;
+		if (typed == null) {
+			if (!(digit && overDayTime)) {
+				return false;
+			}
+			typed = "";
+		}
+		if (digit || colon) {
+			char c = colon ? ':' : (char) ('0' + (key >= org.lwjgl.glfw.GLFW.GLFW_KEY_KP_0 ? key - org.lwjgl.glfw.GLFW.GLFW_KEY_KP_0
+					: key - org.lwjgl.glfw.GLFW.GLFW_KEY_0));
+			if (typed.length() < 5 && !(c == ':' && typed.contains(":"))) {
+				typed += c;
+			}
+		} else if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE) {
+			typed = typed.isEmpty() ? "" : typed.substring(0, typed.length() - 1);
+		} else if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+			applyTyped(typed);
+			typed = null;
+		} else if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+			typed = null;
+		}
+		return true;
+	}
+
+	/** HH:MM, HHMM, HMM or HH; true when it was a time. */
+	public static boolean applyTyped(String t) {
+		int h = -1, m = 0;
+		try {
+			if (t.contains(":")) {
+				String[] p = t.split(":", -1);
+				h = Integer.parseInt(p[0]);
+				m = p[1].isEmpty() ? 0 : Integer.parseInt(p[1]);
+			} else if (t.length() == 4 || t.length() == 3) {
+				h = Integer.parseInt(t.substring(0, t.length() - 2));
+				m = Integer.parseInt(t.substring(t.length() - 2));
+			} else if (t.length() >= 1 && t.length() <= 2) {
+				h = Integer.parseInt(t);
+			}
+		} catch (NumberFormatException e) {
+			h = -1;
+		}
+		if (h < 0 || h > 23 || m < 0 || m > 59) {
+			Toast.show("Enter HHMM (e.g. 0530, 1234) or HH:MM");
+			return false;
+		}
+		// the game's day starts at 06:00 (tick 0); 1000 ticks an hour
+		setShown(Math.floorMod(h - 6, 24) * 1000L + Math.round(m * 1000.0 / 60.0));
+		Toast.show(String.format(java.util.Locale.ROOT, "Time set to %02d:%02d", h, m));
+		return true;
+	}
+
+	// ---- STEP FRAME / SLOW MOTION (single player: the server's tick manager)
+
+	public static void step() {
+		var server = Minecraft.getInstance().getSingleplayerServer();
+		if (server != null && FreeCam.worldFrozen()) {
+			server.execute(() -> server.tickRateManager().stepGameIfPaused(1));
+		}
+	}
+
+	public static boolean slowMotion() {
+		return slow;
+	}
+
+	public static void setSlowMotion(boolean on) {
+		var server = Minecraft.getInstance().getSingleplayerServer();
+		if (server == null || on == slow) {
+			return;
+		}
+		slow = on;
+		if (on) {
+			rateBefore = server.tickRateManager().tickrate();
+		}
+		float rate = on ? SLOW_RATE : rateBefore;
+		server.execute(() -> server.tickRateManager().setTickRate(rate));
 	}
 
 	public static void stepHour(int dir) {
 		setHour(Math.floorMod(hour() + dir, 24));
 	}
 
+	/** DAY TIME's reset: the time when the camera opened. */
 	public static void resetTime() {
-		offset = 0L;
+		setShown(openTicks);
 	}
 
 	public static int weatherIndex() {
@@ -84,6 +205,10 @@ public final class TimeWeather {
 
 	/** Every client tick while photo mode is up: hold the chosen weather. */
 	public static void tick(Minecraft mc) {
+		if (mc.level != null && hold && FilterSession.isActive()) {
+			long game = dayTicks() - offset;
+			offset = Math.floorMod(heldTicks - game, 24000L);
+		}
 		if (mc.level != null && weather != 0 && FilterSession.isActive()) {
 			mc.level.setRainLevel(weather >= 2 ? 1.0f : 0.0f);   // Snow: falls as rain does, drawn as snow (SnowWeatherMixin)
 			mc.level.setThunderLevel(weather == 3 ? 1.0f : 0.0f);
@@ -131,6 +256,8 @@ public final class TimeWeather {
 	public static void onClose() {
 		setWeatherIndex(0);
 		offset = 0L;
+		typed = null;
+		setSlowMotion(false);
 	}
 
 	public static void resetPage() {
@@ -138,6 +265,8 @@ public final class TimeWeather {
 			FreeCam.setWorldFrozen(false);
 		}
 		onClose();
+		setShown(openTicks);
+		hold = true;
 		fogBright = 0.75f;
 		fogDist = 3.5f;
 		seed = 1.0f;
@@ -196,8 +325,15 @@ public final class TimeWeather {
 			r.add(SideWindow.choice("FREEZE TIME", FreeCam.worldFrozen() ? "Frozen" : "Running",
 					d -> FreeCam.setWorldFrozen(!FreeCam.worldFrozen())));
 		}
-		r.add(SideWindow.slider(SideWindow.SLIDER, "DAY TIME", SideWindow.fmt("%02d:%02d", hour(), minute()),
-				hour() / 23.0f, -1.0f, t -> setHour(Math.round(t * 23.0f))).reset(TimeWeather::resetTime));
+		boolean server = Minecraft.getInstance().getSingleplayerServer() != null;
+		if (server) {
+			r.add(SideWindow.button("STEP FRAME", "Step", TimeWeather::step).enabled(FreeCam.worldFrozen()));
+			r.add(SideWindow.choice("SLOW MOTION", slow ? "On" : "Off", d -> setSlowMotion(!slow)));
+		}
+		String shownTime = typed != null ? (typed.isEmpty() ? "__:00" : typed + "_") : SideWindow.fmt("%02d:%02d", hour(), minute());
+		r.add(SideWindow.slider(SideWindow.SLIDER, "DAY TIME", shownTime, hour() / 23.0f,
+				Math.floorMod(openTicks / 1000L + 6L, 24L) / 23.0f, t -> setHour(Math.round(t * 23.0f))).reset(TimeWeather::resetTime));
+		r.add(SideWindow.choice("HOLD DAYTIME", hold ? "On" : "Off", d -> setHold(!hold)));
 		r.add(SideWindow.heading("Weather Effects"));
 		r.add(SideWindow.choice("GAME WEATHER", WEATHER[weather], d -> setWeatherIndex(weather + d))
 				.options(WEATHER, weather, TimeWeather::setWeatherIndex).reset(() -> setWeatherIndex(0)));

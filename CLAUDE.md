@@ -505,8 +505,18 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
       no bolt (undefined in GLSL: squares now); the bolt's direction was mirrored (view space x right, y up, z
       forward is left-handed: a cross product there gives world +Z).
 - [ ] Frame accumulation (7b.3): Clean Shot 8..64 (jitter), lens DoF by moving the camera over the aperture,
-      motion-blur sub-frames, "Shooting k/N" toasts.
-- [ ] Hold Daytime + typing a time (3.11); STEP FRAME / SLOW MOTION (tick step / rate in single player).
+      motion-blur sub-frames, "Shooting k/N" toasts. **WAITS FOR JAMES (asked 2026-12-15):** this mod's blur is the
+      tuned look of his camera mod (`DofParams`, not a physical lens); Zelda's photo blur averages 32 real camera
+      positions across the aperture, which would give photos a different blur from the viewfinder. Long exposure
+      (real-time sub-frames) already exists here.
+- [x] Hold Daytime + typing a time (3.11); STEP FRAME / SLOW MOTION. HOLD DAYTIME On when the camera opens (the shown
+      time stands still; Off = it runs); DAY TIME's reset = the time when the camera opened; typing: a digit with the
+      pointer on the DAY TIME row starts it (Zelda's opening click was not read), value shows the digits + `_`, Enter
+      applies HH:MM / HHMM / HMM / HH with Zelda's toasts, Esc cancels, Backspace. STEP FRAME = the game's own
+      `/tick step 1` (enabled while frozen), SLOW MOTION = tick rate 5 (x0.25: ESTIMATE, Zelda's rate not read), put
+      back on close / Reset Page. Both only in single player. Checked by `PM_TIME=1`: held 100 ticks unchanged, Off
+      +6 min in 100 ticks, five typed times incl. the error, key typing, two steps = +1 tick each, slow motion 40 ticks
+      in 8.0 s and back to 20.
 - [ ] Studio: NO COLLISION, IDLE ANIMATION, RESET ANIMATION, Hide players / hostile / villagers / animals, Add
       Items Type filter, Look at Camera Eyes / Both (if possible).
 - [ ] Gizmos in the picture for effects and backdrop (drag, Shift turn / size, Ctrl height, Delete).

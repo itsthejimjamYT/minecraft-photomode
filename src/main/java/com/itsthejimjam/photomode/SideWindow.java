@@ -226,6 +226,20 @@ public final class SideWindow {
 		return dropLabel != null && drop != null && mx >= drop[0] && mx < drop[2] && my >= drop[1] && my < drop[3];
 	}
 
+	/** The label of the row under the pointer, or null. */
+	public String rowUnder(float mx, float my) {
+		if (mx < x0 || mx > x1) {
+			return null;
+		}
+		for (int i = 0; i < rows.size() && i < rowY.size(); i++) {
+			float[] ry = rowY.get(i);
+			if (my >= ry[0] && my < ry[1]) {
+				return rows.get(i).label;
+			}
+		}
+		return null;
+	}
+
 	public float[] rowCentre(String label) {
 		for (int i = 0; i < rows.size(); i++) {
 			if (rows.get(i).label.equalsIgnoreCase(label)) {

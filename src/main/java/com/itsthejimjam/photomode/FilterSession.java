@@ -131,6 +131,7 @@ public final class FilterSession {
 		}
 		active = true;
 		Histogram.resetCadence();
+		TimeWeather.onOpen();
 		FreeCam.start();
 		openingFroze = false;
 		if (freezeWhenOpened && FreeCam.canFreeze() && !FreeCam.worldFrozen()) {

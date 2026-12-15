@@ -1335,6 +1335,15 @@ public final class SettingsPanelScreen extends Screen {
 		if (replayFront && openCell == null && TimelineUi.keyPressed(key, ctrl || event.hasControlDown())) {
 			return true;
 		}
+		if (win == TIME_WIN && openCell == null) {
+			var mc = Minecraft.getInstance();
+			Ui.measure();
+			float pmx = Ui.fromGui(mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / Math.max(1, mc.getWindow().getScreenWidth()));
+			float pmy = Ui.fromGui(mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / Math.max(1, mc.getWindow().getScreenHeight()));
+			if (TimeWeather.typeKey(key, shift || event.hasShiftDown(), "DAY TIME".equals(TIME_WIN.rowUnder(pmx, pmy)))) {
+				return true;
+			}
+		}
 		if (openCell != null) {
 			if (event.isEscape()) {
 				closePopup();

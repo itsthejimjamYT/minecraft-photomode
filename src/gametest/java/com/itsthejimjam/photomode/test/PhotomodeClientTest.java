@@ -154,6 +154,72 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				shot(context, "mt_live2");
 				return;
 			}
+			// PM_TIME=1: Hold Daytime, typing a time, Step Frame, Slow Motion
+			if (System.getenv("PM_TIME") != null) {
+				world.getServer().runCommand("gamerule advance_time true");
+				context.runOnClient(mc -> {
+					if (FreeCam.worldFrozen()) {
+						FreeCam.setWorldFrozen(false);
+					}
+				});
+				context.waitTicks(5);
+				String t0 = context.computeOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.hour() + ":" + com.itsthejimjam.photomode.TimeWeather.minute()
+						+ " game " + mc.level.getGameTime());
+				context.waitTicks(100);
+				String t1 = context.computeOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.hour() + ":" + com.itsthejimjam.photomode.TimeWeather.minute()
+						+ " game " + mc.level.getGameTime());
+				note("time: hold on, running: " + t0 + " -> " + t1);
+				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setHold(false));
+				context.waitTicks(100);
+				note("time: hold off after 100 ticks: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.hour() + ":"
+						+ com.itsthejimjam.photomode.TimeWeather.minute()));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setHold(true));
+				for (String typed : new String[] {"0530", "1234", "7", "21:15", "2575"}) {
+					note("time: typed " + typed + " -> " + context.computeOnClient(mc -> {
+						boolean ok = com.itsthejimjam.photomode.TimeWeather.applyTyped(typed);
+						return ok + " " + com.itsthejimjam.photomode.TimeWeather.hour() + ":" + com.itsthejimjam.photomode.TimeWeather.minute()
+								+ " toast " + com.itsthejimjam.photomode.Toast.current();
+					}));
+				}
+				// the keys: digits over DAY TIME start typing
+				context.runOnClient(mc -> {
+					for (int k : new int[] {org.lwjgl.glfw.GLFW.GLFW_KEY_0, org.lwjgl.glfw.GLFW.GLFW_KEY_6, org.lwjgl.glfw.GLFW.GLFW_KEY_4,
+							org.lwjgl.glfw.GLFW.GLFW_KEY_5, org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER}) {
+						com.itsthejimjam.photomode.TimeWeather.typeKey(k, false, true);
+					}
+				});
+				note("time: keys 0645 Enter -> " + context.computeOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.hour() + ":"
+						+ com.itsthejimjam.photomode.TimeWeather.minute()));
+				context.runOnClient(mc -> FreeCam.setWorldFrozen(true));
+				context.waitTicks(30);
+				long g0 = context.computeOnClient(mc -> mc.level.getGameTime());
+				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.step());
+				context.waitTicks(10);
+				long g1 = context.computeOnClient(mc -> mc.level.getGameTime());
+				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.step());
+				context.waitTicks(10);
+				long g2 = context.computeOnClient(mc -> mc.level.getGameTime());
+				context.waitTicks(10);
+				long g3 = context.computeOnClient(mc -> mc.level.getGameTime());
+				note("time: frozen, two steps: game time " + g0 + " -> " + g1 + " -> " + g2 + " -> (10 ticks later) " + g3);
+				context.runOnClient(mc -> FreeCam.setWorldFrozen(false));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setSlowMotion(true));
+				context.waitTicks(10);
+				long s0 = context.computeOnClient(mc -> mc.level.getGameTime());
+				long ms0 = System.currentTimeMillis();
+				context.waitTicks(40);
+				long s1 = context.computeOnClient(mc -> mc.level.getGameTime());
+				long ms1 = System.currentTimeMillis();
+				note("time: slow motion: " + (s1 - s0) + " game ticks in " + (ms1 - ms0) + " ms, rate "
+						+ context.computeOnClient(mc -> mc.level.tickRateManager().tickrate()));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setSlowMotion(false));
+				context.waitTicks(10);
+				note("time: slow motion off, rate " + context.computeOnClient(mc -> mc.level.tickRateManager().tickrate()));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Time / Weather"));
+				context.waitTicks(10);
+				shot(context, "time_window");
+				return;
+			}
 			// PM_WEATHER=1: the weather effects one at a time, then the game's snow
 			if (System.getenv("PM_WEATHER") != null) {
 				world.getServer().runCommand("fill -3 200 8 3 204 8 minecraft:red_wool");
