@@ -895,6 +895,33 @@ public final class Timeline {
 		return true;
 	}
 
+	/** Save Scene lines: the timeline, each line behind "timeline ". */
+	public static void write(List<String> out) {
+		if (!anyKeys()) {
+			return;
+		}
+		for (String l : serialize().split("\n")) {
+			out.add("timeline " + l);
+		}
+	}
+
+	public static void read(List<String> lines) {
+		StringBuilder b = new StringBuilder();
+		for (String l : lines) {
+			if (l.startsWith("timeline ")) {
+				b.append(l, 9, l.length()).append('\n');
+			}
+		}
+		if (b.length() > 0) {
+			String before = serialize();
+			if (parse(b.toString())) {
+				undo.push(before);
+			} else {
+				parse(before);
+			}
+		}
+	}
+
 	public static void save() {
 		File dir = folder();
 		String stem = "Live world " + new SimpleDateFormat("yyyy-MM-dd HH.mm.ss").format(new Date());

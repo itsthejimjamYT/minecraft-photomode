@@ -154,6 +154,84 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				shot(context, "mt_live2");
 				return;
 			}
+			// PM_WEATHER=1: the weather effects one at a time, then the game's snow
+			if (System.getenv("PM_WEATHER") != null) {
+				world.getServer().runCommand("fill -3 200 8 3 204 8 minecraft:red_wool");
+				world.getServer().runCommand("fill 5 200 3 5 202 14 minecraft:blue_wool");
+				world.getServer().runCommand("fill -12 199 -4 12 199 40 minecraft:grass_block");
+				world.getServer().runCommand("time set 1000");
+				context.runOnClient(mc -> {
+					Framing.setAspect("16:9");
+					com.itsthejimjam.photomode.FreeCam.goTo(-2.5, 202.6, -3.0, 25.0f, -2.0f, 0.0f);
+				});
+				context.waitTicks(60);
+				String[] names = {"none", "fog", "fog_tint", "rain", "snow", "storm", "lightning", "bolt_m", "bolt_0", "bolt_p"};
+				for (String n : names) {
+					context.runOnClient(mc -> {
+						com.itsthejimjam.photomode.TimeWeather.clearWeather();
+						com.itsthejimjam.photomode.TimeWeather.fogSat = 0;
+						switch (n) {
+							case "fog" -> com.itsthejimjam.photomode.TimeWeather.fog = 0.6f;
+							case "fog_tint" -> {
+								com.itsthejimjam.photomode.TimeWeather.fog = 0.6f;
+								com.itsthejimjam.photomode.TimeWeather.fogSat = 0.6f;
+							}
+							case "rain" -> {
+								com.itsthejimjam.photomode.TimeWeather.rain = 1.0f;
+								com.itsthejimjam.photomode.TimeWeather.wind = 0.4f;
+							}
+							case "snow" -> com.itsthejimjam.photomode.TimeWeather.snow = 1.0f;
+							case "storm" -> com.itsthejimjam.photomode.TimeWeather.clouds = 0.8f;
+							case "lightning" -> {
+								com.itsthejimjam.photomode.TimeWeather.clouds = 0.8f;
+								com.itsthejimjam.photomode.TimeWeather.lightning = 1.0f;
+								var f = mc.gameRenderer.mainCamera().forwardVector();
+								com.itsthejimjam.photomode.TimeWeather.boltAngle = (float) Math.atan2(f.z(), f.x()) + 0.30f;
+							}
+							case "bolt_m", "bolt_0", "bolt_p" -> {
+								var f = mc.gameRenderer.mainCamera().forwardVector();
+								com.itsthejimjam.photomode.TimeWeather.lightning = 1.0f;
+								com.itsthejimjam.photomode.TimeWeather.boltAngle = (float) Math.atan2(f.z(), f.x())
+										+ (n.equals("bolt_m") ? -0.3f : n.equals("bolt_p") ? 0.3f : 0.0f);
+							}
+							default -> {
+							}
+						}
+					});
+					context.waitTicks(10);
+					if (n.startsWith("bolt")) {
+						note("weather " + n + ": " + context.computeOnClient(mc -> {
+							var f = mc.gameRenderer.mainCamera().forwardVector();
+							return "forward " + f + " angle " + com.itsthejimjam.photomode.TimeWeather.boltAngle;
+						}));
+					}
+					shot(context, "wx_" + n);
+				}
+				context.runOnClient(mc -> {
+					com.itsthejimjam.photomode.TimeWeather.clearWeather();
+					com.itsthejimjam.photomode.TimeWeather.setWeatherIndex(4);
+				});
+				context.waitTicks(80);
+				shot(context, "wx_game_snow");
+				note("weather: game weather " + context.computeOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.WEATHER[
+						com.itsthejimjam.photomode.TimeWeather.weatherIndex()]) + ", rain level "
+						+ context.computeOnClient(mc -> mc.level.getRainLevel(1.0f)));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setWeatherIndex(0));
+				// Save Scene keeps the weather and the time of day
+				note("weather: scene round trip " + context.computeOnClient(mc -> {
+					com.itsthejimjam.photomode.TimeWeather.fog = 0.42f;
+					com.itsthejimjam.photomode.TimeWeather.rain = 0.3f;
+					com.itsthejimjam.photomode.TimeWeather.setHour(20);
+					com.itsthejimjam.photomode.SaveStates.saveScene();
+					com.itsthejimjam.photomode.TimeWeather.resetPage();
+					String mid = com.itsthejimjam.photomode.TimeWeather.fog + "/" + com.itsthejimjam.photomode.TimeWeather.hour();
+					com.itsthejimjam.photomode.SaveStates.loadLastScene();
+					return "after reset " + mid + ", after load fog " + com.itsthejimjam.photomode.TimeWeather.fog + " rain "
+							+ com.itsthejimjam.photomode.TimeWeather.rain + " hour " + com.itsthejimjam.photomode.TimeWeather.hour();
+				}));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.resetPage());
+				return;
+			}
 			// PM_REPLAY=1: the Replay tab's timeline: two camera keys, two zoom keys, saved / loaded, played, exported
 			if (System.getenv("PM_REPLAY") != null) {
 				world.getServer().runCommand("fill -3 200 6 3 203 6 minecraft:red_wool");

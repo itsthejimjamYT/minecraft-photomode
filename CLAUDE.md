@@ -490,8 +490,20 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
       the start). Checked by `PM_REPLAY=1` plain + Iris: midpoint pose / zoom exact, save round trip equal, 3 s
       range exported (97 frames, menus hidden, camera moves and cuts). NOT clicked by hand: drop-downs, key drag,
       double-click, scrubbing with Ctrl / Shift, row scroll. Gameplay takes = Zelda only (left out).
-- [ ] Weather overlays (3.11): atmos fog, fog brightness / saturation / distance, rain, snow, wind, lightning, storm
-      clouds, weather seed / tint, clear weather; GAME WEATHER + Cloudy / Snow / Dark Clouds / Dark Rain / Ash.
+- [x] Weather overlays (3.11): all rows of the spec with its ranges and defaults (`TimeWeather.java`), drawn in this
+      mod's own lights pass (`shaders/include/lights.glsl`, `weather()`; uniforms W0..W5 in `LightsConfig`, fed by
+      `LightParams`). Written for this mod after Zelda's described behaviour, no photomode code: fog clear to FOG
+      DISTANCE then thicker (tint = WEATHER TINT hue x FOG SATURATION, x FOG BRIGHTNESS); rain (9 m/s) and snow
+      (1 m/s) as drops on rings 0.9..25 blocks round the camera, hidden by nearer scene, wind slants them, mist far
+      off; STORM CLOUDS = 3.5 stops down + a cloud sheet over the sky; LIGHTNING = one held bolt 400 blocks out in the
+      direction the camera faced when it went up, a fork, a flash on the scene; seed moves patterns. All look numbers
+      ESTIMATE (design values). GAME WEATHER: Game's / Clear / Rain / Thunderstorm / Snow (`SnowWeatherMixin`: this
+      client draws snow everywhere); Zelda's Cloudy, Dark Clouds, Dark Rain, Ash have no Minecraft weather: hidden.
+      Save Scene now also keeps `scene_weather`, `day_time` and the Replay timeline (as Zelda's Save State).
+      Checked by `PM_WEATHER=1` plain + Iris (Alpha Piscium): every effect shows; Iris does NOT show the game's own
+      snow (the pack draws its own weather; rain level is 1 there). Bugs found on the way: `pow(negative, 2.0)` gave
+      no bolt (undefined in GLSL: squares now); the bolt's direction was mirrored (view space x right, y up, z
+      forward is left-handed: a cross product there gives world +Z).
 - [ ] Frame accumulation (7b.3): Clean Shot 8..64 (jitter), lens DoF by moving the camera over the aperture,
       motion-blur sub-frames, "Shooting k/N" toasts.
 - [ ] Hold Daytime + typing a time (3.11); STEP FRAME / SLOW MOTION (tick step / rate in single player).

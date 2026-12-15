@@ -29,7 +29,7 @@ import org.lwjgl.system.MemoryUtil;
 public final class LightParams {
 	private static final String BLOCK = "LightsConfig";
 	/** std140: 2 + 6 x 4 vec4 = 26 vec4 = 416 bytes. */
-	private static final int SIZE = 496;
+	private static final int SIZE = 592;   // + 6 vec4 of weather
 	private static final ByteBuffer SCRATCH = MemoryUtil.memAlloc(SIZE);
 
 	/** How much a light of power 1 adds to a surface's own colour right at the light.
@@ -143,6 +143,20 @@ public final class LightParams {
 			for (int i = 0; i < 5; i++) {
 				b.putVec4(0.0f, 0.0f, 0.0f, 0.0f);
 			}
+		}
+		// weather (W0..W5)
+		boolean wx = TimeWeather.anyEffect() && usable;
+		float[] hue = TimeWeather.hueRgb();
+		b.putVec4(TimeWeather.fog, TimeWeather.fogBright, TimeWeather.fogSat, TimeWeather.fogDist);
+		b.putVec4(hue[0], hue[1], hue[2], TimeWeather.seed);
+		b.putVec4(TimeWeather.rain, TimeWeather.snow, TimeWeather.wind, TimeWeather.lightning);
+		b.putVec4(TimeWeather.clouds, TimeWeather.clock(), TimeWeather.boltAngle, wx ? 1.0f : 0.0f);
+		if (usable) {
+			b.putVec4(-left.y(), up.y(), fwd.y(), 0.0f);
+			b.putVec4(-left.x(), up.x(), fwd.x(), 0.0f);
+		} else {
+			b.putVec4(0.0f, 0.0f, 0.0f, 0.0f);
+			b.putVec4(0.0f, 0.0f, 0.0f, 0.0f);
 		}
 		SCRATCH.rewind();
 

@@ -190,6 +190,8 @@ public final class SaveStates {
 		Rec r = SCENES.add();
 		Lights.write(r.lines);
 		Studio.writeScene(r.lines);
+		TimeWeather.write(r.lines);
+		Timeline.write(r.lines);
 		SCENES.save();
 		Toast.show(r.name + " saved");
 	}
@@ -211,6 +213,8 @@ public final class SaveStates {
 		}
 		Lights.read(r.lines);
 		Studio.readScene(r.lines);
+		TimeWeather.read(r.lines);
+		Timeline.read(r.lines);
 		Toast.show(r.name + " loaded");
 	}
 
