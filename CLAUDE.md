@@ -468,3 +468,29 @@ was why "poses and joints do nothing on the player" and "mobs have way too many 
   (water pool, two views, plain photos and doubles, `doublePartsDir` writes the two shots): the saved double = blend
   of its two shots within 0.26 of 255. Its first shot was 26 darker than the plain photo of that view taken right
   after the world loaded (the pack still adapting then, seen before), not a double-exposure fault.
+
+## "100% done" checklist (James, 2026-12-15: "all features that worked in zelda need to work in minecraft")
+Gap list made 2026-12-15 by comparing `docs\zelda-ui-spec.md` section by section with the code (read-only agent).
+Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order = the order worked in.
+- [ ] Video recording (7b.2): Media Foundation H.264 + AAC through Java FFM (`VideoRecorder.java`), game sound by
+      Windows process loopback; 30 / 60 fps, real time, frames dropped never waited.
+- [ ] Replay tab + timeline (7b.1): camera / zoom / focus tracks, eases, cuts, In / Out, play / loop / ping-pong,
+      undo, `.pmtimeline` save / load, EXPORT VIDEO. Gameplay takes = Zelda only (left out); KEYS row with it.
+- [ ] Weather overlays (3.11): atmos fog, fog brightness / saturation / distance, rain, snow, wind, lightning, storm
+      clouds, weather seed / tint, clear weather; GAME WEATHER + Cloudy / Snow / Dark Clouds / Dark Rain / Ash.
+- [ ] Frame accumulation (7b.3): Clean Shot 8..64 (jitter), lens DoF by moving the camera over the aperture,
+      motion-blur sub-frames, "Shooting k/N" toasts.
+- [ ] Hold Daytime + typing a time (3.11); STEP FRAME / SLOW MOTION (tick step / rate in single player).
+- [ ] Studio: NO COLLISION, IDLE ANIMATION, RESET ANIMATION, Hide players / hostile / villagers / animals, Add
+      Items Type filter, Look at Camera Eyes / Both (if possible).
+- [ ] Gizmos in the picture for effects and backdrop (drag, Shift turn / size, Ctrl height, Delete).
+- [ ] Joint rings / arrows (Rotate rings, Move arrows, axis drag, Shift fine).
+- [ ] Effect PATTERN / TINT, Duplicate seed +17.
+- [ ] Hands / fingers (LEFT / RIGHT HAND presets, finger joints, OPEN / CLOSED): Minecraft models have no fingers.
+- [ ] 16-bit PNG + File Type cell (float readback, 16-bit writer, float Editor table).
+- [ ] Lights: LIGHTS row (Characters + Scene / Characters Only / Scene Only), ROLL for Rim / Softbox / Favela.
+- [ ] Side-window positions / sizes saved; TIME / WEATHER section tabs.
+- [ ] Autofocus hold / re-measure, "Focus <distance>" toast, Target errors, "AF n/a", focus-key error toast.
+- [ ] Lock marker "value · A" (grey), readout line order + LONG / DOF / HOTSAMPLE + "· PM n ms", menu pointer
+      on open at 50 % / 55 %, photo file-name tag check.
+- [ ] Build Pose Bank (from the game's own animation states) or record why not.
