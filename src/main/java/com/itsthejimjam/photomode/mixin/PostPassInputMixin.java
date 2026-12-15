@@ -34,8 +34,20 @@ public class PostPassInputMixin {
 	@Final
 	private Identifier targetId;
 
+	@Shadow
+	@Final
+	private String samplerName;
+
 	@Inject(method = "texture", at = @At("RETURN"), cancellable = true)
 	private void photomode$overrideInput(Map<?, ?> targets, CallbackInfoReturnable<GpuTextureView> cir) {
+		if ("Mask".equals(this.samplerName)) {
+			// Lights > LIGHTS: the characters' depth (CharMask); else the picture's own (the shader is told it has none)
+			GpuTextureView mask = com.itsthejimjam.photomode.CharMask.view();
+			if (mask != null) {
+				cir.setReturnValue(mask);
+				return;
+			}
+		}
 		if (this.depthBuffer) {
 			GpuTextureView depth = FilterSession.depthViewOverride();
 			if (depth != null) {

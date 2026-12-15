@@ -237,6 +237,52 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 						+ com.itsthejimjam.photomode.Toast.current()));
 				return;
 			}
+			// PM_AFFECT=1: Lights > LIGHTS (Characters + Scene / Characters Only / Scene Only)
+			if (System.getenv("PM_AFFECT") != null) {
+				world.getServer().runCommand("fill 30 199 -4 52 199 20 minecraft:stone");
+				world.getServer().runCommand("fill 30 200 -4 52 210 20 minecraft:air");
+				world.getServer().runCommand("fill 34 200 10 46 205 10 minecraft:white_wool");
+				world.getServer().runCommand("time set 1000");
+				world.getServer().runCommand("summon minecraft:husk 40 200 8 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}");
+				context.runOnClient(mc -> {
+					FilterSession.resetAll();
+					FilterSession.setRealisticIndex(1);
+					Framing.setSizeIndex(0);
+					Framing.setAspect("16:9");
+					com.itsthejimjam.photomode.FreeCam.goTo(40.5, 201.2, 3.0, 0.0f, 0.0f, 0.0f);
+					com.itsthejimjam.photomode.Lights.Light l = com.itsthejimjam.photomode.Lights.addAt(39.5, 202.0, 6.0, 0.0f, 0.0f);
+					l.aimAt(40.5, 201.0, 8.5);
+					l.coneDeg = 45.0f;
+					l.power = 6.0f;
+					l.radius = 4.0f;
+					l.on = false;
+					com.itsthejimjam.photomode.Lights.setAmbient(0.3f);
+				});
+				context.waitTicks(60);
+				photo(context, "aff_off");
+				String[] tags = {"aff_both", "aff_chars", "aff_scene"};
+				for (int k = 0; k < 3; k++) {
+					int kk = k;
+					context.runOnClient(mc -> {
+						com.itsthejimjam.photomode.Lights.Light l = com.itsthejimjam.photomode.Lights.get(0);
+						l.on = true;
+						l.affect = kk;
+					});
+					context.waitTicks(10);
+					photo(context, tags[k]);
+					shot(context, tags[k] + "_screen");
+				}
+				context.runOnClient(mc -> Framing.setSizeIndex(1));   // 2x: tiled
+				context.waitTicks(10);
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Lights.get(0).affect = 1);
+				photo(context, "aff_chars_2x");
+				context.runOnClient(mc -> {
+					Framing.setSizeIndex(0);
+					com.itsthejimjam.photomode.Lights.clear();
+					com.itsthejimjam.photomode.Lights.setAmbient(1.0f);
+				});
+				return;
+			}
 			// PM_STUDIOX=1: hide switches, item Type, Idle Animation held
 			if (System.getenv("PM_STUDIOX") != null) {
 				world.getServer().runCommand("fill -12 199 -4 12 199 40 minecraft:grass_block");

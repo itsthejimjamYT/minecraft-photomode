@@ -211,7 +211,7 @@ public final class PhotoCapture {
 	private static boolean tiled;
 	private static int tN, tIndex, tSettle, tMx, tMy, tBw, tBh;
 	private static boolean tCopyNow, tCopied, frozeForShot;
-	private static GpuTexture bigColor, bigDepth;
+	private static GpuTexture bigColor, bigDepth, bigMask;
 	private static GpuTextureView bigColorView, bigDepthView;
 	private static com.mojang.blaze3d.pipeline.TextureTarget bigTarget;
 	/** Advanced Settings, Settle Frames: frames waited before a tile is taken (spec 3.8: 0..8, default 2). */
@@ -580,6 +580,14 @@ public final class PhotoCapture {
 			int i = tIndex % tN, j = tIndex / tN;
 			TileBlit.copy(color, bigColor, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
 			TileBlit.copy(depth, bigDepth, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
+			GpuTexture mask = CharMask.outlineDepth();   // Lights > LIGHTS: the characters' depth, tile by tile
+			if (mask != null && mask.getWidth(0) == planW && mask.getHeight(0) == planH) {
+				if (bigMask == null) {
+					bigMask = RenderSystem.getDevice().createTexture("photomode tiled characters",
+							GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, mask.getFormat(), outW, outH, 1, 1);
+				}
+				TileBlit.copy(mask, bigMask, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
+			}
 			tCopyNow = false;
 			tCopied = true;
 		} catch (Throwable t) {
@@ -609,6 +617,7 @@ public final class PhotoCapture {
 			dev.createCommandEncoder().copyTextureToTexture(bigColor, bigTarget.getColorTexture(), 0, 0, 0, 0, 0, outW, outH);
 			boolean sixteen = Photo16.isOurs(chain) && testRoute != 3;
 			if (chain != null && testRoute != 3) {
+				CharMask.setBig(bigMask);
 				FilterSession.pushParams(chain);
 				FilterSession.setColorViewOverride(bigColorView);
 				FilterSession.setDepthViewOverride(bigDepthView);
@@ -621,6 +630,7 @@ public final class PhotoCapture {
 				} finally {
 					FilterSession.setColorViewOverride(null);
 					FilterSession.setDepthViewOverride(null);
+					CharMask.setBig(null);
 				}
 			}
 			noteMemory(outW, outH);
@@ -645,7 +655,7 @@ public final class PhotoCapture {
 	}
 
 	private static void closeBig() {
-		for (AutoCloseable c : new AutoCloseable[] {bigColorView, bigDepthView, bigColor, bigDepth}) {
+		for (AutoCloseable c : new AutoCloseable[] {bigColorView, bigDepthView, bigColor, bigDepth, bigMask}) {
 			try {
 				if (c != null) {
 					c.close();
@@ -663,6 +673,7 @@ public final class PhotoCapture {
 		bigDepthView = null;
 		bigColor = null;
 		bigDepth = null;
+		bigMask = null;
 		bigTarget = null;
 		if (frozeForShot) {
 			frozeForShot = false;

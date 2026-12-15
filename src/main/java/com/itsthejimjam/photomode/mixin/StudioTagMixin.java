@@ -21,6 +21,7 @@ public abstract class StudioTagMixin {
 			at = @At("TAIL"))
 	private void photomode$tag(LivingEntity entity, LivingEntityRenderState state, float partialTick, CallbackInfo ci) {
 		Studio.tag(entity, state);
+		com.itsthejimjam.photomode.CharMask.tag(entity, state);
 	}
 
 	@WrapOperation(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",

@@ -12,12 +12,13 @@
 
 uniform sampler2D MainSampler;
 uniform sampler2D MainDepthSampler;
+uniform sampler2D MaskSampler;   // the characters' depth (Lights > LIGHTS), when Misc.y = 1
 
 layout(std140) uniform LightsConfig {
     vec4 Cam;     // x tan(half horizontal view)  y tan(half vertical view)  z depth A  w depth B
-    vec4 Misc;    // z scene darken (1 = untouched)   x, y, w spare
+    vec4 Misc;    // z scene darken (1 = untouched)   y 1 = MaskSampler holds the characters   x, w spare
     vec4 L0Pos;   // xyz position in view space   w range: where it has fallen to half (0 = light off)
-    vec4 L0Col;   // rgb linear colour x power    w 1 = spot
+    vec4 L0Col;   // rgb linear colour x power    w 1 = spot, + 2 x LIGHTS (0 all, 1 characters only, 2 scene only)
     vec4 L0Dir;   // xyz aim in view space        w cos(outer half angle)
     vec4 L0Ext;   // x cos(inner half angle)      y 1 = shadows   z softness 0..1   w 1 = highlights
     vec4 L1Pos; vec4 L1Col; vec4 L1Dir; vec4 L1Ext;
@@ -139,9 +140,15 @@ float shadow(vec3 p, vec3 n, vec3 lightPos, vec2 fragPx, float pixelBlocks) {
     return lit;
 }
 
+// 1 where a character is the surface seen in this pixel (Lights > LIGHTS), set in main()
+float gChar = 0.0;
+
 // One light's share: rgb = what it adds to the surface's own colour, a = highlight.
 vec4 oneLight(vec4 pos, vec4 col, vec4 aim, vec4 ext, vec3 p, vec3 n, vec2 fragPx, float pixelBlocks) {
     if (pos.w <= 0.0) return vec4(0.0);
+    float affect = floor(col.w * 0.5 + 0.01);
+    float only = affect > 1.5 ? 1.0 - gChar : (affect > 0.5 ? gChar : 1.0);
+    if (only <= 0.0) return vec4(0.0);
     vec3 toLight = pos.xyz - p;
     float d2 = dot(toLight, toLight);
     float range = pos.w;
@@ -170,7 +177,7 @@ vec4 oneLight(vec4 pos, vec4 col, vec4 aim, vec4 ext, vec3 p, vec3 n, vec2 fragP
         vec3 h = normalize(dir - normalize(p));
         hl = pow(max(dot(n, h), 0.0), SPEC_POWER) * SPEC_AMOUNT * fall * cone * step(1e-5, k);
     }
-    return vec4(col.rgb * k, hl * lum(col.rgb));
+    return vec4(col.rgb * k, hl * lum(col.rgb)) * only;
 }
 
 // ------------------------------------------------------------------ weather
@@ -455,6 +462,14 @@ void main() {
     float wall = backdrop(texCoord, z, wallAt, wallN);
 
     if (any && z < SKY_Z * 0.5 && wall < 0.999) {
+        if (Misc.y > 0.5) {
+            // the characters were drawn a second time on their own: where their depth is the scene's, one is seen
+            float m = texture(MaskSampler, texCoord).r;
+            if (m > 1e-9) {
+                float mz = Cam.w / max(m + Cam.z, 1e-9);
+                gChar = abs(mz - z) < 0.01 * z + 0.02 ? 1.0 : 0.0;
+            }
+        }
         vec3 p = viewPos(texCoord, z);
         vec3 n = surfaceNormal(texCoord, p, px);
         float pixelBlocks = 2.0 * Cam.y * z / res.y;   // size of one pixel at this distance
@@ -479,6 +494,7 @@ void main() {
         }
     }
     if (wall > 0.0) {
+        gChar = 0.0;   // the backdrop is scene
         // the wall's own colour is known; it shows as it is, plus what the lights add
         vec3 w = B4.rgb * darken;
         if (any) {

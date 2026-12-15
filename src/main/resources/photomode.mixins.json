@@ -22,6 +22,8 @@
 		"PlayerFreezeMixin",
 		"PostChainAccessor",
 		"PostPassAccessor",
+		"CharMaskMixin",
+		"OutlineDepthMixin",
 		"PostChainFormatMixin",
 		"PostPassInputMixin",
 		"ShaderPackEffectMixin",

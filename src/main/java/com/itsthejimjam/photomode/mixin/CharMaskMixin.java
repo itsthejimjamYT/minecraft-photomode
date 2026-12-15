@@ -1,0 +1,39 @@
+package com.itsthejimjam.photomode.mixin;
+
+import com.itsthejimjam.photomode.CharMask;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.framegraph.FrameGraphBuilder;
+
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.PostChain;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Lights > LIGHTS: characters drawn into the outline picture for the mask show no outline on screen (CharMask). */
+@Mixin(LevelRenderer.class)
+public abstract class CharMaskMixin {
+	@WrapOperation(
+			method = "render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lorg/joml/Matrix4fc;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V",
+			at = @At(value = "INVOKE",
+					target = "Lnet/minecraft/client/renderer/PostChain;addToFrame(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;IILnet/minecraft/client/renderer/PostChain$TargetBundle;)V",
+					ordinal = 0))
+	private void photomode$outlineChain(PostChain chain, FrameGraphBuilder frame, int w, int h, PostChain.TargetBundle targets,
+			Operation<Void> original) {
+		if (!CharMask.hideOutline()) {
+			original.call(chain, frame, w, h, targets);
+		}
+	}
+
+	@Inject(method = "doEntityOutline", at = @At("HEAD"), cancellable = true)
+	private void photomode$outlineBlit(CallbackInfo ci) {
+		boolean hide = CharMask.hideOutline();
+		CharMask.endFrame();
+		if (hide) {
+			ci.cancel();
+		}
+	}
+}

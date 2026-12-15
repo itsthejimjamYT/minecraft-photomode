@@ -569,7 +569,20 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
   8-bit and 16-bit photos of the same shot differ by 0.4..0.5 of 255 on average (the film grain). Still 8-bit:
   double exposure (its blend is 8-bit), photos taken with downscaled supersampling, the test route that skips effects.
   The 16-bit Editor look table is not built (the table itself is 8-bit; the look's maths runs at 16 bits).
-- [ ] Lights: LIGHTS row (Characters + Scene / Characters Only / Scene Only), ROLL for Rim / Softbox / Favela.
+- [x] Lights: LIGHTS row (2026-12-15). `Characters + Scene` / `Characters Only` / `Scene Only` per light, with the
+  drop-down; saved in scenes (23rd field of a `light` line; old lines read as Characters + Scene). How
+  (`CharMask.java`): while a light wants it, every living thing gets the game's outline colour, so it is drawn a second
+  time into the entity-outline picture; `OutlineDepthMixin` gives the outline pipeline a depth test and write (the
+  game's has none, so that picture held no depth); the light pass reads that depth (`Mask` input of the lights pass,
+  swapped in by `PostPassInputMixin`) and where it equals the scene's depth a character is the surface seen. The game's
+  outline effect and its blit to the screen are skipped (`CharMaskMixin`) unless something really glows (then real
+  glowing things AND the masked characters show outlines while such a light is on: known). Tiled photos copy the mask
+  tile by tile like the depth. Under a shader pack the row is HIDDEN (Iris draws entities its own way; not tried).
+  Checked (bgtest PM_AFFECT, a husk in front of a wool wall, Scene Darken 30 %): Characters Only lights the husk and
+  not the wall, Scene Only lights the wall and not the husk (its shadow on the wall stays), Both lights both; a 2x
+  tiled photo matches; no outline on screen.
+  ROLL: not built, and not needed: Zelda shows it only for Rim / Softbox / Favela Bar fixtures, which its menu cannot
+  add (ADD LIGHT adds a Spot; the TYPE row is removed). Our lights are all Spots, so the row would never show there.
 - [ ] Side-window positions / sizes saved; TIME / WEATHER section tabs.
 - [ ] Autofocus hold / re-measure, "Focus <distance>" toast, Target errors, "AF n/a", focus-key error toast.
 - [ ] Lock marker "value · A" (grey), readout line order + LONG / DOF / HOTSAMPLE + "· PM n ms", menu pointer

@@ -89,7 +89,7 @@ public final class LightParams {
 		SCRATCH.clear();
 		Std140Builder b = Std140Builder.intoBuffer(SCRATCH);
 		b.putVec4(tanX, tanY, depthA, depthB);
-		b.putVec4(0.0f, 0.0f, Lights.ambient(), 0.0f);
+		b.putVec4(0.0f, CharMask.view() != null ? 1.0f : 0.0f, Lights.ambient(), 0.0f);
 
 		Vec3 cp = usable ? cam.position() : Vec3.ZERO;
 		Vector3fc fwd = usable ? cam.forwardVector() : null;
@@ -121,7 +121,9 @@ public final class LightParams {
 			float cosInner = (float) Math.cos(outer * (1.0f - l.soft * 0.9f));
 
 			b.putVec4(vx, vy, vz, l.radius);
-			b.putVec4(col[0] * l.power * POWER_GAIN, col[1] * l.power * POWER_GAIN, col[2] * l.power * POWER_GAIN, 1.0f);
+			// w: 1 = spot, plus 2 x LIGHTS (Characters Only 3, Scene Only 5)
+			b.putVec4(col[0] * l.power * POWER_GAIN, col[1] * l.power * POWER_GAIN, col[2] * l.power * POWER_GAIN,
+					1.0f + 2.0f * l.affect);
 			b.putVec4(ax, ay, az, cosOuter);
 			b.putVec4(cosInner, l.shadow ? 1.0f : 0.0f, l.diffuse, l.spec ? 1.0f : 0.0f);
 		}

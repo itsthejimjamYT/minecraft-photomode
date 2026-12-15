@@ -34,6 +34,7 @@ public final class Lights {
 		public float diffuse = 0.65f;     // SOFTNESS
 		public boolean spec = true;       // HIGHLIGHTS
 		public boolean shadow = true;
+		public int affect;                // LIGHTS: 0 Characters + Scene, 1 Characters Only, 2 Scene Only
 		float defRadius = 3.0f, defDist = 3.0f, defYaw, defPitch;
 
 		Light copy() {
@@ -41,6 +42,7 @@ public final class Lights {
 			c.x = x; c.y = y; c.z = z; c.yaw = yaw; c.pitch = pitch; c.on = on; c.follow = follow;
 			c.power = power; c.radius = radius; c.kelvin = kelvin; c.hue = hue; c.sat = sat;
 			c.coneDeg = coneDeg; c.soft = soft; c.diffuse = diffuse; c.spec = spec; c.shadow = shadow;
+			c.affect = affect;
 			c.defRadius = defRadius; c.defDist = defDist; c.defYaw = defYaw; c.defPitch = defPitch;
 			return c;
 		}
@@ -48,7 +50,7 @@ public final class Lights {
 		String sig() {
 			return x + "," + y + "," + z + "," + yaw + "," + pitch + "," + on + "," + follow + "," + power + "," + radius
 					+ "," + kelvin + "," + hue + "," + sat + "," + coneDeg + "," + soft + "," + diffuse + "," + spec + ","
-					+ shadow;
+					+ shadow + "," + affect;
 		}
 
 		public float[] dir() {
@@ -192,10 +194,10 @@ public final class Lights {
 		out.add(String.format(java.util.Locale.ROOT, "lights %.4f", ambient));
 		for (Light l : LIST) {
 			out.add(String.format(java.util.Locale.ROOT,
-					"light %.4f %.4f %.4f %.3f %.3f %d %d %.4f %.4f %.1f %.2f %.4f %.3f %.4f %.4f %d %d %.4f %.4f %.3f %.3f",
+					"light %.4f %.4f %.4f %.3f %.3f %d %d %.4f %.4f %.1f %.2f %.4f %.3f %.4f %.4f %d %d %.4f %.4f %.3f %.3f %d",
 					l.x, l.y, l.z, l.yaw, l.pitch, l.on ? 1 : 0, l.follow ? 1 : 0, l.power, l.radius, l.kelvin, l.hue, l.sat,
 					l.coneDeg, l.soft, l.diffuse, l.spec ? 1 : 0, l.shadow ? 1 : 0, l.defRadius, l.defDist, l.defYaw,
-					l.defPitch));
+					l.defPitch, l.affect));
 		}
 	}
 
@@ -231,6 +233,7 @@ public final class Lights {
 					l.defDist = Float.parseFloat(f[19]);
 					l.defYaw = Float.parseFloat(f[20]);
 					l.defPitch = Float.parseFloat(f[21]);
+					l.affect = f.length > 22 ? Math.floorMod(Integer.parseInt(f[22]), 3) : 0;
 					LIST.add(l);
 				}
 			} catch (RuntimeException e) {
@@ -422,6 +425,15 @@ public final class Lights {
 		r.add(SideWindow.choice("STATE", has ? (l.on ? "On" : "Off") : "-", dir -> l.on = !l.on).enabled(has));
 		r.add(SideWindow.choice("SHADOW", has ? (l.shadow ? "On" : "Off") : "-", dir -> l.shadow = !l.shadow)
 				.enabled(has));
+		if (CharMask.available()) {
+			SideWindow.Row aff = SideWindow.choice("LIGHTS", has ? CharMask.OPTIONS[l.affect] : "-",
+					dir -> l.affect = Math.floorMod(l.affect + dir, 3));
+			aff.enabled = has;
+			if (has) {
+				aff.options(CharMask.OPTIONS, l.affect, i -> l.affect = i);
+			}
+			r.add(aff);
+		}
 		r.add(SideWindow.check("SNAP TO CAMERA", has && l.follow, "Follows the camera", Lights::snapToCamera)
 				.enabled(has));
 		float bt = has ? (float) Math.sqrt(l.power / 24.0f) : 0.0f;
