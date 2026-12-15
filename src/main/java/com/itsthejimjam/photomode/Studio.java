@@ -958,6 +958,31 @@ public final class Studio {
 	}
 
 	/** Test: IDLE ANIMATION of the last placed character. */
+	/** Test: open a section of the list page (3 effects, 4 backdrop) and drag a handle (axis 0 = the ring). */
+	public static String testGizmo(int sec, int what, int axis, float ddx, float ddy, boolean shift, boolean ctrl) {
+		page = false;
+		section = sec;
+		float[] p = Gizmo.testPoint(what, what == 2 ? Math.max(0, Effects.editing()) : 0, axis);
+		if (p == null) {
+			return "off screen";
+		}
+		float[] c = Gizmo.testPoint(what, what == 2 ? Math.max(0, Effects.editing()) : 0, 0);
+		// grab an arrow a little inside its tip, the ring at its centre
+		float gx = axis == 0 ? p[0] : c[0] + (p[0] - c[0]) * 0.8f, gy = axis == 0 ? p[1] : c[1] + (p[1] - c[1]) * 0.8f;
+		String held = Gizmo.testDrag(gx, gy, gx + ddx, gy + ddy, shift, ctrl);
+		return "held " + held + String.format(java.util.Locale.ROOT, "; backdrop %.2f %.2f %.2f turn %.1f; fx %s",
+				Backdrop.x, Backdrop.y, Backdrop.z, Backdrop.turn, Effects.testGizmo("show"));
+	}
+
+	public static void testSection(int sec) {
+		page = false;
+		section = sec;
+	}
+
+	public static void testDelete() {
+		deleteKey();
+	}
+
 	public static void testIdle(boolean on) {
 		Actor a = LIST.get(LIST.size() - 1);
 		a.idle = on;
@@ -1390,7 +1415,11 @@ public final class Studio {
 	private static float lastMx, lastMy, pressMx, pressMy;
 
 	public static boolean dragging() {
-		return dragActor >= 0;
+		return dragActor >= 0 || Gizmo.holding();
+	}
+
+	static int section() {
+		return section;
 	}
 
 	/** {x0, y0, x1, y1, depth} of a character's box on screen, or null. */
@@ -1456,6 +1485,10 @@ public final class Studio {
 
 	public static void press(float mx, float my) {
 		View.update();
+		if (!pageOpen() && Gizmo.press(mx, my)) {
+			return;   // a backdrop / effect handle
+		}
+		Gizmo.lastClicked = 0;
 		pressMx = mx;
 		pressMy = my;
 		lastMx = mx;
@@ -1486,6 +1519,10 @@ public final class Studio {
 	}
 
 	public static void drag(float mx, float my, boolean shift, boolean ctrl) {
+		if (Gizmo.holding()) {
+			Gizmo.drag(mx, my, shift, ctrl);
+			return;
+		}
 		if (dragActor < 0 || dragActor >= LIST.size()) {
 			return;
 		}
@@ -1558,6 +1595,9 @@ public final class Studio {
 	}
 
 	public static void release() {
+		if (Gizmo.release()) {
+			commit();
+		}
 		if (dragActor >= 0) {
 			dragActor = -1;
 			dragJoint = -1;
@@ -1567,6 +1607,10 @@ public final class Studio {
 
 	/** Delete / Backspace: resets the selected joint while editing joints, else deletes the selected character. */
 	public static void deleteKey() {
+		if (Gizmo.delete()) {
+			commit();
+			return;
+		}
 		Actor a = sel();
 		if (a == null) {
 			return;
@@ -1600,6 +1644,7 @@ public final class Studio {
 		if (!View.ok) {
 			return;
 		}
+		Gizmo.draw(gr);
 		if (!pageOpen()) {
 			for (int i = 0; i < LIST.size(); i++) {
 				Actor a = LIST.get(i);

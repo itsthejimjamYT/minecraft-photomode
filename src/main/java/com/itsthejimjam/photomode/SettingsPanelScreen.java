@@ -1259,6 +1259,9 @@ public final class SettingsPanelScreen extends Screen {
 		if (leftHeldOnPicture && Lights.wheelWhileHeld(dir, shift)) {
 			return true;
 		}
+		if (Gizmo.wheel(dir, shift)) {
+			return true;
+		}
 		SideWindow win = sideWindow();
 		if (win != null && win.wheel(mx, my, dir, shift)) {
 			commitEdits();
@@ -1363,6 +1366,9 @@ public final class SettingsPanelScreen extends Screen {
 				return true;
 			}
 			return true; // swallow everything else while the list is up
+		}
+		if (event.isEscape() && Gizmo.cancel()) {
+			return true;
 		}
 		if (event.isEscape() && win != null && win.listOpen()) {
 			win.closeLists();

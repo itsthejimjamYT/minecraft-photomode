@@ -154,6 +154,51 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				shot(context, "mt_live2");
 				return;
 			}
+			// PM_GIZMO=1: backdrop / effect handles in the picture, Pattern / Tint, Delete
+			if (System.getenv("PM_GIZMO") != null) {
+				world.getServer().runCommand("fill -12 199 -4 12 199 40 minecraft:grass_block");
+				world.getServer().runCommand("time set 1000");
+				context.runOnClient(mc -> {
+					Framing.setAspect("16:9");
+					com.itsthejimjam.photomode.FreeCam.goTo(-0.5, 201.6, -1.5, 0.0f, 12.0f, 0.0f);
+					com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Studio");
+				});
+				context.waitTicks(20);
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.testBackdrop(-1, 3, 1));
+				note("gizmo: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Effects.testGizmo("add")));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.testSection(4));
+				context.waitTicks(10);
+				shot(context, "gizmo_backdrop");
+				note("gizmo: backdrop ring right 60: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Studio.testGizmo(4, 1, 0, 60, 0, false, false)));
+				note("gizmo: backdrop X arrow +40 along: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Studio.testGizmo(4, 1, 1, -40, 0, false, false)));
+				note("gizmo: backdrop Shift right 30: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Studio.testGizmo(4, 1, 0, 30, 0, true, false)));
+				note("gizmo: backdrop Ctrl up 20: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Studio.testGizmo(4, 1, 0, 0, -20, false, true)));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.testSection(3));
+				context.waitTicks(10);
+				shot(context, "gizmo_effects");
+				note("gizmo: effect Y arrow up 30: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Studio.testGizmo(3, 2, 2, 0, -30, false, false)));
+				note("gizmo: effect Shift right 50 (size): " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Studio.testGizmo(3, 2, 0, 50, 0, true, false)));
+				shot(context, "gizmo_effects_moved");
+				context.runOnClient(mc -> {
+					com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Camera");
+					FreeCam.setWorldFrozen(true);
+				});
+				context.waitTicks(20);
+				shot(context, "fx_p1_t32");
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Effects.testGizmo("tint200"));
+				context.waitTicks(10);
+				shot(context, "fx_p1_t200");
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Effects.testGizmo("pattern50"));
+				context.waitTicks(10);
+				shot(context, "fx_p50_t200");
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Effects.testGizmo("pattern1back"));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Studio"));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.testSection(3));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.testDelete());
+				note("gizmo: after Delete: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Effects.testGizmo("show") + " toast "
+						+ com.itsthejimjam.photomode.Toast.current()));
+				return;
+			}
 			// PM_STUDIOX=1: hide switches, item Type, Idle Animation held
 			if (System.getenv("PM_STUDIOX") != null) {
 				world.getServer().runCommand("fill -12 199 -4 12 199 40 minecraft:grass_block");

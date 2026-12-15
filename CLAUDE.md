@@ -528,9 +528,22 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
       Eyes / Both (Minecraft models have no eyes to turn). Checked by `PM_STUDIOX=1` (plain): each switch removes
       exactly its kind in pictures; idle held = 0 pixel change over 17 ticks, On = arms move. One run of three
       stalled with no log line after the item counts (game hung, 420 s timeout); not reproduced, cause not known.
-- [ ] Gizmos in the picture for effects and backdrop (drag, Shift turn / size, Ctrl height, Delete).
+- [x] Gizmos in the picture for effects and backdrop (`Gizmo.java`, 2026-12-15): Backdrop section open = dark disc +
+      yellow ring, X / Y / Z arrows 0.6 m, `Backdrop (drag / Shift: turn / Ctrl: height)`; Add Effects section = an
+      orange disc on each effect, the edited one with ring + 0.5 m arrows + `{Kind} (drag / Shift: size / Ctrl:
+      height)`; clicking a disc edits that effect. Ring drag = along the floor, Shift = wall turn 1 deg / unit or
+      effect size x e^(0.006 / unit), Ctrl = height, arrow = that world axis, wheel while held 0.25 m towards / away
+      (0.35..120 m), Shift + wheel up / down, Esc puts it back, Delete removes the effect / backdrop last clicked
+      (`Effect removed` / `Backdrop removed`). Checked by `PM_GIZMO=1` (plain): every drag moved only what it should
+      (X arrow: x only; Shift 30 = turn 30.0; Shift 50 = size 2.00 -> 2.70), Delete, pictures of both.
+      Not clicked by a real mouse; wheel and Esc not exercised by the test.
 - [ ] Joint rings / arrows (Rotate rings, Move arrows, axis drag, Shift fine).
-- [ ] Effect PATTERN / TINT, Duplicate seed +17.
+- [x] Effect PATTERN (0..100, default 1: the seed of where particles come from; frozen time develops the same
+      picture for the same pattern) / TINT (hue 0..360, the kind's spec start; at the start value the game's own
+      particle colour, else the particles are coloured hue at 65 % saturation: this mapping is this mod's own),
+      Duplicate = same place, pattern +17. Saved in scenes (`fx` line gets two more numbers; old lines still load).
+      Pictures: tint 200 turns the smoke blue, pattern 50 a different cloud. A black square shows at the tree's edge
+      in tinted shots: most likely a particle inside the log block (the game draws those unlit), not proven.
 - [ ] Hands / fingers (LEFT / RIGHT HAND presets, finger joints, OPEN / CLOSED): Minecraft models have no fingers.
 - [ ] 16-bit PNG + File Type cell (float readback, 16-bit writer, float Editor table).
 - [ ] Lights: LIGHTS row (Characters + Scene / Characters Only / Scene Only), ROLL for Rim / Softbox / Favela.
