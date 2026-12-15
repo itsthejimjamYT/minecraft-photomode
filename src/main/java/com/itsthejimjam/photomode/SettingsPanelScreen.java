@@ -70,6 +70,16 @@ public final class SettingsPanelScreen extends Screen {
 	private static final float TABBAR_H = 16.0f;
 	private static final float ROW_H = 46.0f;
 	private static final float PANEL_H = TABBAR_H + ROW_H;
+	/** The Replay tab is in front: the bottom menu is only the tab bar (spec 7b.1: TABBAR_H + 2). */
+	private static boolean replayFront;
+
+	public static boolean replayShowing() {
+		return replayFront && Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen;
+	}
+
+	private static float panelH() {
+		return replayFront ? TABBAR_H + 2.0f : PANEL_H;
+	}
 	private static final float POPUP_ITEM_H = 14.0f;
 	private static final int POPUP_MAX_ROWS = 10;
 	private static final float POPUP_MIN_W = 84.0f;
@@ -273,6 +283,7 @@ public final class SettingsPanelScreen extends Screen {
 						action("Delete Camera Placement", () -> SaveStates.cameraCount() == 0 ? "-" : "Delete",
 								SaveStates::deleteCamera, () -> SaveStates.cameraCount() == 0),
 				}),
+				new Tab("Replay", new Cell[0]),   // spec 7b.1: the timeline strip (TimelineUi), no strip cells
 				new Tab("Display", new Cell[] {
 						listCell("Grid", FilterSession.GRID_TYPES,
 								FilterSession::gridIndex, FilterSession::setGridIndex,
@@ -570,6 +581,17 @@ public final class SettingsPanelScreen extends Screen {
 
 	// ------------------------------------------------------------------ which page, which window
 
+	/** Tests: open the menu on a tab by name. */
+	public static void testOpenTab(String name) {
+		SettingsPanelScreen sc = new SettingsPanelScreen();
+		for (int i = 0; i < sc.tabs.length; i++) {
+			if (sc.tabs[i].name().equals(name)) {
+				activeTab = i;
+			}
+		}
+		Minecraft.getInstance().setScreenAndShow(sc);
+	}
+
 	private boolean isTab(String name) {
 		return activeTab < tabs.length && tabs[activeTab].name().equals(name);
 	}
@@ -626,12 +648,15 @@ public final class SettingsPanelScreen extends Screen {
 	}
 
 	private boolean overShutter(float mx, float my) {
+		if (replayFront) {
+			return false;
+		}
 		float cx = Ui.w() / 2.0f, cy = Ui.h() - ROW_H / 2.0f;
 		return (mx - cx) * (mx - cx) + (my - cy) * (my - cy) <= 17.0f * 17.0f;
 	}
 
 	private Cell cellAt(float mx, float my) {
-		float rowTop = Ui.h() - PANEL_H + TABBAR_H;
+		float rowTop = Ui.h() - panelH() + TABBAR_H;
 		if (my < rowTop || my > Ui.h() || mx < rowLeft() || mx >= rowRight()) {
 			return null;
 		}
@@ -696,7 +721,7 @@ public final class SettingsPanelScreen extends Screen {
 			return null;
 		}
 		Ui.measure();
-		float top = Ui.h() - PANEL_H;
+		float top = Ui.h() - panelH();
 		float[] p = null;
 		if (name.equals("@shutter")) {
 			p = new float[] {Ui.w() / 2.0f, Ui.h() - ROW_H / 2.0f};
@@ -778,7 +803,8 @@ public final class SettingsPanelScreen extends Screen {
 		lastMy = my;
 		float w = Ui.w();
 		float h = Ui.h();
-		float top = h - PANEL_H;
+		replayFront = isTab("Replay");
+		float top = h - panelH();
 		float rowTop = top + TABBAR_H;
 		float px = Ui.px();
 		SideWindow win = sideWindow();
@@ -838,8 +864,10 @@ public final class SettingsPanelScreen extends Screen {
 			bx = x0 - 14.0f * bk;
 		}
 
-		String summary = summaryLine();
-		Ui.textFit(gr, summary, w / 2.0f, top - 14.0f, Ui.TEXT, w - 12.0f, SUMMARY_COLOR, true);
+		if (!replayFront) {
+			String summary = summaryLine();
+			Ui.textFit(gr, summary, w / 2.0f, top - 14.0f, Ui.TEXT, w - 12.0f, SUMMARY_COLOR, true);
+		}
 
 		boolean overWin = win != null && win.contains(mx, my);
 		hoveredCell = overWin || openCell != null && inPopup(mx, my) ? null : cellAt(mx, my);
@@ -883,8 +911,8 @@ public final class SettingsPanelScreen extends Screen {
 			}
 		}
 
-		// shutter button: dark disc, white ring, white inner disc
-		{
+		// shutter button: dark disc, white ring, white inner disc (not on the Replay tab)
+		if (!replayFront) {
 			float scx = w / 2.0f, scy = h - ROW_H / 2.0f;
 			boolean hot = overShutter(mx, my) && my >= rowTop;
 			Ui.disc(gr, scx, scy, 17.0f, 0xE6141414);
@@ -912,6 +940,9 @@ public final class SettingsPanelScreen extends Screen {
 					SideWindow.DIM, mx, my, top);
 		}
 
+		if (replayFront) {
+			TimelineUi.draw(gr, mx, my, top);
+		}
 		if (openCell != null) {
 			drawPopup(gr, top, mx, my);
 		}
@@ -1000,7 +1031,7 @@ public final class SettingsPanelScreen extends Screen {
 		float my = Ui.fromGui(event.y());
 		shift = shiftKey || event.hasShiftDown();
 		shiftHeld = shift;
-		float top = Ui.h() - PANEL_H;
+		float top = Ui.h() - panelH();
 		boolean left = event.button() == 0;
 		boolean mid = event.button() == 2;
 		FreeCam.menuLeftHeld |= left;
@@ -1008,6 +1039,10 @@ public final class SettingsPanelScreen extends Screen {
 
 		if (Keys.isOpen()) {
 			Keys.click(mx, my, event.button());
+			return true;
+		}
+		if (replayFront && TimelineUi.mouseClicked(mx, my, event.button(), doubleClick)) {
+			FreeCam.menuLeftHeld = false;
 			return true;
 		}
 		if (win == EDITOR_WIN && Editor.menuOpen()) {
@@ -1136,6 +1171,10 @@ public final class SettingsPanelScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
+		if (replayFront && TimelineUi.mouseReleased()) {
+			FreeCam.menuLeftHeld = false;
+			return true;
+		}
 		if (event.button() == 0) {
 			SideWindow win = sideWindow();
 			if (win != null && win.release()) {
@@ -1171,6 +1210,9 @@ public final class SettingsPanelScreen extends Screen {
 			Ui.measure();
 			float mx = Ui.fromGui(event.x());
 			float my = Ui.fromGui(event.y());
+			if (replayFront && TimelineUi.mouseDragged(mx, my)) {
+				return true;
+			}
 			SideWindow win = sideWindow();
 			if (win != null && win.busy()) {
 				win.drag(mx, my, shift);
@@ -1207,6 +1249,9 @@ public final class SettingsPanelScreen extends Screen {
 		if (FreeCam.modifierWheel(sy, false)) {
 			return true;   // Alt + wheel: flight speed, also with the menu open
 		}
+		if (replayFront && TimelineUi.mouseScrolled(mx, my, sy)) {
+			return true;
+		}
 		if (openCell != null && inPopup(mx, my)) {
 			openScroll -= dir;
 			return true;
@@ -1221,7 +1266,7 @@ public final class SettingsPanelScreen extends Screen {
 		}
 		Cell c = cellAt(mx, my);
 		if (c == null) {
-			if (my < Ui.h() - PANEL_H && !FreeCam.modifierWheel(sy)) {
+			if (my < Ui.h() - panelH() && !FreeCam.modifierWheel(sy)) {
 				FilterSession.adjustZoom(sy);
 			}
 			return true;
@@ -1285,6 +1330,9 @@ public final class SettingsPanelScreen extends Screen {
 		SideWindow win = sideWindow();
 		if (Keys.isOpen()) {
 			Keys.key(event);
+			return true;
+		}
+		if (replayFront && openCell == null && TimelineUi.keyPressed(key, ctrl || event.hasControlDown())) {
 			return true;
 		}
 		if (openCell != null) {

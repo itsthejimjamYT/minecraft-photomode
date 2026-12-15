@@ -154,6 +154,54 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				shot(context, "mt_live2");
 				return;
 			}
+			// PM_REPLAY=1: the Replay tab's timeline: two camera keys, two zoom keys, saved / loaded, played, exported
+			if (System.getenv("PM_REPLAY") != null) {
+				world.getServer().runCommand("fill -3 200 6 3 203 6 minecraft:red_wool");
+				world.getServer().runCommand("fill 6 200 0 6 203 3 minecraft:blue_wool");
+				context.runOnClient(mc -> {
+					Framing.setAspect("16:9");
+					PhotoCapture.setSaveDir(outDir.toFile());
+					com.itsthejimjam.photomode.FreeCam.goTo(0.5, 201.5, -3.0, 0.0f, 10.0f, 0.0f);
+					com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Replay");
+				});
+				context.waitTicks(40);
+				context.runOnClient(mc -> {
+					var tl = com.itsthejimjam.photomode.Timeline.of(0).get(0);
+					com.itsthejimjam.photomode.Timeline.head = 0;
+					com.itsthejimjam.photomode.Timeline.addKey(tl);
+					var z = com.itsthejimjam.photomode.Timeline.addTrack(1);
+					FilterSession.setFocalIndex(2);
+					com.itsthejimjam.photomode.Timeline.addKey(z);
+					com.itsthejimjam.photomode.FreeCam.goTo(3.5, 202.5, -1.0, -60.0f, 15.0f, 0.0f);
+					com.itsthejimjam.photomode.Timeline.head = 3;
+					com.itsthejimjam.photomode.Timeline.addKey(tl);
+					FilterSession.setFocalIndex(10);
+					com.itsthejimjam.photomode.Timeline.addKey(z);
+					com.itsthejimjam.photomode.Timeline.head = 1.5;
+				});
+				context.waitTicks(10);
+				shot(context, "replay_menu");
+				note("replay: " + context.computeOnClient(mc -> {
+					double[] p = com.itsthejimjam.photomode.Timeline.cameraAt(1.5);
+					String text = com.itsthejimjam.photomode.Timeline.serialize();
+					com.itsthejimjam.photomode.Timeline.parse(text);
+					boolean same = text.equals(com.itsthejimjam.photomode.Timeline.serialize());
+					return String.format(java.util.Locale.ROOT, "at 1.5 s pos %.2f %.2f %.2f yaw %.1f pitch %.1f, zoom %.1f mm, round trip %s, len %.1f\n%s",
+							p[0], p[1], p[2], p[4], p[3], com.itsthejimjam.photomode.Timeline.zoomAt(1.5), same,
+							com.itsthejimjam.photomode.Timeline.length(), text);
+				}));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Timeline.export(30));
+				context.waitTicks(50);
+				shot(context, "replay_mid");
+				for (int i = 0; i < 400 && context.computeOnClient(mc -> com.itsthejimjam.photomode.Timeline.busy()); i++) {
+					context.waitTicks(2);
+				}
+				context.waitTicks(60);
+				note("replay: export toast " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Toast.current()) + " file "
+						+ context.computeOnClient(mc -> String.valueOf(com.itsthejimjam.photomode.VideoGrab.lastFile())));
+				shot(context, "replay_after");
+				return;
+			}
 			// PM_VIDEO=1: 4 s of video while the camera turns, with a note block playing (sound in the file)
 			if (System.getenv("PM_VIDEO") != null) {
 				world.getServer().runCommand("setblock 0 200 4 minecraft:note_block");

@@ -175,6 +175,15 @@ public final class Studio {
 		return LIST.get(i);
 	}
 
+	/** A Studio character's place in the list (for saved timelines), or -1. */
+	static int indexOf(Object actor) {
+		return actor == null ? -1 : LIST.indexOf(actor);
+	}
+
+	static Object byIndex(int i) {
+		return i >= 0 && i < LIST.size() ? LIST.get(i) : null;
+	}
+
 	public static Actor sel() {
 		return selected >= 0 && selected < LIST.size() ? LIST.get(selected) : null;
 	}

@@ -213,6 +213,22 @@ public final class FilterSession {
 
 	/** Set the focus point directly from a screen UV (origin bottom-left) — used when the
 	 *  settings panel is open and the scene behind it is clicked directly. */
+	/** The Replay timeline's focus key: the + mark moved without picking a target again. */
+	public static void setFocusQuiet(float u, float v) {
+		focusU = Mth.clamp(u, 0.0f, 1.0f);
+		focusV = Mth.clamp(v, 0.0f, 1.0f);
+	}
+
+	/** The Replay timeline's focus key: Point (0), the player (1) or a Target (2) given by the key, no toast. */
+	public static void followFromTimeline(int mode, Object actor, double[] spot, String name) {
+		focusFollows = Mth.clamp(mode, 0, 2);
+		if (mode == 2) {
+			targetActor = actor;
+			targetSpot = spot;
+			targetName = name;
+		}
+	}
+
 	public static void setFocus(float u, float v) {
 		focusU = Mth.clamp(u, 0.0f, 1.0f);
 		focusV = Mth.clamp(v, 0.0f, 1.0f);
@@ -259,14 +275,31 @@ public final class FilterSession {
 	}
 
 	public static void setFocalIndex(int i) {
+		focalOverride = -1;   // the lens is used again
 		focalIndex = Mth.clamp(i, 0, FOCAL_STOPS.length - 1);
 	}
 
 	public static void stepFocal(int dir) {
+		if (focalOverride > 0) {
+			// from the timeline's zoom: the next stop past it in that direction
+			int i = dir > 0 ? 0 : FOCAL_STOPS.length - 1;
+			if (dir > 0) {
+				while (i < FOCAL_STOPS.length - 1 && FOCAL_STOPS[i] <= focalOverride + 0.01f) {
+					i++;
+				}
+			} else {
+				while (i > 0 && FOCAL_STOPS[i] >= focalOverride - 0.01f) {
+					i--;
+				}
+			}
+			setFocalIndex(i);
+			return;
+		}
 		setFocalIndex(focalIndex + dir);
 	}
 
 	public static void resetFocal() {
+		focalOverride = -1;
 		focalIndex = FOCAL_BASE;
 	}
 
@@ -282,12 +315,24 @@ public final class FilterSession {
 	/** Vertical FOV for the lens. As in the Zelda build the focal length sets the HORIZONTAL
 	 *  field of a 36 mm wide sensor, hfov = 2 atan(36 / (2 f)); Minecraft wants the vertical
 	 *  one, which follows from the window's shape. */
+	/** A focal length in mm set by the Replay timeline's Zoom row (any value 14..600, eased in log space); -1 = none. */
+	private static float focalOverride = -1;
+
+	public static void setFocalOverride(float mm) {
+		focalOverride = mm <= 0 ? -1 : Mth.clamp(mm, 14.0f, 600.0f);
+	}
+
+	/** The focal length the picture has now (the timeline's, else the lens stop). */
+	public static float currentFocalMm() {
+		return focalOverride > 0 ? focalOverride : FOCAL_STOPS[focalIndex];
+	}
+
 	public static float effectiveFov() {
 		var win = net.minecraft.client.Minecraft.getInstance().getWindow();
 		int ww = PhotoCapture.wantsBigFrame() && PhotoCapture.savedWindowWidth() > 0 ? PhotoCapture.savedWindowWidth() : win.getWidth();
 		int wh = PhotoCapture.wantsBigFrame() && PhotoCapture.savedWindowHeight() > 0 ? PhotoCapture.savedWindowHeight() : win.getHeight();
 		double aspect = wh > 0 ? (double) ww / wh : 16.0 / 9.0;
-		double tanH = 36.0 / (2.0 * FOCAL_STOPS[focalIndex]);
+		double tanH = 36.0 / (2.0 * currentFocalMm());
 		return (float) Math.toDegrees(2.0 * Math.atan(tanH / aspect));
 	}
 
@@ -890,7 +935,7 @@ public final class FilterSession {
 
 	/** The lens's focal length in mm (a stop of {@link #FOCAL_STOPS}). */
 	public static int focalLengthMm() {
-		return FOCAL_STOPS[focalIndex];
+		return Math.round(currentFocalMm());
 	}
 
 	public static int getIso() {

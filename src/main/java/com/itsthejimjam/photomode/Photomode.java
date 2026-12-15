@@ -74,7 +74,7 @@ public final class Photomode implements ClientModInitializer {
 		zoomOutKey = register("zoom_out", GLFW.GLFW_KEY_PAGE_DOWN);
 		hudKey = register("game_hud", GLFW.GLFW_KEY_F6);
 		helpKey = register("help", GLFW.GLFW_KEY_H);
-		// the KEYS window's rows, in its order (spec 3.12); Record Gameplay is left out: no replay in this mod yet
+		// the KEYS window's rows, in its order (spec 3.12); Record Gameplay is left out: gameplay takes are the Zelda build's own (Longshot)
 		Keys.add("camera", "Camera", photoKey, 0, 0);
 		Keys.add("settings", "Settings", panelKey, 0, 0);
 		Keys.add("clean_view", "Clean View", cleanKey, 0, 0);

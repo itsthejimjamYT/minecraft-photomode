@@ -86,12 +86,14 @@ public final class VideoGrab {
 		}
 		int bytes = w * h * 4;
 		if (pbo[0] == 0) {
+			int was = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
 			for (int i = 0; i < RING; i++) {
 				pbo[i] = GL15.glGenBuffers();
 				GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[i]);
 				GL15.glBufferData(GL21.GL_PIXEL_PACK_BUFFER, bytes, GL15.GL_STREAM_READ);
 			}
-			GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
+			GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, was);
+			return;   // the first read into a buffer made in the same frame came back empty (seen 3 of 3 runs): read from the next frame on
 		}
 		int oldPack = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
 		try {

@@ -472,10 +472,24 @@ was why "poses and joints do nothing on the player" and "mobs have way too many 
 ## "100% done" checklist (James, 2026-12-15: "all features that worked in zelda need to work in minecraft")
 Gap list made 2026-12-15 by comparing `docs\zelda-ui-spec.md` section by section with the code (read-only agent).
 Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order = the order worked in.
-- [ ] Video recording (7b.2): Media Foundation H.264 + AAC through Java FFM (`VideoRecorder.java`), game sound by
-      Windows process loopback; 30 / 60 fps, real time, frames dropped never waited.
-- [ ] Replay tab + timeline (7b.1): camera / zoom / focus tracks, eases, cuts, In / Out, play / loop / ping-pong,
-      undo, `.pmtimeline` save / load, EXPORT VIDEO. Gameplay takes = Zelda only (left out); KEYS row with it.
+- [x] Video recording (7b.2): Media Foundation H.264 + AAC through Java FFM (`VideoRecorder.java`), game sound by
+      Windows process loopback; 30 / 60 fps, real time, frames dropped never waited. Frames are read at INVOKE
+      `GuiRenderer.render()` (no overlay in the file), 4 PBOs with fences (`VideoGrab.java`). FIXED 2026-12-15: the
+      first read after the PBOs were made in the same frame came back all zeros (3 of 3 runs; FBO complete, no GL
+      error): buffers are now made one frame before the first read. Checked plain + Iris (852x480: H.264 + AAC, 0
+      frames left out). NOT checked: real game sound (test runs are muted), 4K speed, the start / stop hotkey (Zelda
+      has none: video comes from EXPORT VIDEO only). One native crash 0xC0000409 during recording in 1 of ~8 runs,
+      not reproduced since (standalone stress: 27 clean).
+- [x] Replay tab + timeline (7b.1): `Timeline.java` (model, eases, Catmull-Rom with yaw / roll unwrapped, cuts
+      between cameras, zoom in log space, focus Point / player / Target, In / Out, Stop / Loop / Ping-pong, wait
+      0..5 s, hide menus, 50-step undo, `photomode/timelines/*.pmtimeline` in Zelda's text format) + `TimelineUi.java`
+      (strip, ruler, rows, group headers at 2+ rows, key menus, mouse / keys per the spec; right mouse = fly).
+      Tab between Save Scene and Display; the bottom menu shrinks to the tab bar there. `FilterSession` got a
+      continuous focal override (any mm) for the Zoom row. Zelda's "Link" = the player's name here. Export holds the
+      first key 1 s before recording (Minecraft only: shader packs re-adjust exposure after the jump and washed out
+      the start). Checked by `PM_REPLAY=1` plain + Iris: midpoint pose / zoom exact, save round trip equal, 3 s
+      range exported (97 frames, menus hidden, camera moves and cuts). NOT clicked by hand: drop-downs, key drag,
+      double-click, scrubbing with Ctrl / Shift, row scroll. Gameplay takes = Zelda only (left out).
 - [ ] Weather overlays (3.11): atmos fog, fog brightness / saturation / distance, rain, snow, wind, lightning, storm
       clouds, weather seed / tint, clear weather; GAME WEATHER + Cloudy / Snow / Dark Clouds / Dark Rain / Ash.
 - [ ] Frame accumulation (7b.3): Clean Shot 8..64 (jitter), lens DoF by moving the camera over the aperture,

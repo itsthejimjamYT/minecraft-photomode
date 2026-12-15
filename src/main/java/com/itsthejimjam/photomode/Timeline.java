@@ -1,0 +1,942 @@
+package com.itsthejimjam.photomode;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+import net.minecraft.client.Minecraft;
+
+/**
+ * The Replay tab's timeline (docs/zelda-ui-spec.md 7b.1, Zelda's Photomode.cpp:3013-3906): camera, zoom and focus
+ * tracks of keys, played over the live world. Cameras cut: the camera shown at t is the enabled camera with the latest
+ * key at or before t. Camera moves are Catmull-Rom through the shown camera's keys; zoom is eased in log space; focus
+ * keys are the + mark (moved between two Point keys), the player ("Link") or a Target. Gameplay takes are the Zelda
+ * build's own (Longshot) and are left out here.
+ */
+public final class Timeline {
+	private Timeline() {
+	}
+
+	public static final int CAM = 0, ZOOM = 1, FOCUS = 2;
+	public static final String[] EASES = {"Smooth", "Linear", "Hold (jump)", "Ease In", "Ease Out", "Slow Smooth"};
+	public static final String[] END_MODES = {"Stop", "Loop", "Ping-pong (live world only)"};
+	public static final int[] WAITS = {0, 1, 2, 3, 5};
+	/** Focus key modes, Zelda's numbers: 0 Point (+), 2 Link (here the player), 3 Target. */
+	public static final int F_POINT = 0, F_LINK = 2, F_TARGET = 3;
+
+	public static final class Key {
+		public double t;
+		public int ease;
+		// camera
+		public double x, y, z;
+		public float pitch, yaw, roll, mm;
+		// zoom
+		public float zoomMm;
+		// focus
+		public int mode;
+		public float u = 0.5f, v = 0.5f;
+		public Object actor;
+		public double[] spot;
+		public String name = "";
+
+		Key copy() {
+			Key k = new Key();
+			k.t = t; k.ease = ease; k.x = x; k.y = y; k.z = z; k.pitch = pitch; k.yaw = yaw; k.roll = roll; k.mm = mm;
+			k.zoomMm = zoomMm; k.mode = mode; k.u = u; k.v = v; k.actor = actor;
+			k.spot = spot == null ? null : spot.clone(); k.name = name;
+			return k;
+		}
+	}
+
+	public static final class Track {
+		public final int kind;
+		public boolean on = true;
+		public final List<Key> keys = new ArrayList<>();
+		/** A focus row's mode for new keys (Zelda: "Focus follows (keys remember it)"). */
+		public int focusMode = F_POINT;
+
+		Track(int kind) {
+			this.kind = kind;
+		}
+
+		void sort() {
+			keys.sort((a, b) -> Double.compare(a.t, b.t));
+		}
+	}
+
+	public static final List<Track> tracks = new ArrayList<>();
+	static {
+		tracks.add(new Track(CAM));
+	}
+
+	public static double head;
+	public static boolean playing;
+	public static double inPt = -1, outPt = -1;
+	public static int endMode;
+	public static int waitIndex;
+	public static boolean hideWhilePlaying;
+	private static int dir = 1;
+	private static long lastNs;
+	private static double waitLeft;
+	private static final boolean[] armed = new boolean[3];
+	private static double playFrom;
+	private static boolean exporting;
+	private static double stopHold = -1;
+	private static boolean hidMenus;
+	/** Strip length held while a key is dragged. */
+	public static double heldLength = -1;
+
+	// ------------------------------------------------------------------ rows
+
+	public static List<Track> of(int kind) {
+		List<Track> l = new ArrayList<>();
+		for (Track t : tracks) {
+			if (t.kind == kind) {
+				l.add(t);
+			}
+		}
+		return l;
+	}
+
+	public static int indexIn(Track t) {
+		return of(t.kind).indexOf(t) + 1;
+	}
+
+	public static String rowName(Track t) {
+		int n = of(t.kind).size();
+		String base = t.kind == CAM ? "CAMERA" : t.kind == ZOOM ? "ZOOM" : "FOCUS";
+		return t.kind == CAM || n > 1 ? base + " " + indexIn(t) : base;
+	}
+
+	public static boolean anyKeys() {
+		for (Track t : tracks) {
+			if (!t.keys.isEmpty()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Strip length: 10 s minimum, or the last key + 3 s, or the Out point (Photomode.cpp:3020-3035). */
+	public static double length() {
+		if (heldLength > 0) {
+			return heldLength;
+		}
+		double len = 10.0;
+		for (Track t : tracks) {
+			for (Key k : t.keys) {
+				len = Math.max(len, k.t + 3.0);
+			}
+		}
+		return Math.max(len, outPt);
+	}
+
+	public static double rangeStart() {
+		return inPt >= 0 ? inPt : 0.0;
+	}
+
+	public static double rangeEnd() {
+		if (outPt >= 0) {
+			return outPt;
+		}
+		double last = -1;
+		for (Track t : tracks) {
+			if (t.on) {
+				for (Key k : t.keys) {
+					last = Math.max(last, k.t);
+				}
+			}
+		}
+		return last > 0 ? last : length();
+	}
+
+	// ------------------------------------------------------------------ undo (whole timeline per edit, 50 steps)
+
+	private static final ArrayDeque<String> undo = new ArrayDeque<>(), redo = new ArrayDeque<>();
+
+	public static void snapshot() {
+		undo.push(serialize());
+		while (undo.size() > 50) {
+			undo.removeLast();
+		}
+		redo.clear();
+	}
+
+	public static void undo() {
+		if (undo.isEmpty()) {
+			Toast.show("Nothing to undo");
+			return;
+		}
+		redo.push(serialize());
+		parse(undo.pop());
+		Toast.show("Undone");
+	}
+
+	public static void redo() {
+		if (redo.isEmpty()) {
+			Toast.show("Nothing to redo");
+			return;
+		}
+		undo.push(serialize());
+		parse(redo.pop());
+		Toast.show("Redone");
+	}
+
+	// ------------------------------------------------------------------ editing
+
+	private static final double SAME = 0.05;
+
+	/** "+": a key at the playhead from the camera / zoom / focus as they are now (Photomode.cpp:3374-3425). */
+	public static void addKey(Track t) {
+		if (t.kind == CAM && !FreeCam.floating()) {
+			FreeCam.start();
+		}
+		Key k = keyNow(t);
+		if (k == null) {
+			Toast.show("The camera's place is not known");
+			return;
+		}
+		snapshot();
+		k.t = head;
+		Key old = null;
+		for (Key e : t.keys) {
+			if (Math.abs(e.t - head) < SAME) {
+				old = e;
+			}
+		}
+		if (old != null) {
+			k.ease = old.ease;
+			k.t = old.t;
+			t.keys.set(t.keys.indexOf(old), k);
+		} else {
+			t.keys.add(k);
+			t.sort();
+		}
+		String at = String.format(Locale.ROOT, "%.1f s", k.t);
+		if (t.kind == CAM) {
+			Toast.show("Camera " + indexIn(t) + " key at " + at + (old != null ? " replaced" : ""));
+		} else if (t.kind == ZOOM) {
+			Toast.show(old != null ? "Zoom key at " + at + " replaced"
+					: String.format(Locale.ROOT, "Zoom key %.0f mm at %s", k.zoomMm, at));
+		} else {
+			Toast.show("Focus key (" + focusLabel(k) + ") at " + at);
+		}
+	}
+
+	/** A key holding what is in the picture now (camera pose, focal length, focus mode). */
+	static Key keyNow(Track t) {
+		Key k = new Key();
+		if (t.kind == CAM) {
+			if (!FreeCam.floating()) {
+				var cam = Minecraft.getInstance().gameRenderer.mainCamera();
+				if (cam == null) {
+					return null;
+				}
+				var p = cam.position();
+				k.x = p.x; k.y = p.y; k.z = p.z;
+				k.yaw = cam.yRot();
+				k.pitch = cam.xRot();
+			} else {
+				k.x = FreeCam.x(); k.y = FreeCam.y(); k.z = FreeCam.z();
+				k.yaw = FreeCam.yaw(); k.pitch = FreeCam.pitch(); k.roll = FreeCam.roll();
+			}
+			k.mm = FilterSession.currentFocalMm();
+		} else if (t.kind == ZOOM) {
+			k.zoomMm = FilterSession.currentFocalMm();
+		} else {
+			k.mode = t.focusMode;
+			k.u = FilterSession.getFocusU();
+			k.v = FilterSession.getFocusV();
+			if (k.mode == F_TARGET) {
+				k.actor = Studio.actorAtFocus();
+				k.spot = k.actor == null ? Studio.focusPoint() : null;
+				k.name = k.actor != null ? Studio.nameOf(k.actor) : "the spot";
+			} else if (k.mode == F_LINK) {
+				var p = Minecraft.getInstance().player;
+				k.name = p == null ? "Player" : p.getName().getString();
+			}
+		}
+		return k;
+	}
+
+	/** "Set to the camera / zoom / focus as it is now" on a key. */
+	public static void setToNow(Track t, Key k) {
+		Key n = keyNow(t);
+		if (n == null) {
+			Toast.show("The camera's place is not known");
+			return;
+		}
+		snapshot();
+		n.t = k.t;
+		n.ease = k.ease;
+		if (t.kind == FOCUS) {
+			n.mode = k.mode;
+		}
+		t.keys.set(t.keys.indexOf(k), n);
+	}
+
+	public static void deleteKey(Track t, Key k) {
+		snapshot();
+		t.keys.remove(k);
+		Toast.show("Key deleted");
+	}
+
+	public static Track addTrack(int kind) {
+		snapshot();
+		Track t = new Track(kind);
+		int at = 0;
+		for (int i = 0; i < tracks.size(); i++) {
+			if (tracks.get(i).kind <= kind) {
+				at = i + 1;
+			}
+		}
+		tracks.add(at, t);
+		if (kind == CAM) {
+			Key k = keyNow(t);
+			if (k != null) {
+				k.t = head;
+				t.keys.add(k);
+				Toast.show(String.format(Locale.ROOT, "Camera %d key at %.1f s", indexIn(t), head));
+			}
+		}
+		return t;
+	}
+
+	public static void removeTrack(Track t) {
+		if (t.kind == CAM && of(CAM).size() <= 1) {
+			return;
+		}
+		snapshot();
+		int n = indexIn(t);
+		tracks.remove(t);
+		if (t.kind == CAM) {
+			Toast.show("Camera " + n + " deleted");
+		}
+	}
+
+	public static void clearKeys(Track t) {
+		snapshot();
+		t.keys.clear();
+	}
+
+	public static void clearAll() {
+		snapshot();
+		tracks.clear();
+		tracks.add(new Track(CAM));
+		inPt = outPt = -1;
+		head = 0;
+		Toast.show("Timeline cleared (Ctrl+Z brings it back)");
+	}
+
+	public static void setIn() {
+		inPt = head;
+		if (outPt >= 0 && outPt < inPt + 0.05) {
+			outPt = -1;
+		}
+		Toast.show(String.format(Locale.ROOT, "In point at %.1f s", head));
+	}
+
+	public static void setOut() {
+		outPt = head;
+		if (inPt >= 0 && outPt < inPt + 0.05) {
+			inPt = -1;
+		}
+		Toast.show(String.format(Locale.ROOT, "Out point at %.1f s", head));
+	}
+
+	public static String focusLabel(Key k) {
+		return k.mode == F_LINK ? FilterSession.focusFollowsOptions()[1] : k.mode == F_TARGET ? "Target: " + k.name : "Point";
+	}
+
+	// ------------------------------------------------------------------ evaluation
+
+	/** Ease of the segment from key i (Photomode.cpp:3176-3191). */
+	static double ease(int e, double f, boolean first, boolean last) {
+		switch (e) {
+			case 1:
+				return f;
+			case 2:
+				return 0.0;
+			case 3:
+				return f * f;
+			case 4:
+				return 1.0 - (1.0 - f) * (1.0 - f);
+			case 5:
+				return f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+			default:
+				if (first && last) {
+					return f * f * (3.0 - 2.0 * f);
+				}
+				if (first) {
+					return f * f * (2.0 - f);
+				}
+				if (last) {
+					return 1.0 - (1.0 - f) * (1.0 - f) * (1.0 + f);
+				}
+				return f;
+		}
+	}
+
+	/** Segment index i with keys[i].t <= t < keys[i+1].t; -1 before the first, n-1 at / after the last. */
+	static int segment(List<Key> keys, double t) {
+		int i = -1;
+		for (int k = 0; k < keys.size(); k++) {
+			if (keys.get(k).t <= t) {
+				i = k;
+			}
+		}
+		return i;
+	}
+
+	/** The camera shown at t (cuts), or null. */
+	public static Track shownCamera(double t) {
+		Track best = null;
+		double bestT = Double.NEGATIVE_INFINITY;
+		boolean bestLater = false;
+		Track first = null;
+		double firstT = Double.POSITIVE_INFINITY;
+		for (Track tr : tracks) {
+			if (tr.kind != CAM || !tr.on || tr.keys.isEmpty()) {
+				continue;
+			}
+			if (tr.keys.get(0).t < firstT) {
+				firstT = tr.keys.get(0).t;
+				first = tr;
+			}
+			int i = segment(tr.keys, t);
+			if (i < 0) {
+				continue;
+			}
+			double kt = tr.keys.get(i).t;
+			boolean later = i < tr.keys.size() - 1;
+			if (kt > bestT + 1e-9 || Math.abs(kt - bestT) <= 1e-9 && later && !bestLater) {
+				best = tr;
+				bestT = kt;
+				bestLater = later;
+			}
+		}
+		return best != null ? best : first;
+	}
+
+	/** Camera pose {x, y, z, pitch, yaw, roll} at t, from the shown camera; null without keys. */
+	public static double[] cameraAt(double t) {
+		Track tr = shownCamera(t);
+		if (tr == null) {
+			return null;
+		}
+		List<Key> ks = tr.keys;
+		int n = ks.size();
+		// yaw / roll unwrapped the short way from key to key
+		double[][] p = new double[n][6];
+		for (int i = 0; i < n; i++) {
+			Key k = ks.get(i);
+			p[i][0] = k.x; p[i][1] = k.y; p[i][2] = k.z; p[i][3] = k.pitch; p[i][4] = k.yaw; p[i][5] = k.roll;
+			if (i > 0) {
+				for (int a = 4; a <= 5; a++) {
+					double d = p[i][a] - p[i - 1][a];
+					d -= 360.0 * Math.round(d / 360.0);
+					p[i][a] = p[i - 1][a] + d;
+				}
+			}
+		}
+		int i = segment(ks, t);
+		if (i < 0) {
+			return p[0];
+		}
+		if (i >= n - 1) {
+			return p[n - 1];
+		}
+		Key a = ks.get(i), b = ks.get(i + 1);
+		double f = (t - a.t) / Math.max(1e-6, b.t - a.t);
+		f = ease(a.ease, f, i == 0, i + 1 == n - 1);
+		double[] out = new double[6];
+		double[] p0 = p[Math.max(0, i - 1)], p1 = p[i], p2 = p[i + 1], p3 = p[Math.min(n - 1, i + 2)];
+		for (int c = 0; c < 6; c++) {
+			out[c] = a.ease == 1 ? p1[c] + (p2[c] - p1[c]) * f : catmull(p0[c], p1[c], p2[c], p3[c], f);
+		}
+		out[3] = Math.max(-89.9, Math.min(89.9, out[3]));
+		return out;
+	}
+
+	static double catmull(double p0, double p1, double p2, double p3, double f) {
+		double f2 = f * f, f3 = f2 * f;
+		return 0.5 * (2 * p1 + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f2 + (-p0 + 3 * p1 - 3 * p2 + p3) * f3);
+	}
+
+	/** The enabled row of a kind with the latest key at or before t (several Zoom / Focus rows). */
+	static Track activeRow(int kind, double t) {
+		Track best = null;
+		double bestT = Double.NEGATIVE_INFINITY;
+		Track first = null;
+		double firstT = Double.POSITIVE_INFINITY;
+		for (Track tr : tracks) {
+			if (tr.kind != kind || !tr.on || tr.keys.isEmpty()) {
+				continue;
+			}
+			if (tr.keys.get(0).t < firstT) {
+				firstT = tr.keys.get(0).t;
+				first = tr;
+			}
+			int i = segment(tr.keys, t);
+			if (i >= 0 && tr.keys.get(i).t > bestT) {
+				bestT = tr.keys.get(i).t;
+				best = tr;
+			}
+		}
+		return best != null ? best : first;
+	}
+
+	/** Focal length in mm at t (log-space easing), or -1. */
+	public static float zoomAt(double t) {
+		Track tr = activeRow(ZOOM, t);
+		if (tr == null) {
+			return -1;
+		}
+		List<Key> ks = tr.keys;
+		int i = segment(ks, t);
+		if (i < 0) {
+			return ks.get(0).zoomMm;
+		}
+		if (i >= ks.size() - 1) {
+			return ks.get(ks.size() - 1).zoomMm;
+		}
+		Key a = ks.get(i), b = ks.get(i + 1);
+		double f = ease(a.ease, (t - a.t) / Math.max(1e-6, b.t - a.t), i == 0, i + 1 == ks.size() - 1);
+		return (float) Math.exp(Math.log(a.zoomMm) + (Math.log(b.zoomMm) - Math.log(a.zoomMm)) * f);
+	}
+
+	/** Applies the focus row at t: the + mark (moved between Point keys), the player or a Target. */
+	static void applyFocus(double t) {
+		Track tr = activeRow(FOCUS, t);
+		if (tr == null) {
+			return;
+		}
+		List<Key> ks = tr.keys;
+		int i = Math.max(0, segment(ks, t));
+		Key a = ks.get(i);
+		if (a.mode == F_POINT) {
+			float u = a.u, v = a.v;
+			if (i < ks.size() - 1 && ks.get(i + 1).mode == F_POINT && segment(ks, t) >= 0) {
+				Key b = ks.get(i + 1);
+				double f = ease(a.ease, (t - a.t) / Math.max(1e-6, b.t - a.t), i == 0, i + 1 == ks.size() - 1);
+				u += (float) ((b.u - a.u) * f);
+				v += (float) ((b.v - a.v) * f);
+			}
+			FilterSession.followFromTimeline(0, null, null, null);
+			FilterSession.setFocusQuiet(u, v);
+		} else if (a.mode == F_LINK) {
+			FilterSession.followFromTimeline(1, null, null, null);
+		} else {
+			FilterSession.followFromTimeline(2, a.actor, a.spot, a.name);
+		}
+	}
+
+	// ------------------------------------------------------------------ playing
+
+	public static void togglePlay() {
+		if (playing) {
+			stop(false);
+		} else {
+			play(false);
+		}
+	}
+
+	public static boolean play(boolean export) {
+		if (!anyKeys()) {
+			Toast.show("Add a key first (+ KEY keeps the camera as it is now)");
+			return false;
+		}
+		double s = rangeStart(), e = rangeEnd();
+		if (export || head < s - 1e-6 || head > e + 1e-6) {
+			head = s;
+		}
+		playFrom = head;
+		Arrays.fill(armed, false);
+		dir = 1;
+		waitLeft = export ? 0 : WAITS[waitIndex];
+		lastNs = System.nanoTime();
+		stopHold = -1;
+		exporting = export;
+		playing = true;
+		if (!FreeCam.floating()) {
+			FreeCam.start();
+		}
+		if ((hideWhilePlaying || export) && !Photomode.cleanView()) {
+			hidMenus = true;
+			Photomode.setCleanView(true);
+		}
+		return true;
+	}
+
+	public static void stop(boolean reachedEnd) {
+		boolean wasExport = exporting;
+		playing = false;
+		exporting = false;
+		FilterSession.setFocalOverride(-1);
+		if (wasExport) {
+			VideoGrab.stop();
+		}
+		if (hidMenus) {
+			hidMenus = false;
+			Photomode.setCleanView(false);
+		}
+		if (reachedEnd && !wasExport) {
+			Toast.show("Timeline played to its end");
+		}
+	}
+
+	public static boolean exporting() {
+		return exporting;
+	}
+
+	/** EXPORT VIDEO: the range played once with recording on, menus hidden in the file, End forced to Stop. */
+	public static void export(int fps) {
+		if (!anyKeys()) {
+			Toast.show("Add a key first (+ KEY keeps the camera as it is now)");
+			return;
+		}
+		if (!FreeCam.floating()) {
+			FreeCam.start();
+		}
+		// the camera waits on the first frame for a second before recording starts: shader packs adjust their exposure
+		// after a jump, and that would wash out the start of the file (Minecraft only; Zelda records at once)
+		head = rangeStart();
+		place(head, true);
+		exportFps = fps;
+		exportSettle = EXPORT_SETTLE_S;
+		lastNs = System.nanoTime();
+		if (!Photomode.cleanView()) {
+			hidMenus = true;
+			Photomode.setCleanView(true);
+		}
+		Toast.show("Exporting: starts in a moment");
+	}
+
+	private static final double EXPORT_SETTLE_S = 1.0;
+	private static int exportFps;
+	private static double exportSettle = -1;
+
+	private static void exportTick() {
+		long now = System.nanoTime();
+		exportSettle -= Math.min((now - lastNs) * 1e-9, 0.25);
+		lastNs = now;
+		place(head, true);
+		if (exportSettle > 0) {
+			return;
+		}
+		exportSettle = -1;
+		String err = VideoGrab.start(exportFps, "replay");
+		if (err != null) {
+			if (hidMenus) {
+				hidMenus = false;
+				Photomode.setCleanView(false);
+			}
+			Toast.show(err);
+			return;
+		}
+		play(true);
+	}
+
+	/** An export is waiting for the picture to settle or recording. */
+	public static boolean busy() {
+		return playing || exportSettle >= 0;
+	}
+
+	/** Once a frame (FreeCam.frame): moves the playhead and puts camera, zoom and focus where the keys say. */
+	public static void frame() {
+		if (exportSettle >= 0) {
+			if (!FilterSession.isActive()) {
+				exportSettle = -1;
+				return;
+			}
+			exportTick();
+			return;
+		}
+		if (!playing) {
+			return;
+		}
+		if (!FilterSession.isActive()) {
+			stop(false);
+			return;
+		}
+		long now = System.nanoTime();
+		double dt = Math.min((now - lastNs) * 1e-9, 0.25);
+		lastNs = now;
+		if (waitLeft > 0) {
+			waitLeft -= dt;
+			return;
+		}
+		if (stopHold >= 0) {
+			stopHold -= dt;
+			if (stopHold < 0) {
+				stop(true);
+			}
+			return;
+		}
+		double s = rangeStart(), e = rangeEnd();
+		head += dt * dir;
+		if (dir > 0 && head >= e || dir < 0 && head <= s) {
+			int mode = exporting ? 0 : endMode;
+			if (mode == 1) {
+				head = s;
+				Arrays.fill(armed, true);
+			} else if (mode == 2) {
+				dir = -dir;
+				head = Math.max(s, Math.min(e, head));
+			} else {
+				head = e;
+				place(head, false);
+				if (hidMenus) {
+					stopHold = 0.25;
+				} else {
+					stop(true);
+				}
+				return;
+			}
+		}
+		// a kind of track starts moving once the playhead reaches one of its keys ("armed")
+		for (Track tr : tracks) {
+			if (!tr.on || armed[tr.kind]) {
+				continue;
+			}
+			for (Key k : tr.keys) {
+				if (k.t >= Math.min(playFrom, head) - 1e-6 && k.t <= Math.max(playFrom, head) + 1e-6) {
+					armed[tr.kind] = true;
+					break;
+				}
+			}
+		}
+		place(head, false);
+	}
+
+	/** Puts the picture at t (all kinds when {@code all}, else the armed ones). */
+	public static void place(double t, boolean all) {
+		if (all || armed[CAM]) {
+			double[] p = cameraAt(t);
+			if (p != null) {
+				FreeCam.setPose(p[0], p[1], p[2], (float) p[4], (float) p[3], (float) p[5]);
+			}
+		}
+		if (all || armed[ZOOM]) {
+			float mm = zoomAt(t);
+			if (mm > 0) {
+				FilterSession.setFocalOverride(mm);
+			}
+		}
+		if (all || armed[FOCUS]) {
+			applyFocus(t);
+		}
+	}
+
+	/** Double-click on a key: playhead, camera / zoom / focus take its value. */
+	public static void goToKey(Track t, Key k) {
+		head = k.t;
+		if (t.kind == CAM) {
+			if (!FreeCam.floating()) {
+				FreeCam.start();
+			}
+			FreeCam.setPose(k.x, k.y, k.z, k.yaw, k.pitch, k.roll);
+		} else if (t.kind == ZOOM) {
+			FilterSession.setFocalOverride(k.zoomMm);
+		} else {
+			place(k.t, false);
+			applyFocus(k.t);
+		}
+	}
+
+	/** Ctrl while dragging the playhead: the keyed camera is shown. */
+	public static void scrub(double t, boolean showKeyed) {
+		head = Math.max(0, t);
+		if (showKeyed) {
+			place(head, true);
+		}
+	}
+
+	public static double[] prevNextKey(boolean next) {
+		double best = next ? Double.POSITIVE_INFINITY : Double.NEGATIVE_INFINITY;
+		for (Track tr : tracks) {
+			for (Key k : tr.keys) {
+				if (next ? k.t > head + 0.01 && k.t < best : k.t < head - 0.01 && k.t > best) {
+					best = k.t;
+				}
+			}
+		}
+		return Double.isInfinite(best) ? null : new double[] {best};
+	}
+
+	// ------------------------------------------------------------------ save / load (Photomode.cpp:3466-3548, 3812-3837)
+
+	public static File folder() {
+		return new File(Minecraft.getInstance().gameDirectory, "photomode/timelines");
+	}
+
+	public static String serialize() {
+		StringBuilder b = new StringBuilder("photomode_timeline 1\n");
+		b.append(String.format(Locale.ROOT, "tl_len %.3f\ntl_range %.3f %.3f\n", length(), inPt, outPt));
+		for (Track t : tracks) {
+			if (t.kind == CAM) {
+				b.append(t.on ? "tl_cam\n" : "tl_cam 0\n");
+				for (Key k : t.keys) {
+					// Zelda's fields: t px py pz pitch yaw roll unitsPerMeter hfov focalMm focusM ease
+					b.append(String.format(Locale.ROOT, "tl_key %.4f %.4f %.4f %.4f %.3f %.3f %.3f 1 0 %.2f 0 %d\n", k.t, k.x,
+							k.y, k.z, k.pitch, k.yaw, k.roll, k.mm, k.ease));
+				}
+			} else if (t.kind == ZOOM) {
+				b.append("tl_zoomtrack ").append(t.on ? 1 : 0).append('\n');
+				for (Key k : t.keys) {
+					b.append(String.format(Locale.ROOT, "tl_zoom %.4f %.2f %d\n", k.t, k.zoomMm, k.ease));
+				}
+			} else {
+				b.append("tl_focustrack ").append(t.on ? 1 : 0).append(' ').append(t.focusMode).append('\n');
+				for (Key k : t.keys) {
+					double[] s = k.spot != null ? k.spot : new double[3];
+					// t v ease mode u v kind sx sy sz id track ox oy oz name (here: kind 0, id = Studio index or -1)
+					b.append(String.format(Locale.ROOT, "tl_focus %.4f 0 %d %d %.4f %.4f 0 %.4f %.4f %.4f %d 0 0 0 0 %s\n", k.t,
+							k.ease, k.mode, k.u, k.v, s[0], s[1], s[2], Studio.indexOf(k.actor), k.name.replace('\n', ' ')));
+				}
+			}
+		}
+		return b.toString();
+	}
+
+	public static boolean parse(String text) {
+		List<Track> out = new ArrayList<>();
+		double in = -1, outP = -1;
+		Track cur = null;
+		for (String line : text.split("\n")) {
+			String[] w = line.trim().split(" ", -1);
+			try {
+				switch (w[0]) {
+					case "tl_range" -> {
+						in = Double.parseDouble(w[1]);
+						outP = Double.parseDouble(w[2]);
+					}
+					case "tl_cam" -> {
+						cur = new Track(CAM);
+						cur.on = w.length < 2 || !w[1].equals("0");
+						out.add(cur);
+					}
+					case "tl_key" -> {
+						Key k = new Key();
+						k.t = Double.parseDouble(w[1]);
+						k.x = Double.parseDouble(w[2]); k.y = Double.parseDouble(w[3]); k.z = Double.parseDouble(w[4]);
+						k.pitch = Float.parseFloat(w[5]); k.yaw = Float.parseFloat(w[6]); k.roll = Float.parseFloat(w[7]);
+						k.mm = Float.parseFloat(w[10]);
+						k.ease = Integer.parseInt(w[12]);
+						if (cur != null && cur.kind == CAM) {
+							cur.keys.add(k);
+						}
+					}
+					case "tl_zoomtrack" -> {
+						cur = new Track(ZOOM);
+						cur.on = !w[1].equals("0");
+						out.add(cur);
+					}
+					case "tl_zoom" -> {
+						Key k = new Key();
+						k.t = Double.parseDouble(w[1]);
+						k.zoomMm = Float.parseFloat(w[2]);
+						k.ease = Integer.parseInt(w[3]);
+						if (cur != null && cur.kind == ZOOM) {
+							cur.keys.add(k);
+						}
+					}
+					case "tl_focustrack" -> {
+						cur = new Track(FOCUS);
+						cur.on = !w[1].equals("0");
+						cur.focusMode = w.length > 2 ? Integer.parseInt(w[2]) : F_POINT;
+						out.add(cur);
+					}
+					case "tl_focus" -> {
+						Key k = new Key();
+						k.t = Double.parseDouble(w[1]);
+						k.ease = Integer.parseInt(w[3]);
+						k.mode = Integer.parseInt(w[4]);
+						k.u = Float.parseFloat(w[5]);
+						k.v = Float.parseFloat(w[6]);
+						k.spot = new double[] {Double.parseDouble(w[8]), Double.parseDouble(w[9]), Double.parseDouble(w[10])};
+						k.actor = Studio.byIndex(Integer.parseInt(w[11]));
+						if (k.actor != null) {
+							k.spot = null;
+						}
+						k.name = String.join(" ", Arrays.copyOfRange(w, 16, w.length));
+						if (k.mode < 0) {
+							k.mode = F_POINT;   // old fixed-distance keys
+						}
+						if (cur != null && cur.kind == FOCUS) {
+							cur.keys.add(k);
+						}
+					}
+					default -> {
+					}
+				}
+			} catch (RuntimeException e) {
+				return false;
+			}
+		}
+		if (out.stream().noneMatch(t -> t.kind == CAM)) {
+			out.add(0, new Track(CAM));
+		}
+		out.sort((a, b) -> Integer.compare(a.kind, b.kind));
+		for (Track t : out) {
+			t.sort();
+		}
+		tracks.clear();
+		tracks.addAll(out);
+		inPt = in;
+		outPt = outP;
+		return true;
+	}
+
+	public static void save() {
+		File dir = folder();
+		String stem = "Live world " + new SimpleDateFormat("yyyy-MM-dd HH.mm.ss").format(new Date());
+		try {
+			dir.mkdirs();
+			Files.writeString(new File(dir, stem + ".pmtimeline").toPath(), serialize(), StandardCharsets.UTF_8);
+			Toast.show("Timeline saved: " + stem);
+		} catch (Exception e) {
+			Toast.show("Could not save the timeline");
+		}
+	}
+
+	/** Saved timelines, newest first, at most 12. */
+	public static List<File> saved() {
+		File[] fs = folder().listFiles((d, n) -> n.endsWith(".pmtimeline"));
+		List<File> l = new ArrayList<>(fs == null ? List.of() : Arrays.asList(fs));
+		l.sort((a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+		return l.size() > 12 ? l.subList(0, 12) : l;
+	}
+
+	public static String stem(File f) {
+		String n = f.getName();
+		return n.substring(0, n.length() - ".pmtimeline".length());
+	}
+
+	public static void load(File f) {
+		try {
+			String text = Files.readString(f.toPath(), StandardCharsets.UTF_8);
+			String before = serialize();
+			if (!text.startsWith("photomode_timeline") || !parse(text)) {
+				parse(before);
+				Toast.show("That timeline could not be read");
+				return;
+			}
+			undo.push(before);
+			Toast.show("Timeline loaded: " + stem(f));
+		} catch (Exception e) {
+			Toast.show("That timeline could not be read");
+		}
+	}
+
+	public static void delete(File f) {
+		Toast.show(f.delete() ? "Timeline deleted" : "That timeline could not be deleted");
+	}
+}

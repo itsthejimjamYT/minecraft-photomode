@@ -1,0 +1,808 @@
+package com.itsthejimjam.photomode;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+import org.lwjgl.glfw.GLFW;
+
+import com.itsthejimjam.photomode.Timeline.Key;
+import com.itsthejimjam.photomode.Timeline.Track;
+
+/**
+ * The Replay tab's timeline strip, drawn above the lowered bottom menu (docs/zelda-ui-spec.md 7b.1: DrawTimeline
+ * CameraUi.cpp:4624-5162, TimelineMouse 5164-5281). Sizes are in the menu's units (Zelda's x g).
+ */
+public final class TimelineUi {
+	private TimelineUi() {
+	}
+
+	private static final int BG = 0xD8000000, POPUP_BG = 0xF2000000, BORDER = 0x33FFFFFF, DIVIDER = 0x22FFFFFF;
+	private static final int LABEL = 0xFF9A9A9A, VALUE = 0xFFFFFFFF, ACCENT = 0xFFFFE24D, HOVER = 0x26FFFFFF;
+	private static final int SELECT = 0x1AFFE24D, HINT = 0xFF808080, ERROR = 0xFFF25C5C, BAR = 0xFF101010;
+	private static final int RANGE = 0xFF66CCFF;
+	private static final float BTN_H = 17, RULER_H = 13, ROW_H = 17, LABEL_W = 128;
+
+	// layout of the last frame
+	private static float x0, x1, y0, y1, tx0, tx1, rulerY, rowsY;
+	private static final List<Object> rows = new ArrayList<>();   // Integer kind = group header, Track = a row
+	private static int scroll, visibleRows;
+	private static final boolean[] folded = new boolean[3];
+	private static final List<float[]> btns = new ArrayList<>();
+	private static final List<String> btnIds = new ArrayList<>();
+
+	private static Track selRow;
+	private static Track selTrack;
+	private static Key selKey;
+	private static boolean dragHead, dragKey, keyMoved;
+	private static float pressX;
+	private static long lastKeyClick;
+	private static Key lastClickKey;
+
+	// ------------------------------------------------------------------ popup
+
+	private record Item(String text, int kind, Runnable run, Runnable del) {
+		// kind: 0 normal, 1 header, 2 current, 3 asking (red), 4 option (keeps the menu open)
+	}
+
+	private static List<Item> popup;
+	private static float popX, popY, popW;
+	private static String askKey;
+	private static long askAt;
+	private static int delAsk = -1;
+	private static long delAt;
+
+	public static boolean popupOpen() {
+		return popup != null;
+	}
+
+	private static void openPopup(List<Item> items, float x, float yBottom) {
+		popup = items;
+		float w = 0;
+		for (Item it : items) {
+			w = Math.max(w, Ui.textW(it.text(), Ui.FONT * 1.1f) + (it.del() != null ? 40 : 0));
+		}
+		popW = w + 22;
+		popX = Math.max(2, Math.min(x, Ui.w() - popW - 2));
+		popY = Math.max(2, yBottom - items.size() * 15);
+		delAsk = -1;
+	}
+
+	private static Item hdr(String s) {
+		return new Item(s, 1, null, null);
+	}
+
+	private static Item it(String s, Runnable r) {
+		return new Item(s, 0, r, null);
+	}
+
+	private static Item opt(String s, boolean current, Runnable r) {
+		return new Item(s, current ? 2 : 4, r, null);
+	}
+
+	/** A row that needs a second click within 3 s (Zelda's "Click again to ..."). */
+	private static Item ask(String id, String first, String again, Runnable r) {
+		boolean asking = id.equals(askKey) && System.currentTimeMillis() - askAt < 3000;
+		return new Item(asking ? again : first, asking ? 3 : 0, () -> {
+			if (id.equals(askKey) && System.currentTimeMillis() - askAt < 3000) {
+				askKey = null;
+				r.run();
+			} else {
+				askKey = id;
+				askAt = System.currentTimeMillis();
+				reopen = true;
+			}
+		}, null);
+	}
+
+	private static boolean reopen;
+	private static Runnable rebuild;
+
+	// ------------------------------------------------------------------ drawing
+
+	private static float tx(double t) {
+		return tx0 + (float) (t / Timeline.length()) * (tx1 - tx0);
+	}
+
+	private static double tAt(float x) {
+		return Math.max(0, (x - tx0) / (tx1 - tx0) * Timeline.length());
+	}
+
+	private static void buildRows() {
+		rows.clear();
+		for (int kind = 0; kind < 3; kind++) {
+			List<Track> l = Timeline.of(kind);
+			if (l.size() >= 2) {
+				rows.add(kind);
+				if (folded[kind]) {
+					continue;
+				}
+			}
+			rows.addAll(l);
+		}
+	}
+
+	public static void draw(GuiGraphicsExtractor gr, float mx, float my, float panelTop) {
+		float w = Ui.w(), h = Ui.h(), px = Ui.px();
+		buildRows();
+		int maxRows = Math.max(3, (int) ((h * 0.45f - 20 - 13 - 11) / 17) - 1);
+		visibleRows = Math.min(rows.size(), maxRows);
+		scroll = Math.max(0, Math.min(scroll, rows.size() - visibleRows));
+		x0 = 8;
+		x1 = w - 8;
+		y1 = panelTop - 6;
+		y0 = y1 - (20 + 6 + RULER_H + ROW_H * visibleRows + 5);
+		tx0 = x0 + LABEL_W;
+		tx1 = x1 - 10;
+		rulerY = y0 + 26;
+		rowsY = rulerY + RULER_H;
+		Ui.fill(gr, x0, y0, x1, y1, BG);
+		Ui.fill(gr, x0, y0, x1, y0 + px, BORDER);
+
+		// buttons
+		btns.clear();
+		btnIds.clear();
+		float bx = x0 + 6, fb = Ui.FONT * 1.1f;
+		boolean play = Timeline.busy();
+		String[][] defs = {{"|<", "start"}, {"<<", "prev"}, {play ? "PAUSE" : "PLAY", "play"}, {">>", "next"}};
+		for (String[] d : defs) {
+			bx = button(gr, d[0], d[1], bx, mx, my, !play || d[1].equals("play"), d[1].equals("play") && play) + 3;
+		}
+		Track cam = Timeline.shownCamera(Timeline.head);
+		String read = String.format(Locale.ROOT, "%.1f s", Timeline.head)
+				+ (cam != null ? "   CAMERA " + Timeline.indexIn(cam) : "");
+		Ui.text(gr, read, bx + 4, y0 + 4 + (BTN_H - fb) / 2 - 1, fb, VALUE, false);
+		bx += Ui.textW(read, fb) + 14;
+		bx = button(gr, "+ TRACK", "track", bx, mx, my, !play, false) + 3;
+		bx = button(gr, "EXPORT VIDEO", "export", bx, mx, my, !play && VideoRecorder.supported(), false) + 3;
+		bx = button(gr, "...", "more", bx, mx, my, !play, false) + 3;
+		String hint = dragHead && !ctrlDown() ? "hold Ctrl to see the keyed camera, Shift snaps to keys"
+				: "right mouse: fly   Space: play   I / O: range   Ctrl+Z: undo";
+		float hf = Ui.FONT * 0.9f, hw = Ui.textW(hint, hf);
+		if (x1 - 8 - hw > bx + 6) {
+			Ui.text(gr, hint, x1 - 8 - hw, y0 + 4 + (BTN_H - hf) / 2 - 1, hf, dragHead ? ACCENT : HINT, false);
+		}
+
+		// ruler
+		double len = Timeline.length();
+		Ui.fill(gr, tx0, rulerY, tx1, rulerY + RULER_H, 0x10FFFFFF);
+		double step = 300;
+		for (double s : new double[] {0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300}) {
+			if (s / len * (tx1 - tx0) >= 44) {
+				step = s;
+				break;
+			}
+		}
+		for (double t = 0; t <= len + 1e-6; t += step) {
+			float x = tx(t);
+			Ui.fill(gr, x, rulerY, x + px, rulerY + 4, LABEL);
+			Ui.text(gr, fmtG(t) + "s", x + 2, rulerY + 2, hf, LABEL, false);
+		}
+
+		// rows
+		float lf = Ui.FONT * 0.95f;
+		for (int r = 0; r < visibleRows; r++) {
+			Object o = rows.get(r + scroll);
+			float ry = rowsY + r * ROW_H, cy = ry + ROW_H / 2;
+			Ui.fill(gr, x0, ry, x1, ry + px, DIVIDER);
+			boolean hovLabel = mx >= x0 && mx < tx0 - 40 && my >= ry && my < ry + ROW_H;
+			if (o instanceof Integer kind) {
+				Ui.fill(gr, x0, ry + px, x1, ry + ROW_H, 0x12FFFFFF);
+				String name = kind == 0 ? "CAMERAS" : kind == 1 ? "ZOOM" : "FOCUS";
+				Ui.text(gr, (folded[kind] ? "> " : "v ") + name + " (" + Timeline.of(kind).size() + ")", x0 + 6,
+						cy - lf / 2 - 1, lf, hovLabel ? ACCENT : LABEL, false);
+				if (folded[kind]) {
+					for (Track t : Timeline.of(kind)) {
+						for (Key k : t.keys) {
+							diamond(gr, tx(k.t), cy, 3, LABEL);
+						}
+					}
+				}
+				continue;
+			}
+			Track t = (Track) o;
+			if (t == selRow) {
+				Ui.fill(gr, x0, ry + px, x1, ry + ROW_H, SELECT);
+			}
+			String label = Timeline.rowName(t);
+			if (t.kind == Timeline.FOCUS && t.keys.isEmpty() && Timeline.of(Timeline.FOCUS).size() == 1) {
+				label = "FOCUS: " + FilterSession.focusFollowsLabel();
+			}
+			Ui.textFit(gr, label, x0 + 6 + (Ui.textW(label, lf) > 72 ? 0 : 0) + Math.min(Ui.textW(label, lf), 72) / 2, cy - lf / 2 - 1,
+					lf, 76, t == selRow ? ACCENT : t.on ? LABEL : HINT, false);
+			// icons: eye, +, ...
+			float ix = tx0 - 10;
+			boolean idle = !Timeline.playing;
+			Ui.textCentered(gr, "...", ix, cy - lf / 2 - 2, lf, hot(mx, my, ix, cy, 6) && idle ? ACCENT : idle ? VALUE : HINT, false);
+			ix -= 14;
+			Ui.textCentered(gr, "+", ix, cy - lf / 2 - 1, lf * 1.2f, hot(mx, my, ix, cy, 6) && idle ? ACCENT : idle ? VALUE : HINT, false);
+			ix -= 14;
+			Ui.ring(gr, ix, cy, 4, 1, t.on ? VALUE : HINT);
+			if (t.on) {
+				Ui.disc(gr, ix, cy, 1.8f, VALUE);
+			} else {
+				Ui.line(gr, ix - 4, cy + 4, ix + 4, cy - 4, 1, HINT);
+			}
+			// lane
+			if (t.kind == Timeline.CAM) {
+				for (float x = tx0; x < tx1; x += 2) {
+					if (Timeline.shownCamera(tAt(x)) == t) {
+						Ui.fill(gr, x, ry + 4, x + 2, ry + ROW_H - 4, 0x30FFE24D);
+					}
+				}
+			}
+			for (int i = 0; i + 1 < t.keys.size(); i++) {
+				Key a = t.keys.get(i), b = t.keys.get(i + 1);
+				Ui.fill(gr, tx(a.t), cy, tx(b.t), cy + px, a.ease == 2 ? DIVIDER : LABEL);
+			}
+			if (t.keys.isEmpty()) {
+				String empty = t.kind == Timeline.CAM ? (Timeline.indexIn(t) == 1
+						? "click + to keep the camera as it is now, at the playhead" : "(no keys)")
+						: t.kind == Timeline.ZOOM ? "(no keys: the zoom stays as you set it)"
+						: "(no keys: ... picks Point, " + playerName() + " or Target; + keys it so it can change)";
+				Ui.text(gr, empty, tx0 + 4, cy - hf / 2 - 1, hf, HINT, false);
+			}
+			for (Key k : t.keys) {
+				float kx = tx(k.t);
+				boolean sel = k == selKey;
+				int col = sel ? ACCENT : VALUE;
+				if (k.ease == 2) {
+					float s = 4.5f * 0.8f;
+					Ui.fill(gr, kx - s, cy - s, kx + s, cy + s, col);
+				} else {
+					diamond(gr, kx, cy, 4.5f, col);
+					if (k.ease == 1) {
+						Ui.disc(gr, kx, cy, 1.4f, BAR);
+					}
+				}
+				if (t.kind == Timeline.ZOOM) {
+					Ui.text(gr, String.format(Locale.ROOT, "%.0fmm", k.zoomMm), kx + 6, cy - hf / 2 - 1, hf, LABEL, false);
+				} else if (t.kind == Timeline.FOCUS) {
+					String s = k.mode == Timeline.F_POINT ? "+" : k.mode == Timeline.F_LINK ? playerName() : k.name;
+					Ui.text(gr, s, kx + 6, cy - hf / 2 - 1, hf, LABEL, false);
+				}
+			}
+		}
+		float rowsEnd = rowsY + visibleRows * ROW_H;
+		if (rows.size() > visibleRows) {
+			Ui.fill(gr, x1 - 4, rowsY, x1 - 1, rowsEnd, 0x20FFFFFF);
+			float th = (rowsEnd - rowsY) * visibleRows / rows.size();
+			float ty = rowsY + (rowsEnd - rowsY - th) * scroll / Math.max(1, rows.size() - visibleRows);
+			Ui.fill(gr, x1 - 4, ty, x1 - 1, ty + th, 0xA0FFFFFF);
+		}
+
+		// In / Out
+		if (Timeline.inPt >= 0 || Timeline.outPt >= 0) {
+			float a = Timeline.inPt >= 0 ? tx(Timeline.inPt) : tx0, b = Timeline.outPt >= 0 ? tx(Timeline.outPt) : tx1;
+			Ui.fill(gr, tx0, rulerY, a, rowsEnd, 0x70000000);
+			Ui.fill(gr, b, rulerY, tx1, rowsEnd, 0x70000000);
+			if (Timeline.inPt >= 0) {
+				Ui.fill(gr, a, rulerY, a + px, rowsEnd, RANGE);
+				Ui.fill(gr, a, rulerY, a + 5, rulerY + px, RANGE);
+				Ui.text(gr, "IN", a + 2, rulerY + 2, hf, RANGE, false);
+			}
+			if (Timeline.outPt >= 0) {
+				Ui.fill(gr, b, rulerY, b + px, rowsEnd, RANGE);
+				Ui.fill(gr, b - 5, rulerY, b, rulerY + px, RANGE);
+				Ui.text(gr, "OUT", b - 2 - Ui.textW("OUT", hf), rulerY + 2, hf, RANGE, false);
+			}
+		}
+		// playhead
+		float hx = tx(Timeline.head);
+		Ui.fill(gr, hx, rulerY, hx + px, y1, ERROR);
+		Ui.tri(gr, hx - 4, rulerY, hx + 4, rulerY, hx, rulerY + 5, ERROR);
+
+		if (popup != null) {
+			drawPopup(gr, mx, my);
+		}
+	}
+
+	private static boolean ctrlDown() {
+		long win = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
+		return GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_CONTROL) == GLFW.GLFW_PRESS
+				|| GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS;
+	}
+
+	private static boolean shiftDown() {
+		long win = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
+		return GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
+				|| GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
+	}
+
+	private static String fmtG(double t) {
+		return t == Math.rint(t) ? String.valueOf((long) t) : String.format(Locale.ROOT, "%.1f", t);
+	}
+
+	private static boolean hot(float mx, float my, float cx, float cy, float r) {
+		return Math.abs(mx - cx) <= r && Math.abs(my - cy) <= r;
+	}
+
+	private static void diamond(GuiGraphicsExtractor gr, float x, float y, float s, int col) {
+		Ui.tri(gr, x - s, y, x, y - s, x + s, y, col);
+		Ui.tri(gr, x - s, y, x + s, y, x, y + s, col);
+	}
+
+	private static float button(GuiGraphicsExtractor gr, String text, String id, float x, float mx, float my, boolean enabled,
+			boolean lit) {
+		float fb = Ui.FONT * 1.1f, bw = Ui.textW(text, fb) + 12, by = y0 + 4;
+		boolean hov = enabled && mx >= x && mx < x + bw && my >= by && my < by + BTN_H;
+		Ui.fill(gr, x, by, x + bw, by + BTN_H, hov ? HOVER : lit ? SELECT : 0x14FFFFFF);
+		Ui.text(gr, text, x + 6, by + (BTN_H - fb) / 2 - 1, fb, !enabled ? HINT : lit || hov ? ACCENT : VALUE, false);
+		btns.add(new float[] {x, by, x + bw, by + BTN_H, enabled ? 1 : 0});
+		btnIds.add(id);
+		return x + bw;
+	}
+
+	private static void drawPopup(GuiGraphicsExtractor gr, float mx, float my) {
+		float f = Ui.FONT * 1.1f;
+		Ui.fill(gr, popX, popY, popX + popW, popY + popup.size() * 15, POPUP_BG);
+		Ui.frame(gr, popX, popY, popX + popW, popY + popup.size() * 15, Ui.px(), BORDER);
+		for (int i = 0; i < popup.size(); i++) {
+			Item itm = popup.get(i);
+			float ry = popY + i * 15;
+			boolean hov = itm.kind() != 1 && mx >= popX && mx < popX + popW && my >= ry && my < ry + 15;
+			if (hov) {
+				Ui.fill(gr, popX, ry, popX + popW, ry + 15, HOVER);
+			}
+			int col = itm.kind() == 1 ? LABEL : itm.kind() == 3 ? ERROR : itm.kind() == 2 || hov ? ACCENT : VALUE;
+			String s = (itm.kind() == 2 ? "> " : "") + itm.text();
+			Ui.text(gr, s, popX + (itm.kind() == 1 ? 6 : 10), ry + (15 - f) / 2 - 1, f, col, false);
+			if (itm.del() != null) {
+				boolean asking = delAsk == i && System.currentTimeMillis() - delAt < 3000;
+				String d = asking ? "delete?" : "x";
+				Ui.text(gr, d, popX + popW - 8 - Ui.textW(d, f), ry + (15 - f) / 2 - 1, f, asking ? ERROR : HINT, false);
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ mouse
+
+	public static boolean contains(float mx, float my) {
+		return mx >= x0 && mx < x1 && my >= y0 && my < y1 || popup != null && inPopup(mx, my);
+	}
+
+	private static boolean inPopup(float mx, float my) {
+		return mx >= popX && mx < popX + popW && my >= popY && my < popY + popup.size() * 15;
+	}
+
+	/** Mouse press; true = used. button 0 left, 1 right, 2 middle. */
+	public static boolean mouseClicked(float mx, float my, int button, boolean dbl) {
+		if (popup != null) {
+			if (inPopup(mx, my)) {
+				int i = (int) ((my - popY) / 15);
+				Item itm = popup.get(i);
+				if (itm.kind() == 1) {
+					return true;
+				}
+				if (itm.del() != null && mx > popX + popW - 50) {
+					if (delAsk == i && System.currentTimeMillis() - delAt < 3000) {
+						itm.del().run();
+						popup = null;
+					} else {
+						delAsk = i;
+						delAt = System.currentTimeMillis();
+					}
+					return true;
+				}
+				List<Item> was = popup;
+				reopen = false;
+				itm.run().run();
+				if (reopen || itm.kind() == 4 || itm.kind() == 2) {
+					if (rebuild != null && popup == was) {
+						rebuild.run();
+					}
+				} else if (popup == was) {
+					popup = null;
+				}
+				return true;
+			}
+			popup = null;
+			if (!contains(mx, my)) {
+				return false;   // closes, the event passes on
+			}
+		}
+		if (!(mx >= x0 && mx < x1 && my >= y0 && my < y1)) {
+			return false;
+		}
+		if (Timeline.playing && button == 0) {
+			Timeline.stop(false);
+		}
+		// buttons
+		for (int i = 0; i < btns.size(); i++) {
+			float[] b = btns.get(i);
+			if (mx >= b[0] && mx < b[2] && my >= b[1] && my < b[3]) {
+				if (b[4] > 0 && button != 2) {
+					pressButton(btnIds.get(i), b);
+				}
+				return true;
+			}
+		}
+		if (my >= rulerY && my < rulerY + RULER_H && mx >= tx0) {
+			if (button == 0) {
+				dragHead = true;
+				Timeline.scrub(tAt(mx), ctrlDown());
+			}
+			return true;
+		}
+		int r = (int) ((my - rowsY) / ROW_H);
+		if (my < rowsY || r >= visibleRows) {
+			return true;
+		}
+		Object o = rows.get(r + scroll);
+		float cy = rowsY + r * ROW_H + ROW_H / 2;
+		if (o instanceof Integer kind) {
+			if (button == 0 && mx < tx0) {
+				folded[kind] = !folded[kind];
+			}
+			return true;
+		}
+		Track t = (Track) o;
+		if (mx < tx0) {
+			if (Timeline.playing) {
+				return true;
+			}
+			float ix = tx0 - 10;
+			if (hot(mx, my, ix, cy, 6)) {
+				rowMenu(t, ix, cy);
+			} else if (hot(mx, my, ix - 14, cy, 6) && button == 0) {
+				Timeline.addKey(t);
+			} else if (hot(mx, my, ix - 28, cy, 6) && button == 0) {
+				t.on = !t.on;
+				Toast.show(t.on ? "Track on" : "Track off: left out when playing");
+			} else if (button == 0) {
+				selRow = t;
+			} else if (button == 1) {
+				rowMenu(t, mx, cy);
+			}
+			return true;
+		}
+		// a key?
+		Key hit = null;
+		for (Key k : t.keys) {
+			if (Math.abs(tx(k.t) - mx) <= 6) {
+				hit = k;
+			}
+		}
+		if (hit != null) {
+			Key k = hit;
+			if (button == 1) {
+				keyMenu(t, k, mx, cy);
+			} else if (button == 2) {
+				Timeline.snapshot();
+				k.ease = (k.ease + 1) % 6;
+				Toast.show("Key: " + Timeline.EASES[k.ease]);
+			} else {
+				selTrack = t;
+				selKey = k;
+				selRow = t;
+				long now = System.currentTimeMillis();
+				if (lastClickKey == k && now - lastKeyClick < 400) {
+					Timeline.goToKey(t, k);
+					lastClickKey = null;
+				} else {
+					lastClickKey = k;
+					lastKeyClick = now;
+					dragKey = true;
+					keyMoved = false;
+					pressX = mx;
+				}
+			}
+			return true;
+		}
+		if (button == 1) {
+			spotMenu(t, tAt(mx), mx, cy);
+		} else if (button == 0) {
+			dragHead = true;
+			Timeline.scrub(tAt(mx), ctrlDown());
+		}
+		return true;
+	}
+
+	public static boolean mouseDragged(float mx, float my) {
+		if (dragHead) {
+			double t = tAt(mx);
+			if (shiftDown()) {
+				double best = t, bd = 8;
+				for (Track tr : Timeline.tracks) {
+					for (Key k : tr.keys) {
+						float d = Math.abs(tx(k.t) - mx);
+						if (d < bd) {
+							bd = d;
+							best = k.t;
+						}
+					}
+				}
+				t = best;
+			}
+			Timeline.scrub(t, ctrlDown());
+			return true;
+		}
+		if (dragKey && selKey != null) {
+			if (!keyMoved && Math.abs(mx - pressX) < 3) {
+				return true;
+			}
+			if (!keyMoved) {
+				keyMoved = true;
+				Timeline.snapshot();
+				Timeline.heldLength = Timeline.length();
+			}
+			double t = tAt(mx);
+			if (shiftDown() && Math.abs(tx(Timeline.head) - mx) <= 8) {
+				t = Timeline.head;
+			}
+			selKey.t = Math.max(0, t);
+			return true;
+		}
+		return false;
+	}
+
+	public static boolean mouseReleased() {
+		boolean was = dragHead || dragKey;
+		dragHead = false;
+		if (dragKey && keyMoved && selTrack != null) {
+			selTrack.keys.sort((a, b) -> Double.compare(a.t, b.t));
+		}
+		dragKey = false;
+		Timeline.heldLength = -1;
+		return was;
+	}
+
+	public static boolean mouseScrolled(float mx, float my, double dy) {
+		if (mx >= x0 && mx < x1 && my >= rowsY && my < y1) {
+			scroll += dy > 0 ? -1 : 1;
+			return true;
+		}
+		return mx >= x0 && mx < x1 && my >= y0 && my < y1;
+	}
+
+	// ------------------------------------------------------------------ menus
+
+	private static void pressButton(String id, float[] b) {
+		switch (id) {
+			case "start" -> Timeline.head = Timeline.rangeStart();
+			case "prev" -> {
+				double[] k = Timeline.prevNextKey(false);
+				Timeline.head = k == null ? 0 : k[0];
+			}
+			case "next" -> {
+				double[] k = Timeline.prevNextKey(true);
+				if (k != null) {
+					Timeline.head = k[0];
+				}
+			}
+			case "play" -> Timeline.togglePlay();
+			case "track" -> {
+				rebuild = null;
+				List<Item> l = new ArrayList<>();
+				l.add(hdr("Add a track:"));
+				int nc = Timeline.of(Timeline.CAM).size() + 1, nz = Timeline.of(Timeline.ZOOM).size(),
+						nf = Timeline.of(Timeline.FOCUS).size();
+				l.add(it("Camera " + nc + " (another angle: its keys cut to it)", () -> Timeline.addTrack(Timeline.CAM)));
+				l.add(it(nz == 0 ? "Zoom (focal length keys)" : "Zoom " + (nz + 1) + " (another zoom row: its keys take over from there)",
+						() -> Timeline.addTrack(Timeline.ZOOM)));
+				l.add(it(nf == 0 ? "Focus (Point, " + playerName() + " or Target keys)"
+						: "Focus " + (nf + 1) + " (another focus row: its keys take over from there)", () -> Timeline.addTrack(Timeline.FOCUS)));
+				openPopup(l, b[0], b[1]);
+			}
+			case "export" -> {
+				rebuild = null;
+				List<Item> l = new ArrayList<>();
+				boolean range = Timeline.inPt >= 0 || Timeline.outPt >= 0;
+				l.add(hdr(String.format(Locale.ROOT, "Records %.1f s to %.1f s as a video %s", Timeline.rangeStart(),
+						Timeline.rangeEnd(), range ? "(your In / Out range)" : "(the whole shot: I / O set a range)")));
+				l.add(it("Export at 30 fps", () -> Timeline.export(30)));
+				l.add(it("Export at 60 fps", () -> Timeline.export(60)));
+				l.add(hdr("Saves to " + PhotoCapture.saveDir().getAbsolutePath()));
+				l.add(it("Open the video folder", () -> net.minecraft.util.Util.getPlatform().openFile(PhotoCapture.saveDir())));
+				openPopup(l, b[0], b[1]);
+			}
+			case "more" -> {
+				rebuild = () -> pressButton("more", b);
+				List<Item> l = new ArrayList<>();
+				l.add(hdr("When it reaches the end:"));
+				for (int i = 0; i < 3; i++) {
+					int k = i;
+					l.add(opt(Timeline.END_MODES[i], Timeline.endMode == i, () -> Timeline.endMode = k));
+				}
+				l.add(hdr("Wait before moving:"));
+				for (int i = 0; i < Timeline.WAITS.length; i++) {
+					int k = i;
+					l.add(opt(i == 0 ? "No wait" : Timeline.WAITS[i] + " s", Timeline.waitIndex == i, () -> Timeline.waitIndex = k));
+				}
+				l.add(hdr("While playing:"));
+				l.add(opt("Keep the menus up", !Timeline.hideWhilePlaying, () -> Timeline.hideWhilePlaying = false));
+				l.add(opt("Hide the menus", Timeline.hideWhilePlaying, () -> Timeline.hideWhilePlaying = true));
+				l.add(hdr("Save for later:"));
+				l.add(it("Save this timeline", Timeline::save));
+				for (File f : Timeline.saved()) {
+					l.add(new Item("Load: " + Timeline.stem(f), 0, () -> Timeline.load(f), () -> Timeline.delete(f)));
+				}
+				l.add(hdr("Clean up:"));
+				if (Timeline.inPt >= 0 || Timeline.outPt >= 0) {
+					l.add(it("Clear the In / Out range", () -> {
+						Timeline.inPt = Timeline.outPt = -1;
+					}));
+				}
+				l.add(ask("clearall", "Clear the whole timeline", "Click again to clear everything", Timeline::clearAll));
+				openPopup(l, b[0], b[1]);
+			}
+			default -> {
+			}
+		}
+	}
+
+	private static String kindName(Track t) {
+		return t.kind == Timeline.CAM ? "Camera " + Timeline.indexIn(t) : t.kind == Timeline.ZOOM ? "Zoom" : "Focus";
+	}
+
+	private static void keyMenu(Track t, Key k, float x, float y) {
+		rebuild = () -> keyMenu(t, k, x, y);
+		List<Item> l = new ArrayList<>();
+		l.add(hdr(String.format(Locale.ROOT, "%s key at %.1f s: move to the next key", kindName(t), k.t)));
+		for (int i = 0; i < 6; i++) {
+			int e = i;
+			l.add(opt(Timeline.EASES[i], k.ease == i, () -> {
+				Timeline.snapshot();
+				k.ease = e;
+			}));
+		}
+		l.add(it("Go to this key", () -> Timeline.goToKey(t, k)));
+		if (t.kind == Timeline.FOCUS) {
+			l.add(hdr("This key's focus:"));
+			l.add(opt("Point: the + mark (where it is now)", k.mode == Timeline.F_POINT, () -> setKeyFocus(t, k, Timeline.F_POINT)));
+			l.add(opt(playerName(), k.mode == Timeline.F_LINK, () -> setKeyFocus(t, k, Timeline.F_LINK)));
+			l.add(opt("Target: what the + is on now", k.mode == Timeline.F_TARGET, () -> setKeyFocus(t, k, Timeline.F_TARGET)));
+		}
+		l.add(it(t.kind == Timeline.CAM ? "Set to the camera as it is now" : t.kind == Timeline.ZOOM ? "Set to the zoom as it is now"
+				: "Set to the focus as it is now", () -> Timeline.setToNow(t, k)));
+		l.add(it("Delete key", () -> {
+			Timeline.deleteKey(t, k);
+			if (selKey == k) {
+				selKey = null;
+			}
+		}));
+		openPopup(l, x, y - 8);
+	}
+
+	private static void setKeyFocus(Track t, Key k, int mode) {
+		Timeline.snapshot();
+		int was = t.focusMode;
+		t.focusMode = mode;
+		Key n = Timeline.keyNow(t);
+		t.focusMode = was;
+		n.t = k.t;
+		n.ease = k.ease;
+		t.keys.set(t.keys.indexOf(k), n);
+		if (selKey == k) {
+			selKey = n;
+		}
+	}
+
+	private static void spotMenu(Track t, double at, float x, float y) {
+		rebuild = null;
+		List<Item> l = new ArrayList<>();
+		l.add(hdr(String.format(Locale.ROOT, "At %.1f s:", at)));
+		l.add(it("Add a " + kindName(t) + " key here", () -> {
+			double h = Timeline.head;
+			Timeline.head = at;
+			Timeline.addKey(t);
+			Timeline.head = h;
+		}));
+		l.add(it("Move the playhead here", () -> Timeline.head = at));
+		l.add(it("Set the In point here", () -> {
+			double h = Timeline.head;
+			Timeline.head = at;
+			Timeline.setIn();
+			Timeline.head = h;
+		}));
+		l.add(it("Set the Out point here", () -> {
+			double h = Timeline.head;
+			Timeline.head = at;
+			Timeline.setOut();
+			Timeline.head = h;
+		}));
+		openPopup(l, x, y - 8);
+	}
+
+	private static void rowMenu(Track t, float x, float y) {
+		rebuild = () -> rowMenu(t, x, y);
+		List<Item> l = new ArrayList<>();
+		l.add(hdr(Timeline.rowName(t) + ":"));
+		l.add(it("Add a key at the playhead", () -> Timeline.addKey(t)));
+		if (t.kind == Timeline.FOCUS) {
+			l.add(hdr("Focus follows (keys remember it):"));
+			l.add(opt("Point: the + mark", t.focusMode == Timeline.F_POINT, () -> t.focusMode = Timeline.F_POINT));
+			l.add(opt(playerName(), t.focusMode == Timeline.F_LINK, () -> t.focusMode = Timeline.F_LINK));
+			l.add(opt("Target: what the + is on now", t.focusMode == Timeline.F_TARGET, () -> t.focusMode = Timeline.F_TARGET));
+		}
+		l.add(it("Clear its keys", () -> Timeline.clearKeys(t)));
+		if (t.kind == Timeline.CAM && Timeline.of(Timeline.CAM).size() > 1) {
+			l.add(ask("delcam" + System.identityHashCode(t), "Delete this camera", "Click again to delete this camera",
+					() -> Timeline.removeTrack(t)));
+		} else if (t.kind != Timeline.CAM) {
+			l.add(it("Remove this track", () -> Timeline.removeTrack(t)));
+		}
+		openPopup(l, x, y - 8);
+	}
+
+	// ------------------------------------------------------------------ keys
+
+	/** Keys while the Replay tab is shown (Photomode.cpp:1809-1840, 3652-3678); true = used. */
+	public static boolean keyPressed(int key, boolean ctrl) {
+		if (rightMouseHeld()) {
+			return false;   // flying
+		}
+		switch (key) {
+			case GLFW.GLFW_KEY_SPACE -> Timeline.togglePlay();
+			case GLFW.GLFW_KEY_I -> {
+				if (ctrl) {
+					Timeline.inPt = -1;
+					Toast.show("In point cleared");
+				} else if (!Timeline.playing) {
+					Timeline.setIn();
+				}
+			}
+			case GLFW.GLFW_KEY_O -> {
+				if (ctrl) {
+					Timeline.outPt = -1;
+					Toast.show("Out point cleared");
+				} else if (!Timeline.playing) {
+					Timeline.setOut();
+				}
+			}
+			case GLFW.GLFW_KEY_DELETE, GLFW.GLFW_KEY_BACKSPACE -> {
+				if (selKey != null && selTrack != null && selTrack.keys.contains(selKey)) {
+					Timeline.deleteKey(selTrack, selKey);
+					selKey = null;
+				} else {
+					return false;
+				}
+			}
+			case GLFW.GLFW_KEY_Z -> {
+				if (!ctrl) {
+					return false;
+				}
+				Timeline.undo();
+			}
+			case GLFW.GLFW_KEY_Y -> {
+				if (!ctrl) {
+					return false;
+				}
+				Timeline.redo();
+			}
+			case GLFW.GLFW_KEY_HOME -> {
+				Timeline.head = 0;
+				if (Timeline.playing) {
+					Timeline.stop(false);
+					Timeline.play(false);
+				}
+			}
+			case GLFW.GLFW_KEY_END -> Timeline.head = Timeline.rangeEnd();
+			case GLFW.GLFW_KEY_ESCAPE -> {
+				if (popup != null) {
+					popup = null;
+				} else if (Timeline.playing) {
+					Timeline.stop(false);
+				} else {
+					return false;
+				}
+			}
+			default -> {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static String playerName() {
+		return FilterSession.focusFollowsOptions()[1];
+	}
+
+	public static boolean rightMouseHeld() {
+		long win = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
+		return GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+	}
+}

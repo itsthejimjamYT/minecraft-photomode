@@ -166,6 +166,7 @@ public final class FreeCam {
 			yaw = gameYaw;
 			pitch = Mth.clamp(gamePitch, -PITCH_LIMIT, PITCH_LIMIT);
 			ox = x; oy = y; oz = z;
+			Timeline.frame();
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
@@ -249,11 +250,16 @@ public final class FreeCam {
 				}
 			}
 		}
+		Timeline.frame();
 	}
 
 	/** Fly keys work with no screen open and with photo mode's own menu open. */
 	private static boolean keysAllowed(Minecraft mc) {
 		var screen = mc.gui.screen();
+		// the Replay tab: flying only while the right mouse button is held (spec 7b.1)
+		if (SettingsPanelScreen.replayShowing() && !TimelineUi.rightMouseHeld()) {
+			return false;
+		}
 		return mc.isWindowActive() && (screen == null || screen instanceof SettingsPanelScreen);
 	}
 
