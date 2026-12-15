@@ -500,6 +500,47 @@ public final class Rig {
 				.rotateZYX(in.bz + rad(rz), in.by + rad(ry), in.bx + rad(rx)).transformPosition(new Vector3f(in.tip));
 	}
 
+	private static Matrix4f frame(Info in, float[] j) {
+		return new Matrix4f(in.parent).translate(in.px, in.py, in.pz)
+				.rotateZYX(in.bz + rad(j[2]), in.by + rad(j[1]), in.bx + rad(j[0]));
+	}
+
+	/** The joint's pivot, view-relative blocks (add View.p for the world). */
+	public static Vector3f pivot(Info in) {
+		return new Matrix4f(in.parent).transformPosition(new Vector3f(in.px, in.py, in.pz));
+	}
+
+	/** Where a point fixed to the joint (view-relative w) goes when rotation k (0 x, 1 y, 2 z) changes by deg. */
+	public static Vector3f turned(Info in, float[] j, int k, float deg, Vector3f w) {
+		Matrix4f now = frame(in, j);
+		float[] t = j.clone();
+		t[k] += deg;
+		Vector3f local = new Matrix4f(now).invert().transformPosition(new Vector3f(w));
+		return frame(in, t).transformPosition(local);
+	}
+
+	/** The world axis (unit, view-relative) that rotation k turns about: z of the parent, y after z, x after z and y. */
+	public static Vector3f rotAxis(Info in, float[] j, int k) {
+		Matrix4f m = new Matrix4f(in.parent);
+		if (k <= 1) {
+			m.rotateZ(in.bz + rad(j[2]));
+		}
+		if (k == 0) {
+			m.rotateY(in.by + rad(j[1]));
+		}
+		return m.transformDirection(new Vector3f(k == 0 ? 1 : 0, k == 1 ? 1 : 0, k == 2 ? 1 : 0)).normalize();
+	}
+
+	/** MOVE values (parent axes) that move the joint by this world (view-relative) step. */
+	public static Vector3f moveFor(Info in, Vector3f world) {
+		return new Matrix4f(in.parent).invert().transformDirection(new Vector3f(world));
+	}
+
+	/** Blocks of world movement per block of MOVE k, and its direction (unit, view-relative). */
+	public static Vector3f moveDir(Info in, int k) {
+		return new Matrix4f(in.parent).transformDirection(new Vector3f(k == 0 ? 1 : 0, k == 1 ? 1 : 0, k == 2 ? 1 : 0));
+	}
+
 	private static void note(Info in, float[] j, String name, Map<String, double[]> tips) {
 		if (tips == null) {
 			return;

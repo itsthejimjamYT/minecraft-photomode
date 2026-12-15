@@ -1466,6 +1466,225 @@ public final class Studio {
 		return best;
 	}
 
+	// ---- joint handles (spec 6.9): tool Rotate = three rings, tool Move = three arrows, 0.28 m, on the selected joint
+	private static final float HANDLE_M = 0.28f;
+	private static final int[] AXIS_COL = {0xFFF04646, 0xFF6EDC50, 0xFF4682FF};
+	/** The handle being dragged: 0 none (the joint itself), 1..3 the X / Y / Z ring or arrow. */
+	private static int dragAxis;
+	private static float[] dragStart;
+	/** Ring drag: the screen tangent (unit) at the grabbed point, menu units per degree of turn. */
+	private static float tanX, tanY;
+	private static int hoverAxis;
+
+	private static Rig.Info selInfo(Actor a) {
+		return a == null || a.jointNames == null || joint < 0 || joint >= a.jointNames.size() ? null
+				: a.info.get(a.jointNames.get(joint));
+	}
+
+	private static float[] proj(Vector3f v) {
+		return View.project(View.px + v.x, View.py + v.y, View.pz + v.z);
+	}
+
+	/** Two unit vectors across the ring of rotation k. */
+	private static Vector3f[] across(Vector3f ax) {
+		Vector3f t = Math.abs(ax.y) < 0.9f ? new Vector3f(0, 1, 0) : new Vector3f(1, 0, 0);
+		Vector3f u = new Vector3f(ax).cross(t).normalize();
+		Vector3f v = new Vector3f(ax).cross(u).normalize();
+		return new Vector3f[] {u, v};
+	}
+
+	private static Vector3f ringPoint(Vector3f c, Vector3f[] uv, double ang) {
+		return new Vector3f(c).add(new Vector3f(uv[0]).mul((float) Math.cos(ang) * HANDLE_M))
+				.add(new Vector3f(uv[1]).mul((float) Math.sin(ang) * HANDLE_M));
+	}
+
+	private static float segD(float px, float py, float ax, float ay, float bx, float by) {
+		float dx = bx - ax, dy = by - ay;
+		float t = Mth.clamp(((px - ax) * dx + (py - ay) * dy) / Math.max(1e-6f, dx * dx + dy * dy), 0.0f, 1.0f);
+		return (float) Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+	}
+
+	/** {axis 1..3, ring point angle * 1000} of the handle under the pointer, or null. */
+	private static double[] handleAt(Actor a, float mx, float my) {
+		Rig.Info in = selInfo(a);
+		if (in == null || !editingJoints() || hideHandles) {
+			return null;
+		}
+		float[] j = a.joints.getOrDefault(a.jointNames.get(joint), new float[6]);
+		Vector3f c = Rig.pivot(in);
+		float[] cs = proj(c);
+		if (cs == null) {
+			return null;
+		}
+		double[] best = null;
+		float bestD = 16.0f;
+		for (int k = 0; k < 3; k++) {
+			if (tool == 0) {
+				Vector3f d = Rig.moveDir(in, k);
+				float[] t = proj(new Vector3f(c).add(new Vector3f(d).normalize().mul(HANDLE_M)));
+				if (t == null) {
+					continue;
+				}
+				float sx = cs[0] + (t[0] - cs[0]) * 0.3f, sy = cs[1] + (t[1] - cs[1]) * 0.3f;
+				float dd = segD(mx, my, sx, sy, t[0], t[1]);
+				if (dd <= bestD) {
+					bestD = dd;
+					best = new double[] {k + 1, 0};
+				}
+			} else {
+				if (Math.hypot(mx - cs[0], my - cs[1]) <= 12.0) {
+					return null;
+				}
+				Vector3f[] uv = across(Rig.rotAxis(in, j, k));
+				float[] prev = null;
+				for (int s = 0; s <= 32; s++) {
+					double ang = 2.0 * Math.PI * s / 32;
+					float[] p = proj(ringPoint(c, uv, ang));
+					if (p != null && prev != null) {
+						float dd = segD(mx, my, prev[0], prev[1], p[0], p[1]);
+						if (dd <= bestD) {
+							bestD = dd;
+							best = new double[] {k + 1, ang};
+						}
+					}
+					prev = p;
+				}
+			}
+		}
+		return best;
+	}
+
+	private static void drawHandles(GuiGraphicsExtractor gr, Actor a) {
+		Rig.Info in = selInfo(a);
+		if (in == null) {
+			return;
+		}
+		float[] j = a.joints.getOrDefault(a.jointNames.get(joint), new float[6]);
+		Vector3f c = Rig.pivot(in);
+		float[] cs = proj(c);
+		if (cs == null) {
+			return;
+		}
+		for (int k = 0; k < 3; k++) {
+			boolean act = (dragJoint >= 0 ? dragAxis : hoverAxis) == k + 1;
+			int col = AXIS_COL[k];
+			if (tool == 0) {
+				float[] t = proj(new Vector3f(c).add(Rig.moveDir(in, k).normalize().mul(HANDLE_M)));
+				if (t == null) {
+					continue;
+				}
+				Ui.line(gr, cs[0], cs[1], t[0], t[1], act ? 3.5f : 2.0f, col);
+				float dx = t[0] - cs[0], dy = t[1] - cs[1];
+				float ln = Math.max(1e-3f, (float) Math.sqrt(dx * dx + dy * dy));
+				float hx = dx / ln, hy = dy / ln, hs = act ? 9.0f : 7.0f;
+				Ui.tri(gr, t[0] + hx * hs, t[1] + hy * hs, t[0] - hy * hs * 0.5f, t[1] + hx * hs * 0.5f,
+						t[0] + hy * hs * 0.5f, t[1] - hx * hs * 0.5f, col);
+			} else {
+				Vector3f[] uv = across(Rig.rotAxis(in, j, k));
+				float[] prev = null;
+				for (int s = 0; s <= 32; s++) {
+					float[] p = proj(ringPoint(c, uv, 2.0 * Math.PI * s / 32));
+					if (p != null && prev != null) {
+						Ui.line(gr, prev[0], prev[1], p[0], p[1], act ? 4.2f : 2.6f, col);
+					}
+					prev = p;
+				}
+				for (int b = 0; b < 3; b++) {   // three beads on each ring
+					float[] p = proj(ringPoint(c, uv, 2.0 * Math.PI * (b / 3.0 + k / 9.0)));
+					if (p != null) {
+						float r = act ? 5.2f : 4.0f;
+						Ui.disc(gr, p[0], p[1], r + 1.2f, 0xC0000000);
+						Ui.disc(gr, p[0], p[1], r, col);
+					}
+				}
+			}
+		}
+	}
+
+	/** Test: on character i, joint `part`, tool (0 Move, 1 Rotate): grab handle axis (1..3) and drag by ddx, ddy. */
+	public static String testHandle(int i, String part, int useTool, int axis, float ddx, float ddy) {
+		View.update();
+		selected = i;
+		page = true;
+		editJoints = true;
+		hideHandles = false;
+		Actor a = LIST.get(i);
+		joint = a.jointNames == null ? -1 : a.jointNames.indexOf(part);
+		tool = useTool;
+		Rig.Info in = selInfo(a);
+		if (in == null) {
+			return "no joint " + part;
+		}
+		float[] j0 = a.joints.getOrDefault(part, new float[6]);
+		Vector3f c = Rig.pivot(in);
+		float[] g = null;
+		if (useTool == 0) {
+			float[] cs = proj(c), ts = proj(new Vector3f(c).add(Rig.moveDir(in, axis - 1).normalize().mul(HANDLE_M)));
+			if (cs != null && ts != null) {
+				g = new float[] {cs[0] + (ts[0] - cs[0]) * 0.7f, cs[1] + (ts[1] - cs[1]) * 0.7f};
+			}
+		} else {
+			// the ring point farthest from the centre on screen (never hidden behind the centre)
+			Vector3f[] uv = across(Rig.rotAxis(in, j0, axis - 1));
+			float[] cs = proj(c);
+			float best = -1;
+			for (int s = 0; s < 32 && cs != null; s++) {
+				float[] p = proj(ringPoint(c, uv, 2.0 * Math.PI * s / 32));
+				if (p != null && Math.hypot(p[0] - cs[0], p[1] - cs[1]) > best) {
+					best = (float) Math.hypot(p[0] - cs[0], p[1] - cs[1]);
+					g = p;
+				}
+			}
+		}
+		if (g == null) {
+			return "handle off screen";
+		}
+		press(g[0], g[1]);
+		String grabbed = "grabbed joint " + dragJoint + " axis " + dragAxis;
+		for (int s = 1; s <= 10; s++) {
+			drag(g[0] + ddx * s / 10.0f, g[1] + ddy * s / 10.0f, false, false);
+		}
+		release();
+		float[] j = a.joints.getOrDefault(part, new float[6]);
+		return grabbed + String.format(java.util.Locale.ROOT, ": rot %.1f %.1f %.1f move %.3f %.3f %.3f", j[0], j[1], j[2],
+				j[3], j[4], j[5]);
+	}
+
+	/** Test: the camera in front of character i, dist blocks away, the character a little left of the middle. */
+	public static void testFaceActor(int i, double dist) {
+		Actor a = LIST.get(i);
+		double y = Math.toRadians(a.yaw);
+		double fx = -Math.sin(y), fz = Math.cos(y);
+		float camYaw = a.yaw + 180.0f;
+		double cy = Math.toRadians(camYaw);
+		double rx = -Math.cos(cy), rz = -Math.sin(cy);
+		FreeCam.goTo(a.x + fx * dist + rx * 0.18 * dist, a.y + 1.5, a.z + fz * dist + rz * 0.18 * dist,
+				Mth.wrapDegrees(camYaw), 5.0f, 0.0f);
+	}
+
+	/** Test: pick a joint and tool for a picture of its handles. */
+	public static void testShowHandles(int i, String part, int useTool) {
+		selected = i;
+		page = true;
+		editJoints = true;
+		hideHandles = false;
+		Actor a = LIST.get(i);
+		joint = a.jointNames == null ? -1 : a.jointNames.indexOf(part);
+		tool = useTool;
+	}
+
+	/** Esc during a joint drag: the joint is put back. */
+	public static boolean cancelDrag() {
+		Actor a = sel();
+		if (dragJoint < 0 || a == null || dragStart == null || a.jointNames == null || dragJoint >= a.jointNames.size()) {
+			return false;
+		}
+		System.arraycopy(dragStart, 0, edit(a, a.jointNames.get(dragJoint)), 0, 6);
+		dragJoint = -1;
+		dragActor = -1;
+		return true;
+	}
+
 	private static int jointAt(Actor a, float mx, float my) {
 		int best = -1;
 		float bestD = 14.0f;
@@ -1496,11 +1715,29 @@ public final class Studio {
 		dragMoved = false;
 		dragJoint = -1;
 		if (editingJoints() && !hideHandles) {
-			int j = jointAt(sel(), mx, my);
+			dragAxis = 0;
+			double[] h = handleAt(sel(), mx, my);
+			int j = h != null ? joint : jointAt(sel(), mx, my);
 			if (j >= 0) {
 				joint = j;
 				dragJoint = j;
 				dragActor = selected;
+				dragStart = edit(sel(), sel().jointNames.get(j)).clone();
+				if (h != null) {
+					dragAxis = (int) h[0];
+					if (tool == 1) {
+						// the ring's screen tangent at the grabbed point: where that point goes for +1 degree
+						Rig.Info in = selInfo(sel());
+						Vector3f c = Rig.pivot(in);
+						Vector3f[] uv = across(Rig.rotAxis(in, dragStart, dragAxis - 1));
+						Vector3f w = ringPoint(c, uv, h[1]);
+						float[] p0 = proj(w), p1 = proj(Rig.turned(in, dragStart, dragAxis - 1, 1.0f, w));
+						float gx = p0 == null || p1 == null ? 1 : p1[0] - p0[0], gy = p0 == null || p1 == null ? 0 : p1[1] - p0[1];
+						float gl = Math.max(1e-4f, (float) Math.hypot(gx, gy));
+						tanX = gx / gl;
+						tanY = gy / gl;
+					}
+				}
 				return;
 			}
 		}
@@ -1538,13 +1775,38 @@ public final class Studio {
 		if (dragJoint >= 0 && a.jointNames != null && dragJoint < a.jointNames.size()) {
 			float[] j = edit(a, a.jointNames.get(dragJoint));
 			float fine = shift ? 0.25f : 1.0f;
-			if (tool == 1) {
+			Rig.Info in = a.info.get(a.jointNames.get(dragJoint));
+			if (in == null) {
+				return;
+			}
+			if (dragAxis > 0 && tool == 1) {
+				// a ring: 1 degree per unit along the ring's tangent where it was grabbed
+				int k = dragAxis - 1;
+				j[k] = Mth.wrapDegrees(j[k] + (dx * tanX + dy * tanY) * fine);
+			} else if (dragAxis > 0) {
+				// an arrow: 0.28 m per arrow length on screen, from where the drag started
+				int k = dragAxis - 1;
+				Vector3f c = Rig.pivot(in);
+				Vector3f d = Rig.moveDir(in, k);
+				float per = d.length();
+				float[] cs = proj(c), ts = proj(new Vector3f(c).add(new Vector3f(d).normalize().mul(HANDLE_M)));
+				if (cs != null && ts != null && per > 1e-6f) {
+					float ax = ts[0] - cs[0], ay = ts[1] - cs[1];
+					float along = (dx * ax + dy * ay) / Math.max(1e-3f, ax * ax + ay * ay) * HANDLE_M * fine;
+					j[3 + k] = Mth.clamp(j[3 + k] + along / per, -0.5f, 0.5f);
+				}
+			} else if (tool == 1) {
 				// the joint turns so that its end (the handle) follows the mouse
-				Rig.drag(a.info.get(a.jointNames.get(dragJoint)), j, dx * fine, dy * fine);
+				Rig.drag(in, j, dx * fine, dy * fine);
 			} else {
-				float k = (float) (dist(a) * 2.0 * View.tanX / Ui.w()) * fine;
-				j[3] = Mth.clamp(j[3] + dx * k, -0.5f, 0.5f);
-				j[4] = Mth.clamp(j[4] + dy * k, -0.5f, 0.5f);
+				// free move on the plane facing the camera
+				Vector3f c = Rig.pivot(in);
+				double[] p0 = View.onPlane(oldMx, oldMy, View.px + c.x, View.py + c.y, View.pz + c.z);
+				double[] p1 = View.onPlane(oldMx + dx * fine, oldMy + dy * fine, View.px + c.x, View.py + c.y, View.pz + c.z);
+				Vector3f m = Rig.moveFor(in, new Vector3f((float) (p1[0] - p0[0]), (float) (p1[1] - p0[1]), (float) (p1[2] - p0[2])));
+				j[3] = Mth.clamp(j[3] + m.x, -0.5f, 0.5f);
+				j[4] = Mth.clamp(j[4] + m.y, -0.5f, 0.5f);
+				j[5] = Mth.clamp(j[5] + m.z, -0.5f, 0.5f);
 			}
 			return;
 		}
@@ -1676,6 +1938,12 @@ public final class Studio {
 		if (!editJoints || hideHandles || a.jointNames == null) {
 			return;
 		}
+		hoverAxis = 0;
+		if (dragJoint < 0) {
+			double[] h = handleAt(a, mx, my);
+			hoverAxis = h == null ? 0 : (int) h[0];
+		}
+		drawHandles(gr, a);
 		for (int i = 0; i < a.jointNames.size(); i++) {
 			double[] w = a.jointPos.get(a.jointNames.get(i));
 			float[] p = w == null ? null : View.project(w[0], w[1], w[2]);

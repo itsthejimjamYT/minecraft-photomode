@@ -154,6 +154,43 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				shot(context, "mt_live2");
 				return;
 			}
+			// PM_JOINTS=1: joint rings (Rotate) and arrows (Move)
+			if (System.getenv("PM_JOINTS") != null) {
+				world.getServer().runCommand("fill -12 199 -4 12 199 40 minecraft:grass_block");
+				world.getServer().runCommand("time set 1000");
+				context.runOnClient(mc -> {
+					Framing.setAspect("16:9");
+					com.itsthejimjam.photomode.FreeCam.goTo(-0.5, 201.2, 0.5, 0.0f, 5.0f, 0.0f);
+					com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Studio");
+					com.itsthejimjam.photomode.Studio.addById("zombie");
+				});
+				context.waitTicks(40);
+				// the zombie lands at about (-2.4, 200, 5.5): look at it from 2.2 m, left of the menu window
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.testFaceActor(com.itsthejimjam.photomode.Studio.count() - 1, 3.2));
+				context.waitTicks(5);
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.testShowHandles(com.itsthejimjam.photomode.Studio.count() - 1, "right_arm", 1));
+				context.waitTicks(5);
+				shot(context, "joint_rings");
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.testShowHandles(com.itsthejimjam.photomode.Studio.count() - 1, "right_arm", 0));
+				context.waitTicks(5);
+				shot(context, "joint_arrows");
+				for (int ax = 1; ax <= 3; ax++) {
+					int axis = ax;
+					note("joints: ring " + axis + " drag 30 right: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Studio.testHandle(
+							com.itsthejimjam.photomode.Studio.count() - 1, "right_arm", 1, axis, 30, 0)));
+					note("joints: ring " + axis + " drag 30 down: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Studio.testHandle(
+							com.itsthejimjam.photomode.Studio.count() - 1, "right_arm", 1, axis, 0, 30)));
+				}
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.testJoint(com.itsthejimjam.photomode.Studio.count() - 1, "right_arm", 0, 0, 0));
+				for (int ax = 1; ax <= 3; ax++) {
+					int axis = ax;
+					note("joints: arrow " + axis + " drag along +20/+20: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Studio.testHandle(
+							com.itsthejimjam.photomode.Studio.count() - 1, "head", 0, axis, 20, -20)));
+				}
+				context.waitTicks(5);
+				shot(context, "joint_after");
+				return;
+			}
 			// PM_GIZMO=1: backdrop / effect handles in the picture, Pattern / Tint, Delete
 			if (System.getenv("PM_GIZMO") != null) {
 				world.getServer().runCommand("fill -12 199 -4 12 199 40 minecraft:grass_block");

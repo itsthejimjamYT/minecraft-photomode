@@ -537,7 +537,18 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
       (`Effect removed` / `Backdrop removed`). Checked by `PM_GIZMO=1` (plain): every drag moved only what it should
       (X arrow: x only; Shift 30 = turn 30.0; Shift 50 = size 2.00 -> 2.70), Delete, pictures of both.
       Not clicked by a real mouse; wheel and Esc not exercised by the test.
-- [ ] Joint rings / arrows (Rotate rings, Move arrows, axis drag, Shift fine).
+- [x] Joint rings / arrows (2026-12-15): on the selected joint's pivot, 0.28 m, X / Y / Z in (240,70,70) /
+      (110,220,80) / (70,130,255). Rotate = three rings (32 segments, 2.6 px, active 4.2) with three beads each, each
+      ring about the true axis its ROTATE value turns (Euler ZYX: Z = the parent's z, Y after Z, X after Z and Y);
+      drag a ring (within 16, not within 12 of the centre) = 1 deg per unit along the ring's screen tangent where it
+      was grabbed (tangent measured by turning that point 1 deg, so mirrored models turn the right way). Move = three
+      arrows along the MOVE axes (the parent's axes: in Minecraft model space +Y points down, the arrow shows it);
+      drag (within 16, from 30 % along) = 0.28 m per arrow length. Shift = 0.25x, Esc puts the joint back. The free
+      drag on a joint dot is kept as before for Rotate (the limb's end follows the mouse; Zelda's is X -= dy, Y += dx)
+      and is now on the plane facing the camera for Move (was the parent's X / Y). `PM_JOINTS=1`: every ring and arrow
+      changed only its own value; pictures of rings, arrows and the moved head. Not dragged by a real mouse.
+      The test game hung while CLOSING in 2 of ~10 runs today (all pictures already written; the 420 s timeout
+      killed it): cause not known.
 - [x] Effect PATTERN (0..100, default 1: the seed of where particles come from; frozen time develops the same
       picture for the same pattern) / TINT (hue 0..360, the kind's spec start; at the start value the game's own
       particle colour, else the particles are coloured hue at 65 % saturation: this mapping is this mod's own),

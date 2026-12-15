@@ -1367,7 +1367,7 @@ public final class SettingsPanelScreen extends Screen {
 			}
 			return true; // swallow everything else while the list is up
 		}
-		if (event.isEscape() && Gizmo.cancel()) {
+		if (event.isEscape() && (Gizmo.cancel() || Studio.cancelDrag())) {
 			return true;
 		}
 		if (event.isEscape() && win != null && win.listOpen()) {
