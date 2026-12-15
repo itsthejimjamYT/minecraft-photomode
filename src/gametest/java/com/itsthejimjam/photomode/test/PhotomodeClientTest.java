@@ -154,6 +154,42 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				shot(context, "mt_live2");
 				return;
 			}
+			// PM_STUDIOX=1: hide switches, item Type, Idle Animation held
+			if (System.getenv("PM_STUDIOX") != null) {
+				world.getServer().runCommand("fill -12 199 -4 12 199 40 minecraft:grass_block");
+				world.getServer().runCommand("time set 1000");
+				world.getServer().runCommand("summon minecraft:husk -3 200 8 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}");
+				world.getServer().runCommand("summon minecraft:villager -1 200 8 {NoAI:1b,Rotation:[180f,0f]}");
+				world.getServer().runCommand("summon minecraft:cow -2 200 12 {NoAI:1b,Rotation:[90f,0f]}");
+				context.runOnClient(mc -> {
+					Framing.setAspect("16:9");
+					com.itsthejimjam.photomode.FreeCam.goTo(-0.5, 201.6, -1.5, 0.0f, 8.0f, 0.0f);
+				});
+				context.waitTicks(60);
+				shot(context, "hide_none");
+				for (int h = 0; h < 4; h++) {
+					int k = h;
+					context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.testHide(k, true));
+					context.waitTicks(5);
+					shot(context, "hide_" + h);
+					context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.testHide(k, false));
+				}
+				note("studiox: item types " + context.computeOnClient(mc -> String.join(" | ", com.itsthejimjam.photomode.Studio.itemTypes())));
+				note("studiox: items in All / type 1 / type 7: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Studio.testItemsOfType(0)
+						+ " / " + com.itsthejimjam.photomode.Studio.testItemsOfType(1) + " / " + com.itsthejimjam.photomode.Studio.testItemsOfType(7)));
+				// a placed zombie: Idle Off (Held) = the same picture 30 ticks apart
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.addById("husk"));
+				context.waitTicks(40);
+				shot(context, "idle_held_a");
+				context.waitTicks(17);
+				shot(context, "idle_held_b");
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.testIdle(true));
+				context.waitTicks(5);
+				shot(context, "idle_on_a");
+				context.waitTicks(17);
+				shot(context, "idle_on_b");
+				return;
+			}
 			// PM_TIME=1: Hold Daytime, typing a time, Step Frame, Slow Motion
 			if (System.getenv("PM_TIME") != null) {
 				world.getServer().runCommand("gamerule advance_time true");

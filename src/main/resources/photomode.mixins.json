@@ -28,6 +28,7 @@
 		"ShutterMixin",
 		"SnowWeatherMixin",
 		"StudioPoseMixin",
+		"StudioHideMixin",
 		"StudioTagMixin",
 		"WindowSizeMixin",
 		"WorldFreezeMixin"

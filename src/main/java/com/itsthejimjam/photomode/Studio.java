@@ -21,6 +21,7 @@ import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
@@ -70,6 +71,9 @@ public final class Studio {
 		float spawnYaw;
 		double ox, oy, oz;         // where it was when its page opened (slider ranges)
 		public boolean lookHead;
+		/** IDLE ANIMATION: Off (Held) = the model's clock stands at {@link #heldAge}. */
+		boolean idle;
+		float heldAge = -1.0f;
 		/** The player's own character: never spawned or removed; moved and turned only in the picture. */
 		boolean real;
 		double lpx, lpy, lpz;      // real: where the player itself stood at the last tick
@@ -487,6 +491,8 @@ public final class Studio {
 		a.roll = 0.0f;
 		a.size = 1.0f;
 		a.lookHead = false;
+		a.idle = false;
+		a.heldAge = -1.0f;
 		a.yaw = a.real ? a.lyaw : a.spawnYaw;
 		if (a.real) {
 			a.x = a.lpx;
@@ -515,6 +521,7 @@ public final class Studio {
 		}
 		Backdrop.remove();
 		Effects.clear();
+		java.util.Arrays.fill(HIDE, false);
 		selected = -1;
 		page = false;
 		commit();
@@ -790,6 +797,14 @@ public final class Studio {
 					found = a;
 				}
 			}
+			if (found != null && !found.idle) {
+				// IDLE ANIMATION Off (Held): the model's own clock (breathing, arm sway, tails) stands still
+				EntityRenderState es = (EntityRenderState) state;
+				if (found.heldAge < 0.0f) {
+					found.heldAge = es.ageInTicks;
+				}
+				es.ageInTicks = found.heldAge;
+			}
 			if (found != null && state instanceof LivingEntityRenderState ls) {
 				// a placed character's body and head are set in what is drawn: the mob's own tick turns its body
 				// after its head (and its head to look around), which shook the body against place() every tick
@@ -934,6 +949,90 @@ public final class Studio {
 	private record ItemEntry(String name, String id) {
 	}
 
+	// ---- Hide Players / Monsters / Villagers / Animals (spec 6.6: Zelda's Hide Link / Monsters / NPCs / Animals)
+	public static final String[] HIDE_LABELS = {"Hide Players", "Hide Monsters", "Hide Villagers", "Hide Animals"};
+	static final boolean[] HIDE = new boolean[4];
+
+	static boolean anyHidden() {
+		return HIDE[0] || HIDE[1] || HIDE[2] || HIDE[3];
+	}
+
+	/** Test: IDLE ANIMATION of the last placed character. */
+	public static void testIdle(boolean on) {
+		Actor a = LIST.get(LIST.size() - 1);
+		a.idle = on;
+		a.heldAge = -1.0f;
+	}
+
+	public static void testHide(int i, boolean on) {
+		HIDE[i] = on;
+	}
+
+	/** A thing of the world (never a Studio character) that one of the hide switches leaves out of the picture. */
+	public static boolean hiddenInPicture(Entity e) {
+		if (!anyHidden() || !FilterSession.isActive() || e.getId() <= -7_000_000) {
+			return false;
+		}
+		if (e instanceof net.minecraft.world.entity.player.Player) {
+			return HIDE[0];
+		}
+		if (e instanceof net.minecraft.world.entity.npc.Npc) {
+			return HIDE[2];
+		}
+		if (e instanceof net.minecraft.world.entity.monster.Enemy) {
+			return HIDE[1];
+		}
+		var cat = e.getType().getCategory();
+		return HIDE[3] && cat != net.minecraft.world.entity.MobCategory.MISC && cat != net.minecraft.world.entity.MobCategory.MONSTER;
+	}
+
+	// ---- Add Items: Type = the game's own creative-inventory tabs
+	private static List<net.minecraft.world.item.CreativeModeTab> itemTabs;
+	private static List<java.util.Set<String>> itemTabIds;
+	private static int itemType;
+
+	public static String[] itemTypes() {
+		var mc = Minecraft.getInstance();
+		if (itemTabs == null && mc.level != null && mc.player != null) {
+			try {
+				net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), false,
+						mc.level.registryAccess());
+				List<net.minecraft.world.item.CreativeModeTab> tabs = new ArrayList<>();
+				List<java.util.Set<String>> ids = new ArrayList<>();
+				for (var tab : net.minecraft.world.item.CreativeModeTabs.tabs()) {
+					if (tab.getType() != net.minecraft.world.item.CreativeModeTab.Type.CATEGORY || tab.getDisplayItems().isEmpty()) {
+						continue;
+					}
+					java.util.Set<String> in = new java.util.HashSet<>();
+					for (ItemStack s : tab.getDisplayItems()) {
+						in.add(BuiltInRegistries.ITEM.getKey(s.getItem()).toString());
+					}
+					tabs.add(tab);
+					ids.add(in);
+				}
+				itemTabs = tabs;
+				itemTabIds = ids;
+			} catch (RuntimeException ex) {
+				Photomode.LOGGER.warn("studio: creative tabs not read", ex);
+			}
+		}
+		if (itemTabs == null) {
+			return new String[] {"All"};
+		}
+		String[] t = new String[itemTabs.size() + 1];
+		t[0] = "All";
+		for (int i = 0; i < itemTabs.size(); i++) {
+			t[i + 1] = itemTabs.get(i).getDisplayName().getString();
+		}
+		return t;
+	}
+
+	/** Test: how many items a Type holds. */
+	public static int testItemsOfType(int type) {
+		itemTypes();
+		return type == 0 || itemTabIds == null ? items().size() : itemTabIds.get(type - 1).size();
+	}
+
 	private static List<ItemEntry> items;
 	private static int itemLetter;
 	private static final String[] LETTERS = "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z".split(" ");
@@ -968,7 +1067,7 @@ public final class Studio {
 			r.add(SideWindow.button("Scene Backup", "Save", SaveStates::saveScene).second("Load Last",
 					SaveStates::loadLastScene));
 			if (LIST.size() > (LIST.isEmpty() || !LIST.get(0).real ? 0 : 1) || !sig().equals(restSig()) || Backdrop.on()
-					|| Effects.count() > 0) {
+					|| Effects.count() > 0 || anyHidden()) {
 				boolean armed = System.currentTimeMillis() < clearArmed;
 				r.add(SideWindow.button("Clear Scene", armed ? "Confirm Clear?" : "Clear", () -> {
 					if (System.currentTimeMillis() < clearArmed) {
@@ -979,6 +1078,10 @@ public final class Studio {
 						Toast.show("Click Clear Scene again within 3s to confirm");
 					}
 				}));
+			}
+			for (int h = 0; h < HIDE.length; h++) {
+				int k = h;
+				r.add(SideWindow.choice(HIDE_LABELS[h], HIDE[h] ? "On" : "Off", d -> HIDE[k] = !HIDE[k]));
 			}
 		} else if (section == 1) {
 			r.add(SideWindow.choice("Category", CATEGORIES[category],
@@ -1018,13 +1121,19 @@ public final class Studio {
 				}
 			}
 		} else if (section == 2) {
+			String[] types = itemTypes();
+			itemType = Math.min(itemType, types.length - 1);
+			r.add(SideWindow.choice("Type", types[itemType], d -> itemType = Math.floorMod(itemType + d, types.length))
+					.options(types, itemType, i -> itemType = i));
+			java.util.Set<String> inType = itemType > 0 ? itemTabIds.get(itemType - 1) : null;
 			// the game has some 1,400 items: one letter at a time
 			r.add(SideWindow.choice("Quick Jump", LETTERS[itemLetter],
 					d -> itemLetter = Math.floorMod(itemLetter + d, LETTERS.length)).options(LETTERS, itemLetter,
 							i -> itemLetter = i));
 			char want = LETTERS[itemLetter].charAt(0);
 			for (ItemEntry e : items()) {
-				if (!e.name.isEmpty() && Character.toUpperCase(e.name.charAt(0)) == want) {
+				if (!e.name.isEmpty() && Character.toUpperCase(e.name.charAt(0)) == want
+						&& (inType == null || inType.contains(e.id))) {
 					r.add(SideWindow.button(e.id, "+ Add", () -> addItem(e.id)).shown(e.name).enabled(!full));
 				}
 			}
@@ -1146,6 +1255,10 @@ public final class Studio {
 		r.add(angle("ROTATE Z", Mth.wrapDegrees(a.yaw), Mth.wrapDegrees(a.real ? a.lyaw : a.spawnYaw), v -> a.yaw = (float) v));
 		List<String> names = a.jointNames;
 		r.add(SideWindow.heading("Pose"));
+		r.add(SideWindow.choice("IDLE ANIMATION", a.idle ? "On" : "Off (Held)", d -> {
+			a.idle = !a.idle;
+			a.heldAge = -1.0f;
+		}));
 		if (names != null && names.contains("left_arm") && names.contains("torso")) {
 			List<String> shared = Poses.sharedNames();
 			String[] opts = new String[shared.size() + 1];
@@ -1234,6 +1347,14 @@ public final class Studio {
 					Toast.show(picked + " deleted");
 				}
 			}).enabled(picked != null));
+		}
+		if (!a.real && a.entity instanceof net.minecraft.world.entity.monster.Enemy) {
+			// monsters only (spec 6.8): spawned again in place
+			r.add(SideWindow.button("RESET ANIMATION", "Reset", () -> {
+				despawn(a);
+				a.heldAge = -1.0f;
+				spawn(a, Minecraft.getInstance());
+			}));
 		}
 		r.add(SideWindow.button("RESET ACTOR", "Reset", () -> {
 			resetActor(a);

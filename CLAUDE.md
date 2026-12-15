@@ -517,8 +517,17 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
       back on close / Reset Page. Both only in single player. Checked by `PM_TIME=1`: held 100 ticks unchanged, Off
       +6 min in 100 ticks, five typed times incl. the error, key typing, two steps = +1 tick each, slow motion 40 ticks
       in 8.0 s and back to 20.
-- [ ] Studio: NO COLLISION, IDLE ANIMATION, RESET ANIMATION, Hide players / hostile / villagers / animals, Add
-      Items Type filter, Look at Camera Eyes / Both (if possible).
+- [x] Studio extras (2026-12-15). Scene page: `Hide Players`, `Hide Monsters`, `Hide Villagers`, `Hide Animals`
+      (Zelda's Hide Link / Monsters / NPCs / Animals; Off / On; players = every Player, villagers = the game's Npc
+      kind, monsters = Enemy, animals = any other living kind but MISC; Studio's own characters never hidden;
+      `StudioHideMixin` on EntityRenderDispatcher.shouldRender; Clear Scene turns them off). Add Items: `Type` = the
+      game's own creative-inventory tabs (All + 10, e.g. Building Blocks 462 items, Combat 79). Character page:
+      `IDLE ANIMATION` Off (Held) default / On (Held = the model's clock `ageInTicks` stands still: breathing, arm sway,
+      tails); `RESET ANIMATION` for monsters (spawned again in place); Reset Actor clears idle. Left out (hide rule):
+      NO COLLISION (Studio characters are drawn only on this client and never collide anyway) and Look at Camera
+      Eyes / Both (Minecraft models have no eyes to turn). Checked by `PM_STUDIOX=1` (plain): each switch removes
+      exactly its kind in pictures; idle held = 0 pixel change over 17 ticks, On = arms move. One run of three
+      stalled with no log line after the item counts (game hung, 420 s timeout); not reproduced, cause not known.
 - [ ] Gizmos in the picture for effects and backdrop (drag, Shift turn / size, Ctrl height, Delete).
 - [ ] Joint rings / arrows (Rotate rings, Move arrows, axis drag, Shift fine).
 - [ ] Effect PATTERN / TINT, Duplicate seed +17.
