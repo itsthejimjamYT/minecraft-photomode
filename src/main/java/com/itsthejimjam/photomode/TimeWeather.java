@@ -318,9 +318,26 @@ public final class TimeWeather {
 		return SideWindow.fmt("%.0f%%", v * 100f);
 	}
 
+	/** Spec 3.11: two section tabs, Time Controls | Weather Effects. */
+	private static final String[] SECTIONS = {"Time Controls", "Weather Effects"};
+	private static int section;
+
+	public static void setSection(int i) {
+		section = Math.floorMod(i, SECTIONS.length);
+	}
+
 	public static List<SideWindow.Row> rows() {
 		List<SideWindow.Row> r = new ArrayList<>();
-		r.add(SideWindow.heading("Time Controls"));
+		r.add(SideWindow.tabs(SECTIONS, section, TimeWeather::setSection));
+		if (section == 0) {
+			timeRows(r);
+		} else {
+			weatherRows(r);
+		}
+		return r;
+	}
+
+	private static void timeRows(List<SideWindow.Row> r) {
 		if (FreeCam.canFreeze()) {
 			r.add(SideWindow.choice("FREEZE TIME", FreeCam.worldFrozen() ? "Frozen" : "Running",
 					d -> FreeCam.setWorldFrozen(!FreeCam.worldFrozen())));
@@ -334,7 +351,9 @@ public final class TimeWeather {
 		r.add(SideWindow.slider(SideWindow.SLIDER, "DAY TIME", shownTime, hour() / 23.0f,
 				Math.floorMod(openTicks / 1000L + 6L, 24L) / 23.0f, t -> setHour(Math.round(t * 23.0f))).reset(TimeWeather::resetTime));
 		r.add(SideWindow.choice("HOLD DAYTIME", hold ? "On" : "Off", d -> setHold(!hold)));
-		r.add(SideWindow.heading("Weather Effects"));
+	}
+
+	private static void weatherRows(List<SideWindow.Row> r) {
 		r.add(SideWindow.choice("GAME WEATHER", WEATHER[weather], d -> setWeatherIndex(weather + d))
 				.options(WEATHER, weather, TimeWeather::setWeatherIndex).reset(() -> setWeatherIndex(0)));
 		r.add(SideWindow.slider(SideWindow.SLIDER, "ATMOS FOG", pct(fog), fog, 0f, v -> fog = v));
@@ -356,6 +375,5 @@ public final class TimeWeather {
 		r.add(SideWindow.slider(SideWindow.HUE, "WEATHER TINT", SideWindow.fmt("%.0f\u00B0", tintDeg), tintDeg / 360f,
 				32f / 360f, v -> tintDeg = Math.round(v * 360f)).enabled(any));
 		r.add(SideWindow.button("CLEAR WEATHER", "Clear", TimeWeather::clearWeather).enabled(any));
-		return r;
 	}
 }

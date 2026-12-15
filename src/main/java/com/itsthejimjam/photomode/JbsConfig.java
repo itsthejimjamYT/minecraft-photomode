@@ -244,6 +244,26 @@ public final class JbsConfig {
 		save();
 	}
 
+	/** Side windows' place and size, by window: "x y width height" (x, y as screen fractions; -1 = default). */
+	private java.util.Map<String, String> sideLayout = new java.util.HashMap<>();
+
+	public static String sideLayout(String key) {
+		java.util.Map<String, String> m = c().sideLayout;
+		return m == null ? null : m.get(key);
+	}
+
+	public static void setSideLayout(String key, String value) {
+		if (c().sideLayout == null) {
+			c().sideLayout = new java.util.HashMap<>();
+		}
+		if (value == null) {
+			c().sideLayout.remove(key);
+		} else {
+			c().sideLayout.put(key, value);
+		}
+		save();
+	}
+
 	/** Shot > File Type: PNG 16-bit (spec default) or 8-bit. */
 	private boolean png16 = true;
 

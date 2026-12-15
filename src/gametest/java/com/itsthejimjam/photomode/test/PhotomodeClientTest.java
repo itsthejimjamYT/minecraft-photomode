@@ -237,6 +237,41 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 						+ com.itsthejimjam.photomode.Toast.current()));
 				return;
 			}
+			// PM_SIDEWIN=1: Time / Weather section tabs; side-window place and size kept
+			if (System.getenv("PM_SIDEWIN") != null) {
+				context.runOnClient(mc -> {
+					com.itsthejimjam.photomode.SettingsPanelScreen.testWin("time").testMoveResize(-1f, -1f, 270f, -1f);
+					com.itsthejimjam.photomode.TimeWeather.setSection(0);
+					com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Time / Weather");
+				});
+				context.waitTicks(20);
+				shot(context, "sw_time");
+				// a real click on the second tab: tabs start at the window's left edge + 10 on the tab row
+				float[] c = context.computeOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen.testWin("time")
+						.rowCentre("@sections"));
+				note("sections row: " + (c == null ? "none" : c[0] + "," + c[1] + " value from " + c[2]));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setSection(1));
+				context.waitTicks(5);
+				shot(context, "sw_weather");
+				context.runOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen.testWin("time")
+						.testMoveResize(0.05f, 0.3f, 330f, 150f));
+				context.waitTicks(5);
+				note("after move: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen.testWin("time")
+						.testLayout()));
+				context.runOnClient(mc -> {
+					com.itsthejimjam.photomode.JbsConfig.load();   // as at the next game start
+					com.itsthejimjam.photomode.SettingsPanelScreen.testWin("time").testReload();
+				});
+				context.waitTicks(5);
+				shot(context, "sw_reloaded");
+				note("after reload: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen.testWin("time")
+						.testLayout()));
+				context.runOnClient(mc -> {
+					com.itsthejimjam.photomode.SettingsPanelScreen.testWin("time").testMoveResize(-1f, -1f, 270f, -1f);
+					com.itsthejimjam.photomode.TimeWeather.setSection(0);
+				});
+				return;
+			}
 			// PM_AFFECT=1: Lights > LIGHTS (Characters + Scene / Characters Only / Scene Only)
 			if (System.getenv("PM_AFFECT") != null) {
 				world.getServer().runCommand("fill 30 199 -4 52 199 20 minecraft:stone");

@@ -111,7 +111,7 @@ Zelda strip's sizes and colours (the Zelda menu was modelled on James's Minecraf
      File Type, Double Exposure, Save To.
   4. Editor side window (grade, masks), Save State, Replay tabs: nothing (tabs left out, hide rule).
   5. KEYS window (Ctrl+H), FPS Counter, Camera Collision, Focus Follows, the menu pointer placed at 50 % / 55 % on
-     open, section tabs in side windows (headings are used instead), side-window positions saved between sessions.
+     open. (Section tabs and saved side-window places: built 2026-12-15.)
   6. Advanced Settings holds the old mod's tuning knobs plus Clip Warning, Focus Peaking, Polarizer, Mist (kept so
      nothing of the old mod is lost; not Zelda rows).
   7. Lights: fixture kinds other than Spot, reflectors, real shadows from blocks (the shadow is a short screen-space
@@ -583,7 +583,12 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
   tiled photo matches; no outline on screen.
   ROLL: not built, and not needed: Zelda shows it only for Rim / Softbox / Favela Bar fixtures, which its menu cannot
   add (ADD LIGHT adds a Spot; the TYPE row is removed). Our lights are all Spots, so the row would never show there.
-- [ ] Side-window positions / sizes saved; TIME / WEATHER section tabs.
+- [x] Side-window positions / sizes saved; TIME / WEATHER section tabs (2026-12-15). Each side window (lights,
+  studio, time, editor, custom) keeps its place and size in the config (`sideLayout`, "x y width height", x / y as
+  screen fractions) after a title drag or a corner drag; a title double-click puts it back to default and forgets
+  it. Time / Weather shows `Time Controls` | `Weather Effects` as section tabs (`SideWindow.tabs`, drawn as Studio's
+  list-page tabs). Checked (bgtest PM_SIDEWIN): both sections in pictures; a window moved to 0.05, 0.3 at 330 wide
+  came back at the same place after the config was read again (as at a game start).
 - [ ] Autofocus hold / re-measure, "Focus <distance>" toast, Target errors, "AF n/a", focus-key error toast.
 - [ ] Lock marker "value · A" (grey), readout line order + LONG / DOF / HOTSAMPLE + "· PM n ms", menu pointer
       on open at 50 % / 55 %, photo file-name tag check.

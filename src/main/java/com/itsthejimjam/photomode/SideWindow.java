@@ -155,6 +155,40 @@ public final class SideWindow {
 		return r;
 	}
 
+	/**
+	 * Section tabs (spec 6.1 row kind 9): the window's headings as browser-style tabs, one section shown at a time.
+	 * Drawn as Studio's list page draws its own: open tab filled with the accent, the others framed.
+	 */
+	public static Row tabs(String[] labels, int current, IntConsumer pick) {
+		float[] at = new float[labels.length * 3];
+		return custom("@sections", 17.0f, (gr, x0, y0, x1, y1, mx, my) -> {
+			float x = x0;
+			for (int i = 0; i < labels.length; i++) {
+				float w = Ui.textW(labels[i]) + 12.0f;
+				boolean hot = mx >= x && mx < x + w && my >= y0 && my < y0 + 14.0f;
+				if (i == current) {
+					Ui.fill(gr, x, y0 + 1.0f, x + w - 3.0f, y0 + 14.0f, 0xFFFFE24D);
+				} else {
+					Ui.frame(gr, x, y0 + 1.0f, x + w - 3.0f, y0 + 14.0f, 1.0f, hot ? 0xFFFFFFFF : 0x55FFFFFF);
+				}
+				Ui.text(gr, labels[i], x + 4.5f, y0 + 3.5f, i == current ? 0xFF000000 : (hot ? 0xFFFFFFFF : 0xFFBBBBBB), false);
+				at[i * 3] = x;
+				at[i * 3 + 1] = x + w;
+				at[i * 3 + 2] = y0;
+				x += w;
+			}
+		}, (phase, mx, my, x0, y0, x1, y1) -> {
+			if (phase != 0) {
+				return;
+			}
+			for (int i = 0; i < labels.length; i++) {
+				if (mx >= at[i * 3] && mx < at[i * 3 + 1] && my >= at[i * 3 + 2] && my < at[i * 3 + 2] + 15.0f) {
+					pick.accept(i);
+				}
+			}
+		});
+	}
+
 	public static Row heading(String label) {
 		Row r = new Row();
 		r.kind = HEADING;
@@ -206,6 +240,56 @@ public final class SideWindow {
 	private final List<float[]> rowY = new ArrayList<>();
 	private float[] drop;          // x0, y0, x1, y1 of the open list
 	private float backX0, backX1, foldX0, foldX1;
+
+	private boolean layoutRead;
+
+	/** Spec 6.1: the place and size are kept per window between sessions. */
+	private void readLayout() {
+		layoutRead = true;
+		String s = JbsConfig.sideLayout(key);
+		if (s == null) {
+			return;
+		}
+		try {
+			String[] f = s.trim().split(" +");
+			fx = Float.parseFloat(f[0]);
+			fy = Float.parseFloat(f[1]);
+			width = Float.parseFloat(f[2]);
+			userH = Float.parseFloat(f[3]);
+		} catch (RuntimeException e) {
+			Photomode.LOGGER.warn("[Photomode] side window {}: saved layout not read: {}", key, s);
+		}
+	}
+
+	private void writeLayout() {
+		boolean def = fx < 0.0f && fy < 0.0f && width == defaultWidth && userH < 0.0f;
+		JbsConfig.setSideLayout(key, def ? null
+				: String.format(java.util.Locale.ROOT, "%.4f %.4f %.1f %.1f", fx, fy, width, userH));
+	}
+
+	/** Test hook: the saved layout text and the place as drawn. */
+	public String testLayout() {
+		return JbsConfig.sideLayout(key) + " | drawn at " + Math.round(x0) + "," + Math.round(y0) + " width "
+				+ Math.round(x1 - x0);
+	}
+
+	/** Test hook: forget the place in memory and read it again (as at the next game start). */
+	public void testReload() {
+		fx = -1.0f;
+		fy = -1.0f;
+		width = defaultWidth;
+		userH = -1.0f;
+		layoutRead = false;
+	}
+
+	/** Test hook: as a title drag / corner drag by the user. */
+	public void testMoveResize(float nfx, float nfy, float nw, float nh) {
+		fx = nfx;
+		fy = nfy;
+		width = nw;
+		userH = nh;
+		writeLayout();
+	}
 
 	public SideWindow(String key, float defaultWidth, float labelCol) {
 		this.key = key;
@@ -266,6 +350,9 @@ public final class SideWindow {
 			int footerColor, float mx, float my, float panelTop) {
 		rows.clear();
 		rows.addAll(newRows);
+		if (!layoutRead) {
+			readLayout();
+		}
 		float sw = Ui.w();
 		float sh = Ui.h();
 		width = Math.max(200.0f, Math.min(sw - 8.0f, width));
@@ -607,6 +694,7 @@ public final class SideWindow {
 				width = defaultWidth;
 				userH = -1.0f;
 				lastClickLabel = "";
+				writeLayout();
 				return 1;
 			}
 			lastClickLabel = "@title";
@@ -769,6 +857,9 @@ public final class SideWindow {
 			}
 		}
 		dragLabel = null;
+		if (moving || resizing) {
+			writeLayout();
+		}
 		moving = false;
 		resizing = false;
 		return was;

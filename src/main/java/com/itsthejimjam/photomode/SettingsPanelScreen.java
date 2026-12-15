@@ -584,6 +584,17 @@ public final class SettingsPanelScreen extends Screen {
 	// ------------------------------------------------------------------ which page, which window
 
 	/** Tests: open the menu on a tab by name. */
+	/** Test hook: a side window by its key (lights, studio, time, editor, custom). */
+	public static SideWindow testWin(String key) {
+		return switch (key) {
+			case "lights" -> LIGHT_WIN;
+			case "studio" -> STUDIO_WIN;
+			case "editor" -> EDITOR_WIN;
+			case "custom" -> CUSTOM_WIN;
+			default -> TIME_WIN;
+		};
+	}
+
 	public static void testOpenTab(String name) {
 		SettingsPanelScreen sc = new SettingsPanelScreen();
 		for (int i = 0; i < sc.tabs.length; i++) {
