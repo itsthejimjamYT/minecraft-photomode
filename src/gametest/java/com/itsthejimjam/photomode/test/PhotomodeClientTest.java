@@ -237,6 +237,83 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 						+ com.itsthejimjam.photomode.Toast.current()));
 				return;
 			}
+			// PM_BANK=1: Build Pose Bank, its poses on the player's own character and on a zombie
+			if (System.getenv("PM_BANK") != null) {
+				world.getServer().runCommand("fill 30 199 -4 52 199 20 minecraft:stone");
+				world.getServer().runCommand("fill 30 200 -4 52 210 20 minecraft:air");
+				world.getServer().runCommand("time set 1000");
+				world.getServer().runCommand("tp @p 39.5 200 8 180 0");
+				context.waitTicks(20);
+				context.runOnClient(mc -> {
+					FilterSession.resetAll();
+					com.itsthejimjam.photomode.Studio.clear();
+					com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Advanced Settings");
+				});
+				context.waitTicks(5);
+				shot(context, "bank_advanced_before");
+				context.runOnClient(mc -> com.itsthejimjam.photomode.PoseBank.build());
+				context.waitTicks(5);
+				shot(context, "bank_advanced_after");
+				note("bank: " + context.computeOnClient(mc -> {
+					StringBuilder b = new StringBuilder();
+					for (var e : com.itsthejimjam.photomode.PoseBank.entries()) {
+						b.append(e.label()).append(" (").append(e.source()).append("), ");
+					}
+					return com.itsthejimjam.photomode.PoseBank.status() + ": " + b;
+				}));
+				context.runOnClient(mc -> {
+					com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Studio");
+					com.itsthejimjam.photomode.Studio.addById("zombie");
+					com.itsthejimjam.photomode.Studio.Actor z = com.itsthejimjam.photomode.Studio.get(1);
+					z.x = 41.0;
+					z.y = 200.0;
+					z.z = 8.5;
+					z.yaw = 180.0f;
+					com.itsthejimjam.photomode.FreeCam.goTo(40.25, 201.0, 4.2, 0.0f, 0.0f, 0.0f);
+					FilterSession.setFocalIndex(2);
+				});
+				context.waitTicks(20);
+				shot(context, "bank_0_default");
+				String[][] poses = {{"Aim Bow", "Player"}, {"Crouch", "Player"}, {"Block", "Player"}, {"Crossbow Aim", "Player"},
+						{"Arms Out", "Zombie"}, {"Dance", "Piglin"}, {"Admire", "Piglin"}, {"Throw Trident", "Player"}};
+				for (int k = 0; k < poses.length; k++) {
+					String[] ps = poses[k];
+					String names = context.computeOnClient(mc -> com.itsthejimjam.photomode.Studio.testBankPose(0, ps[0], ps[1])
+							+ " / " + com.itsthejimjam.photomode.Studio.testBankPose(1, ps[0], ps[1]));
+					context.waitTicks(5);
+					note("bank: posed " + names);
+					shot(context, "bank_" + (k + 1) + "_" + ps[0].replace(' ', '_'));
+				}
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Studio.clear());
+				return;
+			}
+			// PM_READOUT=1: readout / summary lines, " · A" marker, FPS box with PM ms, menu pointer on open
+			if (System.getenv("PM_READOUT") != null) {
+				context.runOnClient(mc -> {
+					FilterSession.resetAll();
+					FilterSession.setShootModeIndex(2);   // S: the aperture is the mode's
+					Framing.setSizeIndex(1);
+				});
+				context.waitTicks(20);
+				note("readout: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.SettingsOverlay.readoutLine()));
+				note("readout: summary " + context.computeOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen.summaryLine()));
+				note("readout: PM ms " + context.computeOnClient(mc -> com.itsthejimjam.photomode.GpuTimer.ms()));
+				shot(context, "readout_closed");
+				context.runOnClient(mc -> mc.mouseHandler.grabMouse());
+				context.waitTicks(2);
+				context.runOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Camera"));
+				context.waitTicks(10);
+				note("readout: pointer after opening " + context.computeOnClient(mc -> String.format(java.util.Locale.ROOT,
+						"%.3f, %.3f of the window", mc.mouseHandler.xpos() / mc.getWindow().getScreenWidth(),
+						mc.mouseHandler.ypos() / mc.getWindow().getScreenHeight())));
+				shot(context, "readout_menu");
+				context.runOnClient(mc -> {
+					FilterSession.setShootModeIndex(3);
+					Framing.setSizeIndex(0);
+					mc.gui.setScreen(null);
+				});
+				return;
+			}
 			// PM_AF=1: autofocus measured once and held (spec 7b.6), its toasts and errors
 			if (System.getenv("PM_AF") != null) {
 				world.getServer().runCommand("fill 30 199 -4 52 199 20 minecraft:stone");

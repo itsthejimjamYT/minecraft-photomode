@@ -100,6 +100,7 @@ public class ShaderPackEffectMixin {
 		if (chain != null && sceneDepth != null) {
 			FilterSession.pushParams(chain);
 			FilterSession.setDepthViewOverride(sceneDepth);
+			com.itsthejimjam.photomode.GpuTimer.begin();
 			try {
 				if (com.itsthejimjam.photomode.AutoFocus.wantsProbe()) {
 					com.itsthejimjam.photomode.AutoFocus.process(mc.gameRenderer.mainRenderTarget(), this.resourcePool);
@@ -110,6 +111,7 @@ public class ShaderPackEffectMixin {
 					chain.process(mc.gameRenderer.mainRenderTarget(), this.resourcePool);
 				}
 			} finally {
+				com.itsthejimjam.photomode.GpuTimer.end();
 				FilterSession.setDepthViewOverride(null);
 			}
 			// Only let a capture grab once the framebuffer AND the real OS window have both

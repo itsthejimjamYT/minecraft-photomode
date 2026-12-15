@@ -85,6 +85,9 @@ public class LevelPostMixin {
 			FilterSession.pushParams(chain);
 			int w = mc.gameRenderer.mainRenderTarget().width;
 			int h = mc.gameRenderer.mainRenderTarget().height;
+			com.mojang.blaze3d.framegraph.FramePass t0 = frame.addPass("photomode_time0");
+			this.targets.main = t0.readsAndWrites(this.targets.main);
+			t0.executes(com.itsthejimjam.photomode.GpuTimer::begin);
 			if (sixteen) {
 				com.itsthejimjam.photomode.Photo16.addToFrame(chain, frame, w, h, this.targets);
 			} else {
@@ -93,6 +96,9 @@ public class LevelPostMixin {
 			if (com.itsthejimjam.photomode.AutoFocus.wantsProbe()) {
 				com.itsthejimjam.photomode.AutoFocus.addToFrame(frame, w, h, this.targets);
 			}
+			com.mojang.blaze3d.framegraph.FramePass t1 = frame.addPass("photomode_time1");
+			this.targets.main = t1.readsAndWrites(this.targets.main);
+			t1.executes(com.itsthejimjam.photomode.GpuTimer::end);
 			if (w == PhotoCapture.overrideWidth() && h == PhotoCapture.overrideHeight()) {
 				PhotoCapture.markChainReady();
 			}

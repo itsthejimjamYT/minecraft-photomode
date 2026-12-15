@@ -152,6 +152,23 @@ public final class SettingsPanelScreen extends Screen {
 	private boolean ctrl;
 	private boolean leftHeldOnPicture;
 
+	private boolean pointerPlaced;
+
+	@Override
+	protected void init() {
+		super.init();
+		if (!pointerPlaced) {
+			// spec 4 (Photomode.cpp 4194-4199): on open, the pointer goes to 50 % across, 55 % down
+			pointerPlaced = true;
+			Minecraft mc = Minecraft.getInstance();
+			double x = mc.getWindow().getScreenWidth() * 0.5;
+			double y = mc.getWindow().getScreenHeight() * 0.55;
+			com.mojang.blaze3d.platform.InputConstants.grabOrReleaseMouse(mc.getWindow(), 212993, x, y);
+			((com.itsthejimjam.photomode.mixin.MouseHandlerAccessor) mc.mouseHandler).photomode$setXpos(x);
+			((com.itsthejimjam.photomode.mixin.MouseHandlerAccessor) mc.mouseHandler).photomode$setYpos(y);
+		}
+	}
+
 	public SettingsPanelScreen() {
 		super(Component.literal("Photomode"));
 		activeTab = Math.min(activeTab, tabs.length - 1);
@@ -311,6 +328,10 @@ public final class SettingsPanelScreen extends Screen {
 								d -> Ui.setUiSizeIndex(Ui.uiSizeIndex() + d), () -> Ui.setUiSizeIndex(1)),
 				}),
 				new Tab("Advanced Settings", new Cell[] {   // spec 3.8, the cells this game can use
+						action("Build Pose Bank", PoseBank::status, () -> {
+							int n = PoseBank.build();
+							Toast.show(n > 0 ? "Pose bank built: " + n + " poses" : "Pose bank: no poses found");
+						}, () -> false),
 						listCell("Game HUD", new String[] {"Shown", "Hidden"},
 								() -> FilterSession.gameHudShown() ? 0 : 1, i -> FilterSession.setGameHudShown(i == 0),
 								d -> FilterSession.setGameHudShown(d < 0), () -> FilterSession.setGameHudShown(false)),
@@ -919,7 +940,9 @@ public final class SettingsPanelScreen extends Screen {
 			}
 			boolean locked = c.locked();
 			boolean active = (hov || isOpen) && !locked;
-			String value = active && !c.button() ? "< " + c.value() + " >" : c.value();
+			// spec: a value set by the auto mode is grey with " · A" on the Camera tab
+			String shown = locked && isTab("Camera") ? c.value() + " · A" : c.value();
+			String value = active && !c.button() ? "< " + shown + " >" : shown;
 			Ui.textFit(gr, c.label().toUpperCase(Locale.ROOT), cx, rowTop + 6.0f, Ui.TEXT, x1 - x0 - 8.0f, LABEL_COLOR,
 					false);
 			Ui.textFit(gr, value, cx, rowTop + 19.0f, Ui.TEXT, x1 - x0 - 8.0f,
@@ -1031,20 +1054,15 @@ public final class SettingsPanelScreen extends Screen {
 		popupBounds[3] = y1;
 	}
 
-	private String summaryLine() {
+	/** Spec 4 (CameraUi.cpp 3871-3884): mode, f, shutter, ISO, K, aspect, photo size ("(max)" when capped). */
+	public static String summaryLine() {
 		String mode = FilterSession.shootModeIndex() == 3 ? "" : FilterSession.shootModeLabel() + "  ·  ";
-		String ap = FilterSession.APERTURE_OPTIONS[FilterSession.apertureIndex()];
-		String sh = FilterSession.getShutterLabel();
-		float ev = FilterSession.getExposureComp();
-		String evStr = Math.abs(ev) < 0.05f ? "" : String.format(Locale.ROOT, " · %+.1f EV", ev);
 		int wbK = FilterSession.getWhiteBalanceKelvin();
-		String wbStr = wbK == 5500 ? "" : " · " + wbK + "K";
-		String ndStr = FilterSession.filterNdIndex() == 0
-				? "" : " · " + FilterSession.FILTER_ND_OPTIONS[FilterSession.filterNdIndex()];
-		String recStr = FilterSession.getRecipeIndex() == 0 ? "" : "  ·  " + FilterSession.getRecipeName();
-		return String.format(Locale.ROOT, "%s%s · %s · ISO %s · %dmm%s%s%s%s  ·  %s",
-				mode, ap, sh, FilterSession.isoDisplay(), FilterSession.focalLengthMm(),
-				evStr, wbStr, ndStr, recStr, Framing.sizeLabel());
+		int[] real = PhotoCapture.realSize();
+		boolean capped = real[0] < Framing.outputWidth() || real[1] < Framing.outputHeight();
+		return mode + FilterSession.APERTURE_OPTIONS[FilterSession.apertureIndex()] + " · " + FilterSession.getShutterLabel()
+				+ " · ISO " + FilterSession.isoNumber() + (wbK == 5500 ? "" : " · " + wbK + "K") + "  ·  "
+				+ Framing.aspect().label() + " · " + real[0] + "x" + real[1] + (capped ? " (max)" : "");
 	}
 
 	private static void commitEdits() {

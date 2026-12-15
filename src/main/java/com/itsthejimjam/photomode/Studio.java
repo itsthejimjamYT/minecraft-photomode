@@ -1320,17 +1320,36 @@ public final class Studio {
 			a.heldAge = -1.0f;
 		}));
 		if (names != null && names.contains("left_arm") && names.contains("torso")) {
+			// spec 6.10: Default, the character's own game poses, other characters' from the pose bank as
+			// "{label} ({source})", then the shared poses
 			List<String> shared = Poses.sharedNames();
-			String[] opts = new String[shared.size() + 1];
+			String own = PoseBank.sourceOf(a.type);
+			List<PoseBank.Entry> bank = new ArrayList<>();
+			for (PoseBank.Entry e : PoseBank.entries()) {
+				if (e.source().equals(own)) {
+					bank.add(e);
+				}
+			}
+			for (PoseBank.Entry e : PoseBank.entries()) {
+				if (!e.source().equals(own)) {
+					bank.add(e);
+				}
+			}
+			String[] opts = new String[1 + bank.size() + shared.size()];
 			opts[0] = "Default";
+			for (int i = 0; i < bank.size(); i++) {
+				opts[1 + i] = bank.get(i).shown(own);
+			}
 			for (int i = 0; i < shared.size(); i++) {
-				opts[i + 1] = shared.get(i);
+				opts[1 + bank.size() + i] = shared.get(i);
 			}
 			int cur = Math.max(0, java.util.Arrays.asList(opts).indexOf(a.pose));
 			java.util.function.IntConsumer pick = i -> {
 				a.pose = opts[i];
 				a.joints.clear();
-				if (i > 0) {
+				if (i > 0 && i <= bank.size()) {
+					a.joints.putAll(PoseBank.jointsFor(bank.get(i - 1), a.info));
+				} else if (i > bank.size()) {
 					a.joints.putAll(Poses.shared(opts[i]));
 				}
 			};
@@ -2163,6 +2182,20 @@ public final class Studio {
 		a.joints.clear();
 		a.joints.putAll(Poses.shared(label));
 		a.pose = label;
+	}
+
+	/** Test: give character i a pose from the pose bank, by its label and source; returns the menu name. */
+	public static String testBankPose(int i, String label, String source) {
+		Actor a = LIST.get(i);
+		for (PoseBank.Entry e : PoseBank.entries()) {
+			if (e.label().equals(label) && e.source().equals(source)) {
+				a.joints.clear();
+				a.joints.putAll(PoseBank.jointsFor(e, a.info));
+				a.pose = e.shown(PoseBank.sourceOf(a.type));
+				return a.pose;
+			}
+		}
+		return null;
 	}
 
 	public static void testHold(int item, int holder, EquipmentSlot slot) {

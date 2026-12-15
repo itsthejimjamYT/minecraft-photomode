@@ -915,7 +915,7 @@ public final class PhotoCapture {
 			}
 			File dir = saveDir();
 			// the time stamp is to the second: a second photo in the same second gets _2, _3 ...
-			String stamp = Util.getFilenameFormattedDateTime() + "_" + (second ? "double" : tag);
+			String stamp = fileStem() + "_" + (second ? "double" : tag);
 			File named = new File(dir, stamp + ".png");
 			for (int n = 2; named.exists(); n++) {
 				named = new File(dir, stamp + "_" + n + ".png");
@@ -950,6 +950,11 @@ public final class PhotoCapture {
 
 	/** A 16-bit photo (RGB, 16 bits a channel, big-endian rows top first): named as save() does, written on the
 	 *  game's file thread. */
+	/** Zelda's photo names (ImageWriter.cpp): {@code <game>_YYYYMMDD_HHMMSS}; the tag follows. */
+	private static String fileStem() {
+		return "Minecraft_" + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+	}
+
 	private static void save16(byte[] rgb, int w, int h, String modeNote, String note, String tag) {
 		Minecraft mc = Minecraft.getInstance();
 		if (rgb == null) {
@@ -957,7 +962,7 @@ public final class PhotoCapture {
 			return;
 		}
 		File dir = saveDir();
-		String stamp = Util.getFilenameFormattedDateTime() + "_" + tag;
+		String stamp = fileStem() + "_" + tag;
 		File named = new File(dir, stamp + ".png");
 		for (int n = 2; named.exists(); n++) {
 			named = new File(dir, stamp + "_" + n + ".png");

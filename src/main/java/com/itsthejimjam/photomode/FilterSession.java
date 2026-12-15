@@ -974,6 +974,15 @@ public final class FilterSession {
 		return (autoIso ? "A" : "") + ISO_VALUES[isoIndex];
 	}
 
+	/** Readout line: "AUTO 400" or "400" (spec 4). */
+	public static String isoReadout() {
+		return (autoIso ? "AUTO " : "") + ISO_VALUES[isoIndex];
+	}
+
+	public static String isoNumber() {
+		return String.valueOf(ISO_VALUES[isoIndex]);
+	}
+
 	public static float getExposureComp() {
 		return round3(-5.0f + exposureIndex / 3.0f);
 	}

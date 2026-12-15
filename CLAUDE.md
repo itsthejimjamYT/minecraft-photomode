@@ -358,7 +358,7 @@ it); "finish getting the zelda mod stuff built into MC"; "no expressions needed,
 - **Not checked:** an ItemDisplay / effects with time FROZEN in a real world; Sweep vs Flat side by side; item list
   Quick Jump by mouse; mobs with poses (humanoids only get the list); saved scenes across a game restart.
 - **Still differs from Zelda / not built:** Replay tab (gameplay recording, timeline, video export: its own large job),
-  expressions (dropped at James's word), IDLE ANIMATION, hands / fingers, NO COLLISION, Build Pose Bank, 16-bit PNG,
+  expressions (dropped at James's word), IDLE ANIMATION, hands / fingers, NO COLLISION (Pose Bank and 16-bit PNG built 12-15),
   effect PATTERN / TINT.
 
 ## James's first play test of the 12-13 build, and the fixes (2026-12-13, later) - tested plain, shader pack, and with his model mods
@@ -605,6 +605,22 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
   exact), wall 7.00 m; zoom kept 5.37; husk teleported away with the camera still: still 5.37 (held); camera moved
   0.4 m: let go, re-measured 6.60 m after 1 s; Studio husk added: let go, re-measured; Target at the sky: error;
   pointer over the picture true, over the strip false.
-- [ ] Lock marker "value · A" (grey), readout line order + LONG / DOF / HOTSAMPLE + "· PM n ms", menu pointer
-      on open at 50 % / 55 %, photo file-name tag check.
-- [ ] Build Pose Bank (from the game's own animation states) or record why not.
+- [x] Lock marker, readout, PM ms, menu pointer, file names (2026-12-15). Camera-tab values set by the mode are grey
+  with ` · A` (Aperture in S mode, Shutter in A). Readout line in Zelda's order: `[mode  ·  ]aspect   ·   f · shutter ·
+  ISO [AUTO ]n[ · EV][ · K][ · LONG][ · DOF][ · ND][ · FLOAT][ · FROZEN][ · HOTSAMPLE]   ·   ~50mm` (recipe name and
+  photo size dropped from it, as Zelda; LONG = shutter of 1/40 s or longer, HOTSAMPLE = a Photo Size above Screen).
+  Summary line (menu open) `[mode  ·  ]f · shutter · ISO n[ · K]  ·  aspect · WxH`, keeping ` (max)` when the size is
+  capped (James asked for that). FPS box `120 FPS  ·  PM 0.4 ms`: `GpuTimer` puts two GPU timestamps around our
+  passes (read a few frames later, never waits). Menu opens with the pointer at 50 % / 55 % of the window. Photos are
+  named `Minecraft_YYYYMMDD_HHMMSS_f28_1-1000s_iso100.png` (`_2` when taken; `double` for double exposures; no
+  `tiledNxN`, this mod hotsamples). Checked (PM_READOUT, plain and Iris): the lines, ` · A` in the picture, PM 0.4 ms,
+  pointer 0.500 / 0.550; base test photo names.
+- [x] Build Pose Bank (2026-12-15): Advanced Settings, first row, `not built yet` / `built (click: rebuild)`.
+  `PoseBank.java` sets the game's own humanoid models up for each of the game's states and reads their parts: Player
+  (Walk, Crouch, Sit, Swim, Swing, Hold Item, Block, Aim Bow, Throw Trident, Crossbow Charge / Aim, Spyglass, Horn,
+  Brush, Spear), Zombie (Arms Out, Attack), Piglin (Admire, Dance, Crossbow Charge / Aim, Attack); 22 poses (the
+  skeleton's aim showed no change on its model and is left out). Kept in `photomode/states/posebank.txt`. POSE list:
+  Default, the character's own kind's poses by name, the others as `Aim Bow (Player)`, then the shared poses. A pose
+  is the game's own angle less the character's own (so Crouch brings a zombie's raised arms down), plus the source's
+  moves (crouch). Checked (PM_BANK): 8 poses on the player's copy and a zombie, pictures right
+  (`build/run/clientGameTest/screenshots/*bank_*`). Not checked: a model replaced by Entity Model Features.

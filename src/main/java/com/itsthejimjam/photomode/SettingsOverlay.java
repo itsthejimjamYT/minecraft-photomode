@@ -100,7 +100,8 @@ public final class SettingsOverlay implements HudElement {
 		if (FilterSession.fpsCounter) {
 			// spec 4: "{fps} FPS", top-left of the frame, 8 in; green from 55, amber from 35, else red
 			int fps = net.minecraft.client.Minecraft.getInstance().getFps();
-			String t = fps + " FPS";
+			double pm = GpuTimer.ms();
+			String t = pm >= 0 ? String.format(Locale.ROOT, "%d FPS  ·  PM %.1f ms", fps, pm) : fps + " FPS";
 			boolean histHere = FilterSession.histogramOn() && (FilterSession.hudAnchor() == 1
 					|| (FilterSession.hudAnchor() == 0 && SettingsPanelScreen.sideWindowShowing()));
 			float bx = fx0 + 8.0f, by = fy0 + 8.0f + (histHere ? Histogram.compactHeight() + 4.0f : 0.0f);
@@ -145,21 +146,43 @@ public final class SettingsOverlay implements HudElement {
 						Photomode.keyName("camera"));
 	}
 
-	private static String readoutLine() {
-		String mode = FilterSession.shootModeIndex() == 3 ? "" : FilterSession.shootModeLabel() + "   ·   ";
-		String ap = FilterSession.APERTURE_OPTIONS[FilterSession.apertureIndex()];
-		String sh = FilterSession.getShutterLabel();
+	/** Spec 4 (CameraUi.cpp ReadoutLine), in Zelda's order. */
+	public static String readoutLine() {
+		final String sep = "   ·   ";
+		StringBuilder s = new StringBuilder();
+		if (FilterSession.shootModeIndex() != 3) {
+			s.append(FilterSession.shootModeLabel()).append("  ·  ");
+		}
+		s.append(Framing.aspect().label()).append(sep).append(FilterSession.APERTURE_OPTIONS[FilterSession.apertureIndex()])
+				.append(" · ").append(FilterSession.getShutterLabel()).append(" · ISO ").append(FilterSession.isoReadout());
 		float ev = FilterSession.getExposureComp();
-		String evStr = Math.abs(ev) < 0.05f ? "" : String.format(Locale.ROOT, "   ·   %+.1f EV", ev);
+		if (Math.abs(ev) >= 0.05f) {
+			s.append(String.format(Locale.ROOT, "%s%+.1f EV", sep, ev));
+		}
 		int wbK = FilterSession.getWhiteBalanceKelvin();
-		String wbStr = wbK == 5500 ? "" : "   ·   " + wbK + "K";
-		String ndStr = FilterSession.filterNdIndex() == 0
-				? "" : "   ·   " + FilterSession.FILTER_ND_OPTIONS[FilterSession.filterNdIndex()];
-		String recStr = FilterSession.getRecipeIndex() == 0 ? "" : "   ·   " + FilterSession.getRecipeName();
-		String state = (FreeCam.floating() ? "   ·   FLOAT" : "") + (FreeCam.worldFrozen() ? "   ·   FROZEN" : "");
-		return String.format(Locale.ROOT, "%s%s · %s · ISO %s%s%s%s%s   ·   %s · %dmm%s",
-				mode, ap, sh, FilterSession.isoDisplay(), evStr, wbStr, ndStr, recStr,
-				Framing.label(), FilterSession.focalLengthMm(), state);
+		if (wbK != 5500) {
+			s.append(sep).append(wbK).append('K');
+		}
+		if (LongExposure.armed(FilterSession.getShutterSeconds())) {
+			s.append(sep).append("LONG");
+		}
+		if (FilterSession.dofIndex() == 1) {
+			s.append(sep).append("DOF");
+		}
+		if (FilterSession.filterNdIndex() != 0) {
+			s.append(sep).append(FilterSession.FILTER_ND_OPTIONS[FilterSession.filterNdIndex()]);
+		}
+		if (FreeCam.floating()) {
+			s.append(sep).append("FLOAT");
+		}
+		if (FreeCam.worldFrozen()) {
+			s.append(sep).append("FROZEN");
+		}
+		if (Framing.getSizeIndex() > 0) {
+			s.append(sep).append("HOTSAMPLE");
+		}
+		s.append(sep).append('~').append(FilterSession.focalLengthMm()).append("mm");
+		return s.toString();
 	}
 
 	private static void plus(GuiGraphicsExtractor g, float x, float y, float r, float px, int col) {
