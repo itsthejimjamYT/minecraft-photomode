@@ -115,4 +115,17 @@ public class ShaderPackEffectMixin {
 			}
 		}
 	}
+
+	/**
+	 * Video frames (spec 7b.2, "menus hidden in the file"): the finished picture, our effects included, right before the
+	 * menus and HUD are drawn into it. Declared after afterLevel, so it runs after the shader-pack effect chain.
+	 */
+	@Inject(
+			method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
+			at = @At(
+					value = "INVOKE",
+					target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
+	private void photomode$videoFrame(CallbackInfo ci) {
+		com.itsthejimjam.photomode.VideoGrab.onFrameEnd(Minecraft.getInstance().gameRenderer.mainRenderTarget());
+	}
 }

@@ -154,6 +154,32 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				shot(context, "mt_live2");
 				return;
 			}
+			// PM_VIDEO=1: 4 s of video while the camera turns, with a note block playing (sound in the file)
+			if (System.getenv("PM_VIDEO") != null) {
+				world.getServer().runCommand("setblock 0 200 4 minecraft:note_block");
+				context.runOnClient(mc -> {
+					Framing.setAspect("16:9");
+					PhotoCapture.setSaveDir(outDir.toFile());
+					com.itsthejimjam.photomode.FreeCam.goTo(0.5, 202.0, -3.0, -12.0f, 20.0f, 0.0f);
+				});
+				context.waitTicks(40);
+				shot(context, "vid_live");
+				String err = context.computeOnClient(mc -> com.itsthejimjam.photomode.VideoGrab.start(60, "video"));
+				note("video: start " + (err == null ? "ok" : err));
+				for (int i = 0; i < 80; i++) {
+					final float yaw = i * 1.5f;
+					context.runOnClient(mc -> com.itsthejimjam.photomode.FreeCam.goTo(0.5, 202.0, -3.0, yaw * 0.3f - 12.0f, 20.0f, 0.0f));
+					if (i % 10 == 0) {
+						world.getServer().runCommand("playsound minecraft:block.note_block.harp master @a 0 200 4 1 1");
+					}
+					context.waitTicks(1);
+				}
+				context.runOnClient(mc -> com.itsthejimjam.photomode.VideoGrab.stop());
+				context.waitTicks(60);
+				note("video: toast " + context.computeOnClient(mc -> com.itsthejimjam.photomode.Toast.current()) + " file "
+						+ context.computeOnClient(mc -> String.valueOf(com.itsthejimjam.photomode.VideoGrab.lastFile())));
+				return;
+			}
 			// PM_DOUBLE=1: a double exposure over water, and the same two views as plain photos
 			if (System.getenv("PM_DOUBLE") != null) {
 				note("blend table: " + context.computeOnClient(mc -> PhotoCapture.testBlendText()));
