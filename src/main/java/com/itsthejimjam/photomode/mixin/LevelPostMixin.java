@@ -73,8 +73,9 @@ public class LevelPostMixin {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		PostChain chain;
+		boolean sixteen = com.itsthejimjam.photomode.Photo16.wantedNow();
 		try {
-			chain = mc.getShaderManager()
+			chain = sixteen ? com.itsthejimjam.photomode.Photo16.chain("dof") : mc.getShaderManager()
 					.getPostChain(Photomode.id("dof"), LevelTargetBundle.MAIN_TARGETS);
 		} catch (Throwable t) {
 			Photomode.LOGGER.error("[Photomode] dof post chain failed to load", t);
@@ -84,7 +85,11 @@ public class LevelPostMixin {
 			FilterSession.pushParams(chain);
 			int w = mc.gameRenderer.mainRenderTarget().width;
 			int h = mc.gameRenderer.mainRenderTarget().height;
-			chain.addToFrame(frame, w, h, this.targets);
+			if (sixteen) {
+				com.itsthejimjam.photomode.Photo16.addToFrame(chain, frame, w, h, this.targets);
+			} else {
+				chain.addToFrame(frame, w, h, this.targets);
+			}
 			if (w == PhotoCapture.overrideWidth() && h == PhotoCapture.overrideHeight()) {
 				PhotoCapture.markChainReady();
 			}

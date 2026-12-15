@@ -241,13 +241,15 @@ public final class SettingsPanelScreen extends Screen {
 						action("Save / Export Recipe", () -> "Save", Editor::exportDialog, () -> false),
 						action("Import Recipe", () -> "Open", Editor::importDialog, () -> false),
 				}),
-				new Tab("Shot", new Cell[] {   // spec 3.5 (File Type is left out: this game's photos are 8-bit)
+				new Tab("Shot", new Cell[] {   // spec 3.5
 						cell("Photo Size", Framing::sizeLabel, Framing.SIZE_OPTIONS,
 								Framing::getSizeIndex, Framing::setSizeIndex,
 								Framing::stepSize, Framing::resetSize),
 						listCell("Aspect", Framing.ASPECT_OPTIONS,
 								Framing::getAspectIndex, Framing::setAspectIndex,
 								Framing::stepAspect, Framing::resetAspect),
+						listCell("File Type", Photo16.OPTIONS, Photo16::index, Photo16::set,
+								d -> Photo16.set(Math.floorMod(Photo16.index() + d, 2)), () -> Photo16.set(1)),
 						action("Double Exposure", PhotoCapture::doubleLabel, PhotoCapture::toggleDouble,
 								PhotoCapture::doubleOff, () -> false),
 						hiddenUnless(PhotoCapture::doubleOn, listCell("Exposure Blend", PhotoCapture.BLEND_OPTIONS,

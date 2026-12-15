@@ -254,7 +254,7 @@ All checked by `bash tools/bgtest.sh` plain and with Iris + Alpha Piscium (both 
 - **Shot tab = spec 3.5:** Photo Size (Screen, 2x, 3x, 4x of the framed picture), Aspect (Native + the 12 ratios,
   default 3:2; tall frames use the window's long side), Double Exposure (+ Exposure Blend, Second Shot while on),
   Save To (folder dialog; kept in `config/photomode.json` `photoDir`). **Supersample and the FHD..8K tiers are gone.**
-  File Type is left out: photos here are 8-bit (no 16-bit path). Double exposure's Screen / Lighten / Darken weighting
+  File Type: built 2026-12-15 (see the checklist). Double exposure's Screen / Lighten / Darken weighting
   by Second Shot is an ESTIMATE (Zelda's formula not looked up). Double exposure and Save To were NOT run by the test.
 - **Tiled photos (plain game only):** when the photo does not fit one frame (free graphics memory, max texture size),
   it is drawn as N x N frames of the screen's size, each with a 48 px margin, by an off-centre projection
@@ -555,8 +555,20 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
       Duplicate = same place, pattern +17. Saved in scenes (`fx` line gets two more numbers; old lines still load).
       Pictures: tint 200 turns the smoke blue, pattern 50 a different cloud. A black square shows at the tree's edge
       in tinted shots: most likely a particle inside the log block (the game draws those unlit), not proven.
-- [ ] Hands / fingers (LEFT / RIGHT HAND presets, finger joints, OPEN / CLOSED): Minecraft models have no fingers.
-- [ ] 16-bit PNG + File Type cell (float readback, 16-bit writer, float Editor table).
+- [x] Hands / fingers: LEFT OUT under the hide rule (2026-12-15). Minecraft's models have no finger parts, so the
+  LEFT / RIGHT HAND presets, finger joints and OPEN / CLOSED have nothing to move.
+- [x] 16-bit PNG + File Type cell (2026-12-15). Shot > FILE TYPE `PNG 8-bit` / `PNG 16-bit` (default 16-bit, saved
+  in the config as `png16`). While a photo is taken the effect chain runs as its copy `dof16` / `dof_shaderpack16`
+  (`Photo16.java`): `PostChainFormatMixin` makes that chain's work targets RGBA16_UNORM and builds its passes for a
+  16-bit output (the game builds every post pipeline for RGBA8: "attachment format doesn't match" otherwise); the look
+  (`blit`) writes into our 16-bit picture `photomode:photo16`, and `copy.fsh` copies it back to the game's picture for
+  the screen. The photo is read from the 16-bit picture and written by our own PNG writer (RGB, 16 bits, no alpha,
+  Sub filter). The game's picture going in is still 8 bits; blur, lights and the look are 16-bit from there.
+  Checked (bgtest plain and Iris + Alpha Piscium, PM_BIG): every photo is `rgb48be` (normal, long exposure, 2x / 4x
+  hotsample, 2x2 / 4x4 tiled, aspect crops), 59056 distinct levels in one photo (98.5 % of values between 8-bit steps);
+  8-bit and 16-bit photos of the same shot differ by 0.4..0.5 of 255 on average (the film grain). Still 8-bit:
+  double exposure (its blend is 8-bit), photos taken with downscaled supersampling, the test route that skips effects.
+  The 16-bit Editor look table is not built (the table itself is 8-bit; the look's maths runs at 16 bits).
 - [ ] Lights: LIGHTS row (Characters + Scene / Characters Only / Scene Only), ROLL for Rim / Softbox / Favela.
 - [ ] Side-window positions / sizes saved; TIME / WEATHER section tabs.
 - [ ] Autofocus hold / re-measure, "Focus <distance>" toast, Target errors, "AF n/a", focus-key error toast.

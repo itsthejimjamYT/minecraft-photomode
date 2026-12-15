@@ -244,6 +244,18 @@ public final class JbsConfig {
 		save();
 	}
 
+	/** Shot > File Type: PNG 16-bit (spec default) or 8-bit. */
+	private boolean png16 = true;
+
+	public static boolean png16() {
+		return c().png16;
+	}
+
+	public static void setPng16(boolean on) {
+		c().png16 = on;
+		save();
+	}
+
 	private boolean cameraCollision = true;
 
 	public static boolean cameraCollision() {

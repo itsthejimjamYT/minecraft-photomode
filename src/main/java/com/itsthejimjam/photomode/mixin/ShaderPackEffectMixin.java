@@ -56,8 +56,10 @@ public class ShaderPackEffectMixin {
 			if (PhotoCapture.wantsFinal()) {
 				PostChain all = null;
 				try {
-					all = client.getShaderManager().getPostChain(Photomode.id(withPack ? "dof_shaderpack" : "dof"),
-							LevelTargetBundle.MAIN_TARGETS);
+					all = com.itsthejimjam.photomode.Photo16.wantedNow()
+							? com.itsthejimjam.photomode.Photo16.chain(withPack ? "dof_shaderpack" : "dof")
+							: client.getShaderManager().getPostChain(Photomode.id(withPack ? "dof_shaderpack" : "dof"),
+									LevelTargetBundle.MAIN_TARGETS);
 				} catch (Throwable t) {
 					Photomode.LOGGER.error("[Photomode] effect chain failed to load for the tiled photo", t);
 				}
@@ -77,8 +79,9 @@ public class ShaderPackEffectMixin {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		PostChain chain;
+		boolean sixteen = com.itsthejimjam.photomode.Photo16.wantedNow();
 		try {
-			chain = mc.getShaderManager()
+			chain = sixteen ? com.itsthejimjam.photomode.Photo16.chain("dof_shaderpack") : mc.getShaderManager()
 					.getPostChain(Photomode.id("dof_shaderpack"), LevelTargetBundle.MAIN_TARGETS);
 		} catch (Throwable t) {
 			if (!FilterSession.shaderPathLogged) {
@@ -98,7 +101,11 @@ public class ShaderPackEffectMixin {
 			FilterSession.pushParams(chain);
 			FilterSession.setDepthViewOverride(sceneDepth);
 			try {
-				chain.process(mc.gameRenderer.mainRenderTarget(), this.resourcePool);
+				if (sixteen) {
+					com.itsthejimjam.photomode.Photo16.process(chain, mc.gameRenderer.mainRenderTarget(), this.resourcePool);
+				} else {
+					chain.process(mc.gameRenderer.mainRenderTarget(), this.resourcePool);
+				}
 			} finally {
 				FilterSession.setDepthViewOverride(null);
 			}

@@ -133,6 +133,11 @@ public final class PhotoCapture {
 		return phase != IDLE;
 	}
 
+	/** A 16-bit photo can be taken now (not a double exposure: that blend is 8-bit; not a raw long-exposure frame). */
+	public static boolean wants16() {
+		return phase != IDLE && doubleExposure == 0 && !isLongExposureStacking();
+	}
+
 	/** True only while a long exposure is stacking raw sub-frames — the effect chain is
 	 *  held off then (each sub-frame must be the raw, ungraded scene) and the stack is
 	 *  graded once at the end, in {@link #developStack}. */
@@ -602,12 +607,17 @@ public final class PhotoCapture {
 			bigTarget = new com.mojang.blaze3d.pipeline.TextureTarget("photomode tiled photo", outW, outH, true,
 					GpuFormat.RGBA8_UNORM);
 			dev.createCommandEncoder().copyTextureToTexture(bigColor, bigTarget.getColorTexture(), 0, 0, 0, 0, 0, outW, outH);
+			boolean sixteen = Photo16.isOurs(chain) && testRoute != 3;
 			if (chain != null && testRoute != 3) {
 				FilterSession.pushParams(chain);
 				FilterSession.setColorViewOverride(bigColorView);
 				FilterSession.setDepthViewOverride(bigDepthView);
 				try {
-					chain.process(bigTarget, com.mojang.blaze3d.resource.GraphicsResourceAllocator.UNPOOLED);
+					if (sixteen) {
+						Photo16.process(chain, bigTarget, com.mojang.blaze3d.resource.GraphicsResourceAllocator.UNPOOLED);
+					} else {
+						chain.process(bigTarget, com.mojang.blaze3d.resource.GraphicsResourceAllocator.UNPOOLED);
+					}
 				} finally {
 					FilterSession.setColorViewOverride(null);
 					FilterSession.setDepthViewOverride(null);
@@ -616,6 +626,13 @@ public final class PhotoCapture {
 			noteMemory(outW, outH);
 			Toast.show("Tiled photo " + outW + "x" + outH + " captured, saving...");
 			String note = sizeNote;
+			if (sixteen && Photo16.ready(outW, outH)) {
+				Photo16.read(rgb -> {
+					finishCapture();
+					save16(rgb, outW, outH, "", note, "tiled" + tN + "x" + tN);
+				});
+				return;
+			}
 			Screenshot.takeScreenshot(bigTarget, 1, image -> {
 				finishCapture();
 				save(image, outW, outH, "", note, "tiled" + tN + "x" + tN);
@@ -723,6 +740,13 @@ public final class PhotoCapture {
 		String tag = String.format(java.util.Locale.ROOT, "f%d_%ss_iso%d", Math.round(FilterSession.getAperture() * 10.0f),
 				FilterSession.getShutterLabel().replace('/', '-').replace("\"", ""), FilterSession.getIso());
 
+		if (ss == 1 && Photo16.on() && doubleExposure == 0 && Photo16.ready(mainTarget.width, mainTarget.height)) {
+			Photo16.read(rgb -> {
+				finishCapture();
+				save16(rgb, outW, outH, modeNote, note, tag);
+			});
+			return;
+		}
 		Screenshot.takeScreenshot(mainTarget, ss, image -> {
 			finishCapture();
 			save(image, outW, outH, modeNote, note, tag);
@@ -913,8 +937,38 @@ public final class PhotoCapture {
 		}
 	}
 
+	/** A 16-bit photo (RGB, 16 bits a channel, big-endian rows top first): named as save() does, written on the
+	 *  game's file thread. */
+	private static void save16(byte[] rgb, int w, int h, String modeNote, String note, String tag) {
+		Minecraft mc = Minecraft.getInstance();
+		if (rgb == null) {
+			announce(mc, "Saving failed: the 16-bit photo could not be read (try PNG 8-bit)");
+			return;
+		}
+		File dir = saveDir();
+		String stamp = Util.getFilenameFormattedDateTime() + "_" + tag;
+		File named = new File(dir, stamp + ".png");
+		for (int n = 2; named.exists(); n++) {
+			named = new File(dir, stamp + "_" + n + ".png");
+		}
+		File file = named;
+		Util.ioPool().execute(() -> {
+			try {
+				dir.mkdirs();
+				Photo16.writePng(file, rgb, w, h);
+				lastSaved = file;
+				savedCount++;
+				mc.execute(() -> announce(mc, note.isEmpty() ? "Saved " + file.getName() + modeNote : note));
+			} catch (Exception e) {
+				Photomode.LOGGER.error("[Photomode] failed to save photo", e);
+				mc.execute(() -> announce(mc, "Saving failed: " + file.getName()));
+			}
+		});
+	}
+
 	/** Runs in the screenshot callback: tear the capture state down. */
 	private static void finishCapture() {
+		Photo16.forget();
 		closeBig();
 		FilterSession.setColorViewOverride(null);
 		closeStackView();

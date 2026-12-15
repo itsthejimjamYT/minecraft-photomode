@@ -68,6 +68,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			boolean active = context.computeOnClient(mc -> FilterSession.isActive());
 			note("photo mode opened by key P: " + active);
+			context.runOnClient(mc -> com.itsthejimjam.photomode.Photo16.set(System.getenv("PM_PNG8") != null ? 0 : 1));
 			if (!active) {
 				throw new AssertionError("photo mode did not open on key P");
 			}

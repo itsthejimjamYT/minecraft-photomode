@@ -22,6 +22,7 @@
 		"PlayerFreezeMixin",
 		"PostChainAccessor",
 		"PostPassAccessor",
+		"PostChainFormatMixin",
 		"PostPassInputMixin",
 		"ShaderPackEffectMixin",
 		"ShaderClockMixin",
