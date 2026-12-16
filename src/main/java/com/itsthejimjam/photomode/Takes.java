@@ -42,6 +42,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.BlockAttachedEntity;
@@ -106,12 +107,13 @@ public final class Takes {
 		int rows;
 		float[] s = new float[N * 16];
 		final List<Change> changes = new ArrayList<>();
-		final List<int[]> rides = new ArrayList<>();   // {sample, index of the track ridden or -1}
+		/** {sample, index of the track ridden or -1}; a lead goes in the same list as {sample, LEAD - the holder's index}. */
+		final List<int[]> rides = new ArrayList<>();
 
 		// recording
 		Object[] last;
 		ItemStack[] gear;
-		int seen, ride = -1;
+		int seen, ride = -1, lead = LEAD;
 
 		// playing
 		Entity ghost;
@@ -166,6 +168,9 @@ public final class Takes {
 			return name;
 		}
 	}
+
+	/** In {@link Track#rides}: no lead; LEAD - 1 - n = held by track n. */
+	static final int LEAD = -2;
 
 	static final int BLOCK = 0, BLOCK_EVENT = 1, PARTICLE = 2, SOUND = 3, DESTROY = 4, BREAKING = 5, ENTITY_EVENT = 6,
 			EMITTER = 7, CRACK = 8, FLASH = 9;
@@ -436,6 +441,15 @@ public final class Takes {
 			if (ride != t.ride) {
 				t.ride = ride;
 				t.rides.add(new int[] {t.count - 1, ride});
+			}
+			if (en.getKey() instanceof Leashable l) {   // the game sends leads apart from everything else
+				Entity h = l.getLeashHolder();
+				Track ht = h == null ? null : recOf.get(h);
+				int lead = ht == null ? LEAD : LEAD - 1 - ht.index;
+				if (lead != t.lead) {
+					t.lead = lead;
+					t.rides.add(new int[] {t.count - 1, lead});
+				}
 			}
 		}
 		if (tick >= rec.clock.length) {
@@ -766,7 +780,7 @@ public final class Takes {
 
 	/** Start of each client tick: the chosen take comes up with the Replay tab. */
 	public static void tick(Minecraft mc) {
-		if (shown != null && (mc.level != shownLevel || !FilterSession.isActive())) {
+		if (shown != null && (mc.level != shownLevel || !FilterSession.isActive() && !testKeep)) {
 			hide();
 		}
 		Take t = Timeline.take();
@@ -803,9 +817,11 @@ public final class Takes {
 		int n = Math.min((int) t, shown.ticks - 2);
 		part = (float) (t - n);
 		if (n == tick) {
+			settle();
 			return;
 		}
 		if (Timeline.playing && tick >= 0 && n > tick && n - tick <= 40) {
+			settle();
 			while (tick < n) {
 				tick++;
 				step(tick, n - tick < 3);   // at high speed only the last steps run the stand-ins' own ticks
@@ -815,7 +831,69 @@ public final class Takes {
 		}
 	}
 
+	/** A stand-in's own tick, for what the game never sends; place and pose stay the take's. */
+	private static void live(Track t, int i) {
+		quiet = true;
+		try {
+			if (t.ghost instanceof Player) {   // a player's cape follows from where they were before they moved
+				t.ghost.setPos(shown.ox + t.v(i, X), shown.oy + t.v(i, Y), shown.oz + t.v(i, Z));
+			}
+			t.ghost.tick();
+		} catch (RuntimeException ex) {
+			Photomode.LOGGER.warn("[Photomode] take: {} could not tick: {}", t.name, ex.toString());
+		} finally {
+			quiet = false;
+		}
+		pose(t, i);
+	}
+
+	/** The playhead jumped: what the stand-ins work out by themselves (wings, tentacles, capes) starts from nothing. */
+	private static boolean rough;
+
+	/** Once the playhead rests or plays on after a jump: the stand-ins live through the second before it, unseen. */
+	private static void settle() {
+		if (!rough) {
+			return;
+		}
+		rough = false;
+		int n = tick, from = Math.max(0, n - Math.min(20, 8000 / Math.max(1, there.size())));   // (this mod's choice)
+		for (Track t : there) {
+			if (t.ghost != null && !t.ghost.isRemoved() && n > t.first) {
+				int i = Math.max(0, from - t.first);
+				changes(t, -1, i);
+				pose(t, i);
+			}
+		}
+		int e = evAt;
+		while (e > 0 && shown.events.get(e - 1).tick > from + 1) {
+			e--;
+		}
+		for (int k = from + 1; k <= n; k++) {
+			for (Track t : there) {
+				if (t.ghost == null || t.ghost.isRemoved() || k <= t.first) {
+					continue;
+				}
+				changes(t, t.at, k - t.first);
+				pose(t, k - t.first);
+				live(t, k - t.first);
+			}
+			for (; e < evAt && shown.events.get(e).tick <= k + 1; e++) {
+				if (shown.events.get(e).type == ENTITY_EVENT) {
+					run(shown.events.get(e));
+				}
+			}
+		}
+		for (Track t : there) {
+			if (t.ghost != null && t.ghost.isRemoved()) {
+				t.remade = 0;
+				make(t, n - t.first);
+			}
+		}
+		rides(n);
+	}
+
 	private static void jump(int n) {
+		rough = true;
 		Minecraft.getInstance().particleEngine.clearParticles();   // smoke and sparks of another moment
 		List<Ev> ev = shown.events;
 		// an event at tick k happened between samples k - 1 and k: done once k is the newer of the two shown
@@ -877,15 +955,7 @@ public final class Takes {
 			changes(t, t.at, i);
 			pose(t, i);
 			if (tickThem) {
-				quiet = true;
-				try {
-					t.ghost.tick();
-				} catch (RuntimeException ex) {
-					Photomode.LOGGER.warn("[Photomode] take: {} could not tick: {}", t.name, ex.toString());
-				} finally {
-					quiet = false;
-				}
-				pose(t, i);
+				live(t, i);
 			}
 		}
 		rides(n);
@@ -1075,7 +1145,12 @@ public final class Takes {
 				}
 			}
 			if (data != null) {
-				t.ghost.getEntityData().assignValues(new ArrayList<>(data.values()));
+				// only what differs: being told is itself something to a few kinds (a camel starts its dash pause)
+				var items = ((SyncedDataAccessor) t.ghost.getEntityData()).photomode$items();
+				data.values().removeIf(d -> d.id() < items.length && same(items[d.id()].getValue(), d.value()));
+				if (!data.isEmpty()) {
+					t.ghost.getEntityData().assignValues(new ArrayList<>(data.values()));
+				}
 			}
 		} finally {
 			quiet = was;
@@ -1127,10 +1202,24 @@ public final class Takes {
 			if (t.ghost == null || t.rides.isEmpty()) {
 				continue;
 			}
-			int ride = -1;
+			int ride = -1, lead = LEAD;
 			for (int[] r : t.rides) {
 				if (r[0] <= n - t.first + 1) {
-					ride = r[1];
+					if (r[1] <= LEAD) {
+						lead = r[1];
+					} else {
+						ride = r[1];
+					}
+				}
+			}
+			if (t.ghost instanceof Leashable l) {
+				Entity h = lead == LEAD ? null : shown.tracks.get(LEAD - 1 - lead).ghost;
+				if (l.getLeashHolder() != h) {
+					if (h == null) {
+						l.setLeashData(null);
+					} else {
+						l.setLeashedTo(h, false);
+					}
 				}
 			}
 			Entity v = ride < 0 ? null : shown.tracks.get(ride).ghost;
@@ -1189,6 +1278,24 @@ public final class Takes {
 			}
 		}
 		return null;
+	}
+
+	/** The players of the take shown who are there at the playhead, yourself left out. */
+	static Map<java.util.UUID, Player> playersShown() {
+		Map<java.util.UUID, Player> m = new LinkedHashMap<>();
+		if (shown != null) {
+			for (Track t : there) {
+				if (t.profile != null && !t.self && t.ghost instanceof Player p) {
+					m.put(t.profile.id(), p);
+				}
+			}
+		}
+		return m;
+	}
+
+	/** Who a player in the picture is: a stand-in has an id of its own. */
+	static java.util.UUID recordedId(Entity e) {
+		return e instanceof TakePlayer p && p.track != null ? p.track.profile.id() : e.getUUID();
 	}
 
 	static Track of(Entity ghost) {
@@ -1261,6 +1368,26 @@ public final class Takes {
 		return describe() + ", " + changes + " of " + before + " changes, " + new File(TakeFile.folder(), was.name + TakeFile.EXT).length() + " bytes";
 	}
 
+	/** Test: a take stays up outside photo mode, and a camera for both the live game and the take {x, y, z, yaw, pitch}:
+	 *  the same picture twice, without the lens and the look in between. */
+	public static float testTickMillis;   // a long recording in less time
+	public static boolean testKeep;
+	public static double[] testCam;
+
+	/** Test: the number of the track a live entity is being recorded to, or -1. */
+	public static int testTrack(Entity e) {
+		Track t = rec == null ? null : recOf.get(e);
+		return t == null ? -1 : t.index;
+	}
+
+	public static Entity testStandIn(int track) {
+		return shown == null ? null : shown.tracks.get(track).ghost;
+	}
+
+	public static String testTrackKind(int track) {
+		return shown == null ? "?" : EntityType.getKey(shown.tracks.get(track).type).getPath();
+	}
+
 	/** Test: as if other takes filled the memory. */
 	public static void testMemoryFull() {
 		recOther = Runtime.getRuntime().maxMemory();
@@ -1287,7 +1414,7 @@ public final class Takes {
 				Track c = k.still();
 				c.first = k.first + from;
 				c.index = t.tracks.size();
-				c.rides.replaceAll(r -> new int[] {r[0], r[1] < 0 ? -1 : r[1] + base});
+				c.rides.replaceAll(r -> new int[] {r[0], r[1] == -1 || r[1] == LEAD ? r[1] : r[1] < 0 ? r[1] - base : r[1] + base});
 				t.tracks.add(c);
 			}
 			for (Ev e : a.events) {

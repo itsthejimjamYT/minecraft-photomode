@@ -711,3 +711,29 @@ fly in game".
 - File format is now PMT2; takes of the first build (never in James's profile) are not read.
 - Still limited: live-world timelapses (the server ticks no faster than it can), the lists of takes and saved timelines
   show the newest 12.
+
+## Takes compared with the live game, Gear, Players list (2026-12-16) - background-tested, NOT yet tried by James
+- **Live against playback (`PM_LOOK=1`, `LookSteps`, `tools/look_diff.py`):** 107 kinds at 11 moments (walk, sneak,
+  swing, hurt, riding, 600 blocks away and back): none missing, places and angles match. Run plain, with Fresh Animations,
+  with Complementary and with Alpha Piscium. Left: hits / removals up to a tick late, random phases (wing flap, squid,
+  guardian), the cape's sway, a dropped item by up to about 0.2 block.
+- **Takes fixes for it:** `settle()` (after a jump stand-ins live through the second before the playhead), leads recorded
+  (`LEAD` in `Track.rides`, file format unchanged), synced values only set when they differ.
+- **Item frames ARE recorded** (they are entities).
+- **On a server without the mod (`PM_MP=1`, `LongSteps`):** record, play, photos, P all work. Vanilla pop-ups wait while photo
+  mode is open (`GameToastMixin`). Other players' name tags show in photos; no option to hide them.
+- **Long takes (`PM_LONG=1200`):** 20 min, 60 mobs: 5.8 MB, read in 0.22 s, jumps <= 18 ms.
+- **Gear (`PM_GEAR=1`, `GearSteps`):** character page rows for each slot the model can draw, on you, copies and mobs; drawn
+  only (`DrawnGearMixin`), the real inventory is untouched. Armor = every item with the EQUIPPABLE component; hands =
+  Combat + Tools tabs, then every non-Minecraft item that is not a block or worn. `TestItems` = a made-up mod's items.
+- **Players list:** Add Character > Players offers everyone the server lists, in sight, or in the take shown. The copy
+  has their skin and gear; the real one (or the stand-in) is not drawn while the copy is there. Saved scenes keep skin + gear.
+- **Test traps:** Minecraft's AFK limiter (10 FPS after 10 min); PMTest2 is nobody's client, so its gear must be sent by
+  hand; with the profile's mods use `-Ploader_version=0.19.5`, leave ModernFix out (its dev-only mixin crashes) and set
+  `JAVA_TOOL_OPTIONS=-Djava.awt.headless=true` (else Fabric's error window opens on James's screen).
+- **With the profile's own mods (all enabled ones but ModernFix):** PM_GEAR passes, shaders off.
+- **The hang at the end of some test runs: cause FOUND, not the mod.** Thread dump: the render thread waits in
+  `IntegratedServer.halt` while the server thread waits in Fabric's gametest `ThreadingImpl.enterPhase`: a deadlock of the
+  test framework when the world closes (seen in about 1 run in 4 with the profile's mods). The framework is not in his game.
+- **Installed in "Another One" 2026-12-16** at James's word; the jar before it is in the profile's `_old-jars`.
+  Next: his own try (photo frame, creeper shake, controls); open: hide name tags, weather / sign text in takes.

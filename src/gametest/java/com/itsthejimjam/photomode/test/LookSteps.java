@@ -1,0 +1,306 @@
+package com.itsthejimjam.photomode.test;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+import com.itsthejimjam.photomode.FilterSession;
+import com.itsthejimjam.photomode.Takes;
+import com.itsthejimjam.photomode.Timeline;
+
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * PM_LOOK=1 (James 2026-12-16: "will the recording and the gameplay look the same?"): everything the game draws an entity
+ * from (its render state: place, angles, limb swing, hurt, age ...) is read live at some moments of a recording and again
+ * from the stand-ins at the same moments, for one of every kind of entity; pictures from one camera go beside it.
+ */
+final class LookSteps {
+	private LookSteps() {
+	}
+
+	private static final float PART = 0.5f;
+	private static final Set<String> NOT = Set.of("player", "fishing_bobber", "ender_dragon", "wither", "lightning_bolt", "leash_knot",
+			"painting", "marker", "interaction", "block_display", "item_display", "text_display", "tnt", "end_crystal", "ghast", "giant",
+			"evoker_fangs", "area_effect_cloud", "mannequin", "fireball", "wither_skull", "dragon_fireball");
+	/** Where the camera is for the pictures: x y z yaw pitch. */
+	private static final double[] CAM = {0.5, 213.0, -33.0, 0.0, 28.0};
+
+	/** One moment: the sample shown as "new", and what each recorded thing was drawn from. */
+	private record Moment(String name, int sample, Map<Integer, Map<String, Object>> states, boolean picture) {
+	}
+
+	private static Map<String, Object> read(Minecraft mc, Entity e) {
+		Object s = mc.getEntityRenderDispatcher().extractEntity(e, PART);
+		Map<String, Object> m = new LinkedHashMap<>();
+		for (Class<?> c = s.getClass(); c != Object.class; c = c.getSuperclass()) {
+			for (Field f : c.getDeclaredFields()) {
+				Class<?> t = f.getType();
+				// numbers of the entity itself (ids, and phases the game rolls per entity): never the same, nothing to see
+				if (Set.of("id", "entityId", "offsetSeed", "bobOffset", "distanceToCameraSq", "flapTime").contains(f.getName())) {
+					continue;
+				}
+				if (Modifier.isStatic(f.getModifiers()) || !(t.isPrimitive() || t.isEnum() || t == String.class
+						|| t == net.minecraft.world.phys.Vec3.class)) {
+					continue;
+				}
+				try {
+					f.setAccessible(true);
+					m.put(f.getName(), f.get(s));
+				} catch (ReflectiveOperationException | RuntimeException ex) {
+					m.put(f.getName(), "?");
+				}
+			}
+		}
+		Entity v = e.getVehicle();
+		Entity h = e instanceof net.minecraft.world.entity.Leashable l ? l.getLeashHolder() : null;
+		m.put("(lead)", h == null ? "-" : EntityType.getKey(h.getType()).getPath());
+		m.put("(rides)", v == null ? "-" : EntityType.getKey(v.getType()).getPath());
+		return m;
+	}
+
+	private static boolean same(String name, Object a, Object b) {
+		if (a instanceof Number x && b instanceof Number y) {
+			double d = Math.abs(x.doubleValue() - y.doubleValue());
+			String n = name.toLowerCase(Locale.ROOT);
+			if (n.contains("rot") || n.contains("yaw") || n.contains("angle")) {
+				d %= 360.0;
+				d = Math.min(d, 360.0 - d);
+			}
+			return d <= 0.02;
+		}
+		if (a instanceof net.minecraft.world.phys.Vec3 x && b instanceof net.minecraft.world.phys.Vec3 y) {
+			return x.distanceTo(y) < 0.02;
+		}
+		return java.util.Objects.equals(a, b);
+	}
+
+	private static void picture(ClientGameTestContext context, PhotomodeClientTest t, String name) {
+		java.nio.file.Path p = context.takeScreenshot(TestScreenshotOptions.of(name).withDeltaTicks(PART));
+		t.copy(p, name + ".png");
+	}
+
+	private static Moment moment(ClientGameTestContext context, PhotomodeClientTest t, String tag, String name, boolean picture) {
+		Moment m = context.computeOnClient(mc -> {
+			Map<Integer, Map<String, Object>> all = new TreeMap<>();
+			for (Entity e : mc.level.entitiesForRendering()) {
+				int i = Takes.testTrack(e);
+				if (i >= 0) {
+					all.put(i, read(mc, e));
+				}
+			}
+			return new Moment(name, (int) Math.round(Takes.recordedSeconds() * 20) - 1, all, picture);
+		});
+		if (picture) {
+			picture(context, t, tag + name + "_live");
+		}
+		return m;
+	}
+
+	/** Live against the take at each moment; differences gathered by kind and field. */
+	private static void compare(ClientGameTestContext context, PhotomodeClientTest t, String tag, List<Moment> moments, boolean play) {
+		Map<String, double[]> diffs = new TreeMap<>();
+		Map<String, String> sample = new TreeMap<>();
+		Set<String> kinds = new java.util.TreeSet<>(), off = new java.util.TreeSet<>();
+		int things = 0, missing = 0;
+		StringBuilder gone = new StringBuilder();
+		context.runOnClient(mc -> {
+			Timeline.head = 0;
+			Timeline.playing = false;
+		});
+		context.waitTicks(2);
+		int at = 0;
+		for (Moment m : moments) {
+			if (play) {   // step by step at the game's own pace, as PLAY at 1x does
+				while (at < m.sample - 1) {
+					at++;
+					double h = (at + PART) / 20.0;
+					context.runOnClient(mc -> {
+						Timeline.playing = true;
+						Timeline.head = h;
+						Takes.frame();
+					});
+					context.waitTick();
+				}
+			} else {
+				context.runOnClient(mc -> {
+					Timeline.head = (m.sample - 1 + PART) / 20.0;
+					Takes.frame();
+					Takes.frame();   // the next one, as the playhead rests
+				});
+			}
+			Map<Integer, Map<String, Object>> now = context.computeOnClient(mc -> {
+				Map<Integer, Map<String, Object>> all = new TreeMap<>();
+				for (int i : m.states.keySet()) {
+					Entity g = Takes.testStandIn(i);
+					if (g != null) {
+						Map<String, Object> r = read(mc, g);
+						r.put("kind", EntityType.getKey(g.getType()).getPath());
+						all.put(i, r);
+					}
+				}
+				return all;
+			});
+			if (m.picture) {
+				picture(context, t, tag + m.name + (play ? "_play" : "_jump"));
+			}
+			for (var en : m.states.entrySet()) {
+				things++;
+				Map<String, Object> b = now.get(en.getKey());
+				if (b == null) {
+					missing++;
+					gone.append(' ').append(context.<String, RuntimeException>computeOnClient(mc -> Takes.testTrackKind(en.getKey()))).append('@').append(m.name);
+					continue;
+				}
+				String kind = (String) b.get("kind");
+				kinds.add(kind);
+				for (var f : en.getValue().entrySet()) {
+					Object x = f.getValue(), y = b.get(f.getKey());
+					if (!same(f.getKey(), x, y)) {
+						off.add(kind);
+						diffs.computeIfAbsent(f.getKey(), k -> new double[1])[0]++;
+						sample.merge(f.getKey(), kind + "@" + m.name + " " + x + " -> " + y, (p, q) -> p.length() > 260 ? p : p + "; " + q);
+					}
+				}
+			}
+		}
+		context.runOnClient(mc -> Timeline.playing = false);
+		t.note(tag + (play ? "played" : "jumped") + ": " + moments.size() + " moments, " + things + " comparisons of " + kinds.size() + " kinds, not there "
+				+ missing + (gone.length() > 0 ? " (" + gone.substring(0, Math.min(300, gone.length())) + ")" : "") + ", kinds with a difference " + off);
+		diffs.forEach((k, n) -> t.note(tag + (play ? "played" : "jumped") + "   " + k + " x" + (int) n[0] + ": " + sample.get(k)));
+	}
+
+	static void run(ClientGameTestContext context, TestServerContext server, PhotomodeClientTest t, String tag) {
+		if (context.computeOnClient(mc -> FilterSession.isActive())) {
+			context.runOnClient(mc -> {
+				mc.setScreenAndShow(null);
+				FilterSession.exit();
+			});
+		}
+		for (String c : new String[] {"gamerule spawn_mobs false", "gamerule advance_time false", "gamerule advance_weather false",
+				"kill @e[type=!player]", "time set 1000", "gamemode creative @a", "fill -32 199 -30 32 199 34 minecraft:grass_block",
+				"fill -32 200 -30 32 206 0 minecraft:air", "fill -32 200 1 32 206 34 minecraft:air", "tp @a 0.5 200 -20.5 0 0"}) {
+			server.runCommand(c);
+		}
+		context.waitTicks(30);
+		List<String> kinds = context.computeOnClient(mc -> {
+			List<String> l = new ArrayList<>();
+			for (EntityType<?> e : BuiltInRegistries.ENTITY_TYPE) {
+				String k = EntityType.getKey(e).getPath();
+				if (!NOT.contains(k) && !k.endsWith("_boat") && !k.endsWith("_raft")) {
+					l.add(k);
+				}
+			}
+			return l;
+		});
+		// a pen each
+		for (int i = 0; i < kinds.size(); i++) {
+			int x = -28 + i % 12 * 5, z = -8 + i / 12 * 4;
+			server.runCommand(String.format("fill %d 200 %d %d 202 %d minecraft:barrier outline", x - 2, z - 2, x + 2, z + 2));
+			server.runCommand(String.format("fill %d 200 %d %d 202 %d minecraft:air", x - 1, z - 1, x + 1, z + 1));
+		}
+		// riders, a boat with two in it, a cart on a powered track
+		server.runCommand("fill -30 199 -17 30 199 -15 minecraft:redstone_block");
+		server.runCommand("fill -30 200 -16 30 200 -16 minecraft:powered_rail[shape=east_west]");
+		context.waitTicks(20);
+		context.runOnClient(mc -> {
+			mc.gui.hud.toggle();
+			mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+			Takes.testCam = CAM;
+		});
+
+		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.waitTicks(3);
+		for (int i = 0; i < kinds.size(); i++) {
+			server.runCommand(String.format("summon minecraft:%s %d.5 200 %d.5", kinds.get(i), -28 + i % 12 * 5, -8 + i / 12 * 4));
+		}
+		server.runCommand("summon minecraft:minecart -25.5 200 -15.5 {Motion:[0.4d,0d,0d],Passengers:[{id:\"minecraft:villager\"}]}");
+		server.runCommand("summon minecraft:spider 8.5 200 -22.5 {Passengers:[{id:\"minecraft:skeleton\"}]}");
+		server.runCommand("summon minecraft:oak_boat -8.5 200 -22.5 {Passengers:[{id:\"minecraft:pig\"},{id:\"minecraft:chicken\"}]}");
+		server.runCommand("summon minecraft:horse 2.5 200 -20.5 {Tame:1b,Tags:[\"mine\"],equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}");
+		server.runCommand("summon minecraft:cow -2.5 200 -18.5 {Tags:[\"led\"]}");
+		server.runOnServer(sv -> {
+			var p = sv.getPlayerList().getPlayers().get(0);
+			p.level().getAllEntities().forEach(e -> {
+				if (e instanceof net.minecraft.world.entity.animal.cow.Cow c && c.entityTags().contains("led")) {
+					c.setLeashedTo(p, true);
+				}
+			});
+		});
+		List<Moment> ms = new ArrayList<>();
+		context.waitTicks(15);
+		ms.add(moment(context, t, tag, "start", true));
+		context.getInput().holdKey(GLFW.GLFW_KEY_D);
+		context.waitTicks(12);
+		ms.add(moment(context, t, tag, "walk", true));
+		context.getInput().releaseKey(GLFW.GLFW_KEY_D);
+		context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+		context.waitTicks(10);
+		ms.add(moment(context, t, tag, "sneak", false));
+		context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(3);
+		ms.add(moment(context, t, tag, "swing", false));
+		server.runCommand("damage @e[type=cow,limit=1] 2 minecraft:player_attack by @p");
+		server.runCommand("kill @e[type=pig,limit=1,sort=furthest]");
+		context.waitTicks(6);
+		ms.add(moment(context, t, tag, "hurt", true));
+		server.runCommand("ride @p mount @e[tag=mine,limit=1]");
+		context.waitTicks(5);
+		context.getInput().holdKey(GLFW.GLFW_KEY_W);
+		context.waitTicks(8);
+		ms.add(moment(context, t, tag, "riding", true));
+		context.waitTicks(5);
+		ms.add(moment(context, t, tag, "riding2", false));
+		context.getInput().releaseKey(GLFW.GLFW_KEY_W);
+		server.runCommand("ride @p dismount");
+		context.waitTicks(10);
+		ms.add(moment(context, t, tag, "off", false));
+		// far away and back
+		server.runCommand("tp @a 600.5 260 0.5");
+		context.waitTicks(40);
+		ms.add(moment(context, t, tag, "far", false));
+		server.runCommand("tp @a 0.5 200 -20.5 0 0");
+		context.waitTicks(40);
+		ms.add(moment(context, t, tag, "back", true));
+		context.waitTicks(40);
+		ms.add(moment(context, t, tag, "later", true));
+		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.waitTicks(10);
+		t.note(tag + "leads live: " + ms.stream().map(m -> m.name + " " + m.states.values().stream().map(s -> s.get("(lead)"))
+				.filter(l -> !"-".equals(l)).toList()).toList());
+		t.note(tag + "recorded " + kinds.size() + " kinds: " + context.computeOnClient(mc -> Takes.describe()));
+		boolean ok = context.computeOnClient(mc -> {
+			Takes.testKeep = true;
+			return Takes.show(Timeline.take());
+		});
+		t.note(tag + "shown without photo mode: " + ok);
+		context.waitTicks(5);
+		compare(context, t, tag, ms, false);
+		compare(context, t, tag, ms, true);
+		// how much two pictures of one and the same moment differ by themselves (shader packs move on)
+		picture(context, t, tag + "later_again");
+		context.runOnClient(mc -> {
+			Takes.testKeep = false;
+			Takes.testCam = null;
+			mc.gui.hud.toggle();
+		});
+		context.waitTicks(10);
+		t.note(tag + "live again: " + context.computeOnClient(mc -> Takes.describe().replaceAll("events.*flashes\\), ", "")));
+	}
+}

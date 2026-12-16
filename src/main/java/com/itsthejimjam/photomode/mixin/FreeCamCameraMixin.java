@@ -41,6 +41,12 @@ public abstract class FreeCamCameraMixin {
 	private void photomode$floatCamera(float partialTicks, CallbackInfo ci) {
 		if (!FreeCam.floating()) {
 			com.itsthejimjam.photomode.Takes.frame();
+			double[] test = com.itsthejimjam.photomode.Takes.testCam;
+			if (test != null) {
+				this.setPosition(test[0], test[1], test[2]);
+				this.setRotation((float) test[3], (float) test[4]);
+				this.detached = true;
+			}
 			return;
 		}
 		Vec3 eye = this.position;

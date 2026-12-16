@@ -28,6 +28,6 @@ if [ -n "$PM_EMF" ]; then
 else
   [ -f $RUN/options.txt ] && sed -i 's|^resourcePacks:.*|resourcePacks:[]|' $RUN/options.txt
 fi
-timeout 420 ./gradlew runClientGameTest --console=plain > /e/Claude/Minecraft/_scratch/pm_gametest.log 2>&1
-rc=$?; echo "exit=$rc"; [ $rc = 124 ] && echo "TIMED OUT after 7 min: check for a hung java.exe (the test client) and end it"
+timeout ${PM_TIMEOUT:-420} ./gradlew runClientGameTest --console=plain > /e/Claude/Minecraft/_scratch/pm_gametest.log 2>&1
+rc=$?; echo "exit=$rc"; [ $rc = 124 ] && echo "TIMED OUT: check for a hung java.exe (the test client) and end it"
 grep -E "\[pmtest\]|\[Photomode\]|BUILD|ERROR" /e/Claude/Minecraft/_scratch/pm_gametest.log | cut -c1-260 | tail -60

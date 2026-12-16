@@ -64,7 +64,10 @@ public final class Studio {
 
 	public static final class Actor {
 		String name;
-		EntityType<?> type;        // null = a copy of yourself
+		EntityType<?> type;        // null = a copy of yourself, or of the player {@link #who}
+		GameProfile who;           // another player: the copy has their skin and what they wore when it was added
+		final Map<EquipmentSlot, ItemStack> came = new java.util.EnumMap<>(EquipmentSlot.class);
+		int parts = -1;            // their skin's outer parts shown, a bit each
 		LivingEntity entity;       // null while not in the world
 		public double x, y, z;
 		public float yaw;
@@ -93,6 +96,10 @@ public final class Studio {
 		Actor holder;                     // items: the character that holds it
 		EquipmentSlot slot;
 		final Map<EquipmentSlot, String> applied = new LinkedHashMap<>();   // characters: what was last put in each slot
+		/** Picked on its page: slot -> item id, "" = nothing; a slot not in here has what the character came with. */
+		final Map<EquipmentSlot, String> gear = new java.util.EnumMap<>(EquipmentSlot.class);
+		/** Your own character: what it is drawn with instead of what you really wear ({@link #drawnGear}). */
+		final Map<EquipmentSlot, ItemStack> drawn = new java.util.EnumMap<>(EquipmentSlot.class);
 
 		boolean isItem() {
 			return item != null;
@@ -103,8 +110,8 @@ public final class Studio {
 			joints.forEach((k, v) -> j.put(k, v.clone()));
 			float[] it = {pitch, roll, size};
 			// the player's own character is kept as its offset from where the player stands
-			return real ? new Object[] {x - lpx, y - lpy, z - lpz, yaw - lyaw, lookHead, j, it, holder, slot, pose}
-					: new Object[] {x, y, z, yaw, lookHead, j, it, holder, slot, pose};
+			return real ? new Object[] {x - lpx, y - lpy, z - lpz, yaw - lyaw, lookHead, j, it, holder, slot, pose, new LinkedHashMap<>(gear)}
+					: new Object[] {x, y, z, yaw, lookHead, j, it, holder, slot, pose, new LinkedHashMap<>(gear)};
 		}
 
 		@SuppressWarnings("unchecked")
@@ -123,6 +130,8 @@ public final class Studio {
 			holder = (Actor) s[7];
 			slot = (EquipmentSlot) s[8];
 			pose = (String) s[9];
+			gear.clear();
+			gear.putAll((Map<EquipmentSlot, String>) s[10]);
 		}
 	}
 
@@ -142,6 +151,35 @@ public final class Studio {
 		public boolean isModelPartShown(PlayerModelPart part) {
 			var p = Minecraft.getInstance().player;
 			return p == null || p.isModelPartShown(part);
+		}
+	}
+
+	/** Another player's copy: their skin, as the server gave it or from the skin saved with the scene. */
+	private static final class PlayerCopy extends RemotePlayer {
+		private final Actor a;
+		private java.util.function.Supplier<PlayerSkin> skin;
+
+		PlayerCopy(ClientLevel level, Actor a) {
+			super(level, a.who);
+			this.a = a;
+		}
+
+		@Override
+		public PlayerSkin getSkin() {
+			if (a == null) {
+				return super.getSkin();
+			}
+			if (skin == null) {
+				var mc = Minecraft.getInstance();
+				var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(a.who.id());
+				skin = info != null ? info::getSkin : mc.getSkinManager().createLookup(a.who, false);
+			}
+			return skin.get();
+		}
+
+		@Override
+		public boolean isModelPartShown(PlayerModelPart part) {
+			return a == null || (a.parts & part.getMask()) != 0;
 		}
 	}
 
@@ -281,7 +319,7 @@ public final class Studio {
 			b.append(System.identityHashCode(a)).append(',').append(st[0]).append(',').append(st[1]).append(',')
 					.append(st[2]).append(',').append(st[3]).append(',').append(a.lookHead).append(a.pitch).append(',')
 					.append(a.roll).append(',').append(a.size).append(',').append(System.identityHashCode(a.holder))
-					.append(a.slot);
+					.append(a.slot).append(a.gear);
 			a.joints.forEach((k, v) -> b.append(k).append(java.util.Arrays.toString(v)));
 			b.append('|');
 		}
@@ -511,6 +549,79 @@ public final class Studio {
 		return p != null && add(null, p.getName().getString());
 	}
 
+	/** The players a copy can be made of: those the server lists, those in sight, those in the take shown. */
+	private static List<GameProfile> players() {
+		Minecraft mc = Minecraft.getInstance();
+		Map<UUID, GameProfile> all = new LinkedHashMap<>();
+		if (mc.getConnection() != null) {
+			mc.getConnection().getListedOnlinePlayers().forEach(i -> all.put(i.getProfile().id(), i.getProfile()));
+		}
+		if (mc.level != null) {
+			mc.level.players().forEach(p -> {
+				if (p.getId() >= 0) {   // stand-ins and copies have ids below 0
+					all.putIfAbsent(p.getGameProfile().id(), p.getGameProfile());
+				}
+			});
+		}
+		Takes.playersShown().forEach((id, e) -> all.putIfAbsent(id, e.getGameProfile()));
+		if (mc.player != null) {
+			all.remove(mc.player.getUUID());
+		}
+		List<GameProfile> l = new ArrayList<>(all.values());
+		l.sort(Comparator.comparing(GameProfile::name, String.CASE_INSENSITIVE_ORDER));
+		return l;
+	}
+
+	/** That player as they are in the picture now: their stand-in while a take is shown, else they themselves; or null. */
+	private static net.minecraft.world.entity.player.Player seen(UUID id) {
+		if (Takes.shown()) {
+			return Takes.playersShown().get(id);
+		}
+		var level = Minecraft.getInstance().level;
+		return level == null ? null : level.getPlayerByUUID(id);
+	}
+
+	/** In view: the copy takes their place (they are not drawn while it is there); else it comes to the focus point. */
+	static boolean addPlayer(GameProfile who) {
+		var p = seen(who.id());
+		if (!add(null, who.name())) {
+			return false;
+		}
+		Actor a = sel();
+		a.who = who;
+		if (p != null) {
+			for (EquipmentSlot s : EquipmentSlot.values()) {
+				a.came.put(s, p.getItemBySlot(s).copy());
+			}
+			a.parts = 0;
+			for (PlayerModelPart part : PlayerModelPart.values()) {
+				a.parts |= p.isModelPartShown(part) ? part.getMask() : 0;
+			}
+			float[] at = View.project(p.getX(), p.getY() + 1.0, p.getZ());
+			if (at != null && at[0] >= 0 && at[0] <= Ui.w() && at[1] >= 0 && at[1] <= Ui.h()
+					&& p.distanceToSqr(View.px, View.py, View.pz) < 32.0 * 32.0) {   // (this mod's choice)
+				a.x = p.getX();
+				a.y = p.getY();
+				a.z = p.getZ();
+				a.yaw = a.spawnYaw = p.yBodyRot;
+				openPage();
+			}
+		}
+		committed = snap();   // one step back takes it away again, not to the focus point first
+		committedSig = sig();
+		return true;
+	}
+
+	/** Test: by name. */
+	public static String testAddPlayer(String name) {
+		for (GameProfile g : players()) {
+			if (g.name().equals(name)) {
+				addPlayer(g);
+			}
+		}
+		return players().stream().map(GameProfile::name).toList() + ", scene " + LIST.stream().map(a -> a.name).toList();
+	}
+
 	private static void openPage() {
 		Actor a = sel();
 		if (a != null) {
@@ -546,6 +657,7 @@ public final class Studio {
 
 	private static void resetActor(Actor a) {
 		a.joints.clear();
+		a.gear.clear();
 		a.pose = "Default";
 		a.pitch = 0.0f;
 		a.roll = 0.0f;
@@ -567,7 +679,7 @@ public final class Studio {
 			return "";
 		}
 		Actor a = LIST.get(0);
-		return a.joints.isEmpty() && !a.lookHead && a.x == a.lpx && a.y == a.lpy && a.z == a.lpz && a.yaw == a.lyaw
+		return a.joints.isEmpty() && a.gear.isEmpty() && !a.lookHead && a.x == a.lpx && a.y == a.lpy && a.z == a.lpz && a.yaw == a.lyaw
 				? sig() : "";
 	}
 
@@ -671,22 +783,226 @@ public final class Studio {
 		d.tick();   // the display takes its new values in its own tick (which a frozen world would not run)
 	}
 
-	/** What a character holds: the items "put on" it, else what it had. */
-	private static void syncHeld(Actor a, Minecraft mc) {
-		for (EquipmentSlot s : new EquipmentSlot[] {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD}) {
-			String want = null;
-			for (Actor it : LIST) {
-				if (it.holder == a && it.slot == s) {
-					want = it.item;
+	/** What a character has in a slot: the item "put on" it, else its page's pick ("" = nothing); null = what it came with. */
+	private static String wants(Actor a, EquipmentSlot s) {
+		String want = a.gear.get(s);
+		for (Actor it : LIST) {
+			if (it.holder == a && it.slot == s) {
+				want = it.item;
+			}
+		}
+		return want;
+	}
+
+	/** Above 0 while the game reads your own character for the picture. */
+	private static int reading;
+
+	public static void reading(Entity e, boolean in) {
+		if (e == Minecraft.getInstance().player) {
+			reading = in ? 1 : 0;
+		}
+	}
+
+	/** Your own character is drawn with the gear picked here; what you really wear is the server's to say and stays. */
+	public static ItemStack drawnGear(LivingEntity e, EquipmentSlot s) {
+		if (reading == 0 || e != Minecraft.getInstance().player || LIST.isEmpty() || !LIST.get(0).real || !FilterSession.isActive()) {
+			return null;
+		}
+		return LIST.get(0).drawn.get(s);
+	}
+
+	private static void syncDrawn(Actor a) {
+		for (EquipmentSlot s : EquipmentSlot.values()) {
+			String want = wants(a, s);
+			if (want == null) {
+				a.applied.remove(s);
+				a.drawn.remove(s);
+			} else if (!want.equals(a.applied.get(s))) {
+				a.applied.put(s, want);
+				a.drawn.put(s, want.isEmpty() ? ItemStack.EMPTY : stack(want));
+			}
+		}
+	}
+
+	// ---- the Gear rows of a character's page
+
+	private static final Map<String, List<ItemEntry>> GEAR = new LinkedHashMap<>();
+
+	/** What can go in a slot, other mods' things too: armor and the like by the items' own data; for the hands, the game's
+	 *  Combat and Tools tabs and what mods add (anything else goes through Add Items). */
+	private static List<ItemEntry> gearFor(LivingEntity e, EquipmentSlot s) {
+		boolean hand = s.getType() == EquipmentSlot.Type.HAND;
+		return GEAR.computeIfAbsent(hand ? "hand" : EntityType.getKey(e.getType()) + " " + s.getName(), k -> {
+			List<ItemEntry> l = new ArrayList<>();
+			if (hand) {
+				itemTypes();   // has the game fill its tabs
+				java.util.Set<Item> in = new java.util.LinkedHashSet<>();
+				for (String tab : new String[] {"combat", "tools_and_utilities"}) {
+					var t = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(Identifier.withDefaultNamespace(tab));
+					if (t != null) {
+						t.getDisplayItems().forEach(i -> in.add(i.getItem()));
+					}
+				}
+				for (Item i : in) {
+					var eq = new ItemStack(i).get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
+					if (eq == null || eq.slot().getType() == EquipmentSlot.Type.HAND) {
+						l.add(entry(i));
+					}
+				}
+				// other mods' things, wherever those mods list them (James 2026-12-16): all but blocks and worn things
+				List<ItemEntry> other = new ArrayList<>();
+				for (Item i : BuiltInRegistries.ITEM) {
+					var eq = new ItemStack(i).get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
+					if (!in.contains(i) && !BuiltInRegistries.ITEM.getKey(i).getNamespace().equals("minecraft")
+							&& !(i instanceof net.minecraft.world.item.BlockItem)
+							&& (eq == null || eq.slot().getType() == EquipmentSlot.Type.HAND)) {
+						other.add(entry(i));
+					}
+				}
+				other.sort(Comparator.comparing(ItemEntry::name));
+				l.addAll(other);
+				return l;
+			}
+			boolean animal = s.getType() != EquipmentSlot.Type.HUMANOID_ARMOR;
+			for (Item i : BuiltInRegistries.ITEM) {
+				var eq = new ItemStack(i).get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
+				if (eq != null && eq.slot() == s && eq.canBeEquippedBy(e.typeHolder())
+						&& (!animal || eq.allowedEntities().isPresent())) {
+					l.add(entry(i));
 				}
 			}
+			return l;
+		});
+	}
+
+	private static ItemEntry entry(Item i) {
+		return new ItemEntry(new ItemStack(i).getHoverName().getString(), BuiltInRegistries.ITEM.getKey(i).toString());
+	}
+
+	/** The slots whose things are drawn on this character, by what its renderer draws. */
+	private static List<EquipmentSlot> gearSlots(LivingEntity e) {
+		boolean armor = false, hands = false, mouth = false, head = false;
+		if (Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(e)
+				instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?, ?> r) {
+			for (Object l : ((com.itsthejimjam.photomode.mixin.RendererLayersAccessor) r).photomode$layers()) {
+				armor |= l instanceof net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
+				hands |= l instanceof net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
+				head |= l instanceof net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
+				mouth |= l.getClass().getSimpleName().matches(".*(HeldItem|ArmsItem|CarryingItem).*");
+			}
+		}
+		List<EquipmentSlot> s = new ArrayList<>();
+		if (hands || mouth) {
+			s.add(EquipmentSlot.MAINHAND);
+		}
+		if (hands) {
+			s.add(EquipmentSlot.OFFHAND);
+		}
+		if (armor || head) {
+			s.add(EquipmentSlot.HEAD);
+		}
+		if (armor) {
+			s.add(EquipmentSlot.CHEST);
+			s.add(EquipmentSlot.LEGS);
+			s.add(EquipmentSlot.FEET);
+		}
+		for (EquipmentSlot o : new EquipmentSlot[] {EquipmentSlot.BODY, EquipmentSlot.SADDLE}) {
+			if (!gearFor(e, o).isEmpty()) {
+				s.add(o);
+			}
+		}
+		return s;
+	}
+
+	private static void gearRows(List<SideWindow.Row> r, Actor a) {
+		List<EquipmentSlot> slots = a.entity == null ? List.of() : gearSlots(a.entity);
+		if (slots.isEmpty()) {
+			return;
+		}
+		r.add(SideWindow.heading("Gear"));
+		boolean lefty = a.entity.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT, two = slots.contains(EquipmentSlot.OFFHAND);
+		for (EquipmentSlot s : slots) {
+			String label = switch (s) {
+				case MAINHAND -> !two ? "HELD ITEM" : lefty ? "LEFT HAND" : "RIGHT HAND";
+				case OFFHAND -> lefty ? "RIGHT HAND" : "LEFT HAND";
+				case BODY -> "ARMOR";
+				default -> s.getName().toUpperCase(Locale.ROOT);
+			};
+			List<ItemEntry> l = gearFor(a.entity, s);
+			String now = wants(a, s);
+			String[] opts = new String[l.size() + 2];
+			opts[0] = "Default";
+			opts[1] = "None";
+			int cur = now == null ? 0 : now.isEmpty() ? 1 : -1;
+			for (int i = 0; i < l.size(); i++) {
+				opts[i + 2] = l.get(i).name();
+				if (l.get(i).id().equals(now)) {
+					cur = i + 2;
+				}
+			}
+			int at = cur;   // -1: something put on from Add Items
+			java.util.function.IntConsumer pick = i -> setGear(a, s, i == 0 ? null : i == 1 ? "" : l.get(i - 2).id());
+			r.add(SideWindow.choice(label, at >= 0 ? opts[at] : stack(now).getHoverName().getString(),
+					d -> pick.accept(Math.floorMod(Math.max(at, 0) + d, opts.length))).options(opts, Math.max(at, 0), pick));
+		}
+	}
+
+	/** id null = what it came with, "" = nothing. */
+	static void setGear(Actor a, EquipmentSlot s, String id) {
+		for (Actor o : LIST) {
+			if (o.holder == a && o.slot == s) {
+				o.holder = null;   // what was put there lies where it was placed again
+				o.slot = null;
+			}
+		}
+		if (id == null) {
+			a.gear.remove(s);
+		} else {
+			a.gear.put(s, id);
+		}
+	}
+
+	/** Test: gear by character number, slot name and item id ("-" = default); gives the slots on its page. */
+	public static String testGear(int i, String slot, String id) {
+		if (slot != null) {
+			setGear(LIST.get(i), EquipmentSlot.byName(slot), id.equals("-") ? null : id);
+			commit();
+		}
+		StringBuilder b = new StringBuilder(LIST.get(i).name).append(':');
+		for (EquipmentSlot s : gearSlots(LIST.get(i).entity)) {
+			b.append(' ').append(s.getName()).append('(').append(gearFor(LIST.get(i).entity, s).size()).append(")=").append(wants(LIST.get(i), s));
+		}
+		return b.toString();
+	}
+
+	public static boolean testOffers(int i, String slot, String id) {
+		return gearFor(LIST.get(i).entity, EquipmentSlot.byName(slot)).stream().anyMatch(e -> e.id().equals(id));
+	}
+
+	public static void testPage(int i) {
+		selected = i;
+		openPage();
+	}
+
+	public static boolean testRoundTrip() {
+		List<String> a = new ArrayList<>(), b = new ArrayList<>();
+		writeScene(a);
+		readScene(a);
+		writeScene(b);
+		return a.equals(b);
+	}
+
+	private static void syncHeld(Actor a, Minecraft mc) {
+		for (EquipmentSlot s : EquipmentSlot.values()) {
+			String want = wants(a, s);
 			if (!java.util.Objects.equals(want, a.applied.get(s)) || (want == null && a.applied.containsKey(s))) {
 				if (want == null) {
 					a.applied.remove(s);
-					a.entity.setItemSlot(s, a.type == null ? mc.player.getItemBySlot(s).copy() : ItemStack.EMPTY);
+					a.entity.setItemSlot(s, a.who != null ? a.came.getOrDefault(s, ItemStack.EMPTY).copy()
+							: a.type == null ? mc.player.getItemBySlot(s).copy() : ItemStack.EMPTY);
 				} else {
 					a.applied.put(s, want);
-					a.entity.setItemSlot(s, stack(want));
+					a.entity.setItemSlot(s, want.isEmpty() ? ItemStack.EMPTY : stack(want));
 				}
 			}
 		}
@@ -701,7 +1017,13 @@ public final class Studio {
 		}
 		try {
 			LivingEntity e;
-			if (a.type == null) {
+			if (a.who != null) {
+				e = new PlayerCopy(mc.level, a);
+				e.setUUID(UUID.randomUUID());
+				for (EquipmentSlot s : EquipmentSlot.values()) {
+					e.setItemSlot(s, a.came.getOrDefault(s, ItemStack.EMPTY).copy());
+				}
+			} else if (a.type == null) {
 				e = new SelfCopy(mc.level, mc.player.getGameProfile());
 				e.setUUID(UUID.randomUUID());
 				for (EquipmentSlot s : EquipmentSlot.values()) {
@@ -800,6 +1122,7 @@ public final class Studio {
 		}
 		for (Actor a : LIST) {
 			if (a.real) {
+				syncDrawn(a);
 				continue;
 			}
 			if (a.isItem()) {
@@ -1068,6 +1391,14 @@ public final class Studio {
 
 	/** A thing of the world (never a Studio character) that one of the hide switches leaves out of the picture. */
 	public static boolean hiddenInPicture(Entity e) {
+		if (e instanceof net.minecraft.world.entity.player.Player && e.getId() > -7_000_000 && FilterSession.isActive()) {
+			UUID id = Takes.recordedId(e);
+			for (Actor a : LIST) {
+				if (a.who != null && a.who.id().equals(id)) {
+					return true;   // their copy stands in for them
+				}
+			}
+		}
 		if (!anyHidden() || !FilterSession.isActive() || e.getId() <= -7_000_000) {
 			return false;
 		}
@@ -1149,6 +1480,11 @@ public final class Studio {
 		return items;
 	}
 
+	private static boolean jumpHas(String name) {
+		char c = Character.toUpperCase(name.isEmpty() ? 'A' : name.charAt(0));
+		return jump == 0 || jump == (c < 'E' ? 1 : c < 'I' ? 2 : c < 'M' ? 3 : c < 'Q' ? 4 : c < 'U' ? 5 : 6);
+	}
+
 	private static List<SideWindow.Row> listRows() {
 		List<SideWindow.Row> r = new ArrayList<>();
 		r.add(SideWindow.custom("@sections", 31.0f, Studio::drawSections, Studio::sectionMouse));
@@ -1197,17 +1533,18 @@ public final class Studio {
 					var p = Minecraft.getInstance().player;
 					rows.add(SideWindow.button(p == null ? "You" : p.getName().getString(), "+ Add", Studio::addSelf)
 							.enabled(!full));
+					for (GameProfile g : players()) {
+						if (jumpHas(g.name())) {
+							rows.add(SideWindow.button("player " + g.id(), "+ Add", () -> addPlayer(g)).shown(g.name()).enabled(!full));
+						}
+					}
 				}
 				for (Entry e : catalog()) {
 					if (e.category != cat) {
 						continue;
 					}
-					if (jump > 0) {
-						char c = Character.toUpperCase(e.name.isEmpty() ? 'A' : e.name.charAt(0));
-						int g = c < 'E' ? 1 : c < 'I' ? 2 : c < 'M' ? 3 : c < 'Q' ? 4 : c < 'U' ? 5 : 6;
-						if (g != jump) {
-							continue;
-						}
+					if (!jumpHas(e.name)) {
+						continue;
 					}
 					rows.add(SideWindow.button(e.name, "+ Add", () -> add(e.type, e.name)).enabled(!full));
 				}
@@ -1258,12 +1595,11 @@ public final class Studio {
 	private static int holderPick;
 	private static int customPick;
 
-	/** The characters an item can be put on: placed ones that are in the world (not your own character:
-	 *  what the player holds is the game server's to say). */
+	/** The characters an item can be put on: those in the world. */
 	private static List<Actor> holders() {
 		List<Actor> h = new ArrayList<>();
 		for (Actor a : LIST) {
-			if (!a.real && !a.isItem() && a.entity != null) {
+			if (!a.isItem() && a.entity != null) {
 				h.add(a);
 			}
 		}
@@ -1351,6 +1687,7 @@ public final class Studio {
 		r.add(angle("ROTATE X", whole[0], 0.0f, v -> edit(a, "root")[0] = (float) v));
 		r.add(angle("ROTATE Y", whole[2], 0.0f, v -> edit(a, "root")[2] = (float) v));
 		r.add(angle("ROTATE Z", Mth.wrapDegrees(a.yaw), Mth.wrapDegrees(a.real ? a.lyaw : a.spawnYaw), v -> a.yaw = (float) v));
+		gearRows(r, a);
 		List<String> names = a.jointNames;
 		r.add(SideWindow.heading("Pose"));
 		// IDLE ANIMATION row removed (James 2026-12-16); characters stay held (a.idle stays false)
@@ -2123,13 +2460,25 @@ public final class Studio {
 
 	static void writeScene(List<String> out) {
 		for (Actor a : LIST) {
-			String kind = a.real ? "me" : a.isItem() ? "item" : a.type == null ? "self" : "mob";
-			String id = a.isItem() ? a.item : a.type == null ? "-" : EntityType.getKey(a.type).toString();
+			String kind = a.real ? "me" : a.isItem() ? "item" : a.who != null ? "player" : a.type == null ? "self" : "mob";
+			String id = a.isItem() ? a.item : a.who != null ? a.who.id().toString() : a.type == null ? "-" : EntityType.getKey(a.type).toString();
 			out.add(String.format(Locale.ROOT, "actor %s %s %.4f %.4f %.4f %.3f %d %.3f %.3f %.4f %d %s", kind, id, a.x, a.y,
 					a.z, a.yaw, a.lookHead ? 1 : 0, a.pitch, a.roll, a.size, a.holder == null ? -1 : LIST.indexOf(a.holder),
 					a.slot == null ? "-" : a.slot.getName()));
 			out.add("name " + a.name);
+			if (a.who != null) {
+				out.add("parts " + a.parts);
+				a.came.forEach((s, i) -> {
+					if (!i.isEmpty()) {
+						out.add("wore " + s.getName() + " " + BuiltInRegistries.ITEM.getKey(i.getItem()));
+					}
+				});
+				for (var t : a.who.properties().get("textures")) {
+					out.add("skin " + t.value() + " " + (t.signature() == null ? "-" : t.signature()));
+				}
+			}
 			out.add("pose " + a.pose);
+			a.gear.forEach((s, g) -> out.add("gear " + s.getName() + " " + (g.isEmpty() ? "-" : g)));
 			Poses.writeJoints(out, a.joints);
 		}
 		if (Backdrop.on()) {
@@ -2165,6 +2514,8 @@ public final class Studio {
 							a = new Actor();
 							if (f[1].equals("item")) {
 								a.item = f[2];
+							} else if (f[1].equals("player")) {
+								a.who = new GameProfile(UUID.fromString(f[2]), "-");
 							} else if (f[1].equals("mob")) {
 								a.type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(f[2]));
 							}
@@ -2193,11 +2544,27 @@ public final class Studio {
 					case "name" -> {
 						if (cur != null && !cur.real) {
 							cur.name = line.trim().substring(5);
+							if (cur.who != null) {
+								cur.who = new GameProfile(cur.who.id(), cur.name);
+							}
 						}
+					}
+					case "parts" -> cur.parts = Integer.parseInt(f[1]);
+					case "wore" -> cur.came.put(EquipmentSlot.byName(f[1]), stack(f[2]));
+					case "skin" -> {
+						com.google.common.collect.Multimap<String, com.mojang.authlib.properties.Property> m =
+								com.google.common.collect.HashMultimap.create();
+						m.put("textures", new com.mojang.authlib.properties.Property("textures", f[1], f[2].equals("-") ? null : f[2]));
+						cur.who = new GameProfile(cur.who.id(), cur.who.name(), new com.mojang.authlib.properties.PropertyMap(m));
 					}
 					case "pose" -> {
 						if (cur != null) {
 							cur.pose = line.trim().substring(5);
+						}
+					}
+					case "gear" -> {
+						if (cur != null) {
+							cur.gear.put(EquipmentSlot.byName(f[1]), f[2].equals("-") ? "" : f[2]);
 						}
 					}
 					case "joint" -> {

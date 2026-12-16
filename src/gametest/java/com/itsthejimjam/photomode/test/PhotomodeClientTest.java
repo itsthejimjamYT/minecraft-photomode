@@ -51,6 +51,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			throw new RuntimeException(e);
 		}
 
+		// PM_MP=1: gameplay takes on a server
+		if (System.getenv("PM_MP") != null) {
+			LongSteps.multiplayer(context, this);
+			return;
+		}
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			buildScene(server);
@@ -798,6 +803,21 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				context.runOnClient(mc -> PhotoCapture.testRoute = 0);
 				return;
 			}
+			// PM_LONG=1200: a busy recording of that many seconds
+			if (System.getenv("PM_LONG") != null) {
+				LongSteps.busy(context, server, this, Integer.parseInt(System.getenv("PM_LONG")));
+				return;
+			}
+			// PM_GEAR=1: armor and held things on scene characters
+			if (System.getenv("PM_GEAR") != null) {
+				GearSteps.run(context, server, this);
+				return;
+			}
+			// PM_LOOK=1: a take against the live game, for every kind of entity
+			if (System.getenv("PM_LOOK") != null) {
+				LookSteps.run(context, server, this, "look_");
+				return;
+			}
 			// PM_TAKE=1: gameplay takes, speed, rack focus
 			if (System.getenv("PM_TAKE") != null) {
 				TakeSteps.run(context, world, this);
@@ -919,7 +939,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 		copy(context.<File, RuntimeException>computeOnClient(mc -> PhotoCapture.lastSavedFile()).toPath(), name);
 	}
 
-	private void copy(Path from, String name) {
+	void copy(Path from, String name) {
 		try {
 			Files.copy(from, outDir.resolve(name), StandardCopyOption.REPLACE_EXISTING);
 		} catch (Exception e) {

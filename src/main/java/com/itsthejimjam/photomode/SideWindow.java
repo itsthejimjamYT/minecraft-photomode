@@ -22,6 +22,8 @@ public final class SideWindow {
 	public static final int LABEL = 0xFFCDCDD4;
 	public static final int DIM = 0xFF6E6E76;
 	public static final int VALUE = 0xFFFFFFFF;
+	/** A drop-down box starts this far in, beside the < and > arrows. */
+	private static final float DROP_IN = 14.0f;
 	public static final int TRACK = 0x28FFFFFF;
 
 	/** One row; built fresh every frame by the window's owner. */
@@ -519,8 +521,8 @@ public final class SideWindow {
 					Ui.tri(gr, vx1 - 2.0f, cy, vx1 - 8.4f, cy - 4.0f, vx1 - 8.4f, cy + 4.0f, ac);
 					float cxm = (vx0 + vx1) * 0.5f;
 					if (r.options != null && r.enabled) {
-						Ui.frame(gr, vx0 + 30.0f, ry0 + 2.0f, vx1 - 30.0f, ry1 - 2.0f, px, 0x5AFFFFFF);
-						Ui.tri(gr, vx1 - 40.0f, cy - 1.5f, vx1 - 34.0f, cy - 1.5f, vx1 - 37.0f, cy + 2.5f, LABEL);
+						Ui.frame(gr, vx0 + DROP_IN, ry0 + 2.0f, vx1 - DROP_IN, ry1 - 2.0f, px, 0x5AFFFFFF);
+						Ui.tri(gr, vx1 - DROP_IN - 9.0f, cy - 1.5f, vx1 - DROP_IN - 3.0f, cy - 1.5f, vx1 - DROP_IN - 6.0f, cy + 2.5f, LABEL);
 						if (r.label.equals(dropLabel)) {
 							dropRow = r;
 							dropRowY = ry1;
@@ -529,7 +531,7 @@ public final class SideWindow {
 					if (r.options != null && r.enabled) {
 						// inside the drop-down box, left of its arrow (James 2026-12-16: "Crossbow Charge", "Select a
 						// joint", "Default" ran over the arrow)
-						float bx0 = vx0 + 34.0f, bx1 = vx1 - 43.0f;
+						float bx0 = vx0 + DROP_IN + 3.0f, bx1 = vx1 - DROP_IN - 11.0f;
 						Ui.textFit(gr, r.value, (bx0 + bx1) * 0.5f, ty, fs, Math.max(10.0f, bx1 - bx0), vc, false);
 					} else {
 						Ui.textFit(gr, r.value, cxm, ty, fs, vx1 - vx0 - 28.0f, vc, false);
@@ -772,9 +774,9 @@ public final class SideWindow {
 			case CHOICE -> {
 				if (dbl && mx < vx0 && r.reset != null) {
 					r.reset.run();
-				} else if (mx < vx0 + 30.0f && mx >= vx0 - 4.0f) {
+				} else if (mx < vx0 + (r.options != null ? DROP_IN : 30.0f) && mx >= vx0 - 4.0f) {
 					r.step.accept(-1);
-				} else if (mx >= vx1 - 30.0f) {
+				} else if (mx >= vx1 - (r.options != null ? DROP_IN : 30.0f)) {
 					r.step.accept(1);
 				} else if (mx >= vx0 && r.options != null) {
 					dropLabel = r.label;

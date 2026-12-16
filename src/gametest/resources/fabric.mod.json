@@ -5,6 +5,9 @@
 	"name": "Photomode background tests",
 	"environment": "client",
 	"entrypoints": {
+		"main": [
+			"com.itsthejimjam.photomode.test.TestItems"
+		],
 		"fabric-client-gametest": [
 			"com.itsthejimjam.photomode.test.PhotomodeClientTest"
 		]
