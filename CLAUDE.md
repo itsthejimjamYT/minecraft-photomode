@@ -504,8 +504,8 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
       snow (the pack draws its own weather; rain level is 1 there). Bugs found on the way: `pow(negative, 2.0)` gave
       no bolt (undefined in GLSL: squares now); the bolt's direction was mirrored (view space x right, y up, z
       forward is left-handed: a cross product there gives world +Z).
-- [ ] Frame accumulation (7b.3): Clean Shot 8..64 (jitter), lens DoF by moving the camera over the aperture,
-      motion-blur sub-frames, "Shooting k/N" toasts. **WAITS FOR JAMES (asked 2026-12-15):** this mod's blur is the
+- [x] Frame accumulation (7b.3): NOT BUILT, James's decision 2026-12-16: "Keep current blur". Photos keep this
+      mod's tuned blur (the same as the viewfinder); do not add Zelda's accumulated lens blur. Was asked because: this mod's blur is the
       tuned look of his camera mod (`DofParams`, not a physical lens); Zelda's photo blur averages 32 real camera
       positions across the aperture, which would give photos a different blur from the viewfinder. Long exposure
       (real-time sub-frames) already exists here.
