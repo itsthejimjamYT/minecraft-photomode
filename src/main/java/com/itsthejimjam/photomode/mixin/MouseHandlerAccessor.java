@@ -13,4 +13,10 @@ public interface MouseHandlerAccessor {
 
 	@Accessor("ypos")
 	void photomode$setYpos(double y);
+
+	@Accessor("xpos")
+	double photomode$xpos();
+
+	@Accessor("ypos")
+	double photomode$ypos();
 }

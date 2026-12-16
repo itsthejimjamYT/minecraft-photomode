@@ -5,7 +5,6 @@ import java.util.Locale;
 import com.mojang.blaze3d.textures.GpuTextureView;
 
 import net.minecraft.client.renderer.PostChain;
-import net.minecraft.util.Mth;
 
 /**
  * All live state for the cinematic filter: on/off and every adjustable value. There is
@@ -208,8 +207,8 @@ public final class FilterSession {
 
 	/** Commit the reticle position as the focus point and leave focus-pick mode. */
 	public static void commitFocus() {
-		focusU = Mth.clamp(cursorU, 0.0f, 1.0f);
-		focusV = Mth.clamp(cursorV, 0.0f, 1.0f);
+		focusU = Mc.clamp(cursorU, 0.0f, 1.0f);
+		focusV = Mc.clamp(cursorV, 0.0f, 1.0f);
 		focusPicking = false;
 		newFocus();
 	}
@@ -229,8 +228,8 @@ public final class FilterSession {
 	 *  settings panel is open and the scene behind it is clicked directly. */
 	/** The Replay timeline's focus key: the + mark moved without picking a target again. */
 	public static void setFocusQuiet(float u, float v) {
-		focusU = Mth.clamp(u, 0.0f, 1.0f);
-		focusV = Mth.clamp(v, 0.0f, 1.0f);
+		focusU = Mc.clamp(u, 0.0f, 1.0f);
+		focusV = Mc.clamp(v, 0.0f, 1.0f);
 	}
 
 	/** Test hook: where focus is now, in blocks; below 0 = the autofocus at the + mark has it. */
@@ -240,15 +239,15 @@ public final class FilterSession {
 	}
 
 	public static void setFocus(float u, float v) {
-		focusU = Mth.clamp(u, 0.0f, 1.0f);
-		focusV = Mth.clamp(v, 0.0f, 1.0f);
+		focusU = Mc.clamp(u, 0.0f, 1.0f);
+		focusV = Mc.clamp(v, 0.0f, 1.0f);
 		newFocus();
 	}
 
 	/** Called from the turn-redirect mixin while picking: mouse delta moves the reticle. */
 	public static void moveCursor(double dx, double dy) {
-		cursorU = Mth.clamp(cursorU + (float) dx * CURSOR_SENS, 0.0f, 1.0f);
-		cursorV = Mth.clamp(cursorV - (float) dy * CURSOR_SENS, 0.0f, 1.0f);
+		cursorU = Mc.clamp(cursorU + (float) dx * CURSOR_SENS, 0.0f, 1.0f);
+		cursorV = Mc.clamp(cursorV - (float) dy * CURSOR_SENS, 0.0f, 1.0f);
 	}
 
 	// ------------------------------------------------------------------ zoom (scroll wheel)
@@ -284,7 +283,7 @@ public final class FilterSession {
 
 	public static void setFocalIndex(int i) {
 		focalOverride = -1;   // the lens is used again
-		focalIndex = Mth.clamp(i, 0, FOCAL_STOPS.length - 1);
+		focalIndex = Mc.clamp(i, 0, FOCAL_STOPS.length - 1);
 	}
 
 	public static void stepFocal(int dir) {
@@ -327,7 +326,7 @@ public final class FilterSession {
 	private static float focalOverride = -1;
 
 	public static void setFocalOverride(float mm) {
-		focalOverride = mm <= 0 ? -1 : Mth.clamp(mm, 14.0f, 600.0f);
+		focalOverride = mm <= 0 ? -1 : Mc.clamp(mm, 14.0f, 600.0f);
 	}
 
 	/** The focal length the picture has now (the timeline's, else the lens stop). */
@@ -374,7 +373,7 @@ public final class FilterSession {
 	public static double lookZoomFactor() {
 		double game = Math.toRadians(net.minecraft.client.Minecraft.getInstance().options.fov().get() * 0.5);
 		double ours = Math.toRadians(effectiveFov() * 0.5);
-		return Mth.clamp(Math.sqrt(Math.tan(ours) / Math.tan(game)), 0.25, 1.0);
+		return Mc.clamp(Math.sqrt(Math.tan(ours) / Math.tan(game)), 0.25, 1.0);
 	}
 
 	/** Applied by {@code CameraZoomMixin}. In photo mode the render FOV is the computed
@@ -390,7 +389,7 @@ public final class FilterSession {
 	}
 
 	public static void setShootModeIndex(int i) {
-		shootMode = Mth.clamp(i, 0, 3);
+		shootMode = Mc.clamp(i, 0, 3);
 	}
 
 	public static void stepShootMode(int dir) {
@@ -420,7 +419,7 @@ public final class FilterSession {
 	}
 
 	public static void setMeteringIndex(int i) {
-		meteringMode = Mth.clamp(i, 0, 2);
+		meteringMode = Mc.clamp(i, 0, 2);
 	}
 
 	public static void stepMetering(int dir) {
@@ -464,13 +463,13 @@ public final class FilterSession {
 
 	public static void setApertureIndex(int i) {
 		if (!autoAperture()) {
-			apertureIndex = Mth.clamp(i, 0, F_STOPS.length - 1);
+			apertureIndex = Mc.clamp(i, 0, F_STOPS.length - 1);
 		}
 	}
 
 	public static void stepAperture(int dir) {
 		if (!autoAperture()) {
-			apertureIndex = Mth.clamp(apertureIndex + dir, 0, F_STOPS.length - 1);
+			apertureIndex = Mc.clamp(apertureIndex + dir, 0, F_STOPS.length - 1);
 		}
 	}
 
@@ -484,7 +483,7 @@ public final class FilterSession {
 
 	public static void setShutterIndex(int i) {
 		if (!autoShutter()) {
-			shutterIndex = Mth.clamp(i, 0, SHUTTER_S.length - 1);
+			shutterIndex = Mc.clamp(i, 0, SHUTTER_S.length - 1);
 		}
 	}
 
@@ -492,7 +491,7 @@ public final class FilterSession {
 		// Negated so "up / scroll-up" = a faster shutter (higher 1/x number), matching
 		// how the aperture and ISO dials read.
 		if (!autoShutter()) {
-			shutterIndex = Mth.clamp(shutterIndex - dir, 0, SHUTTER_S.length - 1);
+			shutterIndex = Mc.clamp(shutterIndex - dir, 0, SHUTTER_S.length - 1);
 		}
 	}
 
@@ -510,12 +509,12 @@ public final class FilterSession {
 			autoIso = true;
 		} else {
 			autoIso = false;
-			isoIndex = Mth.clamp(i - 1, 0, ISO_VALUES.length - 1);
+			isoIndex = Mc.clamp(i - 1, 0, ISO_VALUES.length - 1);
 		}
 	}
 
 	public static void stepIsoMode(int dir) {
-		setIsoModeIndex(Mth.clamp(isoModeIndex() + dir, 0, ISO_VALUES.length));
+		setIsoModeIndex(Mc.clamp(isoModeIndex() + dir, 0, ISO_VALUES.length));
 	}
 
 	public static void resetIso() {
@@ -532,11 +531,11 @@ public final class FilterSession {
 	}
 
 	public static void setExposureIndex(int i) {
-		exposureIndex = Mth.clamp(i, 0, EXPOSURE_STEPS - 1);
+		exposureIndex = Mc.clamp(i, 0, EXPOSURE_STEPS - 1);
 	}
 
 	public static void stepExposure(int dir) {
-		exposureIndex = Mth.clamp(exposureIndex + dir, 0, EXPOSURE_STEPS - 1);
+		exposureIndex = Mc.clamp(exposureIndex + dir, 0, EXPOSURE_STEPS - 1);
 	}
 
 	public static void resetExposure() {
@@ -548,11 +547,11 @@ public final class FilterSession {
 	}
 
 	public static void setWhiteBalanceIndex(int i) {
-		wbIndex = Mth.clamp(i, 0, WB_KELVIN.length - 1);
+		wbIndex = Mc.clamp(i, 0, WB_KELVIN.length - 1);
 	}
 
 	public static void stepWhiteBalance(int dir) {
-		wbIndex = Mth.clamp(wbIndex + dir, 0, WB_KELVIN.length - 1);
+		wbIndex = Mc.clamp(wbIndex + dir, 0, WB_KELVIN.length - 1);
 	}
 
 	public static void resetWhiteBalance() {
@@ -564,11 +563,11 @@ public final class FilterSession {
 	}
 
 	public static void setFilterNdIndex(int i) {
-		ndIndex = Mth.clamp(i, 0, FILTER_ND_STOPS.length - 1);
+		ndIndex = Mc.clamp(i, 0, FILTER_ND_STOPS.length - 1);
 	}
 
 	public static void stepFilterNd(int dir) {
-		ndIndex = Mth.clamp(ndIndex + dir, 0, FILTER_ND_STOPS.length - 1);
+		ndIndex = Mc.clamp(ndIndex + dir, 0, FILTER_ND_STOPS.length - 1);
 	}
 
 	public static void resetFilterNd() {
@@ -594,11 +593,11 @@ public final class FilterSession {
 	}
 
 	public static void setStrengthIndex(int i) {
-		strengthIndex = Mth.clamp(i, 0, STRENGTH_STEPS - 1);
+		strengthIndex = Mc.clamp(i, 0, STRENGTH_STEPS - 1);
 	}
 
 	public static void stepRecipeStrength(int dir) {
-		strengthIndex = Mth.clamp(strengthIndex + dir, 0, STRENGTH_STEPS - 1);
+		strengthIndex = Mc.clamp(strengthIndex + dir, 0, STRENGTH_STEPS - 1);
 	}
 
 	public static void resetRecipeStrength() {
@@ -610,11 +609,11 @@ public final class FilterSession {
 	}
 
 	public static void setPolarizerIndex(int i) {
-		polarizerIndex = Mth.clamp(i, 0, PERCENT_OPTIONS.length - 1);
+		polarizerIndex = Mc.clamp(i, 0, PERCENT_OPTIONS.length - 1);
 	}
 
 	public static void stepPolarizer(int dir) {
-		polarizerIndex = Mth.clamp(polarizerIndex + dir, 0, PERCENT_OPTIONS.length - 1);
+		polarizerIndex = Mc.clamp(polarizerIndex + dir, 0, PERCENT_OPTIONS.length - 1);
 	}
 
 	public static void resetPolarizer() {
@@ -626,11 +625,11 @@ public final class FilterSession {
 	}
 
 	public static void setMistIndex(int i) {
-		mistIndex = Mth.clamp(i, 0, PERCENT_OPTIONS.length - 1);
+		mistIndex = Mc.clamp(i, 0, PERCENT_OPTIONS.length - 1);
 	}
 
 	public static void stepMist(int dir) {
-		mistIndex = Mth.clamp(mistIndex + dir, 0, PERCENT_OPTIONS.length - 1);
+		mistIndex = Mc.clamp(mistIndex + dir, 0, PERCENT_OPTIONS.length - 1);
 	}
 
 	public static void resetMist() {
@@ -642,7 +641,7 @@ public final class FilterSession {
 	}
 
 	public static void setGridIndex(int i) {
-		gridIndex = Mth.clamp(i, 0, GRID_TYPES.length - 1);
+		gridIndex = Mc.clamp(i, 0, GRID_TYPES.length - 1);
 	}
 
 	public static void stepGrid(int dir) {
@@ -658,7 +657,7 @@ public final class FilterSession {
 	}
 
 	public static void setHistogramIndex(int i) {
-		histogramIndex = Mth.clamp(i, 0, HISTOGRAM_MODES.length - 1);
+		histogramIndex = Mc.clamp(i, 0, HISTOGRAM_MODES.length - 1);
 	}
 
 	public static void stepHistogram(int dir) {
@@ -674,7 +673,7 @@ public final class FilterSession {
 	}
 
 	public static void setHudAnchorIndex(int i) {
-		hudAnchorIndex = Mth.clamp(i, 0, HUD_ANCHORS.length - 1);
+		hudAnchorIndex = Mc.clamp(i, 0, HUD_ANCHORS.length - 1);
 	}
 
 	public static void stepHudAnchor(int dir) {
@@ -690,7 +689,7 @@ public final class FilterSession {
 	}
 
 	public static void setHudOpacityIndex(int i) {
-		hudOpacityIndex = Mth.clamp(i, 0, HUD_OPACITY.length - 1);
+		hudOpacityIndex = Mc.clamp(i, 0, HUD_OPACITY.length - 1);
 	}
 
 	public static void stepHudOpacity(int dir) {
@@ -784,7 +783,7 @@ public final class FilterSession {
 	public static void setFocusFollowsIndex(int i) {
 		int before = focusFollows;
 		Timeline.releaseFocus();
-		focusFollows = Mth.clamp(i, 0, 2);
+		focusFollows = Mc.clamp(i, 0, 2);
 		if (focusFollows == 2) {
 			if (!pickTarget()) {
 				focusFollows = before;
@@ -856,7 +855,7 @@ public final class FilterSession {
 	public static void setLiveBlur(boolean on) { liveBlur = on; }
 
 	public static int focusModeIndex() { return focusMode; }
-	public static void setFocusModeIndex(int i) { Timeline.releaseFocus(); focusMode = Mth.clamp(i, 0, FOCUS_M.length); }
+	public static void setFocusModeIndex(int i) { Timeline.releaseFocus(); focusMode = Mc.clamp(i, 0, FOCUS_M.length); }
 	public static void stepFocusMode(int dir) { setFocusModeIndex(focusMode == 0 && dir > 0 ? FOCUS_MANUAL_BASE : focusMode + dir); }
 	public static void resetFocusMode() { Timeline.releaseFocus(); focusMode = 0; }
 	public static boolean focusManual() { return focusMode > 0; }
@@ -927,24 +926,24 @@ public final class FilterSession {
 		if (autoShutter() && autoAperture()) {                     // P — split, favouring shutter
 			int shWant = Math.round(steps * 0.6f);
 			int sh0 = shutterIndex;
-			shutterIndex = Mth.clamp(sh0 - shWant, 0, shFloor);
+			shutterIndex = Mc.clamp(sh0 - shWant, 0, shFloor);
 			absorbed += sh0 - shutterIndex;                        // darken = lower index
 			int ap0 = apertureIndex;
-			apertureIndex = Mth.clamp(ap0 + (steps - shWant), AP_PROGRAM_LO, AP_PROGRAM_HI);
+			apertureIndex = Mc.clamp(ap0 + (steps - shWant), AP_PROGRAM_LO, AP_PROGRAM_HI);
 			absorbed += apertureIndex - ap0;                       // darken = higher index
 		} else if (autoShutter()) {                                // A
 			int sh0 = shutterIndex;
-			shutterIndex = Mth.clamp(sh0 - steps, 0, shFloor);
+			shutterIndex = Mc.clamp(sh0 - steps, 0, shFloor);
 			absorbed = sh0 - shutterIndex;
 		} else if (autoAperture()) {                               // S
 			int ap0 = apertureIndex;
-			apertureIndex = Mth.clamp(apertureIndex + steps, 0, F_STOPS.length - 1);
+			apertureIndex = Mc.clamp(apertureIndex + steps, 0, F_STOPS.length - 1);
 			absorbed = apertureIndex - ap0;
 		}
 
 		int leftover = steps - absorbed;                           // primary dial clamped this off
 		if (autoIso && leftover != 0) {
-			isoIndex = Mth.clamp(isoIndex - leftover, ISO_BASE, ISO_AUTO_CEIL);
+			isoIndex = Mc.clamp(isoIndex - leftover, ISO_BASE, ISO_AUTO_CEIL);
 		}
 	}
 

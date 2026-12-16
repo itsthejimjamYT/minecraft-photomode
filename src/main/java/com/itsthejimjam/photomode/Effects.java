@@ -8,7 +8,6 @@ import java.util.Random;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.util.Mth;
 
 /**
  * Studio > Add Effects (docs/zelda-ui-spec.md 6.6). The Zelda build draws its eight effects in its film shader;
@@ -291,7 +290,7 @@ public final class Effects {
 			return;
 		}
 		Fx f = new Fx();
-		f.kind = Mth.clamp(Integer.parseInt(t[1]), 0, KINDS.length - 1);
+		f.kind = Mc.clamp(Integer.parseInt(t[1]), 0, KINDS.length - 1);
 		f.x = Double.parseDouble(t[2]);
 		f.y = Double.parseDouble(t[3]);
 		f.z = Double.parseDouble(t[4]);

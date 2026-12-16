@@ -8,8 +8,10 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.GpuFormat;
+//? if <26.4 {
 import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+//?}
 
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.PostChainConfig;
@@ -35,6 +37,8 @@ public abstract class PostChainFormatMixin {
 		return Photo16.isOurs(this) ? GpuFormat.RGBA16_UNORM : format;
 	}
 
+	// (since 26.4 a pipeline takes the format of what it draws into)
+	//? if <26.4 {
 	/** ... and their passes are built to draw into 16-bit targets (all but the last copy back to the game's picture). */
 	@WrapOperation(method = "createPass", at = @At(value = "INVOKE",
 			target = "Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;build()Lcom/mojang/blaze3d/pipeline/RenderPipeline;"))
@@ -45,5 +49,6 @@ public abstract class PostChainFormatMixin {
 		}
 		return original.call(builder);
 	}
+	//?}
 }
 //?}

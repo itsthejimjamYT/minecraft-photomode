@@ -1,7 +1,5 @@
 package com.itsthejimjam.photomode;
 
-import com.mojang.blaze3d.opengl.GlStateManager;
-import com.mojang.blaze3d.opengl.GlTexture;
 import com.mojang.blaze3d.textures.GpuTexture;
 
 import org.lwjgl.opengl.GL11;
@@ -20,19 +18,28 @@ public final class TileBlit {
 	}
 
 	public static boolean usable(GpuTexture t) {
-		return t instanceof GlTexture;
+		return id(t) >= 0;
+	}
+
+	/** OpenGL's number of a texture, -1 on another backend. */
+	static int id(GpuTexture t) {
+		//? if >=26.4 {
+		/*return t instanceof com.itsthejimjam.photomode.mixin.GlTextureAccessor gl ? gl.photomode$id() : -1;
+		*///?} else
+		return t instanceof com.mojang.blaze3d.opengl.GlTexture gl ? gl.glId() : -1;
 	}
 
 	public static void copy(GpuTexture src, GpuTexture dst, int srcX, int srcY, int dstX, int dstY, int w, int h) {
 		boolean depth = src.getFormat().hasDepthAspect();
-		int s = ((GlTexture) src).glId(), d = ((GlTexture) dst).glId();
+		int s = id(src), d = id(dst);
 		if (readFbo == 0) {
 			readFbo = GL30.glGenFramebuffers();
 			drawFbo = GL30.glGenFramebuffers();
 		}
 		int oldRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
 		int oldDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-		GlStateManager._disableScissorTest();
+		boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);   // put back after: the game keeps its own count of it
+		GL11.glDisable(GL11.GL_SCISSOR_TEST);
 		int point = depth ? GL30.GL_DEPTH_ATTACHMENT : GL30.GL_COLOR_ATTACHMENT0;
 		int other = depth ? GL30.GL_COLOR_ATTACHMENT0 : GL30.GL_DEPTH_ATTACHMENT;
 		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
@@ -43,6 +50,9 @@ public final class TileBlit {
 		GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, point, GL11.GL_TEXTURE_2D, d, 0);
 		GL30.glBlitFramebuffer(srcX, srcY, srcX + w, srcY + h, dstX, dstY, dstX + w, dstY + h,
 				depth ? GL11.GL_DEPTH_BUFFER_BIT : GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+		if (scissor) {
+			GL11.glEnable(GL11.GL_SCISSOR_TEST);
+		}
 		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldRead);
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDraw);
 		int err = GL11.glGetError();

@@ -169,7 +169,7 @@ public final class Photo16 {
 		int w = t.width, h = t.height;
 		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "photomode 16-bit readback", GpuBuffer.USAGE_MAP_READ
 				| GpuBuffer.USAGE_COPY_DST, (long) w * h * 8);
-		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(tex, buffer, 0L, () -> {
+		Mc.copyToBuffer(tex, buffer, () -> {
 			byte[][] out = new byte[1][];
 			try {
 				Mc.read(buffer, data -> {
@@ -195,7 +195,7 @@ public final class Photo16 {
 				buffer.close();
 			}
 			done.accept(out[0]);
-		}, 0);
+		});
 	}
 
 	/** A 16-bit RGB PNG (colour type 2, bit depth 16), rows filtered with Sub. */

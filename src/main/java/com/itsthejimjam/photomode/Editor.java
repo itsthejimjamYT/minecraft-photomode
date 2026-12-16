@@ -24,8 +24,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.PostPass;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.util.Mth;
 
 import org.lwjgl.system.MemoryUtil;
 
@@ -113,7 +111,7 @@ public final class Editor {
 	}
 
 	public static void setTweak(int i, int value) {
-		TWEAK[i] = Mth.clamp(value, -5, 5);
+		TWEAK[i] = Mc.clamp(value, -5, 5);
 		changed = true;
 	}
 
@@ -130,7 +128,7 @@ public final class Editor {
 	}
 
 	public static void setVignette(int v) {
-		vignette = Mth.clamp(v, -100, 100);
+		vignette = Mc.clamp(v, -100, 100);
 		changed = true;
 	}
 
@@ -158,7 +156,7 @@ public final class Editor {
 	}
 
 	public static void setEffect(int which, int v) {
-		v = Mth.clamp(v, 0, 100);
+		v = Mc.clamp(v, 0, 100);
 		switch (which) {
 			case 0 -> bloomStrength = v;
 			case 1 -> bloomSize = v;
@@ -221,7 +219,7 @@ public final class Editor {
 	}
 
 	private static float smooth(float a, float b, float x) {
-		float t = Mth.clamp((x - a) / (b - a), 0.0f, 1.0f);
+		float t = Mc.clamp((x - a) / (b - a), 0.0f, 1.0f);
 		return t * t * (3.0f - 2.0f * t);
 	}
 
@@ -313,23 +311,23 @@ public final class Editor {
 			while (seg < n - 2 && xv > x[seg + 1]) {
 				seg++;
 			}
-			float h = Math.max(1e-4f, x[seg + 1] - x[seg]), t = Mth.clamp((xv - x[seg]) / h, 0.0f, 1.0f);
+			float h = Math.max(1e-4f, x[seg + 1] - x[seg]), t = Mc.clamp((xv - x[seg]) / h, 0.0f, 1.0f);
 			float t2 = t * t, t3 = t2 * t;
-			out[i] = Mth.clamp((2 * t3 - 3 * t2 + 1) * y[seg] + (t3 - 2 * t2 + t) * h * m[seg]
+			out[i] = Mc.clamp((2 * t3 - 3 * t2 + 1) * y[seg] + (t3 - 2 * t2 + t) * h * m[seg]
 					+ (-2 * t3 + 3 * t2) * y[seg + 1] + (t3 - t2) * h * m[seg + 1], 0.0f, 1.0f);
 		}
 		return out;
 	}
 
 	private static float look(float[] table, float v) {
-		float f = Mth.clamp(v, 0.0f, 1.0f) * 255.0f;
+		float f = Mc.clamp(v, 0.0f, 1.0f) * 255.0f;
 		int i = Math.min(254, (int) f);
 		return table[i] + (table[i + 1] - table[i]) * (f - i);
 	}
 
 	private static void cubeLook(float[] c) {
 		int n = cubeSize;
-		float fr = Mth.clamp(c[0], 0, 1) * (n - 1), fg = Mth.clamp(c[1], 0, 1) * (n - 1), fb = Mth.clamp(c[2], 0, 1) * (n - 1);
+		float fr = Mc.clamp(c[0], 0, 1) * (n - 1), fg = Mc.clamp(c[1], 0, 1) * (n - 1), fb = Mc.clamp(c[2], 0, 1) * (n - 1);
 		int r0 = Math.min(n - 2, (int) fr), g0 = Math.min(n - 2, (int) fg), b0 = Math.min(n - 2, (int) fb);
 		float tr = fr - r0, tg = fg - g0, tb = fb - b0;
 		for (int k = 0; k < 3; k++) {
@@ -375,7 +373,7 @@ public final class Editor {
 		l2 += v[C_LIGHTS] / 100.0f * 0.12f * bump(l, 0.65f, 0.18f) * 4 * l * (1 - l) / 0.91f;
 		l2 += v[C_HIGHLIGHTS] / 100.0f * 0.12f * bump(l, 0.85f, 0.15f) * 4 * l * (1 - l) / 0.51f;
 		if (l2 != l) {
-			l2 = Mth.clamp(l2, 0.0f, 1.0f);
+			l2 = Mc.clamp(l2, 0.0f, 1.0f);
 			if (l > 1e-4f) {
 				float k = l2 / l;
 				r *= k;
@@ -414,9 +412,9 @@ public final class Editor {
 			grading |= v[GRADE + i] != 0;
 		}
 		if (mixer || cal) {
-			r = Mth.clamp(r, 0, 1);
-			g = Mth.clamp(g, 0, 1);
-			b = Mth.clamp(b, 0, 1);
+			r = Mc.clamp(r, 0, 1);
+			g = Mc.clamp(g, 0, 1);
+			b = Mc.clamp(b, 0, 1);
 			toHsl(r, g, b, hsl);
 			float h = hsl[0], s = hsl[1], li = hsl[2];
 			float dh = 0, ds = 0, dl = 0;
@@ -440,14 +438,14 @@ public final class Editor {
 				}
 			}
 			float grey = smooth(0.0f, 0.12f, s);   // a grey has no hue to act on
-			toRgb(h + dh * grey, Mth.clamp(s * (1.0f + ds), 0.0f, 1.0f), Mth.clamp(li + dl * s, 0.0f, 1.0f), hsl);
+			toRgb(h + dh * grey, Mc.clamp(s * (1.0f + ds), 0.0f, 1.0f), Mc.clamp(li + dl * s, 0.0f, 1.0f), hsl);
 			r = hsl[0];
 			g = hsl[1];
 			b = hsl[2];
 		}
 		if (grading || v[CAL_TINT] != 0) {
-			float y = Mth.clamp(0.2126f * r + 0.7152f * g + 0.0722f * b, 0.0f, 1.0f);
-			float t = Mth.clamp(y + v[BALANCE] / 100.0f * 0.25f, 0.0f, 1.0f);
+			float y = Mc.clamp(0.2126f * r + 0.7152f * g + 0.0722f * b, 0.0f, 1.0f);
+			float t = Mc.clamp(y + v[BALANCE] / 100.0f * 0.25f, 0.0f, 1.0f);
 			float[] w = {(1 - t) * (1 - t), 2 * t * (1 - t), t * t};
 			for (int z = 0; z < 3; z++) {
 				float sat = v[GRADE + z * 3 + 1] / 100.0f, lum = v[GRADE + z * 3 + 2] / 100.0f;
@@ -466,15 +464,15 @@ public final class Editor {
 			g -= st * 0.10f;
 			b += st * 0.05f;
 		}
-		c[0] = Mth.clamp(r, 0.0f, 1.0f);
-		c[1] = Mth.clamp(g, 0.0f, 1.0f);
-		c[2] = Mth.clamp(b, 0.0f, 1.0f);
+		c[0] = Mc.clamp(r, 0.0f, 1.0f);
+		c[1] = Mc.clamp(g, 0.0f, 1.0f);
+		c[2] = Mc.clamp(b, 0.0f, 1.0f);
 		if (cube != null && v[LUT_AMOUNT] > 0) {
 			float[] q = {c[0], c[1], c[2]};
 			cubeLook(q);
 			float a = v[LUT_AMOUNT] / 100.0f;
 			for (int k = 0; k < 3; k++) {
-				c[k] = Mth.clamp(c[k] + (q[k] - c[k]) * a, 0.0f, 1.0f);
+				c[k] = Mc.clamp(c[k] + (q[k] - c[k]) * a, 0.0f, 1.0f);
 			}
 		}
 	}
@@ -495,9 +493,7 @@ public final class Editor {
 	}
 
 	private static void bake() {
-		AbstractTexture tex = Minecraft.getInstance().getTextureManager()
-				.getTexture(Photomode.id("textures/effect/editor_lut.png"));
-		GpuTexture gpu = tex == null ? null : tex.getTexture();
+		GpuTexture gpu = Mc.fileTexture(Photomode.id("textures/effect/editor_lut.png"));
 		if (gpu == null) {
 			return;
 		}
@@ -541,7 +537,7 @@ public final class Editor {
 				}
 			}
 		}
-		RenderSystem.getDevice().createCommandEncoder().writeToTexture(gpu, table);
+		Mc.upload(gpu, table);
 		uploadedTo = gpu;
 	}
 
@@ -572,7 +568,7 @@ public final class Editor {
 			Layer k = MASKS.get(i);
 			mc[i] = k.v[CLARITY] / 100.0f;
 			mg[i] = k.v[GRAIN] / 100.0f;
-			ms[i] = GRAIN_SIZE_VALUES[Mth.clamp(Math.round(k.v[GRAIN_SIZE]), 0, 8)];
+			ms[i] = GRAIN_SIZE_VALUES[Mc.clamp(Math.round(k.v[GRAIN_SIZE]), 0, 8)];
 			mr[i] = k.v[GRAIN_ROUGH] / 100.0f;
 			m[i * 2] = new float[] {k.type, k.invert ? 1 : 0, k.feather / 100.0f, k.on ? k.v[OPACITY] / 100.0f : 0.0f};
 			m[i * 2 + 1] = k.type == 1 ? new float[] {k.sx, k.sy, Math.abs(k.ex - k.sx), Math.abs(k.ey - k.sy)}
@@ -583,7 +579,7 @@ public final class Editor {
 				.putVec4(showEdit ? FULL.v[OPACITY] / 100.0f : 0.0f, vignette / 100.0f,
 						bloom ? bloomStrength / 100.0f : 0.0f, bloomSize / 100.0f)
 				.putVec4(bloomThreshold / 100.0f, ca ? caStrength / 100.0f : 0.0f, FULL.v[GRAIN] / 100.0f,
-						GRAIN_SIZE_VALUES[Mth.clamp(Math.round(FULL.v[GRAIN_SIZE]), 0, 8)])
+						GRAIN_SIZE_VALUES[Mc.clamp(Math.round(FULL.v[GRAIN_SIZE]), 0, 8)])
 				.putVec4(FULL.v[GRAIN_ROUGH] / 100.0f, FULL.v[CLARITY] / 100.0f, fullPlain ? 0.0f : 1.0f, 0.0f)
 				.putVec4(px, py, pw, ph)
 				.putVec4(mc[0], mc[1], mc[2], mc[3])
@@ -776,7 +772,7 @@ public final class Editor {
 			}
 			r.add(pct("Effects", "FILM GRAIN", GRAIN, 1));
 			int li = picked;
-			int gs = Mth.clamp(Math.round(L.v[GRAIN_SIZE]), 0, 8);
+			int gs = Mc.clamp(Math.round(L.v[GRAIN_SIZE]), 0, 8);
 			r.add(SideWindow.slider(SideWindow.SLIDER, "GRAIN SIZE", GRAIN_SIZES[gs], gs / 8.0f, 0.0f,
 					t -> set(L, li, GRAIN_SIZE, Math.round(t * 8.0f))));
 			r.add(pct("Effects", "GRAIN ROUGHNESS", GRAIN_ROUGH, 5));
@@ -974,7 +970,7 @@ public final class Editor {
 	}
 
 	private static void moveBy(Layer L, float dx, float dy) {
-		float cx = Mth.clamp(centreX(L) + dx, 0.0f, 1.0f), cy = Mth.clamp(centreY(L) + dy, 0.0f, 1.0f);
+		float cx = Mc.clamp(centreX(L) + dx, 0.0f, 1.0f), cy = Mc.clamp(centreY(L) + dy, 0.0f, 1.0f);
 		dx = cx - centreX(L);
 		dy = cy - centreY(L);
 		L.sx += dx;
@@ -1022,8 +1018,8 @@ public final class Editor {
 			return;
 		}
 		float gy0 = y0 + 4.0f, gy1 = y1 - 4.0f;
-		float px = Mth.clamp((mx - x0) / Math.max(1.0f, x1 - x0), 0.0f, 1.0f);
-		float py = Mth.clamp((gy1 - my) / Math.max(1.0f, gy1 - gy0), 0.0f, 1.0f);
+		float px = Mc.clamp((mx - x0) / Math.max(1.0f, x1 - x0), 0.0f, 1.0f);
+		float py = Mc.clamp((gy1 - my) / Math.max(1.0f, gy1 - gy0), 0.0f, 1.0f);
 		if (phase == 0 || phase == 3) {
 			int hit = -1;
 			for (int i = 0; i < L.curve.size(); i++) {
@@ -1061,7 +1057,7 @@ public final class Editor {
 		} else if (curveDrag >= 0 && curveDrag < L.curve.size()) {
 			float lo = curveDrag > 0 ? L.curve.get(curveDrag - 1)[0] + 0.01f : 0.0f;
 			float hi = curveDrag < L.curve.size() - 1 ? L.curve.get(curveDrag + 1)[0] - 0.01f : 1.0f;
-			L.curve.get(curveDrag)[0] = Mth.clamp(px, lo, Math.max(lo, hi));
+			L.curve.get(curveDrag)[0] = Mc.clamp(px, lo, Math.max(lo, hi));
 			L.curve.get(curveDrag)[1] = py;
 		}
 		DIRTY[picked] = true;
@@ -1249,7 +1245,7 @@ public final class Editor {
 		for (String pt : s.split(";")) {
 			String[] xy = pt.split(",");
 			if (xy.length == 2) {
-				L.curve.add(new float[] {Mth.clamp(Float.parseFloat(xy[0]), 0.0f, 1.0f), Mth.clamp(Float.parseFloat(xy[1]), 0, 1)});
+				L.curve.add(new float[] {Mc.clamp(Float.parseFloat(xy[0]), 0.0f, 1.0f), Mc.clamp(Float.parseFloat(xy[1]), 0, 1)});
 			}
 		}
 		L.curve.sort((a, b) -> Float.compare(a[0], b[0]));
@@ -1258,7 +1254,7 @@ public final class Editor {
 	public static String write(boolean withUi) {
 		StringBuilder b = new StringBuilder();
 		b.append("[photomode_recipe]\nversion=2\napp=minecraft\n\n[grade]\n");
-		b.append("recipe=").append(FilmParams.RECIPE_NAMES[Mth.clamp(FilterSession.getRecipeIndex(), 0,
+		b.append("recipe=").append(FilmParams.RECIPE_NAMES[Mc.clamp(FilterSession.getRecipeIndex(), 0,
 				FilmParams.RECIPE_NAMES.length - 1)]).append('\n');
 		b.append("strength=").append(FilterSession.strengthIndex()).append('\n');
 		b.append("tweaks=").append(TWEAK[0]).append(',').append(TWEAK[1]).append(',').append(TWEAK[2]).append(',')
@@ -1352,12 +1348,12 @@ public final class Editor {
 					Layer L = new Layer(true);
 					float[] m = new float[10];
 					readFloats(kv.get("masks.mask_" + i), m);
-					L.type = Mth.clamp(Math.round(m[0]), 1, 3);
+					L.type = Mc.clamp(Math.round(m[0]), 1, 3);
 					L.on = m[1] != 0;
 					L.invert = m[2] != 0;
 					L.outline = m[3] != 0;
-					L.feather = Mth.clamp(m[4], 0, 100);
-					L.range = Mth.clamp(m[5], 0.05f, 3.0f);
+					L.feather = Mc.clamp(m[4], 0, 100);
+					L.range = Mc.clamp(m[5], 0.05f, 3.0f);
 					L.sx = m[6];
 					L.sy = m[7];
 					L.ex = m[8];
@@ -1378,7 +1374,7 @@ public final class Editor {
 		MASKS.clear();
 		MASKS.addAll(masks);
 		picked = 0;
-		vignette = Mth.clamp(Math.round(fx[0]), -100, 100);
+		vignette = Mc.clamp(Math.round(fx[0]), -100, 100);
 		bloom = fx[1] != 0;
 		bloomStrength = Math.round(fx[2]);
 		bloomSize = Math.round(fx[3]);
@@ -1387,7 +1383,7 @@ public final class Editor {
 		caStrength = Math.round(fx[6]);
 		showEdit = fx[7] != 0;
 		for (int i = 0; i < 5; i++) {
-			TWEAK[i] = Mth.clamp(Math.round(tw[i]), -5, 5);
+			TWEAK[i] = Mc.clamp(Math.round(tw[i]), -5, 5);
 		}
 		cube = newCube;
 		cubeSize = newSize;
@@ -1575,7 +1571,7 @@ public final class Editor {
 	}
 
 	public static void testPick(int i) {
-		picked = Mth.clamp(i, 0, MASKS.size());
+		picked = Mc.clamp(i, 0, MASKS.size());
 	}
 
 	public static String describe() {

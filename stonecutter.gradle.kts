@@ -18,8 +18,6 @@ stonecutter parameters {
 			replace("com/mojang/blaze3d/pipeline/ColorTargetState", "com/mojang/renderpearl/api/pipeline/ColorTargetState")
 			replace("com.mojang.blaze3d.pipeline.DepthStencilState", "com.mojang.renderpearl.api.pipeline.DepthStencilState")
 			replace("com/mojang/blaze3d/pipeline/DepthStencilState", "com/mojang/renderpearl/api/pipeline/DepthStencilState")
-			replace("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
-			replace("com/mojang/blaze3d/pipeline/RenderPipeline", "com/mojang/renderpearl/api/pipeline/RenderPipeline")
 			replace("com.mojang.blaze3d.systems.GpuQueryPool", "com.mojang.renderpearl.api.commands.GpuQueryPool")
 			replace("com/mojang/blaze3d/systems/GpuQueryPool", "com/mojang/renderpearl/api/commands/GpuQueryPool")
 			replace("com.mojang.blaze3d.textures.", "com.mojang.renderpearl.api.textures.")
@@ -27,6 +25,10 @@ stonecutter parameters {
 			replace("com/mojang/blaze3d/systems/GpuSurface", "com/mojang/renderpearl/api/device/GpuSurface")
 			replace("com/mojang/blaze3d/systems/CommandEncoder", "com/mojang/renderpearl/api/commands/CommandEncoder")
 			replace("org.lwjgl.glfw.GLFW", "com.itsthejimjam.photomode.GLFW")
+		}
+		string(current.parsed >= "26.3" && current.parsed < "26.4") {
+			replace("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
+			replace("com/mojang/blaze3d/pipeline/RenderPipeline", "com/mojang/renderpearl/api/pipeline/RenderPipeline")
 		}
 		string(current.parsed < "26.1") {
 			replace("GuiGraphicsExtractor", "GuiGraphics")

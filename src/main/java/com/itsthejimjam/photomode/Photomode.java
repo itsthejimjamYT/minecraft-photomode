@@ -97,7 +97,10 @@ public final class Photomode implements ClientModInitializer {
 		Editor.load();
 
 		HudElementRegistry.addLast(id("overlay"), new SettingsOverlay());
+		//? if <26.4 {
 		HudElementRegistry.addLast(id("recording"), (gr, delta) -> Takes.drawHud(gr));
+		//?} else
+		/*HudElementRegistry.addLast(id("recording"), gr -> Takes.drawHud(gr));*/
 		ClientTickEvents.END_CLIENT_TICK.register(Takes::endTick);
 
 		ClientTickEvents.START_CLIENT_TICK.register(mc -> {
@@ -266,11 +269,11 @@ public final class Photomode implements ClientModInitializer {
 			FilterSession.exit();
 		} else if (Keys.matches(focusKey, event)) {
 			var mc = Minecraft.getInstance();
-			double mx = mc.mouseHandler.xpos() / Math.max(1, mc.getWindow().getScreenWidth());
-			double my = mc.mouseHandler.ypos() / Math.max(1, mc.getWindow().getScreenHeight());
+			double mx = Mc.mouseX() / Math.max(1, mc.getWindow().getScreenWidth());
+			double my = Mc.mouseY() / Math.max(1, mc.getWindow().getScreenHeight());
 			// spec 7b.6: only over the picture, not over the menu strip or a side window
-			if (SettingsPanelScreen.pointerOverPicture(mc.mouseHandler.xpos() / Math.max(1, mc.getWindow().getScreenWidth()) * Ui.w(),
-					mc.mouseHandler.ypos() / Math.max(1, mc.getWindow().getScreenHeight()) * Ui.h())) {
+			if (SettingsPanelScreen.pointerOverPicture(Mc.mouseX() / Math.max(1, mc.getWindow().getScreenWidth()) * Ui.w(),
+					Mc.mouseY() / Math.max(1, mc.getWindow().getScreenHeight()) * Ui.h())) {
 				FilterSession.setFocus((float) mx, 1.0f - (float) my);
 				Toast.show("Focus set at the pointer");
 			} else {

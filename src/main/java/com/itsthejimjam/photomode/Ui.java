@@ -13,8 +13,8 @@ import com.mojang.blaze3d.textures.FilterMode;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+//? if <26.4
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -188,17 +188,14 @@ public final class Ui {
 	private static final short[] GW = new short[0x2200];
 	private static boolean fontReady;
 	private static boolean fontFailed;
+	//? if >=26.4 {
+	/*static final net.minecraft.client.gui.GuiPipeline TEXTURED = net.minecraft.client.gui.GuiPipeline.TEXTURED;
+	*///?} else
+	static final com.mojang.blaze3d.pipeline.RenderPipeline TEXTURED = RenderPipelines.GUI_TEXTURED;
 	private static String fontName = "";
 
 	public static String fontName() {
 		return fontName;
-	}
-
-	private static final class FontTexture extends DynamicTexture {
-		FontTexture(NativeImage img) {
-			super(() -> "photomode ui font", img);
-			this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-		}
 	}
 
 	private static void ensureFont() {
@@ -267,9 +264,7 @@ public final class Ui {
 					ni.setPixel(pxl, py, (a << 24) | 0xFFFFFF);
 				}
 			}
-			FontTexture tex = new FontTexture(ni);
-			tex.upload();
-			Minecraft.getInstance().getTextureManager().register(FONT_ID, tex);
+			Mc.addTexture(FONT_ID, "photomode ui font", ni, true);
 			fontReady = true;
 			Photomode.LOGGER.info("[Photomode] menu font: {}", fontName);
 		} catch (Throwable t) {
@@ -331,7 +326,7 @@ public final class Ui {
 				c = '?';
 			}
 			if (c != ' ') {
-				gr.blit(RenderPipelines.GUI_TEXTURED, FONT_ID, Math.round(pen) - 3, 0, GX[c], GY[c], GW[c], BAKE + 4,
+				gr.blit(Ui.TEXTURED, FONT_ID, Math.round(pen) - 3, 0, GX[c], GY[c], GW[c], BAKE + 4,
 						ATLAS_W, ATLAS_H, color);
 			}
 			pen += ADV[c];

@@ -10,7 +10,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.util.Mth;
 
 /**
  * User-authored film recipes, three slots ("Custom 1..3"). Each slot mirrors a
@@ -60,11 +59,11 @@ public final class CustomRecipes {
 		}
 
 		float value(int index) {
-			return min + Mth.clamp(index, 0, steps() - 1) * step;
+			return min + Mc.clamp(index, 0, steps() - 1) * step;
 		}
 
 		int index(float v) {
-			return Mth.clamp(Math.round((v - min) / step), 0, steps() - 1);
+			return Mc.clamp(Math.round((v - min) / step), 0, steps() - 1);
 		}
 
 		String format(float v) {
@@ -129,22 +128,22 @@ public final class CustomRecipes {
 		}
 
 		void adoptSanitised(Slot o) {
-			base = Mth.clamp(o.base, 0, FilmParams.FilmBase.values().length - 1);
-			dr = Mth.clamp(o.dr, 0, FilmParams.DR.values().length - 1);
-			highlight = Mth.clamp(o.highlight, Param.HIGHLIGHT.min, Param.HIGHLIGHT.max);
-			shadow = Mth.clamp(o.shadow, Param.SHADOW.min, Param.SHADOW.max);
-			color = Mth.clamp(o.color, -4, 4);
-			clarity = Mth.clamp(o.clarity, -5, 5);
-			chrome = Mth.clamp(o.chrome, 0, 2);
-			fxBlue = Mth.clamp(o.fxBlue, 0, 2);
-			wbR = Mth.clamp(o.wbR, -9, 9);
-			wbB = Mth.clamp(o.wbB, -9, 9);
-			grain = Mth.clamp(o.grain, 0, 2);
+			base = Mc.clamp(o.base, 0, FilmParams.FilmBase.values().length - 1);
+			dr = Mc.clamp(o.dr, 0, FilmParams.DR.values().length - 1);
+			highlight = Mc.clamp(o.highlight, Param.HIGHLIGHT.min, Param.HIGHLIGHT.max);
+			shadow = Mc.clamp(o.shadow, Param.SHADOW.min, Param.SHADOW.max);
+			color = Mc.clamp(o.color, -4, 4);
+			clarity = Mc.clamp(o.clarity, -5, 5);
+			chrome = Mc.clamp(o.chrome, 0, 2);
+			fxBlue = Mc.clamp(o.fxBlue, 0, 2);
+			wbR = Mc.clamp(o.wbR, -9, 9);
+			wbB = Mc.clamp(o.wbB, -9, 9);
+			grain = Mc.clamp(o.grain, 0, 2);
 			grainLarge = o.grainLarge;
-			monoToneWarm = Mth.clamp(o.monoToneWarm, -9, 9);
-			fade = Mth.clamp(o.fade, Param.FADE.min, Param.FADE.max);
-			split = Mth.clamp(o.split, 0, FilmParams.SplitTone.values().length - 1);
-			splitAmt = Mth.clamp(o.splitAmt, 0, 2);
+			monoToneWarm = Mc.clamp(o.monoToneWarm, -9, 9);
+			fade = Mc.clamp(o.fade, Param.FADE.min, Param.FADE.max);
+			split = Mc.clamp(o.split, 0, FilmParams.SplitTone.values().length - 1);
+			splitAmt = Mc.clamp(o.splitAmt, 0, 2);
 		}
 	}
 
@@ -171,11 +170,11 @@ public final class CustomRecipes {
 	// --- slot access ---
 
 	public static Slot slot(int i) {
-		return slots[Mth.clamp(i, 0, SLOTS - 1)];
+		return slots[Mc.clamp(i, 0, SLOTS - 1)];
 	}
 
 	public static String slotName(int i) {
-		return SLOT_NAMES[Mth.clamp(i, 0, SLOTS - 1)];
+		return SLOT_NAMES[Mc.clamp(i, 0, SLOTS - 1)];
 	}
 
 	public static int editingSlot(int recipeIndex) {
@@ -204,7 +203,7 @@ public final class CustomRecipes {
 	}
 
 	private static void set(Slot s, Param p, float v) {
-		v = Mth.clamp(v, p.min, p.max);
+		v = Mc.clamp(v, p.min, p.max);
 		switch (p) {
 			case HIGHLIGHT -> s.highlight = v;
 			case SHADOW -> s.shadow = v;
@@ -242,7 +241,7 @@ public final class CustomRecipes {
 	}
 
 	public static void setBaseIndex(int i) {
-		activeSlot().base = Mth.clamp(i, 0, FilmParams.FilmBase.values().length - 1);
+		activeSlot().base = Mc.clamp(i, 0, FilmParams.FilmBase.values().length - 1);
 		markDirty();
 	}
 
@@ -262,7 +261,7 @@ public final class CustomRecipes {
 	}
 
 	public static void setDrIndex(int i) {
-		activeSlot().dr = Mth.clamp(i, 0, FilmParams.DR.values().length - 1);
+		activeSlot().dr = Mc.clamp(i, 0, FilmParams.DR.values().length - 1);
 		markDirty();
 	}
 
@@ -282,7 +281,7 @@ public final class CustomRecipes {
 	}
 
 	public static void setChromeIndex(int i) {
-		activeSlot().chrome = Mth.clamp(i, 0, 2);
+		activeSlot().chrome = Mc.clamp(i, 0, 2);
 		markDirty();
 	}
 
@@ -302,7 +301,7 @@ public final class CustomRecipes {
 	}
 
 	public static void setFxBlueIndex(int i) {
-		activeSlot().fxBlue = Mth.clamp(i, 0, 2);
+		activeSlot().fxBlue = Mc.clamp(i, 0, 2);
 		markDirty();
 	}
 
@@ -322,7 +321,7 @@ public final class CustomRecipes {
 	}
 
 	public static void setSplitIndex(int i) {
-		activeSlot().split = Mth.clamp(i, 0, FilmParams.SplitTone.LABELS.length - 1);
+		activeSlot().split = Mc.clamp(i, 0, FilmParams.SplitTone.LABELS.length - 1);
 		markDirty();
 	}
 
@@ -342,7 +341,7 @@ public final class CustomRecipes {
 	}
 
 	public static void setSplitAmtIndex(int i) {
-		activeSlot().splitAmt = Mth.clamp(i, 0, 2);
+		activeSlot().splitAmt = Mc.clamp(i, 0, 2);
 		markDirty();
 	}
 
@@ -368,7 +367,7 @@ public final class CustomRecipes {
 
 	public static void setGrainIndex(int i) {
 		Slot s = activeSlot();
-		i = Mth.clamp(i, 0, GRAIN_OPTIONS.length - 1);
+		i = Mc.clamp(i, 0, GRAIN_OPTIONS.length - 1);
 		if (i == 0) {
 			s.grain = 0;
 			s.grainLarge = false;

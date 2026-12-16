@@ -41,6 +41,9 @@ tasks.processResources {
 	if (oldDepth) filesMatching(listOf("**/post/dof.fsh", "**/post/lights.fsh")) {
 		filter { line -> if (line.startsWith("#moj_import")) "#define JIMSBETTERSCREENSHOTS_SHADERPACK_DEPTH\n#define PHOTOMODE_SHADERPACK_DEPTH\n$line" else line }
 	}
+	val triangle = sc.current.parsed >= "26.4"   // the game's full-screen vertex shader got another name
+	inputs.property("triangle", triangle)
+	if (triangle) filesMatching("**/post_effect/*.json") { filter { line -> line.replace("core/screenquad", "core/screentriangle") } }
 	// 26.3 compiles shaders through SPIR-V: "#include", and what goes in and out is numbered.
 	val spirv = sc.current.parsed >= "26.3"
 	inputs.property("spirv", spirv)

@@ -11,12 +11,15 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 
 /** The game's own things whose place differs between Minecraft versions. */
@@ -154,4 +157,93 @@ public final class Mc {
 		*///?} else
 		net.minecraft.util.Util.getPlatform().openFile(dir);
 	}
+
+	// 26.4 has no Mth.clamp any more
+	public static int clamp(int v, int min, int max) {
+		return Math.min(Math.max(v, min), max);
+	}
+
+	public static float clamp(float v, float min, float max) {
+		return v < min ? min : Math.min(v, max);
+	}
+
+	public static double clamp(double v, double min, double max) {
+		return v < min ? min : Math.min(v, max);
+	}
+
+	/** The pointer in the window, in the window's own units. */
+	public static double mouseX() {
+		return ((com.itsthejimjam.photomode.mixin.MouseHandlerAccessor) Minecraft.getInstance().mouseHandler).photomode$xpos();
+	}
+
+	public static double mouseY() {
+		return ((com.itsthejimjam.photomode.mixin.MouseHandlerAccessor) Minecraft.getInstance().mouseHandler).photomode$ypos();
+	}
+
+	/** Copies a texture into a buffer; done runs on the render thread once the GPU is through with it. */
+	public static void copyToBuffer(GpuTexture t, GpuBuffer buffer, Runnable done) {
+		//? if >=26.4 {
+		/*RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t, buffer, 0L, 0);
+		RenderSystem.queueFencedTask(done);
+		*///?} else
+		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t, buffer, 0L, done, 0);
+	}
+
+	public static void upload(GpuTexture t, NativeImage img) {
+		//? if >=26.4 {
+		/*img.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), t);
+		*///?} else
+		RenderSystem.getDevice().createCommandEncoder().writeToTexture(t, img);
+	}
+
+	/** The GPU's copy of one of the game's (or a mod's) texture files. */
+	public static GpuTexture fileTexture(Identifier id) {
+		//? if >=26.4 {
+		/*var t = Minecraft.getInstance().getTextureManager().getTexture(id);
+		return t == null || t.textureView() == null ? null : t.textureView().texture();
+		*///?} else {
+		var t = Minecraft.getInstance().getTextureManager().getTexture(id);
+		return t == null ? null : t.getTexture();
+		//?}
+	}
+
+	/** Makes a texture of a picture, to be drawn under that name; the picture is closed with it (or right away). */
+	public static void addTexture(Identifier id, String name, NativeImage img, boolean smooth) {
+		//? if >=26.4 {
+		/*var old = OWN.remove(id);
+		try (img) {
+			var t = net.minecraft.client.renderer.texture.TextureResources.from2dImage(() -> name, img, smooth
+					? RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR) : RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST));
+			Minecraft.getInstance().getTextureManager().registerProvider(id, new net.minecraft.client.renderer.texture.ExternalTextureProvider(t));
+			OWN.put(id, t);
+		}
+		if (old != null) {
+			old.close();
+		}
+		*///?} else
+		Minecraft.getInstance().getTextureManager().register(id, new OwnTexture(name, img, smooth));
+	}
+
+	public static void dropTexture(Identifier id) {
+		Minecraft.getInstance().getTextureManager().release(id);
+		//? if >=26.4 {
+		/*var t = OWN.remove(id);   // the game does not close a texture it did not make
+		if (t != null) {
+			t.close();
+		}
+		*///?}
+	}
+
+	//? if >=26.4 {
+	/*private static final java.util.Map<Identifier, net.minecraft.client.renderer.texture.TextureResources> OWN = new java.util.HashMap<>();
+	*///?} else {
+	private static final class OwnTexture extends net.minecraft.client.renderer.texture.DynamicTexture {
+		OwnTexture(String name, NativeImage img, boolean smooth) {
+			super(() -> name, img);
+			if (smooth) {
+				this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+			}
+		}
+	}
+	//?}
 }

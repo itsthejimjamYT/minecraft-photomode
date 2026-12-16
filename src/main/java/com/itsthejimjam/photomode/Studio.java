@@ -385,7 +385,7 @@ public final class Studio {
 		float sx = FilterSession.getFocusU() * Ui.w();
 		float sy = (1.0f - FilterSession.getFocusV()) * Ui.h();
 		double[] hit = View.hit(sx, sy, 60.0);
-		double dist = Mth.clamp(hit != null ? hit[3] : 3.0, 1.8, 5.0);
+		double dist = Mc.clamp(hit != null ? hit[3] : 3.0, 1.8, 5.0);
 		double[] d = View.ray(sx, sy);
 		double dl = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 		// Zelda: 0.9 + 0.4 a character; Minecraft's characters are up to a block wide, so a block each (this mod's choice)
@@ -1071,8 +1071,8 @@ public final class Studio {
 	private static float[] headTo(Actor a, float eyeHeight) {
 		double dx = View.px - a.x, dy = View.py - (a.y + eyeHeight), dz = View.pz - a.z;
 		float want = (float) Math.toDegrees(Math.atan2(-dx, dz));
-		return new float[] {Mth.clamp(Mth.wrapDegrees(want - a.yaw), -75.0f, 75.0f),
-				Mth.clamp((float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))), -60.0f, 60.0f)};
+		return new float[] {Mc.clamp(Mth.wrapDegrees(want - a.yaw), -75.0f, 75.0f),
+				Mc.clamp((float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))), -60.0f, 60.0f)};
 	}
 
 	private static void place(Actor a) {
@@ -1353,7 +1353,7 @@ public final class Studio {
 
 	/** For the background test. */
 	public static void setSection(int i) {
-		section = Mth.clamp(i, 0, SECTIONS.length - 1);
+		section = Mc.clamp(i, 0, SECTIONS.length - 1);
 		page = false;
 	}
 
@@ -1696,7 +1696,7 @@ public final class Studio {
 	private static SideWindow.Row axis(String label, double value, double origin, double half,
 			java.util.function.DoubleConsumer set) {
 		return SideWindow.slider(SideWindow.SLIDER, label, SideWindow.fmt("%.2f m", value),
-				(float) Mth.clamp((value - origin + half) / (2.0 * half), 0.0, 1.0), 0.5f,
+				(float) Mc.clamp((value - origin + half) / (2.0 * half), 0.0, 1.0), 0.5f,
 				t -> set.accept(origin - half + 2.0 * half * t));
 	}
 
@@ -2039,7 +2039,7 @@ public final class Studio {
 
 	private static float segD(float px, float py, float ax, float ay, float bx, float by) {
 		float dx = bx - ax, dy = by - ay;
-		float t = Mth.clamp(((px - ax) * dx + (py - ay) * dy) / Math.max(1e-6f, dx * dx + dy * dy), 0.0f, 1.0f);
+		float t = Mc.clamp(((px - ax) * dx + (py - ay) * dy) / Math.max(1e-6f, dx * dx + dy * dy), 0.0f, 1.0f);
 		return (float) Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
 	}
 
@@ -2341,7 +2341,7 @@ public final class Studio {
 				if (cs != null && ts != null && per > 1e-6f) {
 					float ax = ts[0] - cs[0], ay = ts[1] - cs[1];
 					float along = (dx * ax + dy * ay) / Math.max(1e-3f, ax * ax + ay * ay) * HANDLE_M * fine;
-					j[3 + k] = Mth.clamp(j[3 + k] + along / per, -0.5f, 0.5f);
+					j[3 + k] = Mc.clamp(j[3 + k] + along / per, -0.5f, 0.5f);
 				}
 			} else if (tool == 1) {
 				// the joint turns so that its end (the handle) follows the mouse
@@ -2352,9 +2352,9 @@ public final class Studio {
 				double[] p0 = View.onPlane(oldMx, oldMy, View.px + c.x, View.py + c.y, View.pz + c.z);
 				double[] p1 = View.onPlane(oldMx + dx * fine, oldMy + dy * fine, View.px + c.x, View.py + c.y, View.pz + c.z);
 				Vector3f m = Rig.moveFor(in, new Vector3f((float) (p1[0] - p0[0]), (float) (p1[1] - p0[1]), (float) (p1[2] - p0[2])));
-				j[3] = Mth.clamp(j[3] + m.x, -0.5f, 0.5f);
-				j[4] = Mth.clamp(j[4] + m.y, -0.5f, 0.5f);
-				j[5] = Mth.clamp(j[5] + m.z, -0.5f, 0.5f);
+				j[3] = Mc.clamp(j[3] + m.x, -0.5f, 0.5f);
+				j[4] = Mc.clamp(j[4] + m.y, -0.5f, 0.5f);
+				j[5] = Mc.clamp(j[5] + m.z, -0.5f, 0.5f);
 			}
 			return;
 		}

@@ -6,6 +6,9 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?} else
 import net.minecraft.client.renderer.RenderPipelines;
 
 import org.spongepowered.asm.mixin.Mixin;

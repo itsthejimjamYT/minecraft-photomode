@@ -65,7 +65,7 @@ final class Gizmo {
 
 	private static float segDist(float px, float py, float ax, float ay, float bx, float by) {
 		float dx = bx - ax, dy = by - ay;
-		float t = Mth.clamp(((px - ax) * dx + (py - ay) * dy) / Math.max(1e-6f, dx * dx + dy * dy), 0.0f, 1.0f);
+		float t = Mc.clamp(((px - ax) * dx + (py - ay) * dy) / Math.max(1e-6f, dx * dx + dy * dy), 0.0f, 1.0f);
 		float cx = ax + dx * t, cy = ay + dy * t;
 		return (float) Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
 	}
@@ -170,7 +170,7 @@ final class Gizmo {
 				Backdrop.turn = Mth.wrapDegrees(Backdrop.turn + dx);
 			} else {
 				Effects.Fx f = Effects.get(fx);
-				f.size = (float) Mth.clamp(f.size * Math.exp(0.006 * dx), 0.05, 30.0);
+				f.size = (float) Mc.clamp(f.size * Math.exp(0.006 * dx), 0.05, 30.0);
 			}
 		} else if (ctrl) {
 			set(held, fx, p[0], p[1] - dy * k, p[2]);
@@ -212,7 +212,7 @@ final class Gizmo {
 		} else {
 			double dx = p[0] - View.px, dy = p[1] - View.py, dz = p[2] - View.pz;
 			double d = Math.max(1e-4, Math.sqrt(dx * dx + dy * dy + dz * dz));
-			double k = Mth.clamp(d + 0.25 * dir, 0.35, 120.0) / d;
+			double k = Mc.clamp(d + 0.25 * dir, 0.35, 120.0) / d;
 			double nx = View.px + dx * k, ny = View.py + dy * k, nz = View.pz + dz * k;
 			sx += nx - p[0];
 			sy += ny - p[1];

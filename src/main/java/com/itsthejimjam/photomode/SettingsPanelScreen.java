@@ -17,7 +17,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 import org.lwjgl.glfw.GLFW;
 
@@ -133,7 +132,7 @@ public final class SettingsPanelScreen extends Screen {
 	/** A cell over a list of steps: index in, index out, clamped at both ends. */
 	private static Cell stepCell(String label, String[] options, IntSupplier index, IntConsumer select, int def) {
 		return listCell(label, options, index, select,
-				d -> select.accept(Mth.clamp(index.getAsInt() + d, 0, options.length - 1)), () -> select.accept(def));
+				d -> select.accept(Mc.clamp(index.getAsInt() + d, 0, options.length - 1)), () -> select.accept(def));
 	}
 
 	private final Tab[] tabs = buildTabs();
@@ -276,7 +275,7 @@ public final class SettingsPanelScreen extends Screen {
 								() -> PhotoCapture.doubleBlend = 0)),
 						hiddenUnless(PhotoCapture::doubleOn, listCell("Second Shot", steps(10, 100, 10, "%"),
 								() -> PhotoCapture.doubleBalance, i -> PhotoCapture.doubleBalance = i,
-								d -> PhotoCapture.doubleBalance = Mth.clamp(PhotoCapture.doubleBalance + d, 0, 9),
+								d -> PhotoCapture.doubleBalance = Mc.clamp(PhotoCapture.doubleBalance + d, 0, 9),
 								() -> PhotoCapture.doubleBalance = 4)),
 						action("Save To", SettingsPanelScreen::saveToLabel, SettingsPanelScreen::pickSaveDir,
 								() -> PhotoCapture.setSaveDir(null), () -> false),
@@ -336,7 +335,7 @@ public final class SettingsPanelScreen extends Screen {
 								i -> FilterSession.blurQuality = i, 1),
 						listCell("Settle Frames", steps(0, 8, 1, " fr"),
 								() -> PhotoCapture.settleFrames, i -> PhotoCapture.settleFrames = i,
-								d -> PhotoCapture.settleFrames = Mth.clamp(PhotoCapture.settleFrames + d, 0, 8),
+								d -> PhotoCapture.settleFrames = Mc.clamp(PhotoCapture.settleFrames + d, 0, 8),
 								() -> PhotoCapture.settleFrames = 2),
 						listCell("Live Blur", FilterSession.TOGGLE,
 								() -> FilterSession.liveBlur() ? 1 : 0, i -> FilterSession.setLiveBlur(i != 0),
@@ -388,8 +387,8 @@ public final class SettingsPanelScreen extends Screen {
 			return best;
 		};
 		Cell c = cell(label, () -> locked.getAsBoolean() ? "-" : options[idx.getAsInt()], options, idx,
-				i -> set.accept(values[Mth.clamp(i, 0, values.length - 1)]),
-				dir -> set.accept(values[Mth.clamp(idx.getAsInt() + dir, 0, values.length - 1)]),
+				i -> set.accept(values[Mc.clamp(i, 0, values.length - 1)]),
+				dir -> set.accept(values[Mc.clamp(idx.getAsInt() + dir, 0, values.length - 1)]),
 				() -> set.accept(def));
 		return lockedWhen(locked, c);
 	}
@@ -422,7 +421,7 @@ public final class SettingsPanelScreen extends Screen {
 		};
 		IntConsumer set = i -> {
 			Lights.Light l = Lights.sel();
-			int k = Mth.clamp(i, 0, names.length - 1);
+			int k = Mc.clamp(i, 0, names.length - 1);
 			if (k < 6) {
 				l.kelvin = kelvin[k];
 				l.sat = 0.0f;
@@ -507,7 +506,7 @@ public final class SettingsPanelScreen extends Screen {
 
 	private static Cell listCell(String label, String[] options, IntSupplier index,
 			IntConsumer select, IntConsumer step, Runnable reset) {
-		return cell(label, () -> options[Mth.clamp(index.getAsInt(), 0, options.length - 1)],
+		return cell(label, () -> options[Mc.clamp(index.getAsInt(), 0, options.length - 1)],
 				options, index, select, step, reset);
 	}
 
@@ -530,7 +529,7 @@ public final class SettingsPanelScreen extends Screen {
 			@Override public String label() { return label; }
 			@Override public String value() { return options.get()[index()]; }
 			@Override public String[] options() { return options.get(); }
-			@Override public int index() { return Mth.clamp(index.getAsInt(), 0, options.get().length - 1); }
+			@Override public int index() { return Mc.clamp(index.getAsInt(), 0, options.get().length - 1); }
 			@Override public void select(int i) { select.accept(i); }
 			@Override public void step(int dir) { select.accept(index() + dir); }
 			@Override public void reset() { }
@@ -544,7 +543,7 @@ public final class SettingsPanelScreen extends Screen {
 			@Override public String label() { return "Photo Size"; }
 			@Override public String value() { return Framing.sizeLabel(); }
 			@Override public String[] options() { return Framing.sizeOptions(); }
-			@Override public int index() { return Mth.clamp(Framing.getSizeIndex(), 0, options().length - 1); }
+			@Override public int index() { return Mc.clamp(Framing.getSizeIndex(), 0, options().length - 1); }
 			@Override public void select(int i) { Framing.setSizeIndex(i); }
 			@Override public void step(int dir) { Framing.stepSize(dir); }
 			@Override public void reset() { Framing.resetSize(); }
@@ -557,7 +556,7 @@ public final class SettingsPanelScreen extends Screen {
 			@Override public String label() { return label; }
 			@Override public String value() { return value.get(); }
 			@Override public String[] options() { return options; }
-			@Override public int index() { return Mth.clamp(index.getAsInt(), 0, options.length - 1); }
+			@Override public int index() { return Mc.clamp(index.getAsInt(), 0, options.length - 1); }
 			@Override public void select(int i) { select.accept(i); }
 			@Override public void step(int dir) { step.accept(dir); }
 			@Override public void reset() { reset.run(); }
@@ -742,9 +741,9 @@ public final class SettingsPanelScreen extends Screen {
 
 	private void openPopup(Cell c) {
 		openCell = c;
-		openHover = Mth.clamp(c.index(), 0, c.options().length - 1);
+		openHover = Mc.clamp(c.index(), 0, c.options().length - 1);
 		int rows = Math.min(c.options().length, POPUP_MAX_ROWS);
-		openScroll = Mth.clamp(openHover - rows / 2, 0, Math.max(0, c.options().length - rows));
+		openScroll = Mc.clamp(openHover - rows / 2, 0, Math.max(0, c.options().length - rows));
 	}
 
 	private void closePopup() {
@@ -837,7 +836,9 @@ public final class SettingsPanelScreen extends Screen {
 	}
 
 	@Override
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*public void extractBackground(GuiGraphicsExtractor graphics) {
+	*///?} else if >=26.1 {
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 	//?} else
 	/*public void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {*/
@@ -847,7 +848,11 @@ public final class SettingsPanelScreen extends Screen {
 	// ------------------------------------------------------------------ drawing
 
 	@Override
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*public void extractRenderState(GuiGraphicsExtractor gr) {
+		var pointer = Minecraft.getInstance();
+		int mouseX = (int) pointer.mouseHandler.getScaledXPos(pointer.getWindow()), mouseY = (int) pointer.mouseHandler.getScaledYPos(pointer.getWindow());
+	*///?} else if >=26.1 {
 	public void extractRenderState(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
 	//?} else
 	/*public void render(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {*/
@@ -1035,7 +1040,7 @@ public final class SettingsPanelScreen extends Screen {
 		}
 		String[] opts = openCell.options();
 		int rows = Math.min(opts.length, POPUP_MAX_ROWS);
-		openScroll = Mth.clamp(openScroll, 0, Math.max(0, opts.length - rows));
+		openScroll = Mc.clamp(openScroll, 0, Math.max(0, opts.length - rows));
 		float ph = rows * POPUP_ITEM_H + 2.0f;
 		float[] sp = span(idx, cs.length);
 		float pw = Math.max(sp[1] - sp[0], POPUP_MIN_W);
@@ -1432,8 +1437,8 @@ public final class SettingsPanelScreen extends Screen {
 		if (win == TIME_WIN && openCell == null) {
 			var mc = Minecraft.getInstance();
 			Ui.measure();
-			float pmx = Ui.fromGui(mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / Math.max(1, mc.getWindow().getScreenWidth()));
-			float pmy = Ui.fromGui(mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / Math.max(1, mc.getWindow().getScreenHeight()));
+			float pmx = Ui.fromGui(Mc.mouseX() * mc.getWindow().getGuiScaledWidth() / Math.max(1, mc.getWindow().getScreenWidth()));
+			float pmy = Ui.fromGui(Mc.mouseY() * mc.getWindow().getGuiScaledHeight() / Math.max(1, mc.getWindow().getScreenHeight()));
 			if (TimeWeather.typeKey(key, shift || event.hasShiftDown(), "DAY TIME".equals(TIME_WIN.rowUnder(pmx, pmy)))) {
 				return true;
 			}
@@ -1445,9 +1450,9 @@ public final class SettingsPanelScreen extends Screen {
 			}
 			int n = openCell.options().length;
 			if (event.isUp() || event.isDown()) {
-				openHover = Mth.clamp(openHover + (event.isUp() ? -1 : 1), 0, n - 1);
+				openHover = Mc.clamp(openHover + (event.isUp() ? -1 : 1), 0, n - 1);
 				int rows = Math.min(n, POPUP_MAX_ROWS);
-				openScroll = Mth.clamp(openScroll, openHover - rows + 1, openHover);
+				openScroll = Mc.clamp(openScroll, openHover - rows + 1, openHover);
 				return true;
 			}
 			if (event.isConfirmation()) {

@@ -2,10 +2,7 @@ package com.itsthejimjam.photomode;
 
 import com.mojang.blaze3d.platform.NativeImage;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -20,7 +17,7 @@ public final class DoubleGhost {
 	}
 
 	private static final Identifier ID = Photomode.id("double_first");
-	private static DynamicTexture tex;
+	private static boolean made;
 	private static int w, h;
 
 	/** On the render thread: keep a copy of the first exposure for the overlay. */
@@ -31,8 +28,8 @@ public final class DoubleGhost {
 			copy.copyFrom(first);
 			w = copy.getWidth();
 			h = copy.getHeight();
-			tex = new DynamicTexture(() -> "photomode double exposure first shot", copy);
-			Minecraft.getInstance().getTextureManager().register(ID, tex);
+			Mc.addTexture(ID, "photomode double exposure first shot", copy, false);
+			made = true;
 		} catch (Throwable t) {
 			Photomode.LOGGER.warn("[Photomode] double exposure: first shot not shown over the view: {}", t.toString());
 			clear();
@@ -40,14 +37,14 @@ public final class DoubleGhost {
 	}
 
 	static void clear() {
-		if (tex != null) {
-			Minecraft.getInstance().getTextureManager().release(ID);
-			tex = null;
+		if (made) {
+			Mc.dropTexture(ID);
+			made = false;
 		}
 	}
 
 	public static boolean shown() {
-		return tex != null && PhotoCapture.doubleOn();
+		return made && PhotoCapture.doubleOn();
 	}
 
 	/** Over the framed picture fx0..fx1, fy0..fy1 (menu units). */
@@ -60,7 +57,7 @@ public final class DoubleGhost {
 		gr.pose().pushMatrix();
 		gr.pose().translate(fx0, fy0);
 		gr.pose().scale((fx1 - fx0) / 1000.0f, (fy1 - fy0) / 1000.0f);
-		gr.blit(RenderPipelines.GUI_TEXTURED, ID, 0, 0, 0.0f, 0.0f, 1000, 1000, w, h, w, h, alpha << 24 | 0xFFFFFF);
+		gr.blit(Ui.TEXTURED, ID, 0, 0, 0.0f, 0.0f, 1000, 1000, w, h, w, h, alpha << 24 | 0xFFFFFF);
 		gr.pose().popMatrix();
 	}
 }

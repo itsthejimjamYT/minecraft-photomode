@@ -590,7 +590,7 @@ public final class Rig {
 		}
 		float y0 = (d * dx - b * dy) / det, y1 = (a * dy - b * dx) / det;
 		for (int k = 0; k < axes; k++) {
-			float turn = Mth.clamp(col[k][0] * y0 + col[k][1] * y1, -25.0f, 25.0f);
+			float turn = Mc.clamp(col[k][0] * y0 + col[k][1] * y1, -25.0f, 25.0f);
 			j[k] = Mth.wrapDegrees(j[k] + turn);
 		}
 	}

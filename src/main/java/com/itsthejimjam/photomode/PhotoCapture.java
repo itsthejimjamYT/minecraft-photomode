@@ -744,7 +744,7 @@ public final class PhotoCapture {
 				stackTex = Mc.texture("photomode long-exposure",
 						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, w, h);
 			}
-			RenderSystem.getDevice().createCommandEncoder().writeToTexture(stackTex, stackedImage);
+			Mc.upload(stackTex, stackedImage);
 			stackedImage.close();
 			stackView = RenderSystem.getDevice().createTextureView(stackTex);
 			FilterSession.setColorViewOverride(stackView);

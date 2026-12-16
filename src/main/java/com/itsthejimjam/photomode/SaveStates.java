@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Locale;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
 
 /**
  * The Save Scene tab (the Zelda build's Save State tab, docs/zelda-ui-spec.md 3.6 / 6.11, split in two as James
@@ -100,7 +99,7 @@ public final class SaveStates {
 					h.add(r);
 				}
 			}
-			picked = Mth.clamp(picked, 0, Math.max(0, h.size() - 1));
+			picked = Mc.clamp(picked, 0, Math.max(0, h.size() - 1));
 			return h;
 		}
 

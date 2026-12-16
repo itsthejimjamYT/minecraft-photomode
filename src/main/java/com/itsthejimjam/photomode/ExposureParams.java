@@ -13,7 +13,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.PostPass;
-import net.minecraft.util.Mth;
 
 import org.lwjgl.system.MemoryUtil;
 
@@ -75,9 +74,9 @@ public final class ExposureParams {
 		if (level == null) {
 			return 1.0;
 		}
-		double daylight = 1.0 - Mth.clamp(level.getSkyDarken() / 11.0, 0.0, 1.0);
+		double daylight = 1.0 - Mc.clamp(level.getSkyDarken() / 11.0, 0.0, 1.0);
 		double night = 1.0 - daylight;
-		return Mth.clamp(NIGHT_FLOOR + (1.0 - NIGHT_FLOOR) * daylight + night * MOON_GAIN, NIGHT_FLOOR, 1.1);
+		return Mc.clamp(NIGHT_FLOOR + (1.0 - NIGHT_FLOOR) * daylight + night * MOON_GAIN, NIGHT_FLOOR, 1.1);
 	}
 
 	public static void apply(PostChain chain, float aperture, double shutterSeconds, int iso,

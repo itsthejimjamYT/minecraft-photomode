@@ -230,7 +230,7 @@ public final class AutoFocus {
 		RenderTarget t = target;
 		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "photomode autofocus read",
 				GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, 4L);
-		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t.getColorTexture(), buffer, 0L, () -> {
+		Mc.copyToBuffer(t.getColorTexture(), buffer, () -> {
 			float[] raw = new float[1];
 			try {
 				Mc.read(buffer, data -> raw[0] = Float.intBitsToFloat(data.duplicate().order(ByteOrder.LITTLE_ENDIAN).getInt(0)));
@@ -239,7 +239,7 @@ public final class AutoFocus {
 			}
 			probeInFlight = false;
 			measured(raw[0], map);
-		}, 0);
+		});
 	}
 
 	private static void measured(float raw, float[] map) {

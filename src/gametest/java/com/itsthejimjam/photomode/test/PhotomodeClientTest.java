@@ -307,8 +307,8 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				context.runOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Camera"));
 				context.waitTicks(10);
 				note("readout: pointer after opening " + context.computeOnClient(mc -> String.format(java.util.Locale.ROOT,
-						"%.3f, %.3f of the window", mc.mouseHandler.xpos() / mc.getWindow().getScreenWidth(),
-						mc.mouseHandler.ypos() / mc.getWindow().getScreenHeight())));
+						"%.3f, %.3f of the window", com.itsthejimjam.photomode.Mc.mouseX() / mc.getWindow().getScreenWidth(),
+						com.itsthejimjam.photomode.Mc.mouseY() / mc.getWindow().getScreenHeight())));
 				shot(context, "readout_menu");
 				context.runOnClient(mc -> {
 					FilterSession.setShootModeIndex(3);

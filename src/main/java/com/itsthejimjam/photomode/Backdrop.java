@@ -88,7 +88,7 @@ public final class Backdrop {
 			s = sat / 100.0f;
 			v = light / 100.0f;
 		}
-		int c = Mth.hsvToRgb(Mth.positiveModulo(h, 360.0f) / 360.0f, Mth.clamp(s, 0, 1), Mth.clamp(v, 0, 1));
+		int c = Mth.hsvToRgb(Mth.positiveModulo(h, 360.0f) / 360.0f, Mc.clamp(s, 0, 1), Mc.clamp(v, 0, 1));
 		return new float[] {lin((c >> 16) & 0xFF), lin((c >> 8) & 0xFF), lin(c & 0xFF)};
 	}
 
@@ -124,7 +124,7 @@ public final class Backdrop {
 	}
 
 	private static SideWindow.Row pick(String label, String[] o, int idx, java.util.function.IntConsumer set) {
-		return SideWindow.choice(label, o[idx], d -> set.accept(Mth.clamp(idx + d, 0, o.length - 1))).options(o, idx, set);
+		return SideWindow.choice(label, o[idx], d -> set.accept(Mc.clamp(idx + d, 0, o.length - 1))).options(o, idx, set);
 	}
 
 	private static SideWindow.Row lin(String label, String value, float v, float lo, float hi, float def,
@@ -184,10 +184,10 @@ public final class Backdrop {
 	}
 
 	static void read(String[] f) {
-		colour = Mth.clamp(Integer.parseInt(f[1]), 0, 7);
-		style = Mth.clamp(Integer.parseInt(f[2]), 0, 1);
-		behind = Mth.clamp(Integer.parseInt(f[3]), 0, BEHIND.length - 1);
-		edge = Mth.clamp(Integer.parseInt(f[4]), 0, EDGES.length - 1);
+		colour = Mc.clamp(Integer.parseInt(f[1]), 0, 7);
+		style = Mc.clamp(Integer.parseInt(f[2]), 0, 1);
+		behind = Mc.clamp(Integer.parseInt(f[3]), 0, BEHIND.length - 1);
+		edge = Mc.clamp(Integer.parseInt(f[4]), 0, EDGES.length - 1);
 		x = ox = Double.parseDouble(f[5]);
 		y = oy = Double.parseDouble(f[6]);
 		z = oz = Double.parseDouble(f[7]);

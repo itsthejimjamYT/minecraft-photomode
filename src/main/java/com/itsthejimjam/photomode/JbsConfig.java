@@ -14,7 +14,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.util.Mth;
 
 /**
  * User-tunable rendering settings, saved to {@code config/photomode.json}.
@@ -75,59 +74,59 @@ public final class JbsConfig {
 	// ---- clamped accessors ----
 
 	public static float blurIntensity() {
-		return Mth.clamp(instance.blurIntensity, 0.25f, 3.0f);
+		return Mc.clamp(instance.blurIntensity, 0.25f, 3.0f);
 	}
 
 	public static float blurRadius() {
-		return Mth.clamp(instance.blurRadius, 0.25f, 3.0f);
+		return Mc.clamp(instance.blurRadius, 0.25f, 3.0f);
 	}
 
 	public static float backgroundBlurGain() {
-		return Mth.clamp(instance.backgroundBlurGain, 0.5f, 3.0f);
+		return Mc.clamp(instance.backgroundBlurGain, 0.5f, 3.0f);
 	}
 
 	public static float focusTransitionSoftness() {
-		return Mth.clamp(instance.focusTransitionSoftness, 0.01f, 0.15f);
+		return Mc.clamp(instance.focusTransitionSoftness, 0.01f, 0.15f);
 	}
 
 	public static float highlightBloom() {
-		return Mth.clamp(instance.highlightBloom, 0.0f, 1.0f);
+		return Mc.clamp(instance.highlightBloom, 0.0f, 1.0f);
 	}
 
 	public static float highlightThreshold() {
-		return Mth.clamp(instance.highlightThreshold, 0.5f, 0.95f);
+		return Mc.clamp(instance.highlightThreshold, 0.5f, 0.95f);
 	}
 
 	public static float blurOnsetPixels() {
-		return Mth.clamp(instance.blurOnsetPixels, 1.0f, 15.0f);
+		return Mc.clamp(instance.blurOnsetPixels, 1.0f, 15.0f);
 	}
 
 	public static float grainAmount() {
-		return Mth.clamp(instance.grainAmount, 0.0f, 3.0f);
+		return Mc.clamp(instance.grainAmount, 0.0f, 3.0f);
 	}
 
 	public static float grainSize() {
-		return Mth.clamp(instance.grainSize, 0.5f, 3.0f);
+		return Mc.clamp(instance.grainSize, 0.5f, 3.0f);
 	}
 
 	public static int grainOnsetIso() {
-		return Mth.clamp(instance.grainOnsetIso, 200, 25600);
+		return Mc.clamp(instance.grainOnsetIso, 200, 25600);
 	}
 
 	public static float maxZoom() {
-		return Mth.clamp(instance.maxZoom, 2.0f, 20.0f);
+		return Mc.clamp(instance.maxZoom, 2.0f, 20.0f);
 	}
 
 	public static float widestFov() {
-		return Mth.clamp(instance.widestFov, 90.0f, 150.0f);
+		return Mc.clamp(instance.widestFov, 90.0f, 150.0f);
 	}
 
 	public static float baseFov() {
-		return Mth.clamp(instance.baseFov, 40.0f, 90.0f);
+		return Mc.clamp(instance.baseFov, 40.0f, 90.0f);
 	}
 
 	public static float starTrailIntensity() {
-		return Mth.clamp(instance.starTrailIntensity, 0.0f, 2.0f);
+		return Mc.clamp(instance.starTrailIntensity, 0.0f, 2.0f);
 	}
 
 	// ---- panel wiring: each knob as a discrete option list, matching the panel's cell
@@ -160,11 +159,11 @@ public final class JbsConfig {
 		}
 
 		public int index() {
-			return Mth.clamp(Math.round((get.get() - min) / step), 0, options.length - 1);
+			return Mc.clamp(Math.round((get.get() - min) / step), 0, options.length - 1);
 		}
 
 		public void select(int i) {
-			set.accept(min + Mth.clamp(i, 0, options.length - 1) * step);
+			set.accept(min + Mc.clamp(i, 0, options.length - 1) * step);
 			dirty = true;
 		}
 
@@ -215,11 +214,11 @@ public final class JbsConfig {
 
 	public static int grainOnsetIsoIndex() {
 		int stop = (int) Math.round(Math.log(c().grainOnsetIso / 100.0) / Math.log(2.0));
-		return Mth.clamp(stop - 1, 0, GRAIN_ISO_OPTIONS.length - 1);
+		return Mc.clamp(stop - 1, 0, GRAIN_ISO_OPTIONS.length - 1);
 	}
 
 	public static void setGrainOnsetIsoIndex(int i) {
-		c().grainOnsetIso = 100 << (Mth.clamp(i, 0, GRAIN_ISO_OPTIONS.length - 1) + 1);
+		c().grainOnsetIso = 100 << (Mc.clamp(i, 0, GRAIN_ISO_OPTIONS.length - 1) + 1);
 		dirty = true;
 	}
 

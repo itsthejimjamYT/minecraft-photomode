@@ -853,7 +853,7 @@ public final class Takes {
 			return;
 		}
 		clockRate();
-		double t = Mth.clamp(Timeline.head * 20.0, 0.0, shown.ticks - 1.0);
+		double t = Mc.clamp(Timeline.head * 20.0, 0.0, shown.ticks - 1.0);
 		int n = Math.min((int) t, shown.ticks - 2);
 		part = (float) (t - n);
 		if (n == tick) {
@@ -1286,7 +1286,7 @@ public final class Takes {
 		if (k == null || t.index >= k.tracks.size() || k.tracks.get(t.index) != t) {
 			return null;
 		}
-		double at = Mth.clamp(Timeline.head * 20.0, 0.0, k.ticks - 1.0) - t.first;
+		double at = Mc.clamp(Timeline.head * 20.0, 0.0, k.ticks - 1.0) - t.first;
 		if (at < 0 || at > t.count - 1) {
 			return null;
 		}

@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.Mth;
 
 /**
  * Tactile UI feedback for the settings panel — a soft detent tick when a dial turns,
@@ -29,7 +28,7 @@ public final class PanelSounds {
 	/** A soft detent tick for turning a settings dial. {@code pos01} (0..1) nudges the
 	 *  pitch so a run toward one end rises and toward the other falls. */
 	public static void dialTick(float pos01) {
-		play(TICK, 0.085f, 1.12f + 0.32f * Mth.clamp(pos01, 0.0f, 1.0f));
+		play(TICK, 0.085f, 1.12f + 0.32f * Mc.clamp(pos01, 0.0f, 1.0f));
 	}
 
 	/** A single firm click for a discrete action — resetting a setting to default. */
@@ -39,6 +38,9 @@ public final class PanelSounds {
 
 	private static void play(SoundEvent sound, float volume, float pitch) {
 		Minecraft.getInstance().getSoundManager()
+				//? if <26.4 {
 				.play(SimpleSoundInstance.forUI(sound, pitch, volume));
+				//?} else
+				/*.play(SimpleSoundInstance.forUI(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), pitch, volume));*/
 	}
 }

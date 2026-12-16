@@ -73,7 +73,7 @@ public final class Lights {
 		/** Linear RGB with luminance 1 (spec 6.3): black-body colour of the temperature
 		 *  (Tanner Helland's fit), mixed towards the hue by the saturation. */
 		public float[] color() {
-			float t = Mth.clamp(kelvin, 1500.0f, 12000.0f) / 100.0f;
+			float t = Mc.clamp(kelvin, 1500.0f, 12000.0f) / 100.0f;
 			double r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592);
 			double g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661
 					: 288.1221695283 * Math.pow(t - 60, -0.0755148492);
@@ -92,7 +92,7 @@ public final class Lights {
 		}
 
 		private static float lin(double v255) {
-			return (float) Math.pow(Mth.clamp(v255, 0.0, 255.0) / 255.0, 2.2);
+			return (float) Math.pow(Mc.clamp(v255, 0.0, 255.0) / 255.0, 2.2);
 		}
 	}
 
@@ -121,7 +121,7 @@ public final class Lights {
 	}
 
 	public static void setAmbient(float a) {
-		ambient = Mth.clamp(a, 0.05f, 1.0f);
+		ambient = Mc.clamp(a, 0.05f, 1.0f);
 	}
 
 	public static boolean anyOn() {
@@ -265,7 +265,7 @@ public final class Lights {
 		double[] d = View.ray(sx, sy);
 		double dl = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 		double subX = View.px + d[0] / dl * z, subY = View.py + d[1] / dl * z, subZ = View.pz + d[2] / dl * z;
-		double dist = Mth.clamp(z * 0.5, 0.8, 2.5);
+		double dist = Mc.clamp(z * 0.5, 0.8, 2.5);
 		double side = LIST.size() % 2 == 0 ? -1.0 : 1.0;   // even count: the camera's left
 		double rhx = View.rx, rhz = View.rz;
 		double rl = Math.max(1e-6, Math.sqrt(rhx * rhx + rhz * rhz));
@@ -560,7 +560,7 @@ public final class Lights {
 
 	private static float segDist(float px, float py, float ax, float ay, float bx, float by) {
 		float dx = bx - ax, dy = by - ay;
-		float t = Mth.clamp(((px - ax) * dx + (py - ay) * dy) / Math.max(1e-6f, dx * dx + dy * dy), 0.0f, 1.0f);
+		float t = Mc.clamp(((px - ax) * dx + (py - ay) * dy) / Math.max(1e-6f, dx * dx + dy * dy), 0.0f, 1.0f);
 		float cx = ax + dx * t, cy = ay + dy * t;
 		return (float) Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
 	}
@@ -688,7 +688,7 @@ public final class Lights {
 			startY += 0.25 * dir;
 		} else {
 			double d = camDist(l);
-			double want = Mth.clamp(d + 0.25 * dir, 0.35, 120.0);
+			double want = Mc.clamp(d + 0.25 * dir, 0.35, 120.0);
 			double k = want / Math.max(1e-4, d);
 			double nx = View.px + (l.x - View.px) * k;
 			double ny = View.py + (l.y - View.py) * k;
@@ -779,8 +779,8 @@ public final class Lights {
 				Ui.disc(gr, front[0], front[1], Math.max(2.0f, 0.2f * sz * unitsPerBlock), face);
 				Ui.disc(gr, front[0], front[1], Math.max(1.0f, 0.08f * sz * unitsPerBlock),
 						l.on ? 0xE6FFFFFF : 0x50FFFFFF);
-				float len = Mth.clamp(l.radius * 0.38f, 0.9f, 2.4f);
-				float cr = (float) Math.tan(Math.toRadians(Mth.clamp(l.coneDeg, 8.0f, 75.0f))) * len;
+				float len = Mc.clamp(l.radius * 0.38f, 0.9f, 2.4f);
+				float cr = (float) Math.tan(Math.toRadians(Mc.clamp(l.coneDeg, 8.0f, 75.0f))) * len;
 				int wire = (outline & 0xFFFFFF) | 0x70000000;
 				circle3(gr, l, d, u, r, len, cr, 1.0f, wire, 24);
 				for (int k = 0; k < 4; k++) {

@@ -1,6 +1,5 @@
 package com.itsthejimjam.photomode;
 
-import com.mojang.blaze3d.opengl.GlTexture;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.textures.GpuTexture;
 
@@ -123,7 +122,7 @@ public final class VideoGrab {
 				}
 			}
 			GpuTexture color = main.getColorTexture();
-			if (free < 0 || !(color instanceof GlTexture gl) || main.width < x0 + w || main.height < y0 + h) {
+			if (free < 0 || TileBlit.id(color) < 0 || main.width < x0 + w || main.height < y0 + h) {
 				if (VideoRecorder.claim() >= 0) {
 					VideoRecorder.leftOut();   // a frame was due and all buffers are busy
 				}
@@ -139,7 +138,7 @@ public final class VideoGrab {
 			}
 			int oldRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
 			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, fbo);
-			GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, gl.glId(), 0);
+			GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, TileBlit.id(color), 0);
 			GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pbo[free]);
 			GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
 			GL11.glPixelStorei(GL12.GL_PACK_ROW_LENGTH, 0);

@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.Window;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 import org.lwjgl.glfw.GLFW;
@@ -77,7 +76,7 @@ public final class FreeCam {
 	private static boolean rangeToastShown = false;
 
 	public static int rangeIndex() { return rangeIndex; }
-	public static void setRangeIndex(int i) { rangeIndex = Mth.clamp(i, 0, RANGE_M.length - 1); rangeToastShown = false; }
+	public static void setRangeIndex(int i) { rangeIndex = Mc.clamp(i, 0, RANGE_M.length - 1); rangeToastShown = false; }
 	public static void stepRange(int dir) { setRangeIndex(rangeIndex + dir); }
 	public static void resetRange() { setRangeIndex(4); }
 
@@ -96,8 +95,8 @@ public final class FreeCam {
 	public static void setPose(double px, double py, double pz, float yawDeg, float pitchDeg, float rollDeg) {
 		x = px; y = py; z = pz;
 		yaw = yawDeg;
-		pitch = Mth.clamp(pitchDeg, -PITCH_LIMIT, PITCH_LIMIT);
-		roll = Mth.clamp(rollDeg, -ROLL_LIMIT, ROLL_LIMIT);
+		pitch = Mc.clamp(pitchDeg, -PITCH_LIMIT, PITCH_LIMIT);
+		roll = Mc.clamp(rollDeg, -ROLL_LIMIT, ROLL_LIMIT);
 		vx = vy = vz = 0.0;
 		needsStart = false;
 	}
@@ -118,7 +117,7 @@ public final class FreeCam {
 		}
 		double k = 0.15 * lookScale * FilterSession.lookZoomFactor();
 		yaw += (float) (dYaw * k);
-		pitch = Mth.clamp(pitch + (float) (dPitch * k), -PITCH_LIMIT, PITCH_LIMIT);
+		pitch = Mc.clamp(pitch + (float) (dPitch * k), -PITCH_LIMIT, PITCH_LIMIT);
 	}
 
 	/** Alt + wheel: flight speed; Ctrl + wheel: look sensitivity. True when the wheel was used here. */
@@ -134,7 +133,7 @@ public final class FreeCam {
 		boolean alt = down(w, GLFW.GLFW_KEY_LEFT_ALT) || down(w, GLFW.GLFW_KEY_RIGHT_ALT);
 		boolean ctrl = down(w, GLFW.GLFW_KEY_LEFT_CONTROL) || down(w, GLFW.GLFW_KEY_RIGHT_CONTROL);
 		if (alt) {
-			flightScale = Mth.clamp(flightScale * (dy > 0 ? 1.25 : 0.8), 0.05, 20.0);
+			flightScale = Mc.clamp(flightScale * (dy > 0 ? 1.25 : 0.8), 0.05, 20.0);
 			if (Math.abs(flightScale - 1.0) < 0.03) {
 				flightScale = 1.0;
 			}
@@ -142,7 +141,7 @@ public final class FreeCam {
 			return true;
 		}
 		if (ctrl && withCtrl) {
-			lookScale = Mth.clamp(lookScale * (dy > 0 ? 1.25 : 0.8), 0.1, 5.0);
+			lookScale = Mc.clamp(lookScale * (dy > 0 ? 1.25 : 0.8), 0.1, 5.0);
 			if (Math.abs(lookScale - 1.0) < 0.03) {
 				lookScale = 1.0;
 			}
@@ -164,7 +163,7 @@ public final class FreeCam {
 			needsStart = false;
 			x = gamePos.x; y = gamePos.y; z = gamePos.z;
 			yaw = gameYaw;
-			pitch = Mth.clamp(gamePitch, -PITCH_LIMIT, PITCH_LIMIT);
+			pitch = Mc.clamp(gamePitch, -PITCH_LIMIT, PITCH_LIMIT);
 			ox = x; oy = y; oz = z;
 			Timeline.frame();
 			return;
@@ -195,7 +194,7 @@ public final class FreeCam {
 				float dr = 0;
 				if (down(w, GLFW.GLFW_KEY_Z)) dr -= 1;
 				if (down(w, GLFW.GLFW_KEY_C)) dr += 1;
-				roll = Mth.clamp(roll + dr * ROLL_SPEED * (float) dt, -ROLL_LIMIT, ROLL_LIMIT);
+				roll = Mc.clamp(roll + dr * ROLL_SPEED * (float) dt, -ROLL_LIMIT, ROLL_LIMIT);
 			}
 		}
 

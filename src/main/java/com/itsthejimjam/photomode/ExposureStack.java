@@ -2,7 +2,6 @@ package com.itsthejimjam.photomode;
 
 import com.mojang.blaze3d.platform.NativeImage;
 
-import net.minecraft.util.Mth;
 
 /**
  * CPU accumulator for a long exposure. Each sub-frame is read back from the GPU and
@@ -124,7 +123,7 @@ public final class ExposureStack {
 					starSignal[i] = peak[i];
 				}
 			}
-			int radius = Mth.clamp(Math.round(strength * 2.0f * Math.max(width, height) / 2048.0f), 0, 4);
+			int radius = Mc.clamp(Math.round(strength * 2.0f * Math.max(width, height) / 2048.0f), 0, 4);
 			if (radius > 0) {
 				starSignal = dilate(starSignal, radius);
 			}
@@ -207,7 +206,7 @@ public final class ExposureStack {
 			return avg;
 		}
 		float blend = Math.min(1.0f, excess / STAR_RAMP) * strength;
-		return Mth.clamp(Math.round(avg + (signal - avg) * blend), 0, 255);
+		return Mc.clamp(Math.round(avg + (signal - avg) * blend), 0, 255);
 	}
 
 	public void reset() {
