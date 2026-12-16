@@ -257,6 +257,20 @@ public final class McWorld {
 		/*return c.getLookVector();*/
 	}
 
+	public static org.joml.Vector3fc camUp(Camera c) {
+		//? if >=1.21.2 {
+		return c.upVector();
+		//?} else
+		/*return c.getUpVector();*/
+	}
+
+	public static org.joml.Vector3fc camLeft(Camera c) {
+		//? if >=1.21.2 {
+		return c.leftVector();
+		//?} else
+		/*return c.getLeftVector();*/
+	}
+
 	/** Opens a screen (null: closes the one open). */
 	public static void setScreen(Screen s) {
 		//? if >=1.21.2 {

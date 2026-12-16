@@ -3,6 +3,7 @@ package com.itsthejimjam.photomode.mixin;
 import com.itsthejimjam.photomode.PhotoCapture;
 
 import net.minecraft.client.Camera;
+//? if >=26.1
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 
 import org.joml.Matrix4f;
@@ -34,9 +35,20 @@ public class CameraTileMixin {
 			state.projectionMatrix.mulLocal(t);
 		}
 	}
-	//?} else {
+	//?} else if >=1.21.2 {
 	/*@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 0,
 			target = "Lnet/minecraft/client/renderer/GameRenderer;getProjectionMatrix(F)Lorg/joml/Matrix4f;"))
+	private Matrix4f photomode$tile(Matrix4f projection) {
+		Matrix4f t = PhotoCapture.tileMatrix();
+		if (t != null) {
+			projection.mulLocal(t);
+		}
+		com.itsthejimjam.photomode.Mc.PROJECTION.set(projection);
+		return projection;
+	}
+	*///?} else {
+	/*@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 0,
+			target = "Lnet/minecraft/client/renderer/GameRenderer;getProjectionMatrix(D)Lorg/joml/Matrix4f;"))
 	private Matrix4f photomode$tile(Matrix4f projection) {
 		Matrix4f t = PhotoCapture.tileMatrix();
 		if (t != null) {

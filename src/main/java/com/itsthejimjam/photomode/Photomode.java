@@ -5,10 +5,15 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+//? if >=1.21.2 {
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+//?} else
+/*import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;*/
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+//? if >=1.21.9
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.resources.Identifier;
 
 import org.lwjgl.glfw.GLFW;
@@ -29,7 +34,10 @@ public final class Photomode implements ClientModInitializer {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
 	}
 
+	//? if >=1.21.9 {
 	private static final KeyMapping.Category CATEGORY = new KeyMapping.Category(id("main"));
+	//?} else
+	/*private static final String CATEGORY = "key.categories.photomode.main";*/
 
 	private static KeyMapping photoKey;
 	private static KeyMapping panelKey;
@@ -96,11 +104,20 @@ public final class Photomode implements ClientModInitializer {
 		Keys.load();
 		Editor.load();
 
+		//? if >=26.4 {
+		/*HudElementRegistry.addLast(id("overlay"), new SettingsOverlay());
+		HudElementRegistry.addLast(id("recording"), gr -> Takes.drawHud(gr));
+		*///?} else if >=1.21.2 {
 		HudElementRegistry.addLast(id("overlay"), new SettingsOverlay());
-		//? if <26.4 {
 		HudElementRegistry.addLast(id("recording"), (gr, delta) -> Takes.drawHud(gr));
-		//?} else
-		/*HudElementRegistry.addLast(id("recording"), gr -> Takes.drawHud(gr));*/
+		//?} else {
+		/*// after the game's own HUD, as addLast
+		SettingsOverlay overlay = new SettingsOverlay();
+		HudRenderCallback.EVENT.register((gr, delta) -> {
+			overlay.render(gr, delta);
+			Takes.drawHud(gr);
+		});
+		*///?}
 		ClientTickEvents.END_CLIENT_TICK.register(Takes::endTick);
 
 		ClientTickEvents.START_CLIENT_TICK.register(mc -> {
@@ -143,7 +160,7 @@ public final class Photomode implements ClientModInitializer {
 				// Keybinds aren't polled while a screen is open, so this only ever opens;
 				// SettingsPanelScreen handles its own Tab/Esc to close. Also leaves Clean View.
 				cleanView = false;
-				mc.setScreenAndShow(new SettingsPanelScreen());
+				McWorld.setScreen(new SettingsPanelScreen());
 			}
 			if (clicked(shootKey)) {
 				PhotoCapture.request();
@@ -183,7 +200,7 @@ public final class Photomode implements ClientModInitializer {
 			}
 			if (clicked(helpKey)) {
 				cleanView = false;
-				mc.setScreenAndShow(new SettingsPanelScreen());
+				McWorld.setScreen(new SettingsPanelScreen());
 				Keys.setOpen(true);
 			}
 			// Zoom In / Out repeat while held: at once, after 0.40 s, then every tick (spec 1.1: every 0.06 s)
@@ -240,7 +257,7 @@ public final class Photomode implements ClientModInitializer {
 	}
 
 	/** Photo mode's own keys while its menu is open (key mappings are not polled then). */
-	public static boolean menuKey(net.minecraft.client.input.KeyEvent event) {
+	public static boolean menuKey(KeyEvent event) {
 		if (Keys.matches(shootKey, event)) {
 			PhotoCapture.request();
 		} else if (Keys.matches(freezeKey, event)) {
@@ -264,7 +281,7 @@ public final class Photomode implements ClientModInitializer {
 		} else if (SettingsPanelScreen.replayShowing() && Keys.matches(playKey, event)) {
 			Timeline.togglePlay();
 		} else if (Keys.matches(photoKey, event)) {
-			Minecraft.getInstance().setScreenAndShow(null);
+			McWorld.setScreen(null);
 			cleanView = false;
 			FilterSession.exit();
 		} else if (Keys.matches(focusKey, event)) {
@@ -298,13 +315,13 @@ public final class Photomode implements ClientModInitializer {
 				FilterSession.cancelFocusPick();
 			}
 			if (reopenMenu) {
-				mc.setScreenAndShow(null);
+				McWorld.setScreen(null);
 			}
 			cleanView = true;
 		} else {
 			cleanView = false;
 			if (reopenMenu && FilterSession.isActive()) {
-				mc.setScreenAndShow(new SettingsPanelScreen());
+				McWorld.setScreen(new SettingsPanelScreen());
 			}
 			reopenMenu = false;
 		}
@@ -324,12 +341,12 @@ public final class Photomode implements ClientModInitializer {
 		return Keys.name(helpKey);
 	}
 
-	public static boolean isHelpKey(net.minecraft.client.input.KeyEvent event) {
+	public static boolean isHelpKey(KeyEvent event) {
 		return Keys.matches(helpKey, event);
 	}
 
 	/** Zoom In / Out while the menu is open (the system's own key repeat repeats it). */
-	public static boolean zoomKey(net.minecraft.client.input.KeyEvent event) {
+	public static boolean zoomKey(KeyEvent event) {
 		int dir = Keys.matches(zoomInKey, event) ? 1 : Keys.matches(zoomOutKey, event) ? -1 : 0;
 		if (dir != 0) {
 			FilterSession.adjustZoom(dir);

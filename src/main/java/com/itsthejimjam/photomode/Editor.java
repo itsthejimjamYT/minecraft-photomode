@@ -531,7 +531,7 @@ public final class Editor {
 						if (!plain) {
 							grade(L, curve, c, hsl);
 						}
-						table.setPixel(b * N + r, li * N + g, 0xFF000000 | Math.round(c[0] * 255.0f) << 16
+						Mc.setPixel(table, b * N + r, li * N + g, 0xFF000000 | Math.round(c[0] * 255.0f) << 16
 								| Math.round(c[1] * 255.0f) << 8 | Math.round(c[2] * 255.0f));
 					}
 				}

@@ -81,7 +81,7 @@ public final class Histogram {
 		}
 		busy = true;
 		try {
-			Screenshot.takeScreenshot(target, 1, image -> {
+			Mc.screenshot(target, 1, image -> {
 				try {
 					compute(image);
 				} catch (Throwable t) {
@@ -120,7 +120,7 @@ public final class Histogram {
 		double weightTotal = 0.0;
 		for (int y = 0; y < h; y += PIXEL_STRIDE) {
 			for (int x = 0; x < w; x += PIXEL_STRIDE) {
-				int p = image.getPixel(x, y);
+				int p = Mc.pixel(image, x, y);
 				int r = (p >> 16) & 0xFF;
 				int g = (p >> 8) & 0xFF;
 				int b = p & 0xFF;

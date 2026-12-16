@@ -36,6 +36,7 @@ stonecutter parameters {
 		string(current.parsed < "1.21.2") {
 			replace("com.mojang.blaze3d.textures.", "com.itsthejimjam.photomode.legacy.")
 			replace("com.mojang.blaze3d.buffers.", "com.itsthejimjam.photomode.legacy.")
+			replace("com.mojang.blaze3d.buffers.GpuBuffer", "com.itsthejimjam.photomode.legacy.GpuBuffer")   // (longer than 26.3's key, which would win)
 			replace("com.mojang.blaze3d.GpuFormat", "com.itsthejimjam.photomode.legacy.GpuFormat")
 			replace("com.mojang.blaze3d.framegraph.", "com.itsthejimjam.photomode.legacy.")
 			replace("com.mojang.blaze3d.resource.", "com.itsthejimjam.photomode.legacy.")
@@ -44,6 +45,9 @@ stonecutter parameters {
 			replace("net.minecraft.client.renderer.PostChain;", "com.itsthejimjam.photomode.legacy.PostChain;")
 			replace("net.minecraft.client.renderer.PostPass;", "com.itsthejimjam.photomode.legacy.PostPass;")
 			replace("net.minecraft.client.renderer.LevelTargetBundle", "com.itsthejimjam.photomode.legacy.LevelTargetBundle")
+			replace("com.mojang.blaze3d.opengl.GlTexture", "com.itsthejimjam.photomode.legacy.GlTexture")
+			replace("net.minecraft.util.Util.", "net.minecraft.Util.")
+			replace("net.minecraft.util.Util;", "net.minecraft.Util;")
 		}
 		string(current.parsed < "26.1") {
 			replace("GuiGraphicsExtractor", "GuiGraphics")

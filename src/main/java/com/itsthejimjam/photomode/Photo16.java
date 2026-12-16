@@ -71,7 +71,7 @@ public final class Photo16 {
 	/** The 16-bit copy of chain {@code base} ("dof" or "dof_shaderpack"), or null. */
 	public static PostChain chain(String base) {
 		try {
-			PostChain c = Minecraft.getInstance().getShaderManager().getPostChain(Photomode.id(base + "16"), TARGETS);
+			PostChain c = Mc.postChain(Photomode.id(base + "16"), TARGETS);
 			if (base.equals("dof")) {
 				chainA = c;
 			} else {
@@ -165,7 +165,7 @@ public final class Photo16 {
 	 */
 	public static void read(Consumer<byte[]> done) {
 		RenderTarget t = target;
-		GpuTexture tex = t.getColorTexture();
+		GpuTexture tex = Mc.colorTexture(t);
 		int w = t.width, h = t.height;
 		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "photomode 16-bit readback", GpuBuffer.USAGE_MAP_READ
 				| GpuBuffer.USAGE_COPY_DST, (long) w * h * 8);

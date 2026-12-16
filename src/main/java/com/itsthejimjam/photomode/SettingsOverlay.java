@@ -2,6 +2,7 @@ package com.itsthejimjam.photomode;
 
 import java.util.Locale;
 
+//? if >=1.21.2
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 
 import net.minecraft.client.DeltaTracker;
@@ -12,7 +13,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * hint lines and the notice line. Drawn as the Zelda photo mode draws it
  * (docs/zelda-ui-spec.md 4.5, 3.13), in {@link Ui} units and its font.
  */
+//? if >=1.21.2 {
 public final class SettingsOverlay implements HudElement {
+//?} else
+/*public final class SettingsOverlay {*/
 
 	private static final int BAR_COLOR = 0xFF000000;
 	private static final int GRID_COLOR = 0x40FFFFFF;
@@ -26,6 +30,7 @@ public final class SettingsOverlay implements HudElement {
 	private static final int METER_WARN = 0xFFF2C14E;
 	private static final int METER_CLIP = 0xFFF25C5C;
 
+	//? if >=1.21.2
 	@Override
 	//? if >=26.4 {
 	/*public void extractRenderState(GuiGraphicsExtractor graphics) {
@@ -36,6 +41,7 @@ public final class SettingsOverlay implements HudElement {
 		if (!FilterSession.isActive()) {
 			return;
 		}
+		//? if >=1.21.2
 		graphics.nextStratum();
 		Ui.begin(graphics);
 		try {
@@ -97,10 +103,10 @@ public final class SettingsOverlay implements HudElement {
 			boolean bottom = anchor == 2 || anchor == 3;
 			float hx = right ? fx1 - 8.0f - hw : fx0 + 8.0f;
 			float hy = bottom ? Math.min(fy1, menu ? h - 62.0f - 16.0f : h - 34.0f) - 8.0f - hh : fy0 + 8.0f;
-			gr.pose().pushMatrix();
-			gr.pose().translate(hx, hy);
+			Ui.push(gr);
+			Ui.translate(gr, hx, hy);
 			Histogram.drawCompact(gr, 0, 0);
-			gr.pose().popMatrix();
+			Ui.pop(gr);
 		}
 
 		if (FilterSession.fpsCounter) {

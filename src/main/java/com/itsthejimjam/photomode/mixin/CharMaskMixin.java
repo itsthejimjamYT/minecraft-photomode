@@ -3,9 +3,11 @@ package com.itsthejimjam.photomode.mixin;
 import com.itsthejimjam.photomode.CharMask;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+//? if >=1.21.2
 import com.mojang.blaze3d.framegraph.FrameGraphBuilder;
 
 import net.minecraft.client.renderer.LevelRenderer;
+//? if >=1.21.2
 import net.minecraft.client.renderer.PostChain;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Lights > LIGHTS: characters drawn into the outline picture for the mask show no outline on screen (CharMask). */
 @Mixin(LevelRenderer.class)
 public abstract class CharMaskMixin {
+	//? if >=1.21.2 {
 	@WrapOperation(
 			method =
 			//? if >=26.3 {
@@ -33,6 +36,15 @@ public abstract class CharMaskMixin {
 			original.call(chain, frame, w, h, targets);
 		}
 	}
+	//?} else {
+	/*@WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/PostChain;process(F)V", ordinal = 0))
+	private void photomode$outlineChain(net.minecraft.client.renderer.PostChain chain, float delta, Operation<Void> original) {
+		if (!CharMask.hideOutline()) {
+			original.call(chain, delta);
+		}
+	}
+	*///?}
 
 	//? if <26.3 {
 	@Inject(method = "doEntityOutline", at = @At("HEAD"), cancellable = true)

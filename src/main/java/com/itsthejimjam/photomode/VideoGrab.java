@@ -129,7 +129,7 @@ public final class VideoGrab {
 					break;
 				}
 			}
-			GpuTexture color = main.getColorTexture();
+			GpuTexture color = Mc.colorTexture(main);
 			if (free < 0 || TileBlit.id(color) < 0 || main.width < x0 + w || main.height < y0 + h) {
 				if (VideoRecorder.claim() >= 0) {
 					VideoRecorder.leftOut();   // a frame was due and all buffers are busy
@@ -164,7 +164,7 @@ public final class VideoGrab {
 
 	/** The same through the game's own copy: at most 4 reads under way. The whole picture is read, the frame cut out of it. */
 	private static void grabVulkan(RenderTarget main) {
-		GpuTexture color = main.getColorTexture();
+		GpuTexture color = Mc.colorTexture(main);
 		if (reading >= RING || color == null || main.width < x0 + w || main.height < y0 + h) {
 			if (VideoRecorder.claim() >= 0) {
 				VideoRecorder.leftOut();

@@ -11,6 +11,7 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.renderer.PostChain;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
@@ -294,7 +295,7 @@ public final class PhotoCapture {
 			oneFrame = false;
 		}
 		boolean canTile = !pack
-				&& TileBlit.usable(Mc.main().getColorTexture());
+				&& TileBlit.usable(Mc.colorTexture(Mc.main()));
 		if (!oneFrame && n > 1 && !longExposure && canTile) {
 			// tiles: each frame is the screen's size; what must fit is the whole photo's picture, depth and our own
 			// passes (the plain game's measured figure covers those)
@@ -442,7 +443,7 @@ public final class PhotoCapture {
 		if (Mc.fullscreen(w)) {
 			return;
 		}
-		GLFW.glfwSetWindowSize(w.handle(), overrideWidth(), overrideHeight());
+		GLFW.glfwSetWindowSize(Input.window(), overrideWidth(), overrideHeight());
 	}
 
 	private static void restoreWindow() {
@@ -451,7 +452,7 @@ public final class PhotoCapture {
 		}
 		Window w = Minecraft.getInstance().getWindow();
 		if (!Mc.fullscreen(w)) {
-			GLFW.glfwSetWindowSize(w.handle(), savedWinW, savedWinH);
+			GLFW.glfwSetWindowSize(Input.window(), savedWinW, savedWinH);
 		}
 		savedWinW = 0;
 		savedWinH = 0;
@@ -548,7 +549,7 @@ public final class PhotoCapture {
 				}
 				readbackInFlight = true;
 				try {
-					Screenshot.takeScreenshot(mainTarget, 1, image -> {
+					Mc.screenshot(mainTarget, 1, image -> {
 						try (image) {
 							STACK.add(image);
 						} catch (Throwable t) {
@@ -641,7 +642,7 @@ public final class PhotoCapture {
 	}
 
 	/** After the last tile: blur, lights and the look run once over the whole photo, then it is saved. */
-	public static void runFinal(net.minecraft.client.renderer.PostChain chain) {
+	public static void runFinal(PostChain chain) {
 		if (!wantsFinal() || bigColor == null) {
 			return;
 		}
@@ -652,7 +653,7 @@ public final class PhotoCapture {
 			bigColorView = dev.createTextureView(bigColor);
 			bigDepthView = dev.createTextureView(bigDepth);
 			bigTarget = Mc.target("photomode tiled photo", outW, outH, true);
-			dev.createCommandEncoder().copyTextureToTexture(bigColor, bigTarget.getColorTexture(), 0, 0, 0, 0, 0, outW, outH);
+			dev.createCommandEncoder().copyTextureToTexture(bigColor, Mc.colorTexture(bigTarget), 0, 0, 0, 0, 0, outW, outH);
 			boolean sixteen = Photo16.isOurs(chain) && testRoute != 3;
 			if (chain != null && testRoute != 3) {
 				CharMask.setBig(bigMask);
@@ -681,7 +682,7 @@ public final class PhotoCapture {
 				});
 				return;
 			}
-			Screenshot.takeScreenshot(bigTarget, 1, image -> {
+			Mc.screenshot(bigTarget, 1, image -> {
 				finishCapture();
 				save(image, outW, outH, "", note, "tiled" + tN + "x" + tN);
 			});
@@ -795,7 +796,7 @@ public final class PhotoCapture {
 			});
 			return;
 		}
-		Screenshot.takeScreenshot(mainTarget, ss, image -> {
+		Mc.screenshot(mainTarget, ss, image -> {
 			finishCapture();
 			save(image, outW, outH, modeNote, note, tag);
 		});
@@ -862,12 +863,12 @@ public final class PhotoCapture {
 		}
 		for (int y = 0; y < second.getHeight(); y++) {
 			for (int x = 0; x < second.getWidth(); x++) {
-				int pa = first.getPixel(x, y), pb = second.getPixel(x, y);
+				int pa = Mc.pixel(first, x, y), pb = Mc.pixel(second, x, y);
 				int out = 0xFF000000;
 				for (int sh = 0; sh <= 16; sh += 8) {
 					out |= blendChannel((pa >> sh) & 0xFF, (pb >> sh) & 0xFF, lut, share, k) << sh;
 				}
-				second.setPixel(x, y, out);
+				Mc.setPixel(second, x, y, out);
 			}
 		}
 	}

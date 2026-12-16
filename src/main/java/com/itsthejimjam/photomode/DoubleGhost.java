@@ -54,10 +54,10 @@ public final class DoubleGhost {
 		}
 		float share = Math.max(0.0f, Math.min(1.0f, (PhotoCapture.doubleBalance + 1) / 10.0f));
 		int alpha = Math.round((1.0f - share) * 255.0f);
-		gr.pose().pushMatrix();
-		gr.pose().translate(fx0, fy0);
-		gr.pose().scale((fx1 - fx0) / 1000.0f, (fy1 - fy0) / 1000.0f);
-		gr.blit(Ui.TEXTURED, ID, 0, 0, 0.0f, 0.0f, 1000, 1000, w, h, w, h, alpha << 24 | 0xFFFFFF);
-		gr.pose().popMatrix();
+		Ui.push(gr);
+		Ui.translate(gr, fx0, fy0);
+		Ui.scale(gr, (fx1 - fx0) / 1000.0f, (fy1 - fy0) / 1000.0f);
+		Ui.blit(gr, ID, 0, 0, 0.0f, 0.0f, 1000, 1000, w, h, w, h, alpha << 24 | 0xFFFFFF);
+		Ui.pop(gr);
 	}
 }

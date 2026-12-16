@@ -95,7 +95,7 @@ public final class AutoFocus {
 			return;
 		}
 		double t = now();
-		double[] p = {cam.position().x, cam.position().y, cam.position().z, cam.yRot(), cam.xRot(), FreeCam.roll()};
+		double[] p = {McWorld.camPos(cam).x, McWorld.camPos(cam).y, McWorld.camPos(cam).z, McWorld.camYaw(cam), McWorld.camPitch(cam), FreeCam.roll()};
 		if (lastPose == null || moved(p, lastPose)) {
 			stillSince = t;
 		}
@@ -127,7 +127,7 @@ public final class AutoFocus {
 
 	private static PostChain chain() {
 		try {
-			return Minecraft.getInstance().getShaderManager().getPostChain(Photomode.id("afprobe"), TARGETS);
+			return Mc.postChain(Photomode.id("afprobe"), TARGETS);
 		} catch (Throwable t) {
 			Photomode.LOGGER.error("[Photomode] autofocus probe chain failed to load", t);
 			return null;
@@ -230,7 +230,7 @@ public final class AutoFocus {
 		RenderTarget t = target;
 		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "photomode autofocus read",
 				GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, 4L);
-		Mc.copyToBuffer(t.getColorTexture(), buffer, () -> {
+		Mc.copyToBuffer(Mc.colorTexture(t), buffer, () -> {
 			float[] raw = new float[1];
 			try {
 				Mc.read(buffer, data -> raw[0] = Float.intBitsToFloat(data.duplicate().order(ByteOrder.LITTLE_ENDIAN).getInt(0)));
@@ -256,7 +256,7 @@ public final class AutoFocus {
 		Camera cam = Mc.camera();
 		lockM = m;
 		lockPose = cam == null ? new double[6]
-				: new double[] {cam.position().x, cam.position().y, cam.position().z, cam.yRot(), cam.xRot(), FreeCam.roll()};
+				: new double[] {McWorld.camPos(cam).x, McWorld.camPos(cam).y, McWorld.camPos(cam).z, McWorld.camYaw(cam), McWorld.camPitch(cam), FreeCam.roll()};
 		lastPose = lockPose;
 		lockU = FilterSession.getFocusU();
 		lockV = FilterSession.getFocusV();

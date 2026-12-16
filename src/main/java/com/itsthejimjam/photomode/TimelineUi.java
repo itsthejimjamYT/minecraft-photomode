@@ -495,7 +495,7 @@ public final class TimelineUi {
 	}
 
 	private static boolean ctrlDown() {
-		long win = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
+		long win = Input.window();
 		return GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_CONTROL) == GLFW.GLFW_PRESS
 				|| GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS;
 	}
@@ -504,7 +504,7 @@ public final class TimelineUi {
 		if (SettingsPanelScreen.shiftHeld()) {
 			return true;
 		}
-		long win = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
+		long win = Input.window();
 		return GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
 				|| GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
 	}
@@ -1242,7 +1242,7 @@ public final class TimelineUi {
 	}
 
 	public static boolean rightMouseHeld() {
-		long win = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
+		long win = Input.window();
 		return GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
 	}
 }

@@ -69,6 +69,46 @@ public final class Input {
 		/*return net.minecraft.client.Minecraft.getInstance().getWindow().getWindow();*/
 	}
 
+	//? if <1.21.9 {
+	/*private static long lastClick;
+	private static Object lastClickScreen;
+	private static int lastClickButton = -1;
+
+	/^* The modifier keys held now (Shift 1, Ctrl 2, Alt 4, Super 8): the game hands mouse buttons over without them. ^/
+	static int heldMods() {
+		long w = window();
+		int m = 0;
+		if (InputConstants.isKeyDown(w, 340) || InputConstants.isKeyDown(w, 344)) {
+			m |= 1;
+		}
+		if (InputConstants.isKeyDown(w, 341) || InputConstants.isKeyDown(w, 345)) {
+			m |= 2;
+		}
+		if (InputConstants.isKeyDown(w, 342) || InputConstants.isKeyDown(w, 346)) {
+			m |= 4;
+		}
+		if (InputConstants.isKeyDown(w, 343) || InputConstants.isKeyDown(w, 347)) {
+			m |= 8;
+		}
+		return m;
+	}
+
+	/^* A button press as the newer game hands it over: with the modifier keys and whether it is a double click (the same
+	    button on the same screen within 250 ms, as its MouseHandler decides). ^/
+	static MouseButtonEvent press(Object screen, double x, double y, int button, boolean[] doubleClick) {
+		long now = net.minecraft.Util.getMillis();
+		doubleClick[0] = lastClickScreen == screen && now - lastClick < 250L && lastClickButton == button;
+		lastClick = now;
+		lastClickScreen = screen;
+		lastClickButton = button;
+		return new MouseButtonEvent(x, y, new MouseButtonInfo(button, heldMods()));
+	}
+
+	static MouseButtonEvent button(double x, double y, int button) {
+		return new MouseButtonEvent(x, y, new MouseButtonInfo(button, heldMods()));
+	}
+	*///?}
+
 	/** The key mapping is bound to the key of this event. */
 	public static boolean matches(net.minecraft.client.KeyMapping map, KeyEvent e) {
 		//? if >=1.21.9 {

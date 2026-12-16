@@ -24,7 +24,7 @@ public final class HeldFrame {
 		release();
 		try {
 			var main = Mc.main();
-			GpuTexture src = main == null ? null : main.getColorTexture();
+			GpuTexture src = main == null ? null : Mc.colorTexture(main);
 			if (src == null) {
 				return;
 			}
