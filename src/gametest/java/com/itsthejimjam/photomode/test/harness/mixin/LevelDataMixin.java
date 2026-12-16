@@ -1,0 +1,66 @@
+package com.itsthejimjam.photomode.test.harness.mixin;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import com.itsthejimjam.photomode.test.harness.impl.WorldBuilderImpl;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.gui.screens.worldselection.WorldOpenFlows;
+import net.minecraft.core.LayeredRegistryAccess;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.server.RegistryLayer;
+import net.minecraft.server.ReloadableServerResources;
+import net.minecraft.world.level.storage.LevelStorageSource;
+
+/**
+ * A world for a dedicated server is made with the game's own Create World screen: when the screen has made it, its
+ * level data is written to the server's world folder instead of being opened, and the new save is removed again.
+ */
+@Mixin(WorldOpenFlows.class)
+public class LevelDataMixin {
+	@Inject(method = "createLevelFromExistingSettings", at = @At("HEAD"), cancellable = true)
+	//? if >=26.1 {
+	private void pm$forServer(LevelStorageSource.LevelStorageAccess access, ReloadableServerResources resources,
+			LayeredRegistryAccess<RegistryLayer> registries, net.minecraft.world.level.storage.LevelDataAndDimensions.WorldDataAndGenSettings data,
+			java.util.Optional<net.minecraft.world.level.gamerules.GameRules> rules, CallbackInfo ci) {
+	//?} else {
+	/*private void pm$forServer(LevelStorageSource.LevelStorageAccess access, ReloadableServerResources resources,
+			LayeredRegistryAccess<RegistryLayer> registries, net.minecraft.world.level.storage.WorldData data, CallbackInfo ci) {
+	*///?}
+		Path to = WorldBuilderImpl.saveLevelDataTo;
+		if (to == null) {
+			return;
+		}
+		ci.cancel();
+		try {
+			Files.createDirectories(to);
+			CompoundTag root = new CompoundTag();
+			//? if >=26.1 {
+			root.put("Data", data.data().createTag(null));
+			NbtIo.writeCompressed(root, to.resolve("level.dat"));
+			try (var stored = new net.minecraft.world.level.storage.SavedDataStorage(to.resolve("data"),
+					net.minecraft.util.datafix.DataFixers.getDataFixer(), registries.compositeAccess())) {
+				stored.set(net.minecraft.world.level.levelgen.WorldGenSettings.TYPE, data.genSettings());
+				rules.ifPresent(r -> stored.set(net.minecraft.world.level.gamerules.GameRuleMap.TYPE, ((GameRulesAccess) r).pm$rules()));
+				stored.saveAndJoin();
+			}
+			//?} else if >=1.20.3 {
+			/*root.put("Data", data.createTag(registries.compositeAccess(), null));
+			NbtIo.writeCompressed(root, to.resolve("level.dat"));
+			*///?} else {
+			/*root.put("Data", data.createTag(registries.compositeAccess(), null));
+			NbtIo.writeCompressed(root, to.resolve("level.dat").toFile());
+			*///?}
+			access.deleteLevel();
+			access.close();
+		} catch (Exception e) {
+			throw new RuntimeException("Could not write the dedicated server's level data", e);
+		}
+	}
+}

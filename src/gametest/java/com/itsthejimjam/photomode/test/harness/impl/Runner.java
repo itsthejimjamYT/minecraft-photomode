@@ -32,7 +32,6 @@ public final class Runner {
 		Lockstep.startTestThread(() -> {
 			ClientContextImpl context = new ClientContextImpl();
 			for (FabricClientGameTest test : tests) {
-				context.restoreDefaultGameOptions();
 				test.runTest(context);
 				finish(context, test);
 			}
@@ -42,7 +41,7 @@ public final class Runner {
 	private static void finish(ClientContextImpl context, FabricClientGameTest test) {
 		context.input().clearKeysDown();
 		context.runOnClient(mc -> ((WindowHooks) (Object) mc.getWindow()).pm$resetSize());
-		context.getInput().setCursorPos(Mcx_screenWidth(context) * 0.5, Mcx_screenHeight(context) * 0.5);
+		context.getInput().setCursorPos(context.computeOnClient(Mcx::screenWidth) * 0.5, context.computeOnClient(Mcx::screenHeight) * 0.5);
 		if (Lockstep.serverRunning) {
 			throw new AssertionError("Client test " + test.getClass().getName() + " finished while a server is still running");
 		}
@@ -54,13 +53,5 @@ public final class Runner {
 				throw new AssertionError("Client test " + test.getClass().getName() + " did not finish on the title screen");
 			}
 		});
-	}
-
-	private static int Mcx_screenWidth(ClientContextImpl c) {
-		return c.computeOnClient(Mcx::screenWidth);
-	}
-
-	private static int Mcx_screenHeight(ClientContextImpl c) {
-		return c.computeOnClient(Mcx::screenHeight);
 	}
 }

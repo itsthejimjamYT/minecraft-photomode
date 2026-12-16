@@ -16,7 +16,7 @@ import net.minecraft.client.Options;
 
 public final class InputImpl implements TestInput {
 	private static final Set<InputConstants.Key> DOWN = new HashSet<>();
-	private static final boolean MAC = net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.OSX;
+	private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
 
 	private final ClientGameTestContext context;
 
