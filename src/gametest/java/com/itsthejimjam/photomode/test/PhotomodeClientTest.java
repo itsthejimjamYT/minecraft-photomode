@@ -247,19 +247,13 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				context.runOnClient(mc -> {
 					FilterSession.resetAll();
 					com.itsthejimjam.photomode.Studio.clear();
-					com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Advanced Settings");
 				});
-				context.waitTicks(5);
-				shot(context, "bank_advanced_before");
-				context.runOnClient(mc -> com.itsthejimjam.photomode.PoseBank.build());
-				context.waitTicks(5);
-				shot(context, "bank_advanced_after");
 				note("bank: " + context.computeOnClient(mc -> {
 					StringBuilder b = new StringBuilder();
 					for (var e : com.itsthejimjam.photomode.PoseBank.entries()) {
 						b.append(e.label()).append(" (").append(e.source()).append("), ");
 					}
-					return com.itsthejimjam.photomode.PoseBank.status() + ": " + b;
+					return b.toString();
 				}));
 				context.runOnClient(mc -> {
 					com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Studio");

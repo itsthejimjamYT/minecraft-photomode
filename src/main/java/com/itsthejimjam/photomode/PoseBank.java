@@ -1,13 +1,8 @@
 package com.itsthejimjam.photomode;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -35,7 +30,8 @@ import net.minecraft.world.entity.monster.piglin.PiglinArmPose;
  * models. The Zelda build plays every character's animations and keeps the joints; here each model with a head, body,
  * two arms and two legs is set up for each of the game's own states (aiming a bow, blocking, crouching, a zombie's
  * arms, a piglin's dance ...) and its parts are read. A character offers its own kind's poses under their names and
- * the other kinds' as "{label} ({source})". Kept in {@code photomode/states/posebank.txt}.
+ * the other kinds' as "{label} ({source})". Read the first time the POSE list is shown (it is instant: no Build Pose
+ * Bank button, at James's word 2026-12-16).
  */
 public final class PoseBank {
 	private PoseBank() {
@@ -53,21 +49,11 @@ public final class PoseBank {
 	private static final List<Entry> BANK = new ArrayList<>();
 	private static boolean loaded;
 
-	private static Path file() {
-		return Poses.dir().resolve("posebank.txt");
-	}
-
-	public static boolean built() {
-		load();
-		return !BANK.isEmpty();
-	}
-
-	public static String status() {
-		return built() ? "built (click: rebuild)" : "not built yet";
-	}
-
+	/** The bank, read from the game's models the first time it is needed (instant: nothing to build by hand). */
 	public static List<Entry> entries() {
-		load();
+		if (!loaded && Minecraft.getInstance().player != null) {
+			build();
+		}
 		return BANK;
 	}
 
@@ -147,7 +133,6 @@ public final class PoseBank {
 		BANK.clear();
 		BANK.addAll(out);
 		loaded = true;
-		save();
 		Photomode.LOGGER.info("[Photomode] pose bank built: {} poses", BANK.size());
 		return BANK.size();
 	}
@@ -244,61 +229,5 @@ public final class PoseBank {
 			}
 		}
 		return j;
-	}
-
-	// ------------------------------------------------------------------ file
-
-	private static void load() {
-		if (loaded) {
-			return;
-		}
-		loaded = true;
-		BANK.clear();
-		Path f = file();
-		if (!Files.exists(f)) {
-			return;
-		}
-		try {
-			Entry cur = null;
-			for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {
-				String t = line.trim();
-				if (t.startsWith("bank ")) {
-					String[] ls = t.substring(5).split("\\|", 2);
-					cur = new Entry(ls[0], ls.length > 1 ? ls[1] : "?", new LinkedHashMap<>());
-					BANK.add(cur);
-				} else if (t.startsWith("part ") && cur != null) {
-					String[] fs = t.split(" ");
-					float[] v = new float[9];
-					for (int k = 0; k < 9 && k + 2 < fs.length; k++) {
-						v[k] = Float.parseFloat(fs[k + 2]);
-					}
-					cur.parts().put(fs[1], v);
-				}
-			}
-		} catch (IOException | RuntimeException ex) {
-			Photomode.LOGGER.warn("[Photomode] pose bank could not be read: {}", ex.toString());
-			BANK.clear();
-		}
-	}
-
-	private static void save() {
-		List<String> out = new ArrayList<>();
-		out.add("# photomode pose bank: the game's own poses, rotate x y z (deg) | less standing (deg) | move (blocks)");
-		for (Entry e : BANK) {
-			out.add("bank " + e.label() + "|" + e.source());
-			e.parts().forEach((k, v) -> {
-				StringBuilder s = new StringBuilder("part ").append(k);
-				for (float f : v) {
-					s.append(' ').append(String.format(Locale.ROOT, "%.4f", f));
-				}
-				out.add(s.toString());
-			});
-		}
-		try {
-			Files.createDirectories(file().getParent());
-			Files.write(file(), out, StandardCharsets.UTF_8);
-		} catch (IOException ex) {
-			Photomode.LOGGER.warn("[Photomode] pose bank could not be saved: {}", ex.toString());
-		}
 	}
 }

@@ -615,11 +615,12 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
   named `Minecraft_YYYYMMDD_HHMMSS_f28_1-1000s_iso100.png` (`_2` when taken; `double` for double exposures; no
   `tiledNxN`, this mod hotsamples). Checked (PM_READOUT, plain and Iris): the lines, ` · A` in the picture, PM 0.4 ms,
   pointer 0.500 / 0.550; base test photo names.
-- [x] Build Pose Bank (2026-12-15): Advanced Settings, first row, `not built yet` / `built (click: rebuild)`.
+- [x] Pose Bank (2026-12-15; 12-16 James: "we dont need to build pose bank for minecraft mods. they should just be
+  included": NO button, no file; read from the game's models the first time a POSE list is shown, instantly).
   `PoseBank.java` sets the game's own humanoid models up for each of the game's states and reads their parts: Player
   (Walk, Crouch, Sit, Swim, Swing, Hold Item, Block, Aim Bow, Throw Trident, Crossbow Charge / Aim, Spyglass, Horn,
   Brush, Spear), Zombie (Arms Out, Attack), Piglin (Admire, Dance, Crossbow Charge / Aim, Attack); 22 poses (the
-  skeleton's aim showed no change on its model and is left out). Kept in `photomode/states/posebank.txt`. POSE list:
+  skeleton's aim showed no change on its model and is left out). POSE list:
   Default, the character's own kind's poses by name, the others as `Aim Bow (Player)`, then the shared poses. A pose
   is the game's own angle less the character's own (so Crouch brings a zombie's raised arms down), plus the source's
   moves (crouch). Checked (PM_BANK): 8 poses on the player's copy and a zombie, pictures right

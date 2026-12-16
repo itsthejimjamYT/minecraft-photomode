@@ -328,10 +328,6 @@ public final class SettingsPanelScreen extends Screen {
 								d -> Ui.setUiSizeIndex(Ui.uiSizeIndex() + d), () -> Ui.setUiSizeIndex(1)),
 				}),
 				new Tab("Advanced Settings", new Cell[] {   // spec 3.8, the cells this game can use
-						action("Build Pose Bank", PoseBank::status, () -> {
-							int n = PoseBank.build();
-							Toast.show(n > 0 ? "Pose bank built: " + n + " poses" : "Pose bank: no poses found");
-						}, () -> false),
 						listCell("Game HUD", new String[] {"Shown", "Hidden"},
 								() -> FilterSession.gameHudShown() ? 0 : 1, i -> FilterSession.setGameHudShown(i == 0),
 								d -> FilterSession.setGameHudShown(d < 0), () -> FilterSession.setGameHudShown(false)),
