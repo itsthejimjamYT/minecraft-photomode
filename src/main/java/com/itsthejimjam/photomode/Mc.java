@@ -60,7 +60,9 @@ public final class Mc {
 
 	/** An 8-bit picture to draw into. */
 	public static TextureTarget target(String name, int w, int h, boolean depth) {
-		//? if >=26.2 {
+		//? if >=26.3 {
+		/*return new TextureTarget(name, w, h, GpuFormat.RGBA8_UNORM, depth ? GpuFormat.D32_FLOAT : null);
+		*///?} else if >=26.2 {
 		return new TextureTarget(name, w, h, depth, GpuFormat.RGBA8_UNORM);
 		//?} else
 		/*return new TextureTarget(name, w, h, depth);*/
@@ -129,5 +131,27 @@ public final class Mc {
 		g.verticalLine(x, y0, y1, color);
 		//?} else
 		/*g.vLine(x, y0, y1, color);*/
+	}
+
+	/** The picture the Glowing outlines are drawn into. */
+	public static RenderTarget outlineTarget() {
+		//? if >=26.3 {
+		/*return ((com.itsthejimjam.photomode.mixin.LevelRendererAccessor) Minecraft.getInstance().levelRenderer).photomode$outlineTarget();
+		*///?} else
+		return Minecraft.getInstance().levelRenderer.entityOutlineTarget();
+	}
+
+	public static boolean fullscreen(com.mojang.blaze3d.platform.Window w) {
+		//? if >=26.3 {
+		/*return Minecraft.getInstance().options.fullscreen().get();
+		*///?} else
+		return w.isFullscreen();
+	}
+
+	public static void openFolder(java.io.File dir) {
+		//? if >=26.3 {
+		/*com.mojang.blaze3d.Blaze3D.openPath(dir.toPath());
+		*///?} else
+		net.minecraft.util.Util.getPlatform().openFile(dir);
 	}
 }

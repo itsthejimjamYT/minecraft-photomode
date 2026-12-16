@@ -58,8 +58,12 @@ public abstract class TakeLevelMixin {
 		Takes.destroyEffect(pos, state);
 	}
 
+	//? if <26.3 {
 	@Inject(method = "addBreakingBlockEffect", at = @At("HEAD"))
 	private void photomode$breaking(BlockPos pos, Direction dir, CallbackInfo ci) {
+	//?} else
+	/*@Inject(method = "addBreakingBlockEffects", at = @At("HEAD"))
+	private void photomode$breaking(BlockPos pos, Direction dir, boolean sound, CallbackInfo ci) {*/
 		Takes.breakingEffect(pos, dir);
 	}
 

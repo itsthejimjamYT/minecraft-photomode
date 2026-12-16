@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 
-import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -101,7 +100,7 @@ public final class Keys {
 
 	public static boolean matches(KeyMapping map, KeyEvent event) {
 		Action a = of(map);
-		return map.matches(event) && (a == null || (event.modifiers() & ALL) == a.mods);
+		return map.matches(event) && (a == null || (Input.mods(event) & ALL) == a.mods);
 	}
 
 	public static String name(KeyMapping map) {
@@ -147,7 +146,7 @@ public final class Keys {
 	}
 
 	private static void bind(Action a, int key, int mods) {
-		a.map.setKey(InputConstants.Type.KEYSYM.getOrCreate(key));
+		a.map.setKey(Input.KEYBOARD.getOrCreate(Input.game(key)));
 		a.mods = mods & ALL;
 		save();
 	}
@@ -296,7 +295,7 @@ public final class Keys {
 
 	/** Every key belongs to the window while it is open. */
 	public static void key(KeyEvent event) {
-		int key = event.key();
+		int key = Input.key(event);
 		if (listening != null) {
 			if (key == GLFW.GLFW_KEY_ESCAPE) {
 				listening = null;
@@ -309,7 +308,7 @@ public final class Keys {
 			}
 			Action a = listening;
 			listening = null;
-			bind(a, key, event.modifiers());
+			bind(a, key, Input.mods(event));
 			Toast.show(a.label + ": " + name(a.map));
 			return;
 		}

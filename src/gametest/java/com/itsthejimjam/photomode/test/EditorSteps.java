@@ -19,7 +19,7 @@ final class EditorSteps {
 	}
 
 	private static void click(ClientGameTestContext context) {
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(3);
 	}
 
@@ -32,7 +32,7 @@ final class EditorSteps {
 		});
 		context.waitTicks(10);
 		if (!context.computeOnClient(mc -> SettingsPanelScreen.isOpen())) {
-			context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_TAB));
 			context.waitTicks(5);
 		}
 		if (!t.point(context, "Editor")) {
@@ -66,7 +66,7 @@ final class EditorSteps {
 		// the middle mouse button on a slider puts it back to its default (Saturation was set to +60 above)
 		if (t.point(context, "#Basic/Saturation")) {
 			t.note("editor: before the middle click: " + context.computeOnClient(mc -> Editor.describe()));
-			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
+			context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_MIDDLE));
 			context.waitTicks(3);
 			t.note("editor: after the middle click: " + context.computeOnClient(mc -> Editor.describe()));
 		}
@@ -137,7 +137,7 @@ final class EditorSteps {
 			context.runOnClient(mc -> Keys.testBind("shoot", GLFW.GLFW_KEY_F9, Keys.CTRL));
 			t.note("keys: after binding Shoot to Ctrl+F9: " + context.computeOnClient(mc -> Keys.describe()));
 			context.runOnClient(mc -> Keys.testBind("shoot", -1, 0));
-			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_ESCAPE));
 			context.waitTicks(3);
 			t.note("keys: window open after Esc: " + context.computeOnClient(mc -> Keys.isOpen()) + ", menu still open: "
 					+ context.computeOnClient(mc -> SettingsPanelScreen.isOpen()));

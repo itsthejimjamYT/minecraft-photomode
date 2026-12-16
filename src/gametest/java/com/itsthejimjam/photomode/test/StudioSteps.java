@@ -35,10 +35,10 @@ final class StudioSteps {
 		double k = k(context);
 		context.getInput().setCursorPos(from[0] * k, from[1] * k);
 		context.waitTicks(2);
-		context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().holdMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(2);
 		if (heldKey != 0) {
-			context.getInput().holdKey(heldKey);
+			context.getInput().holdKey(com.itsthejimjam.photomode.Input.game(heldKey));
 			context.waitTick();
 		}
 		for (int i = 1; i <= 5; i++) {
@@ -47,10 +47,10 @@ final class StudioSteps {
 		}
 		context.waitTicks(2);
 		if (heldKey != 0) {
-			context.getInput().releaseKey(heldKey);
+			context.getInput().releaseKey(com.itsthejimjam.photomode.Input.game(heldKey));
 			context.waitTick();
 		}
-		context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().releaseMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(3);
 	}
 
@@ -72,10 +72,10 @@ final class StudioSteps {
 			com.itsthejimjam.photomode.Framing.resetOutput();
 		});
 		context.waitTicks(40);
-		context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_TAB));
 		context.waitTicks(5);
 		t.point(context, "Studio");
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(3);
 		t.note("studio: tab after a click: " + context.computeOnClient(mc -> SettingsPanelScreen.testTabName()));
 		t.shot(context, "st1_empty");
@@ -103,9 +103,9 @@ final class StudioSteps {
 		dragFrom(context, now, 30, 0, GLFW.GLFW_KEY_LEFT_SHIFT);
 		t.note(String.format(Locale.ROOT, "studio: Shift-dragged 30 units: turned %.1f degrees",
 				context.computeOnClient(mc -> (double) Studio.get(1).yaw) - after[3]));
-		context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_CONTROL);
-		context.getInput().pressKey(GLFW.GLFW_KEY_Z);
-		context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_CONTROL);
+		context.getInput().holdKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_LEFT_CONTROL));
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_Z));
+		context.getInput().releaseKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_LEFT_CONTROL));
 		context.waitTicks(3);
 		t.note(String.format(Locale.ROOT, "studio: camera height after the Shift-drag: %.2f (201.62 before)", context.<Double, RuntimeException>computeOnClient(mc -> Mc.camera().position().y)));
 		t.note(String.format(Locale.ROOT, "studio: Ctrl+Z: turn is back to %.1f (was %.1f before the turn)",
@@ -119,7 +119,7 @@ final class StudioSteps {
 			double s = context.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
 			context.getInput().setCursorPos((row[3] - 3.0 * Ui.toGui(1.0f)) * s, row[1] * s);
 			context.waitTicks(2);
-			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 			context.waitTicks(3);
 		}
 		t.note("studio: EDIT JOINTS row clicked: editing " + context.computeOnClient(mc -> Studio.editingJoints())
@@ -153,7 +153,7 @@ final class StudioSteps {
 		double[] back = context.computeOnClient(mc -> SettingsPanelScreen.testPoint("#Character List"));
 		if (back != null) {
 			t.point(context, "#Character List");
-			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 			context.waitTicks(3);
 		}
 		context.getInput().setCursorPos(40, 40);
@@ -181,7 +181,7 @@ final class StudioSteps {
 				Math.sqrt((pl2[0] - pl[0]) * (pl2[0] - pl[0]) + (pl2[1] - pl[1]) * (pl2[1] - pl[1]) + (pl2[2] - pl[2]) * (pl2[2] - pl[2])),
 				context.computeOnClient(mc -> Studio.describe(0))));
 		t.shot(context, "st4b_me");
-		context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_TAB));
 		context.waitTicks(5);
 		t.photo(context, "st5_photo");
 
@@ -201,7 +201,7 @@ final class StudioSteps {
 		t.photo(context, "st6_night_rain");
 
 		// closing photo mode removes the characters and puts time and weather back (as the Zelda build)
-		context.getInput().pressKey(GLFW.GLFW_KEY_P);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 		context.waitTicks(10);
 		t.note("close: characters " + context.computeOnClient(mc -> Studio.count()) + ", entities with our ids left "
 				+ context.computeOnClient(mc -> {
@@ -214,7 +214,7 @@ final class StudioSteps {
 						context.computeOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.hour()),
 						context.computeOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.minute()),
 						context.computeOnClient(mc -> mc.level.getRainLevel(1.0f))));
-		context.getInput().pressKey(GLFW.GLFW_KEY_P);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 		context.waitTicks(10);
 		context.runOnClient(mc -> Studio.clear());
 		context.waitTicks(5);

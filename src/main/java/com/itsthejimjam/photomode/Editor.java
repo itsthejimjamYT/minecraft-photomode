@@ -27,10 +27,7 @@ import net.minecraft.client.renderer.PostPass;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.util.Mth;
 
-import org.lwjgl.PointerBuffer;
-import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 /**
  * The Editor tab (docs/zelda-ui-spec.md 3.10, 7.3) and the Recipes tab's effect values (3.4): a colour edit of the
@@ -1500,29 +1497,20 @@ public final class Editor {
 	}
 
 	public static void exportDialog() {
-		try (MemoryStack stack = MemoryStack.stackPush()) {
-			PointerBuffer filters = stack.mallocPointer(1);
-			filters.put(stack.UTF8("*.pmrecipe")).flip();
-			String got = TinyFileDialogs.tinyfd_saveFileDialog("Save photomode recipe",
-					new File(recipeDir(), "Look.pmrecipe").getAbsolutePath(), filters, "Photomode recipe (*.pmrecipe)");
-			if (got != null && !got.isEmpty()) {
-				File f = new File(got.endsWith(".pmrecipe") ? got : got + ".pmrecipe");
+		try {
+			Dialogs.save("Save photomode recipe", "Photomode recipe (*.pmrecipe)", new File(recipeDir(), "Look.pmrecipe"), got -> {
+				File f = got.getName().endsWith(".pmrecipe") ? got : new File(got.getPath() + ".pmrecipe");
 				Toast.show(saveTo(f) ? "Saved recipe " + f.getName() : "Could not save the recipe");
-			}
+			}, "pmrecipe");
 		} catch (Throwable t) {
 			Toast.show("Could not open the recipe file picker");
 		}
 	}
 
 	public static void importDialog() {
-		try (MemoryStack stack = MemoryStack.stackPush()) {
-			PointerBuffer filters = stack.mallocPointer(2);
-			filters.put(stack.UTF8("*.pmrecipe")).put(stack.UTF8("*.cube")).flip();
-			String got = TinyFileDialogs.tinyfd_openFileDialog("Import recipe or 3D LUT",
-					recipeDir().getAbsolutePath() + File.separator, filters, "Recipe or LUT (*.pmrecipe;*.cube)", false);
-			if (got != null && !got.isEmpty()) {
-				Toast.show(loadFrom(new File(got)));
-			}
+		try {
+			Dialogs.open("Import recipe or 3D LUT", "Recipe or LUT (*.pmrecipe;*.cube)", recipeDir(),
+					got -> Toast.show(loadFrom(got)), "pmrecipe", "cube");
 		} catch (Throwable t) {
 			Toast.show("Could not open the recipe file picker");
 		}

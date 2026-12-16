@@ -70,11 +70,11 @@ final class FeedbackSteps {
 		} else {
 			context.getInput().setCursorPos(play[0] * s, play[1] * s);
 			context.waitTicks(2);
-			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 			context.waitTicks(38);   // about 1.9 s
 			t.note("fb replay: after a click on PLAY: playing " + context.computeOnClient(mc -> Timeline.playing)
 					+ String.format(Locale.ROOT, ", head %.2f s", (double) context.<Double, RuntimeException>computeOnClient(mc -> Timeline.head)));
-			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 			context.waitTicks(3);
 			t.note("fb replay: after a second click: " + context.computeOnClient(mc -> String.format(Locale.ROOT,
 					"playing %s, head %.2f s, zoom %.1f mm (keyed there %.1f mm), button reads %s", Timeline.playing,
@@ -119,12 +119,12 @@ final class FeedbackSteps {
 			long g1 = context.computeOnClient(mc -> mc.level.getGameTime());
 			context.getInput().setCursorPos((row[2] + Ui.toGui(14)) * s, row[1] * s);
 			context.waitTicks(2);
-			context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.getInput().holdMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 			context.waitTicks(3);
 			boolean frozenWhileHeld = context.computeOnClient(mc -> FreeCam.worldFrozen());
 			context.waitTicks(20);
 			long g2 = context.computeOnClient(mc -> mc.level.getGameTime());
-			context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.getInput().releaseMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 			context.waitTicks(5);
 			long g3 = context.computeOnClient(mc -> mc.level.getGameTime());
 			context.waitTicks(20);
@@ -157,13 +157,13 @@ final class FeedbackSteps {
 			double kk = k(context);
 			context.getInput().setCursorPos(off[0] * kk, off[1] * kk);
 			context.waitTicks(2);
-			context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.getInput().holdMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 			context.waitTicks(2);
 			for (int i = 1; i <= 5; i++) {
 				context.getInput().setCursorPos((off[0] + 30 * i) * kk, off[1] * kk);
 				context.waitTick();
 			}
-			context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.getInput().releaseMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 			context.waitTicks(3);
 			double[] after = context.computeOnClient(mc -> new double[] {Studio.get(cr).x, Studio.get(cr).z});
 			t.note(String.format(Locale.ROOT, "fb studio: a 150-unit drag on the creeper while editing joints moved it %.3f blocks",
@@ -201,7 +201,7 @@ final class FeedbackSteps {
 			SettingsPanelScreen.testOpenTab("Camera");
 			FreeCam.goTo(1.5, 201.4, 3.5, 0.0f, 10.0f, 0.0f);
 		});
-		context.getInput().pressKey(GLFW.GLFW_KEY_TAB);   // menu down
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_TAB));   // menu down
 		context.waitTicks(40);
 		context.runOnClient(mc -> FreeCam.setWorldFrozen(true));
 		context.waitTicks(40);
@@ -243,7 +243,7 @@ final class FeedbackSteps {
 			FreeCam.goTo(1.5, 202.5, 2.0, 0.0f, 30.0f, 0.0f);
 		});
 		context.waitTicks(40);
-		context.getInput().pressKey(GLFW.GLFW_KEY_F8);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_F8));
 		for (int i = 0; i < 300 && !"Second shot".equals(context.computeOnClient(mc -> PhotoCapture.doubleLabel())); i++) {
 			context.waitTicks(2);
 		}

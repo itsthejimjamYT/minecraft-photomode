@@ -866,7 +866,7 @@ public final class TimelineUi {
 				l.add(it("Export at 30 fps", () -> Timeline.export(30)));
 				l.add(it("Export at 60 fps", () -> Timeline.export(60)));
 				l.add(hdr("Saves to " + PhotoCapture.saveDir().getAbsolutePath()));
-				l.add(it("Open the video folder", () -> net.minecraft.util.Util.getPlatform().openFile(PhotoCapture.saveDir())));
+				l.add(it("Open the video folder", () -> Mc.openFolder(PhotoCapture.saveDir())));
 				openPopup(l, b[0], b[1]);
 			}
 			case "more" -> {

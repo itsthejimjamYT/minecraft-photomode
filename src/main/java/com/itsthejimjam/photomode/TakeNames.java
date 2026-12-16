@@ -106,11 +106,11 @@ final class TakeNames {
 	static void key(net.minecraft.client.input.KeyEvent e) {
 		if (e.isEscape()) {
 			next();
-		} else if (e.key() == GLFW.GLFW_KEY_BACKSPACE) {
+		} else if (Input.key(e) == GLFW.GLFW_KEY_BACKSPACE) {
 			typed = typed.isEmpty() ? "" : typed.substring(0, typed.offsetByCodePoints(typed.length(), -1));
 		} else if (e.isPaste()) {
 			Minecraft.getInstance().keyboardHandler.getClipboard().codePoints().forEach(TakeNames::type);
-		} else if (e.key() == GLFW.GLFW_KEY_ENTER || e.key() == GLFW.GLFW_KEY_KP_ENTER) {
+		} else if (Input.key(e) == GLFW.GLFW_KEY_ENTER || Input.key(e) == GLFW.GLFW_KEY_KP_ENTER) {
 			String n = typed.strip().replaceAll("[ .]+$", "");
 			if (!n.isEmpty()) {
 				Takes.rename(WAITING.peek().name(), n);

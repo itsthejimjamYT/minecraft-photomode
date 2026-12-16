@@ -22,8 +22,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class CameraTileMixin {
 
 	//? if >=26.1 {
+	//? if >=26.3 {
+	/*@Inject(method = "extractRenderState", at = @At("TAIL"))
+	private void photomode$tile(CameraRenderState state, net.minecraft.client.DeltaTracker delta, CallbackInfo ci) {
+	*///?} else {
 	@Inject(method = "extractRenderState(Lnet/minecraft/client/renderer/state/level/CameraRenderState;F)V", at = @At("TAIL"))
 	private void photomode$tile(CameraRenderState state, float partialTick, CallbackInfo ci) {
+	//?}
 		Matrix4f t = PhotoCapture.tileMatrix();
 		if (t != null && state.projectionMatrix != null) {
 			state.projectionMatrix.mulLocal(t);

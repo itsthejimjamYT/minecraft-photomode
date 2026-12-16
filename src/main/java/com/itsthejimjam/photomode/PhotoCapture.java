@@ -439,7 +439,7 @@ public final class PhotoCapture {
 		// the capture size, and a restore needs the original.
 		savedWinW = w.getScreenWidth();
 		savedWinH = w.getScreenHeight();
-		if (w.isFullscreen()) {
+		if (Mc.fullscreen(w)) {
 			return;
 		}
 		GLFW.glfwSetWindowSize(w.handle(), overrideWidth(), overrideHeight());
@@ -450,7 +450,7 @@ public final class PhotoCapture {
 			return;
 		}
 		Window w = Minecraft.getInstance().getWindow();
-		if (!w.isFullscreen()) {
+		if (!Mc.fullscreen(w)) {
 			GLFW.glfwSetWindowSize(w.handle(), savedWinW, savedWinH);
 		}
 		savedWinW = 0;

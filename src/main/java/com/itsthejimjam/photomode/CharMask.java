@@ -78,12 +78,12 @@ public final class CharMask {
 		if (!wanted()) {
 			return null;
 		}
-		RenderTarget t = Minecraft.getInstance().levelRenderer.entityOutlineTarget();
+		RenderTarget t = Mc.outlineTarget();
 		return t == null ? null : t.getDepthTextureView();
 	}
 
 	public static GpuTexture outlineDepth() {
-		RenderTarget t = Minecraft.getInstance().levelRenderer.entityOutlineTarget();
+		RenderTarget t = Mc.outlineTarget();
 		return t == null || !wanted() ? null : t.getDepthTexture();
 	}
 

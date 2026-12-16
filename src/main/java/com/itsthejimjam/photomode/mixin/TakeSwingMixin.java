@@ -16,7 +16,10 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  */
 @Mixin(LivingEntity.class)
 public abstract class TakeSwingMixin {
+	//? if <26.3 {
 	@ModifyVariable(method = "getAttackAnim", at = @At("HEAD"), argsOnly = true)
+	//?} else
+	/*@ModifyVariable(method = "getSwingAnimation", at = @At("HEAD"), argsOnly = true)*/
 	private float photomode$part(float partialTicks) {
 		return Takes.partial((Entity) (Object) this, partialTicks);
 	}

@@ -18,7 +18,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class CharMaskMixin {
 	@WrapOperation(
 			method =
-			//? if >=26.2 {
+			//? if >=26.3 {
+			/*"render",
+			*///?} else if >=26.2 {
 			"render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lorg/joml/Matrix4fc;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V",
 			//?} else
 			/*"renderLevel",*/
@@ -32,7 +34,10 @@ public abstract class CharMaskMixin {
 		}
 	}
 
+	//? if <26.3 {
 	@Inject(method = "doEntityOutline", at = @At("HEAD"), cancellable = true)
+	//?} else
+	/*@Inject(method = "blitEntityOutline", at = @At("HEAD"), cancellable = true)*/
 	private void photomode$outlineBlit(CallbackInfo ci) {
 		boolean hide = CharMask.hideOutline();
 		CharMask.endFrame();

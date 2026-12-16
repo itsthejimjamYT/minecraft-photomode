@@ -27,7 +27,7 @@ final class SceneSteps {
 	}
 
 	private static void click(ClientGameTestContext context) {
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(3);
 	}
 
@@ -50,7 +50,7 @@ final class SceneSteps {
 		});
 		context.waitTicks(10);
 		if (!context.computeOnClient(mc -> SettingsPanelScreen.isOpen())) {
-			context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_TAB));
 			context.waitTicks(5);
 		}
 		t.point(context, "Studio");

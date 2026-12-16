@@ -69,7 +69,10 @@ public final class PoseBank {
 		Minecraft mc = Minecraft.getInstance();
 		List<Entry> out = new ArrayList<>();
 		if (mc.player != null) {
+			//? if <26.3 {
 			EntityRenderer pr = mc.getEntityRenderDispatcher().getPlayerRenderer(mc.player);
+			//?} else
+			/*EntityRenderer pr = mc.getEntityRenderDispatcher().getRenderer(mc.player);*/
 			String src = "Player";
 			add(out, src, pr, "Walk", s -> walk(s));
 			add(out, src, pr, "Crouch", s -> ((HumanoidRenderState) s).isCrouching = true);
@@ -79,11 +82,7 @@ public final class PoseBank {
 				((LivingEntityRenderState) s).walkAnimationPos = 5.0f;
 			});
 			add(out, src, pr, "Swing", s -> {
-				((ArmedEntityRenderState) s).attackTime = 0.25f;
-				//? if >=26.1 {
-				((ArmedEntityRenderState) s).attackArm = HumanoidArm.RIGHT;
-				//?} else
-				/*((HumanoidRenderState) s).attackArm = HumanoidArm.RIGHT;*/
+				Swings.quarter((ArmedEntityRenderState) s);
 			});
 			arm(out, src, pr, "Hold Item", HumanoidModel.ArmPose.ITEM, 0);
 			arm(out, src, pr, "Block", HumanoidModel.ArmPose.BLOCK, 0);
@@ -104,7 +103,7 @@ public final class PoseBank {
 			add(out, src, zr, "Arms Out", s -> { });
 			add(out, src, zr, "Attack", s -> {
 				((ZombieRenderState) s).isAggressive = true;
-				((ArmedEntityRenderState) s).attackTime = 0.25f;
+				Swings.quarter((ArmedEntityRenderState) s);
 			});
 		}
 		EntityRenderer sr = renderers.get(net.minecraft.world.entity.EntityTypes.SKELETON);
@@ -130,7 +129,7 @@ public final class PoseBank {
 			add(out, src, pg, "Crossbow Aim", s -> ((PiglinRenderState) s).armPose = PiglinArmPose.CROSSBOW_HOLD);
 			add(out, src, pg, "Attack", s -> {
 				((PiglinRenderState) s).armPose = PiglinArmPose.ATTACKING_WITH_MELEE_WEAPON;
-				((ArmedEntityRenderState) s).attackTime = 0.25f;
+				Swings.quarter((ArmedEntityRenderState) s);
 			});
 		}
 		BANK.clear();

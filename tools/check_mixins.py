@@ -1,6 +1,6 @@
 """Checks every mixin of one version against that version's Minecraft, without starting the game.
    python tools/check_mixins.py 26.1.2-fabric      (compile that version first: its generated sources are read)
-Says which target classes, methods and call sites do not exist there. Parameters of the handlers are NOT checked."""
+Says which target classes, methods and call sites do not exist there. Of the handlers only the parameters of @Inject are checked (all of the target's, or none)."""
 import os, re, subprocess, sys, glob
 ver = sys.argv[1]; mc = ver.rsplit('-', 1)[0]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -84,5 +84,5 @@ for f in sorted(glob.glob(src + '/com/itsthejimjam/photomode/mixin/*.java')):
             w = re.search(r'method\s*=\s*\{?\s*"([^"]*)"', a.group(1), re.S).group(1); name = w.split('(')[0]
             want = [[q.split('/')[-1].split('$')[-1].rstrip(';') if q[0] == 'L' else {'I':'int','F':'float','D':'double','Z':'boolean','J':'long','B':'byte','S':'short','C':'char'}.get(q, q)
                      for q in re.findall(r'\[*L[^;]+;|\[*[IFDZJBSC]', k[1].split(')')[0])] for k in m if k[0] == name and ('(' not in w or '(' + w.split('(')[1] == k[1])]
-            if not any(len(x) >= len(own) and all(p == q or len(q) == 1 for p, q in zip(x, own)) for x in want): print(f'!! {n}: {name} handler takes {own}, the game gives {want}'); bad += 1
+            if not any(len(x) == len(own) and all(p == q or len(q) == 1 for p, q in zip(x, own)) for x in want): print(f'!! {n}: {name} handler takes {own}, the game gives {want}'); bad += 1
 print(f'{ver}: {bad} problems')

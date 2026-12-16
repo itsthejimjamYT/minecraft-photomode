@@ -15,6 +15,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class KeyStateMixin {
 	@Inject(method = "keyPress", at = @At("HEAD"))
 	private void photomode$trackKey(long handle, int action, KeyEvent event, CallbackInfo ci) {
-		FreeCam.keyEvent(event.key(), action != 0);
+		FreeCam.keyEvent(com.itsthejimjam.photomode.Input.key(event), action != 0);
 	}
 }

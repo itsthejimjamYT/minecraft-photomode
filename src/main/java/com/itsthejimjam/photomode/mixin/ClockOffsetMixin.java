@@ -10,12 +10,16 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /** Time / Weather: DAY TIME moves the clock this client shows, not the world's. */
-//? if >=26.1 {
+//? if >=26.3 {
+/*@Mixin(ClientClockManager.ClientClockInstance.class)
+*///?} else if >=26.1 {
 @Mixin(ClientClockManager.class)
 //?} else
 /*@Mixin(net.minecraft.client.multiplayer.ClientLevel.ClientLevelData.class)*/
 public abstract class ClockOffsetMixin {
-	//? if >=26.1 {
+	//? if >=26.3 {
+	/*@ModifyReturnValue(method = "totalTicks", at = @At("RETURN"))
+	*///?} else if >=26.1 {
 	@ModifyReturnValue(method = "getTotalTicks", at = @At("RETURN"))
 	//?} else
 	/*@ModifyReturnValue(method = "getDayTime", at = @At("RETURN"))*/

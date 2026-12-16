@@ -100,11 +100,11 @@ final class LongSteps {
 			context.waitTicks(20);
 			t.note("mp: single player " + context.computeOnClient(mc -> mc.hasSingleplayerServer()) + ", players seen "
 					+ context.computeOnClient(mc -> mc.level.players().size()));
-			context.getInput().pressKey(GLFW.GLFW_KEY_J);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 			context.waitTicks(5);
 			List<double[]> other = new ArrayList<>(), sheep = new ArrayList<>(), me = new ArrayList<>();
 			List<Integer> when = new ArrayList<>();
-			context.getInput().holdKey(GLFW.GLFW_KEY_A);
+			context.getInput().holdKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_A));
 			for (int i = 0; i < 60; i++) {
 				int k = i;
 				server.runOnServer(sv -> {
@@ -113,13 +113,16 @@ final class LongSteps {
 					p.setYRot(-90);
 					p.setYHeadRot(-90);
 					if (k % 15 == 0) {
+						//? if >=26.3 {
+						/*p.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+						*///?} else
 						p.swing(InteractionHand.MAIN_HAND, true);
 						p.level().setBlockAndUpdate(new BlockPos(-3 + k / 15, 200, 9), Blocks.GOLD_BLOCK.defaultBlockState());
 					}
 				});
 				context.waitTick();
 				if (i == 8) {
-					context.getInput().releaseKey(GLFW.GLFW_KEY_A);
+					context.getInput().releaseKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_A));
 				}
 				if (i % 10 == 9) {
 					other.add(pos(context, "player", true));
@@ -128,12 +131,12 @@ final class LongSteps {
 					when.add(context.computeOnClient(mc -> (int) Math.round(Takes.recordedSeconds() * 20) - 1));
 				}
 			}
-			context.getInput().pressKey(GLFW.GLFW_KEY_J);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 			context.waitTicks(10);
 			context.runOnClient(mc -> Takes.testPickLast());
 			t.note("mp: " + context.computeOnClient(mc -> Takes.describe()));
 			t.note("mp: from its file: " + context.computeOnClient(mc -> Takes.testReload()));
-			context.getInput().pressKey(GLFW.GLFW_KEY_P);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 			context.waitTicks(10);
 			t.note("mp: P: photo mode " + context.computeOnClient(mc -> FilterSession.isActive()) + ", screen "
 					+ context.computeOnClient(mc -> Mc.screen() == null ? "none" : Mc.screen().getClass().getSimpleName()));
@@ -199,15 +202,15 @@ final class LongSteps {
 				double g = context.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
 				context.getInput().setCursorPos(p[2] * g + 12, p[1] * g);
 				context.waitTick();
-				context.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+				context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT));
 				context.waitTick();
 				String was = context.computeOnClient(mc -> at(new double[] {View.px, View.py, View.pz}));
-				context.getInput().holdKeyFor(org.lwjgl.glfw.GLFW.GLFW_KEY_D, 8);
+				context.getInput().holdKeyFor(com.itsthejimjam.photomode.Input.game(org.lwjgl.glfw.GLFW.GLFW_KEY_D), 8);
 				context.getInput().typeChars(n + " !");
 				context.waitTicks(2);
 				t.shot(context, "name_3_typed_" + n);
 				String now = context.computeOnClient(mc -> at(new double[] {View.px, View.py, View.pz}));
-				context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER);
+				context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER));
 				context.waitTicks(100);
 				t.note("mp: username " + n + ": camera " + was + " -> " + now + "; "
 						+ context.computeOnClient(mc -> Studio.testAddPlayer("-") + " " + Studio.testNamed()));
@@ -346,7 +349,7 @@ final class LongSteps {
 			// else the game goes down to 10 frames a second after 10 minutes without a key
 			mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
 		});
-		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 		context.waitTicks(3);
 		long t0 = System.nanoTime();
 		int ticks = seconds * 20;
@@ -383,7 +386,7 @@ final class LongSteps {
 				}
 			}
 		});
-		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 		context.runOnClient(mc -> Takes.testTickMillis = 0);
 		long s0 = System.nanoTime();
 		context.waitTicks(2);
@@ -405,7 +408,7 @@ final class LongSteps {
 			}
 			return x + " in " + (System.nanoTime() - a) / 1000000 + " ms, biggest take file " + size / 1000 + " KB";
 		}));
-		context.getInput().pressKey(GLFW.GLFW_KEY_P);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 		context.waitTicks(10);
 		context.runOnClient(mc -> {
 			FilterSession.setApertureIndex(24);

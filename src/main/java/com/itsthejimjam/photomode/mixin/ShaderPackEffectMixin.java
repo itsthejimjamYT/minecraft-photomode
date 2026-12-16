@@ -34,6 +34,9 @@ public class ShaderPackEffectMixin {
 	private CrossFrameResourcePool resourcePool;
 
 	/** Before the frame renders, grow the real OS window to the capture size (once per shot). */
+	//? if >=26.3 {
+	/*@Inject(method = "render", at = @At("HEAD"))
+	*///?} else
 	@Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At("HEAD"))
 	private void photomode$sizeWindow(CallbackInfo ci) {
 		if (PhotoCapture.wantsBigFrame()) {
@@ -42,6 +45,9 @@ public class ShaderPackEffectMixin {
 	}
 
 	@Inject(
+			//? if >=26.3 {
+			/*method = "render",
+			*///?} else
 			method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
 			at = @At(
 					value = "INVOKE",
@@ -137,6 +143,9 @@ public class ShaderPackEffectMixin {
 	 * menus and HUD are drawn into it. Declared after afterLevel, so it runs after the shader-pack effect chain.
 	 */
 	@Inject(
+			//? if >=26.3 {
+			/*method = "render",
+			*///?} else
 			method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
 			at = @At(
 					value = "INVOKE",

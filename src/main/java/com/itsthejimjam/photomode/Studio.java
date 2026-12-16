@@ -1397,11 +1397,11 @@ public final class Studio {
 	static void nameKey(net.minecraft.client.input.KeyEvent e) {
 		if (e.isEscape()) {
 			naming = false;
-		} else if (e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE) {
+		} else if (Input.key(e) == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE) {
 			typedName = typedName.substring(0, Math.max(0, typedName.length() - 1));
 		} else if (e.isPaste()) {
 			Minecraft.getInstance().keyboardHandler.getClipboard().trim().chars().forEach(Studio::nameChar);
-		} else if (e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+		} else if (Input.key(e) == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || Input.key(e) == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
 			naming = false;
 			if (!typedName.isEmpty()) {
 				lookUp(typedName);
@@ -1427,7 +1427,10 @@ public final class Studio {
 				}
 			});
 			if (id[0] == null) {
+				//? if <26.3 {
 				if (no[0] instanceof com.mojang.authlib.yggdrasil.ProfileNotFoundException) {
+				//?} else
+				/*if (no[0] instanceof com.mojang.authlib.services.ProfileNotFoundException) {*/
 					return java.util.Optional.<GameProfile>empty();
 				}
 				throw new IllegalStateException("name lookup failed", no[0]);

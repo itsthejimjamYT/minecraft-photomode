@@ -73,7 +73,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			shot(context, "0_plain");
 
 			// 2. photo mode on with the real key
-			context.getInput().pressKey(GLFW.GLFW_KEY_P);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 			context.waitTicks(5);
 			boolean active = context.computeOnClient(mc -> FilterSession.isActive());
 			note("photo mode opened by key P: " + active);
@@ -775,7 +775,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 						context.runOnClient(mc -> FreeCam.goTo(w[0], w[1], w[2], w[3], w[4], 0.0f));
 						context.waitTicks(120);
 						if (v == 0) {
-							context.getInput().pressKey(GLFW.GLFW_KEY_F8);
+							context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_F8));
 							for (int i = 0; i < 600 && !"Second shot".equals(context.computeOnClient(mc -> PhotoCapture.doubleLabel())); i++) {
 								context.waitTicks(2);
 							}
@@ -864,7 +864,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			// PM_SCENE=1: only the scene steps (poses, items, backdrop, effects, saved scenes)
 			if (System.getenv("PM_SCENE") != null) {
 				if (!context.computeOnClient(mc -> FilterSession.isActive())) {
-					context.getInput().pressKey(GLFW.GLFW_KEY_P);
+					context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 					context.waitTicks(20);
 				}
 				SceneSteps.run(context, world, this);
@@ -877,7 +877,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			SceneSteps.run(context, world, this);
 		FreeCamSteps.run(context, world, this);
 
-			context.getInput().pressKey(GLFW.GLFW_KEY_P);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 			context.waitTicks(5);
 			note("photo mode closed by key P: " + !context.computeOnClient(mc -> FilterSession.isActive()));
 			PerfSteps.run(context, this);
@@ -921,7 +921,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 		int before = context.computeOnClient(mc -> PhotoCapture.savedCount());
 		// one real click; the mod reads it at the start of the next game tick
 		boolean byMouse = false;
-		context.getInput().pressKey(GLFW.GLFW_KEY_F8);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_F8));
 		for (int i = 0; i < 8 && !byMouse; i++) {
 			context.waitTick();
 			byMouse = context.computeOnClient(mc -> PhotoCapture.wantsBigFrame() || PhotoCapture.savedCount() > before);

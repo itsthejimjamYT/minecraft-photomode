@@ -41,6 +41,17 @@ tasks.processResources {
 	if (oldDepth) filesMatching(listOf("**/post/dof.fsh", "**/post/lights.fsh")) {
 		filter { line -> if (line.startsWith("#moj_import")) "#define JIMSBETTERSCREENSHOTS_SHADERPACK_DEPTH\n#define PHOTOMODE_SHADERPACK_DEPTH\n$line" else line }
 	}
+	// 26.3 compiles shaders through SPIR-V: "#include", and what goes in and out is numbered.
+	val spirv = sc.current.parsed >= "26.3"
+	inputs.property("spirv", spirv)
+	if (spirv) filesMatching(listOf("**/*.fsh", "**/*.glsl")) {
+		filter { line -> when {
+			line.startsWith("#version 330") -> "$line\n#extension GL_ARB_separate_shader_objects : require"
+			line.startsWith("#moj_import") -> line.replace("#moj_import", "#include")
+			line == "in vec2 texCoord;" || line == "out vec4 fragColor;" -> "layout(location = 0) $line"
+			else -> line
+		} }
+	}
 }
 
 tasks.withType<Jar>().configureEach {

@@ -100,7 +100,9 @@ public final class Photo16 {
 			if (target != null) {
 				target.destroyBuffers();
 			}
-			//? if >=26.2 {
+			//? if >=26.3 {
+			/*target = new TextureTarget("photomode 16-bit photo", w, h, GpuFormat.RGBA16_UNORM, null);
+			*///?} else if >=26.2 {
 			target = new TextureTarget("photomode 16-bit photo", w, h, false, GpuFormat.RGBA16_UNORM);
 			//?} else
 			/*throw new IllegalStateException("no 16-bit pictures in this version");*/

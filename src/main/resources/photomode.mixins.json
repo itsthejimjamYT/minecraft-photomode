@@ -3,6 +3,9 @@
 	"package": "com.itsthejimjam.photomode.mixin",
 	"compatibilityLevel": "JAVA_${java}",
 	"client": [
+		"LevelRendererAccessor",
+		"LivingSwingAccessor",
+		"SwingStateAccessor",
 		"BlockOutlineMixin",
 		"CameraTileMixin",
     "CameraZoomMixin",

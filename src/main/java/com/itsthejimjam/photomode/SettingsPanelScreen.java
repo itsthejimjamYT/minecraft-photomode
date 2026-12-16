@@ -163,6 +163,9 @@ public final class SettingsPanelScreen extends Screen {
 			Minecraft mc = Minecraft.getInstance();
 			double x = mc.getWindow().getScreenWidth() * 0.5;
 			double y = mc.getWindow().getScreenHeight() * 0.55;
+			//? if >=26.3 {
+			/*com.mojang.blaze3d.platform.InputConstants.releaseMouse(mc.getWindow(), x, y);
+			*///?} else
 			com.mojang.blaze3d.platform.InputConstants.grabOrReleaseMouse(mc.getWindow(), 212993, x, y);
 			((com.itsthejimjam.photomode.mixin.MouseHandlerAccessor) mc.mouseHandler).photomode$setXpos(x);
 			((com.itsthejimjam.photomode.mixin.MouseHandlerAccessor) mc.mouseHandler).photomode$setYpos(y);
@@ -452,11 +455,7 @@ public final class SettingsPanelScreen extends Screen {
 
 	private static void pickSaveDir() {
 		try {
-			String got = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_selectFolderDialog(
-					"Photomode: save photos and clips to", PhotoCapture.saveDir().getAbsolutePath());
-			if (got != null && !got.isEmpty()) {
-				PhotoCapture.setSaveDir(new java.io.File(got));
-			}
+			Dialogs.folder("Photomode: save photos and clips to", PhotoCapture.saveDir(), PhotoCapture::setSaveDir);
 		} catch (Throwable t) {
 			Photomode.LOGGER.warn("[Photomode] folder picker failed: {}", t.toString());
 		}
@@ -1099,20 +1098,20 @@ public final class SettingsPanelScreen extends Screen {
 		shift = shiftKey || event.hasShiftDown();
 		shiftHeld = shift;
 		float top = Ui.h() - panelH();
-		boolean left = event.button() == 0;
-		boolean mid = event.button() == 2;
+		boolean left = Input.button(event) == 0;
+		boolean mid = Input.button(event) == 2;
 		FreeCam.menuLeftHeld |= left;
 		Studio.stopNaming();
 		SideWindow win = sideWindow();
 
 		if (Keys.isOpen()) {
-			Keys.click(mx, my, event.button());
+			Keys.click(mx, my, Input.button(event));
 			return true;
 		}
-		if (TakeNames.open() && event.button() != 1) {   // the right button still looks around
+		if (TakeNames.open() && Input.button(event) != 1) {   // the right button still looks around
 			return true;
 		}
-		if (replayFront && TimelineUi.mouseClicked(mx, my, event.button(), doubleClick)) {
+		if (replayFront && TimelineUi.mouseClicked(mx, my, Input.button(event), doubleClick)) {
 			FreeCam.menuLeftHeld = false;
 			return true;
 		}
@@ -1121,7 +1120,7 @@ public final class SettingsPanelScreen extends Screen {
 				return true;
 			}
 		}
-		if (event.button() == 1) {
+		if (Input.button(event) == 1) {
 			Editor.release();
 			closePopup();          // right click closes a list; held, it looks around (mouseDragged)
 			if (win != null) {
@@ -1146,7 +1145,7 @@ public final class SettingsPanelScreen extends Screen {
 		}
 
 		if (win != null) {
-			int res = win.click(mx, my, event.button(), shift);
+			int res = win.click(mx, my, Input.button(event), shift);
 			if (res == 2) {
 				setTab(0);
 				return true;
@@ -1246,7 +1245,7 @@ public final class SettingsPanelScreen extends Screen {
 			FreeCam.menuLeftHeld = false;
 			return true;
 		}
-		if (event.button() == 0) {
+		if (Input.button(event) == 0) {
 			SideWindow win = sideWindow();
 			if (win != null && win.release()) {
 				commitEdits();
@@ -1269,7 +1268,7 @@ public final class SettingsPanelScreen extends Screen {
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
 		shift = shiftKey || event.hasShiftDown();
 		shiftHeld = shift;
-		if (event.button() == 1 && FreeCam.floating()) {
+		if (Input.button(event) == 1 && FreeCam.floating()) {
 			// Holding the right button looks around with the menu open.
 			double scale = Minecraft.getInstance().getWindow().getGuiScale();
 			double f = Minecraft.getInstance().options.sensitivity().get() * 0.6 + 0.2;
@@ -1277,7 +1276,7 @@ public final class SettingsPanelScreen extends Screen {
 			FreeCam.look(dx * scale * k, dy * scale * k);
 			return true;
 		}
-		if (event.button() == 0) {
+		if (Input.button(event) == 0) {
 			Ui.measure();
 			float mx = Ui.fromGui(event.x());
 			float my = Ui.fromGui(event.y());
@@ -1379,12 +1378,12 @@ public final class SettingsPanelScreen extends Screen {
 
 	@Override
 	public boolean keyReleased(KeyEvent event) {
-		if (event.key() == GLFW.GLFW_KEY_LEFT_SHIFT || event.key() == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+		if (Input.key(event) == GLFW.GLFW_KEY_LEFT_SHIFT || Input.key(event) == GLFW.GLFW_KEY_RIGHT_SHIFT) {
 			shift = false;
 			shiftKey = false;
 			shiftHeld = false;
 		}
-		if (event.key() == GLFW.GLFW_KEY_LEFT_CONTROL || event.key() == GLFW.GLFW_KEY_RIGHT_CONTROL) {
+		if (Input.key(event) == GLFW.GLFW_KEY_LEFT_CONTROL || Input.key(event) == GLFW.GLFW_KEY_RIGHT_CONTROL) {
 			ctrl = false;
 		}
 		return super.keyReleased(event);
@@ -1405,7 +1404,7 @@ public final class SettingsPanelScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		int key = event.key();
+		int key = Input.key(event);
 		if (key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT) {
 			shift = true;
 			shiftKey = true;

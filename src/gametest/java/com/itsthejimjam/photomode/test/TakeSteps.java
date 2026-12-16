@@ -110,19 +110,19 @@ final class TakeSteps {
 		double[] speed = context.computeOnClient(mc -> TimelineUi.testPlus(Timeline.of(Timeline.SPEED).get(0)));
 		context.getInput().setCursorPos(speed[0] * s, speed[1] * s);
 		context.waitTicks(2);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(2);
 		double[] item = context.computeOnClient(mc -> TimelineUi.testItem("Type a length"));
 		context.getInput().setCursorPos(item[0] * s, item[1] * s);
 		context.waitTicks(2);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(2);
 		for (int k : new int[] {GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_0, GLFW.GLFW_KEY_SEMICOLON, GLFW.GLFW_KEY_0, GLFW.GLFW_KEY_0}) {
-			context.getInput().pressKey(k);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(k));
 			context.waitTicks(1);
 		}
 		t.shot(context, "hour_typing");
-		context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_ENTER));
 		context.waitTicks(2);
 		t.note("hour: typed 20:00: " + context.computeOnClient(mc -> Timeline.num2(Timeline.rate()) + "x, plays in " + Timeline.clock(Timeline.playSeconds())));
 		// the whole hour in 20 minutes, 1 minute, 10 seconds
@@ -181,7 +181,7 @@ final class TakeSteps {
 
 		// ---- recording with the key, in the game
 		context.runOnClient(mc -> Takes.testAutosaveTicks = 40);
-		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 		context.waitTicks(2);
 		t.note("take: J in the game: recording " + context.computeOnClient(mc -> Takes.recording()) + ", photo mode "
 				+ context.computeOnClient(mc -> FilterSession.isActive()));
@@ -191,13 +191,13 @@ final class TakeSteps {
 		List<Double> when = new ArrayList<>();
 		for (int i = 0; i < 12; i++) {
 			if (i == 2) {
-				context.getInput().holdKey(GLFW.GLFW_KEY_W);
+				context.getInput().holdKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_W));
 			}
 			if (i == 3) {
 				world.getServer().runCommand("setblock -2 200 6 minecraft:gold_block");
 			}
 			if (i == 4) {
-				context.getInput().releaseKey(GLFW.GLFW_KEY_W);
+				context.getInput().releaseKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_W));
 				world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
 			}
 			if (i == 5) {
@@ -205,7 +205,7 @@ final class TakeSteps {
 			}
 			if (i == 7) {
 				world.getServer().runCommand("setblock -2 200 6 minecraft:air destroy");
-				context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+				context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 			}
 			if (i == 9) {
 				world.getServer().runCommand("kill @e[type=zombie]");
@@ -218,7 +218,7 @@ final class TakeSteps {
 			me.add(context.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()}));
 			when.add(context.computeOnClient(mc -> Takes.recordedSeconds()));
 		}
-		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 		context.waitTicks(20);
 		t.note("take: after J: " + context.computeOnClient(mc -> Takes.testNames()));
 		context.runOnClient(mc -> Takes.testPickLast());
@@ -229,7 +229,7 @@ final class TakeSteps {
 		double[] liveMe = me.get(me.size() - 1);
 
 		// ---- on the Replay tab
-		context.getInput().pressKey(GLFW.GLFW_KEY_P);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 		context.waitTicks(10);
 		context.runOnClient(mc -> {
 			Framing.setAspect("16:9");
@@ -328,7 +328,7 @@ final class TakeSteps {
 		context.runOnClient(mc -> TimelineUi.testFocusMenu(0));
 		context.waitTicks(3);
 		t.shot(context, "take_focus_menu");
-		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_ESCAPE));
 		t.note("focus: saved and read again: " + context.computeOnClient(mc -> {
 			String before = Timeline.serialize();
 			return Timeline.parse(before) + ", same " + before.equals(Timeline.serialize());
@@ -382,7 +382,7 @@ final class TakeSteps {
 
 		// ---- the live world at 4x and 0.5x
 		world.getServer().runCommand("summon minecraft:pig 2.5 200 8.5");
-		context.getInput().pressKey(GLFW.GLFW_KEY_P);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 		context.waitTicks(10);
 		for (double sp : new double[] {4, 12, 0.5}) {
 			context.runOnClient(mc -> {
@@ -411,17 +411,17 @@ final class TakeSteps {
 		double[] rec = context.computeOnClient(mc -> TimelineUi.testButton("record"));
 		context.getInput().setCursorPos(rec[0] * s, rec[1] * s);
 		context.waitTicks(2);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(15);
 		t.note("RECORD clicked: recording " + context.computeOnClient(mc -> Takes.recording()) + ", photo mode "
 				+ context.computeOnClient(mc -> FilterSession.isActive()));
-		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 		context.waitTicks(10);
 		context.runOnClient(mc -> Takes.testSkipNames());
 		context.waitTicks(3);
 		t.note("J: recording " + context.computeOnClient(mc -> Takes.recording()) + "; " + context.computeOnClient(mc -> Takes.describe()));
 		// memory full: saved and ended by itself
-		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 		context.waitTicks(30);
 		boolean on = context.computeOnClient(mc -> Takes.recording());
 		context.runOnClient(mc -> Takes.testMemoryFull());
@@ -430,7 +430,7 @@ final class TakeSteps {
 		t.note("live world after: server rate " + world.getServer().computeOnServer(sv -> sv.tickRateManager().tickrate()) + ", client "
 				+ context.computeOnClient(mc -> mc.level.tickRateManager().tickrate()));
 		// left running: the game closing must save it
-		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 		context.waitTicks(50);
 		t.note("left recording as the world closes: " + context.computeOnClient(mc -> Takes.recording()));
 	}

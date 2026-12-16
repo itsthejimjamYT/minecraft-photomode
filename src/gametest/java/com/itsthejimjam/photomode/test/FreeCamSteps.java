@@ -30,29 +30,29 @@ final class FreeCamSteps {
 
 		double[] p0 = pose(context);
 		double[] pl0 = player(context);
-		context.getInput().holdKeyFor(GLFW.GLFW_KEY_W, 20);
+		context.getInput().holdKeyFor(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_W), 20);
 		context.waitTicks(10);
 		double[] p1 = pose(context);
 		double[] pl1 = player(context);
 		t.note(String.format(Locale.ROOT, "W held 20 ticks: camera moved %.2f blocks (dx %.2f dy %.2f dz %.2f), player moved %.3f",
 				dist(p0, p1), p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2], dist(pl0, pl1)));
 
-		context.getInput().holdKeyFor(GLFW.GLFW_KEY_E, 20);
+		context.getInput().holdKeyFor(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_E), 20);
 		context.waitTicks(10);
 		double[] p2 = pose(context);
 		t.note(String.format(Locale.ROOT, "E held 20 ticks: camera rose %.2f blocks", p2[1] - p1[1]));
 
-		context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_CONTROL);
-		context.getInput().holdKeyFor(GLFW.GLFW_KEY_D, 20);
-		context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_CONTROL);
+		context.getInput().holdKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_LEFT_CONTROL));
+		context.getInput().holdKeyFor(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_D), 20);
+		context.getInput().releaseKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_LEFT_CONTROL));
 		context.waitTicks(10);
 		double[] p3 = pose(context);
 		t.note(String.format(Locale.ROOT, "Ctrl + D held 20 ticks: camera moved %.2f blocks sideways (dx %.2f)", dist(p2, p3), p3[0] - p2[0]));
 
-		context.getInput().holdKeyFor(GLFW.GLFW_KEY_C, 20);
+		context.getInput().holdKeyFor(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_C), 20);
 		context.waitTicks(5);
 		t.note(String.format(Locale.ROOT, "C held 20 ticks: roll %.1f deg", (double) context.<Float, RuntimeException>computeOnClient(mc -> FreeCam.roll())));
-		context.getInput().pressKey(GLFW.GLFW_KEY_V);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_V));
 		context.waitTicks(3);
 		t.note(String.format(Locale.ROOT, "V: roll %.1f deg", (double) context.<Float, RuntimeException>computeOnClient(mc -> FreeCam.roll())));
 
@@ -68,10 +68,10 @@ final class FreeCamSteps {
 		context.waitTicks(60);
 		t.photo(context, "f3_free_behind_wall");
 
-		context.getInput().pressKey(GLFW.GLFW_KEY_F4);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_F4));
 		context.waitTicks(5);
 		t.note("F4: floating " + context.computeOnClient(mc -> FreeCam.floating()));
-		context.getInput().pressKey(GLFW.GLFW_KEY_F4);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_F4));
 		context.waitTicks(5);
 		double[] p4 = pose(context);
 		t.note(String.format(Locale.ROOT, "F4 again: floating %s, camera %.2f blocks from the player's eyes",
@@ -81,10 +81,10 @@ final class FreeCamSteps {
 					return new double[] {e.x, e.y, e.z};
 				}))));
 
-		context.getInput().pressKey(GLFW.GLFW_KEY_X);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_X));
 		context.waitTicks(10);
 		t.note("X: time frozen " + context.computeOnClient(mc -> mc.level.tickRateManager().isFrozen()));
-		context.getInput().pressKey(GLFW.GLFW_KEY_X);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_X));
 		context.waitTicks(10);
 		t.note("X again: time frozen " + context.computeOnClient(mc -> mc.level.tickRateManager().isFrozen()));
 	}

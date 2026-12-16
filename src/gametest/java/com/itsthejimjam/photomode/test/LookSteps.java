@@ -227,7 +227,7 @@ final class LookSteps {
 			Takes.testCam = CAM;
 		});
 
-		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 		context.waitTicks(3);
 		for (int i = 0; i < kinds.size(); i++) {
 			server.runCommand(String.format("summon minecraft:%s %d.5 200 %d.5", kinds.get(i), -28 + i % 12 * 5, -8 + i / 12 * 4));
@@ -248,15 +248,15 @@ final class LookSteps {
 		List<Moment> ms = new ArrayList<>();
 		context.waitTicks(15);
 		ms.add(moment(context, t, tag, "start", true));
-		context.getInput().holdKey(GLFW.GLFW_KEY_D);
+		context.getInput().holdKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_D));
 		context.waitTicks(12);
 		ms.add(moment(context, t, tag, "walk", true));
-		context.getInput().releaseKey(GLFW.GLFW_KEY_D);
-		context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+		context.getInput().releaseKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_D));
+		context.getInput().holdKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_LEFT_SHIFT));
 		context.waitTicks(10);
 		ms.add(moment(context, t, tag, "sneak", false));
-		context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_SHIFT);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().releaseKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_LEFT_SHIFT));
+		context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(3);
 		ms.add(moment(context, t, tag, "swing", false));
 		server.runCommand("damage @e[type=cow,limit=1] 2 minecraft:player_attack by @p");
@@ -265,12 +265,12 @@ final class LookSteps {
 		ms.add(moment(context, t, tag, "hurt", true));
 		server.runCommand("ride @p mount @e[tag=mine,limit=1]");
 		context.waitTicks(5);
-		context.getInput().holdKey(GLFW.GLFW_KEY_W);
+		context.getInput().holdKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_W));
 		context.waitTicks(8);
 		ms.add(moment(context, t, tag, "riding", true));
 		context.waitTicks(5);
 		ms.add(moment(context, t, tag, "riding2", false));
-		context.getInput().releaseKey(GLFW.GLFW_KEY_W);
+		context.getInput().releaseKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_W));
 		server.runCommand("ride @p dismount");
 		context.waitTicks(10);
 		ms.add(moment(context, t, tag, "off", false));
@@ -283,7 +283,7 @@ final class LookSteps {
 		ms.add(moment(context, t, tag, "back", true));
 		context.waitTicks(40);
 		ms.add(moment(context, t, tag, "later", true));
-		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 		context.waitTicks(10);
 		t.note(tag + "leads live: " + ms.stream().map(m -> m.name + " " + m.states.values().stream().map(s -> s.get("(lead)"))
 				.filter(l -> !"-".equals(l)).toList()).toList());

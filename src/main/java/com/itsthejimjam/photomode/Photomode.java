@@ -1,6 +1,5 @@
 package com.itsthejimjam.photomode;
 
-import com.mojang.blaze3d.platform.InputConstants;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -358,7 +357,7 @@ public final class Photomode implements ClientModInitializer {
 
 	private static KeyMapping register(String name, int defaultKey) {
 		KeyMapping mapping = new KeyMapping("key.photomode." + name,
-				InputConstants.Type.KEYSYM, defaultKey, CATEGORY);
+				Input.KEYBOARD, Input.game(defaultKey), CATEGORY);
 		KeyMappingHelper.registerKeyMapping(mapping);
 		return mapping;
 	}

@@ -26,7 +26,7 @@ final class FocusSteps {
 		double s = c.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
 		c.getInput().setCursorPos(gui[0] * s, gui[1] * s);
 		c.waitTicks(2);
-		c.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		c.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		c.waitTicks(3);
 	}
 
@@ -107,10 +107,10 @@ final class FocusSteps {
 
 	private static void type(String s) {
 		for (char k : s.toCharArray()) {
-			c.getInput().pressKey(k == ':' ? GLFW.GLFW_KEY_SEMICOLON : GLFW.GLFW_KEY_0 + k - '0');
+			c.getInput().pressKey(com.itsthejimjam.photomode.Input.game(k == ':' ? GLFW.GLFW_KEY_SEMICOLON : GLFW.GLFW_KEY_0 + k - '0'));
 			c.waitTicks(1);
 		}
-		c.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		c.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_ENTER));
 		c.waitTicks(2);
 	}
 
@@ -223,7 +223,7 @@ final class FocusSteps {
 		}
 		c.waitTicks(20);
 		if (!c.computeOnClient(mc -> FilterSession.isActive())) {
-			c.getInput().pressKey(GLFW.GLFW_KEY_P);
+			c.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 		}
 		c.waitTicks(10);
 		c.runOnClient(mc -> {
@@ -277,7 +277,7 @@ final class FocusSteps {
 		c.runOnClient(mc -> TimelineUi.testFocusMenu(0));
 		c.waitTicks(3);
 		t.shot(c, "focus_key_menu");
-		c.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		c.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_ESCAPE));
 		t.note("focus: saved and read again the same " + c.computeOnClient(mc -> {
 			String a = Timeline.serialize();
 			return Timeline.parse(a) && a.equals(Timeline.serialize());

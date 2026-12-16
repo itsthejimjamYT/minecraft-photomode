@@ -16,6 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class StudioHideMixin {
 	@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
 	private <E extends Entity> void photomode$hide(E entity, Frustum culler, double x, double y, double z,
+			//? if >=26.3
+			/*float partialTick,*/
 			CallbackInfoReturnable<Boolean> cir) {
 		if (com.itsthejimjam.photomode.Takes.hides(entity) || Studio.hiddenInPicture(entity)) {
 			cir.setReturnValue(false);

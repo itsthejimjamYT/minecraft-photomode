@@ -37,7 +37,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -542,10 +541,10 @@ public final class Takes {
 			WalkAnimationAccessor w = (WalkAnimationAccessor) le.walkAnimation;
 			s[o + WALK] = w.photomode$position();
 			s[o + WALKV] = w.photomode$speed();
-			s[o + SWING] = le.attackAnim;
+			s[o + SWING] = Swings.at(le);
 			s[o + HURT] = le.hurtTime;
 			s[o + DEATH] = le.deathTime;
-			flags |= (le.swinging ? SWINGING : 0) | (le.swingingArm == InteractionHand.OFF_HAND ? OFFHAND : 0);
+			flags |= (Swings.on(le) ? SWINGING : 0) | (Swings.offHand(le) ? OFFHAND : 0);
 			for (EquipmentSlot slot : EquipmentSlot.values()) {
 				int k = slot.ordinal();
 				ItemStack now = le.getItemBySlot(slot);
@@ -1021,7 +1020,10 @@ public final class Takes {
 					}
 				}
 				case DESTROY -> l.addDestroyBlockEffect(e.pos, (BlockState) e.a);
+				//? if <26.3 {
 				case BREAKING -> l.addBreakingBlockEffect(e.pos, Direction.from3DDataValue(e.i));
+				//?} else
+				/*case BREAKING -> l.addBreakingBlockEffects(e.pos, Direction.from3DDataValue(e.i), false);*/
 				case CRACK -> l.destroyBlockProgress(-1000 - e.i, e.pos, e.j);
 				case FLASH -> l.setSkyFlashTime(e.i);
 				case EMITTER -> {
@@ -1224,10 +1226,7 @@ public final class Takes {
 			w.photomode$setSpeedOld(t.v(i, WALKV));
 			w.photomode$setSpeed(t.v(j, WALKV));
 			w.photomode$setPosition(t.v(j, WALK));
-			le.oAttackAnim = t.v(i, SWING);
-			le.attackAnim = t.v(j, SWING);
-			le.swinging = (flags & SWINGING) != 0;
-			le.swingingArm = (flags & OFFHAND) != 0 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+			Swings.set(le, t.v(i, SWING), t.v(j, SWING), (flags & SWINGING) != 0, (flags & OFFHAND) != 0);
 			le.hurtTime = (int) t.v(j, HURT);
 			le.deathTime = (int) t.v(j, DEATH);
 		}

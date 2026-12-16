@@ -20,7 +20,7 @@ final class PerfSteps {
 		});
 		context.waitTicks(100);
 		measure(context, t, "photo mode off");
-		context.getInput().pressKey(GLFW.GLFW_KEY_P);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 		context.waitTicks(5);
 		context.runOnClient(mc -> {
 			FilterSession.resetAll();
@@ -50,21 +50,21 @@ final class PerfSteps {
 		measure(context, t, "on, blur off, one light ON");
 		context.runOnClient(mc -> FilterSession.resetAll());
 		measure(context, t, "on, everything at its default");
-		context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_TAB));
 		context.waitTicks(5);
 		t.point(context, "Lights");
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		measure(context, t, "on, defaults, menu open on Lights with one light");
 		t.shot(context, "p_4k_lights");
 		t.point(context, "Camera");
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(5);
 		t.shot(context, "p_4k_camera");
-		context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_TAB));
 		context.waitTicks(5);
 		t.shot(context, "p_4k_viewfinder");
 		context.runOnClient(mc -> Lights.forget());
-		context.getInput().pressKey(GLFW.GLFW_KEY_P);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 		context.waitTicks(5);
 		context.getInput().resizeWindow(854, 480);
 		context.waitTicks(10);

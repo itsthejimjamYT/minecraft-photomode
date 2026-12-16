@@ -7,6 +7,27 @@ stonecutter parameters {
 	// Renamed things with nothing else different: 26.2's name <-> the older one.
 	replacements {
 		string(current.parsed < "26.2") { replace("world.entity.EntityTypes.", "world.entity.EntityType.") }
+		string(current.parsed >= "26.3") {
+			replace("com.mojang.blaze3d.GpuFormat", "com.mojang.renderpearl.api.GpuFormat")
+			replace("com/mojang/blaze3d/GpuFormat", "com/mojang/renderpearl/api/GpuFormat")
+			replace("com.mojang.blaze3d.buffers.Gpu", "com.mojang.renderpearl.api.buffers.Gpu")
+			replace("com/mojang/blaze3d/buffers/Gpu", "com/mojang/renderpearl/api/buffers/Gpu")
+			replace("com.mojang.blaze3d.opengl.", "com.mojang.renderpearl.backend.opengl.")
+			replace("com/mojang/blaze3d/opengl/", "com/mojang/renderpearl/backend/opengl/")
+			replace("com.mojang.blaze3d.pipeline.ColorTargetState", "com.mojang.renderpearl.api.pipeline.ColorTargetState")
+			replace("com/mojang/blaze3d/pipeline/ColorTargetState", "com/mojang/renderpearl/api/pipeline/ColorTargetState")
+			replace("com.mojang.blaze3d.pipeline.DepthStencilState", "com.mojang.renderpearl.api.pipeline.DepthStencilState")
+			replace("com/mojang/blaze3d/pipeline/DepthStencilState", "com/mojang/renderpearl/api/pipeline/DepthStencilState")
+			replace("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
+			replace("com/mojang/blaze3d/pipeline/RenderPipeline", "com/mojang/renderpearl/api/pipeline/RenderPipeline")
+			replace("com.mojang.blaze3d.systems.GpuQueryPool", "com.mojang.renderpearl.api.commands.GpuQueryPool")
+			replace("com/mojang/blaze3d/systems/GpuQueryPool", "com/mojang/renderpearl/api/commands/GpuQueryPool")
+			replace("com.mojang.blaze3d.textures.", "com.mojang.renderpearl.api.textures.")
+			replace("com/mojang/blaze3d/textures/", "com/mojang/renderpearl/api/textures/")
+			replace("com/mojang/blaze3d/systems/GpuSurface", "com/mojang/renderpearl/api/device/GpuSurface")
+			replace("com/mojang/blaze3d/systems/CommandEncoder", "com/mojang/renderpearl/api/commands/CommandEncoder")
+			replace("org.lwjgl.glfw.GLFW", "com.itsthejimjam.photomode.GLFW")
+		}
 		string(current.parsed < "26.1") {
 			replace("GuiGraphicsExtractor", "GuiGraphics")
 			replace(".getClientLevel()", ".getClientWorld()")   // the test code

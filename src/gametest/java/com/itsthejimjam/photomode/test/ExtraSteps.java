@@ -98,18 +98,18 @@ final class ExtraSteps {
 		// --- the menu, by mouse: Tab, the Lights tab, the LIGHTING window's ADD LIGHT row,
 		// the BRIGHTNESS slider, a drag of the light itself, Ctrl+Z, the L key
 		context.runOnClient(mc -> Lights.forget());
-		context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_TAB));
 		context.waitTicks(5);
 		boolean open = context.computeOnClient(mc -> SettingsPanelScreen.isOpen());
 		t.note("panel opened by Tab: " + open);
 		if (open) {
 			t.point(context, "Lights");
-			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 			context.waitTicks(3);
 			t.note("Lights tab opened by a click: " + context.computeOnClient(mc -> SettingsPanelScreen.lightsTabShowing()));
 			t.shot(context, "9a_lights_empty");
 			t.point(context, "#ADD LIGHT");
-			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 			context.waitTicks(3);
 			t.note("ADD LIGHT row clicked: lights " + context.computeOnClient(mc -> Lights.count()) + ", selected "
 					+ context.computeOnClient(mc -> Lights.selectedIndex() + 1) + ", "
@@ -120,7 +120,7 @@ final class ExtraSteps {
 			if (row != null) {
 				context.getInput().setCursorPos(scale(context) * (row[2] + (row[3] - row[2]) * 0.75), scale(context) * row[1]);
 				context.waitTicks(2);
-				context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+				context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 				context.waitTicks(3);
 			}
 			t.note("BRIGHTNESS slider pressed at 3/4: power " + context.computeOnClient(mc -> Lights.count() == 0 ? -1.0f : Lights.get(0).power)
@@ -132,7 +132,7 @@ final class ExtraSteps {
 				double[] before = context.computeOnClient(mc -> new double[] {Lights.get(0).x, Lights.get(0).y, Lights.get(0).z});
 				context.getInput().setCursorPos(fix[0] * k, fix[1] * k);
 				context.waitTicks(2);
-				context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+				context.getInput().holdMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 				context.waitTicks(2);
 				for (int i = 1; i <= 6; i++) {
 					context.getInput().setCursorPos((fix[0] - 10.0 * i) * k, fix[1] * k);
@@ -140,16 +140,16 @@ final class ExtraSteps {
 				}
 				context.waitTicks(2);
 				t.shot(context, "9b_lights_dragging");
-				context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+				context.getInput().releaseMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 				context.waitTicks(3);
 				float[] now = context.computeOnClient(mc -> Lights.screenPoint(0, 0));
 				double[] after = context.computeOnClient(mc -> new double[] {Lights.get(0).x, Lights.get(0).y, Lights.get(0).z});
 				t.note(String.format(Locale.ROOT, "light dragged 60 units left: on screen it moved %.1f, %.1f; in the world %.2f blocks",
 						now[0] - fix[0], now[1] - fix[1], Math.sqrt(Math.pow(after[0] - before[0], 2)
 								+ Math.pow(after[1] - before[1], 2) + Math.pow(after[2] - before[2], 2))));
-				context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_CONTROL);
-				context.getInput().pressKey(GLFW.GLFW_KEY_Z);
-				context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_CONTROL);
+				context.getInput().holdKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_LEFT_CONTROL));
+				context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_Z));
+				context.getInput().releaseKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_LEFT_CONTROL));
 				context.waitTicks(3);
 				double[] undone = context.computeOnClient(mc -> new double[] {Lights.get(0).x, Lights.get(0).y, Lights.get(0).z});
 				t.note(String.format(Locale.ROOT, "Ctrl+Z: light is %.3f blocks from where the drag began",
@@ -157,16 +157,16 @@ final class ExtraSteps {
 								+ Math.pow(undone[2] - before[2], 2))));
 			}
 			context.getInput().setCursorPos(40, 40);
-			context.getInput().pressKey(GLFW.GLFW_KEY_L);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_L));
 			context.waitTicks(3);
 			t.note("L key: lights " + context.computeOnClient(mc -> Lights.count()));
 			t.point(context, "Brightness");
 			context.waitTicks(2);
 			t.shot(context, "9_panel_lights");
-			context.getInput().pressKey(GLFW.GLFW_KEY_DELETE);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_DELETE));
 			context.waitTicks(3);
 			t.note("Delete key: lights " + context.computeOnClient(mc -> Lights.count()));
-			context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_TAB));
 			context.waitTicks(5);
 			t.note("panel closed by Tab: " + !context.computeOnClient(mc -> SettingsPanelScreen.isOpen()));
 			t.photo(context, "10_night_panel_light");

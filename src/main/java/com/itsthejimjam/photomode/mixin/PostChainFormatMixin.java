@@ -22,9 +22,15 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 /** The 16-bit photo chains: their work targets are 16 bits a channel (the game makes every post target 8-bit). */
 @Mixin(PostChain.class)
 public abstract class PostChainFormatMixin {
+	//? if >=26.3 {
+	/*@ModifyArg(method = "addToFrame", at = @At(value = "INVOKE",
+			target = "Lcom/mojang/blaze3d/resource/RenderTargetDescriptor$TextureProperties;<init>(Lorg/joml/Vector4fc;Lcom/mojang/blaze3d/GpuFormat;)V"),
+			index = 1)
+	*///?} else {
 	@ModifyArg(method = "addToFrame", at = @At(value = "INVOKE",
 			target = "Lcom/mojang/blaze3d/resource/RenderTargetDescriptor;<init>(IIZLorg/joml/Vector4fc;Lcom/mojang/blaze3d/GpuFormat;)V"),
 			index = 4)
+	//?}
 	private GpuFormat photomode$format16(GpuFormat format) {
 		return Photo16.isOurs(this) ? GpuFormat.RGBA16_UNORM : format;
 	}

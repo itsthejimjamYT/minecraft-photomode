@@ -27,7 +27,11 @@ final class SwingSteps {
 			return "-";
 		}
 		var s = (HumanoidRenderState) Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(p, 0.5f);
-		return String.format(Locale.ROOT, "%.2f/%.2f", p.attackAnim, s.attackTime);
+		//? if >=26.3 {
+		/*float a = s.swingAnimation;
+		*///?} else
+		float a = s.attackTime;
+		return String.format(Locale.ROOT, "%.2f/%.2f", com.itsthejimjam.photomode.Swings.at(p), a);
 	}
 
 	private static String live(ClientGameTestContext context, int ticks) {
@@ -45,7 +49,7 @@ final class SwingSteps {
 		double[] at = context.computeOnClient(mc -> button != null ? TimelineUi.testButton(button) : TimelineUi.testItem(item));
 		context.getInput().setCursorPos(at[0] * s, at[1] * s);
 		context.waitTicks(2);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(5);
 	}
 
@@ -63,9 +67,9 @@ final class SwingSteps {
 			});
 			context.waitTicks(5);
 		}
-		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 		context.waitTicks(5);
-		context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().holdMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.runOnClient(mc -> Takes.testCam = new double[] {-2.4, 201.4, 0.7, -90.0, 6.0});
 		t.note("swing: live, mining (anim/drawn):" + live(context, 10));
 		for (int i = 0; i < 4; i++) {
@@ -74,49 +78,49 @@ final class SwingSteps {
 		}
 		context.runOnClient(mc -> Takes.testCam = null);
 		context.waitTicks(16);
-		context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().releaseMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(10);
 		context.runOnClient(mc -> mc.player.setXRot(60.0f));
 		context.waitTicks(5);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+		context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_RIGHT));
 		t.note("swing: live, placing:" + live(context, 10));
 		t.note("swing: block placed " + context.computeOnClient(mc -> mc.player.getMainHandItem().getCount() < 64));
-		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 		context.waitTicks(20);
 		t.note("names: stopped: " + context.computeOnClient(mc -> Takes.testNames()));
 		String p0 = context.computeOnClient(mc -> mc.player.position() + " " + mc.level.getGameTime());
-		context.getInput().holdKeyFor(GLFW.GLFW_KEY_W, 5);
+		context.getInput().holdKeyFor(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_W), 5);
 		context.getInput().typeChars("jump: dig & place. ");
 		context.waitTicks(3);
 		t.shot(context, "names_ask");
 		t.note("names: player and time stood still " + p0.equals(context.computeOnClient(mc -> mc.player.position() + " " + mc.level.getGameTime())));
-		context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_ENTER));
 		context.waitTicks(10);
 		t.note("names: Enter: screen " + context.computeOnClient(mc -> Mc.screen()) + "; " + context.computeOnClient(mc -> Takes.testNames()));
 		for (int i = 0; i < 3; i++) {   // more takes in the same run: named the same, skipped, ended by itself
 			int k = i;
-			context.getInput().pressKey(GLFW.GLFW_KEY_J);
+			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 			context.waitTicks(25);
 			if (k == 2) {
 				context.runOnClient(mc -> Takes.testMemoryFull());
 				context.waitTicks(110);
 			} else {
-				context.getInput().pressKey(GLFW.GLFW_KEY_J);
+				context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));
 				context.waitTicks(5);
 				if (k == 0) {
 					context.getInput().typeChars("Jump dig & place");
 				}
-				context.getInput().pressKey(k == 0 ? GLFW.GLFW_KEY_ENTER : GLFW.GLFW_KEY_ESCAPE);
+				context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(k == 0 ? GLFW.GLFW_KEY_ENTER : GLFW.GLFW_KEY_ESCAPE));
 			}
 			context.waitTicks(10);
 			t.note("names: take " + (k + 2) + ": screen " + context.computeOnClient(mc -> Mc.screen()) + "; " + context.computeOnClient(mc -> Takes.testNames()));
 		}
-		context.getInput().pressKey(GLFW.GLFW_KEY_P);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 		context.waitTicks(10);
 		context.runOnClient(mc -> SettingsPanelScreen.testOpenTab("Replay"));
 		context.waitTicks(5);
 		t.note("names: Replay, the one that ended by itself: " + context.computeOnClient(mc -> Takes.testNames()));
-		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_ESCAPE));
 		context.waitTicks(5);
 		t.note("names: skipped: " + context.computeOnClient(mc -> Takes.testNames() + ", menu open " + SettingsPanelScreen.isOpen()));
 		click(context, "takes", null);
@@ -124,10 +128,10 @@ final class SwingSteps {
 		click(context, null, "jump dig & place  ");
 		t.note("names: picked: " + context.computeOnClient(mc -> Takes.testNames()));
 		t.shot(context, "names_picked");
-		context.getInput().pressKey(GLFW.GLFW_KEY_Y);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_Y));
 		context.waitTicks(5);
 		t.note("names: Y: playing " + context.computeOnClient(mc -> Timeline.playing));
-		context.getInput().pressKey(GLFW.GLFW_KEY_Y);
+		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_Y));
 		context.waitTicks(5);
 		t.note("names: Y again: playing " + context.computeOnClient(mc -> Timeline.playing));
 		context.runOnClient(mc -> {
