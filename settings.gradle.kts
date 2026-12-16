@@ -27,11 +27,11 @@ stonecutter {
 		fun match(version: String, vararg loaders: String) {
 			for (loader in loaders) version("$version-$loader", version).buildscript("build.$loader.gradle.kts")
 		}
-		match("1.21.11", "fabric")
-		match("26.1.2", "fabric")
+		match("1.21.11", "fabric", "neoforge", "forge")
+		match("26.1.2", "fabric", "neoforge", "forge")
 		match("26.2", "fabric", "neoforge", "forge")
-		match("26.3", "fabric")
-		match("26.4", "fabric")
+		match("26.3", "fabric", "neoforge", "forge")
+		match("26.4", "fabric", "neoforge", "forge")
 		vcsVersion = "26.2-fabric"
 	}
 }
