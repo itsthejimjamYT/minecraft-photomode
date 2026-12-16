@@ -257,7 +257,7 @@ public final class FreeCam {
 
 	/** Fly keys work with no screen open and with photo mode's own menu open. */
 	private static boolean keysAllowed(Minecraft mc) {
-		var screen = mc.gui.screen();
+		var screen = Mc.screen();
 		if (TakeNames.open()) {
 			return false;
 		}

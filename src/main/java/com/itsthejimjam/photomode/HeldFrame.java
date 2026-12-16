@@ -23,7 +23,7 @@ public final class HeldFrame {
 	public static void hold() {
 		release();
 		try {
-			var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+			var main = Mc.main();
 			GpuTexture src = main == null ? null : main.getColorTexture();
 			if (src == null) {
 				return;
@@ -31,7 +31,7 @@ public final class HeldFrame {
 			var dev = RenderSystem.getDevice();
 			int w = src.getWidth(0), h = src.getHeight(0);
 			tex = dev.createTexture("photomode held frame",
-					GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING, src.getFormat(), w, h, 1, 1);
+					GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT, src.getFormat(), w, h, 1, 1);
 			dev.createCommandEncoder().copyTextureToTexture(src, tex, 0, 0, 0, 0, 0, w, h);
 			view = dev.createTextureView(tex);
 		} catch (Throwable t) {

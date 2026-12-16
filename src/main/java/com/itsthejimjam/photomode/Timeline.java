@@ -608,7 +608,7 @@ public final class Timeline {
 		Key k = new Key();
 		if (t.kind == CAM) {
 			if (!FreeCam.floating()) {
-				var cam = Minecraft.getInstance().gameRenderer.mainCamera();
+				var cam = Mc.camera();
 				if (cam == null) {
 					Toast.show("The camera's place is not known");
 					return null;

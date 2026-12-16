@@ -2,7 +2,6 @@ package com.itsthejimjam.photomode;
 
 import java.io.File;
 
-import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
@@ -120,7 +119,7 @@ public final class PhotoCapture {
 		chainReady = false;
 		waitFrames = 0;
 		packSettled = 0;
-		var live = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+		var live = Mc.main();
 		if (live == null || live.width != planW || live.height != planH || tiled) {
 			HeldFrame.hold();   // the window keeps the live picture while the game draws at the photo's size
 		}
@@ -295,7 +294,7 @@ public final class PhotoCapture {
 			oneFrame = false;
 		}
 		boolean canTile = !pack
-				&& TileBlit.usable(Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTexture());
+				&& TileBlit.usable(Mc.main().getColorTexture());
 		if (!oneFrame && n > 1 && !longExposure && canTile) {
 			// tiles: each frame is the screen's size; what must fit is the whole photo's picture, depth and our own
 			// passes (the plain game's measured figure covers those)
@@ -652,8 +651,7 @@ public final class PhotoCapture {
 			var dev = RenderSystem.getDevice();
 			bigColorView = dev.createTextureView(bigColor);
 			bigDepthView = dev.createTextureView(bigDepth);
-			bigTarget = new com.mojang.blaze3d.pipeline.TextureTarget("photomode tiled photo", outW, outH, true,
-					GpuFormat.RGBA8_UNORM);
+			bigTarget = Mc.target("photomode tiled photo", outW, outH, true);
 			dev.createCommandEncoder().copyTextureToTexture(bigColor, bigTarget.getColorTexture(), 0, 0, 0, 0, 0, outW, outH);
 			boolean sixteen = Photo16.isOurs(chain) && testRoute != 3;
 			if (chain != null && testRoute != 3) {
@@ -743,9 +741,8 @@ public final class PhotoCapture {
 			NativeImage stackedImage = STACK.finish();
 			if (stackTex == null || stackTex.getWidth(0) != w || stackTex.getHeight(0) != h) {
 				closeStackTex();
-				stackTex = RenderSystem.getDevice().createTexture("photomode long-exposure",
-						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-						GpuFormat.RGBA8_UNORM, w, h, 1, 1);
+				stackTex = Mc.texture("photomode long-exposure",
+						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, w, h);
 			}
 			RenderSystem.getDevice().createCommandEncoder().writeToTexture(stackTex, stackedImage);
 			stackedImage.close();

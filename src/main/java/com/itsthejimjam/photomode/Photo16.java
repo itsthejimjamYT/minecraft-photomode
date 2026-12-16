@@ -15,6 +15,7 @@ import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 
+//? if >=26.2
 import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
@@ -51,7 +52,7 @@ public final class Photo16 {
 	private static int drawnW, drawnH;
 
 	public static boolean on() {
-		return JbsConfig.png16();
+		return Mc.has16Bit() && JbsConfig.png16();
 	}
 
 	public static int index() {
@@ -99,7 +100,10 @@ public final class Photo16 {
 			if (target != null) {
 				target.destroyBuffers();
 			}
+			//? if >=26.2 {
 			target = new TextureTarget("photomode 16-bit photo", w, h, false, GpuFormat.RGBA16_UNORM);
+			//?} else
+			/*throw new IllegalStateException("no 16-bit pictures in this version");*/
 		}
 		return target;
 	}
@@ -164,29 +168,31 @@ public final class Photo16 {
 		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "photomode 16-bit readback", GpuBuffer.USAGE_MAP_READ
 				| GpuBuffer.USAGE_COPY_DST, (long) w * h * 8);
 		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(tex, buffer, 0L, () -> {
-			byte[] rgb = null;
-			try (GpuBufferSlice.MappedView view = buffer.map(true, false)) {
-				ByteBuffer d = view.data().duplicate().order(ByteOrder.LITTLE_ENDIAN);
-				rgb = new byte[w * h * 6];
-				int o = 0;
-				for (int y = h - 1; y >= 0; y--) {   // the GPU's rows run bottom up
-					int row = y * w * 8;
-					for (int x = 0; x < w; x++) {
-						int p = row + x * 8;
-						for (int c = 0; c < 3; c++) {
-							short v = d.getShort(p + c * 2);
-							rgb[o++] = (byte) (v >> 8);
-							rgb[o++] = (byte) v;
+			byte[][] out = new byte[1][];
+			try {
+				Mc.read(buffer, data -> {
+					ByteBuffer d = data.duplicate().order(ByteOrder.LITTLE_ENDIAN);
+					byte[] rgb = new byte[w * h * 6];
+					int o = 0;
+					for (int y = h - 1; y >= 0; y--) {   // the GPU's rows run bottom up
+						int row = y * w * 8;
+						for (int x = 0; x < w; x++) {
+							int p = row + x * 8;
+							for (int c = 0; c < 3; c++) {
+								short v = d.getShort(p + c * 2);
+								rgb[o++] = (byte) (v >> 8);
+								rgb[o++] = (byte) v;
+							}
 						}
 					}
-				}
+					out[0] = rgb;
+				});
 			} catch (Throwable e) {   // also OutOfMemoryError for a very big photo
 				Photomode.LOGGER.error("[Photomode] 16-bit photo read failed", e);
-				rgb = null;
 			} finally {
 				buffer.close();
 			}
-			done.accept(rgb);
+			done.accept(out[0]);
 		}, 0);
 	}
 

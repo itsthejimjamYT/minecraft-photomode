@@ -3,7 +3,10 @@ package com.itsthejimjam.photomode.mixin;
 import com.itsthejimjam.photomode.FilterSession;
 import com.itsthejimjam.photomode.PhotoCapture;
 
+//? if >=26.2 {
 import net.minecraft.client.gui.Hud;
+//?} else
+/*import net.minecraft.client.gui.Gui;*/
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,7 +32,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * crosshair/hotbar/effects stay hidden throughout regardless (they're cancelled
  * separately, unconditionally on {@code isActive()}, below).
  */
+//? if >=26.2 {
 @Mixin(Hud.class)
+//?} else
+/*@Mixin(Gui.class)*/
 public class HudSuppressMixin {
 
 	@Inject(

@@ -2,7 +2,10 @@ package com.itsthejimjam.photomode;
 
 import java.util.OptionalLong;
 
+//? if >=26.2 {
 import com.mojang.blaze3d.systems.GpuQueryPool;
+//?} else
+/*import com.mojang.blaze3d.systems.GpuQuery;*/
 import com.mojang.blaze3d.systems.RenderSystem;
 
 /**
@@ -14,7 +17,10 @@ public final class GpuTimer {
 	}
 
 	private static final int SLOTS = 4;
+	//? if >=26.2 {
 	private static GpuQueryPool pool;
+	//?} else
+	/*private static final GpuQuery[] query = new GpuQuery[SLOTS];*/
 	private static final boolean[] pending = new boolean[SLOTS];
 	private static int slot;
 	private static boolean open;
@@ -24,15 +30,20 @@ public final class GpuTimer {
 	/** Before photomode's passes (render thread). */
 	public static void begin() {
 		try {
+			//? if >=26.2 {
 			if (pool == null) {
 				pool = RenderSystem.getDevice().createTimestampQueryPool(SLOTS * 2);
 			}
+			//?}
 			collect();
 			slot = (slot + 1) % SLOTS;
 			if (pending[slot]) {
 				return;   // the GPU is more than SLOTS frames behind: skip this frame
 			}
+			//? if >=26.2 {
 			RenderSystem.getDevice().createCommandEncoder().writeTimestamp(pool, slot * 2);
+			//?} else
+			/*query[slot] = RenderSystem.getDevice().createCommandEncoder().timerQueryBegin();*/
 			open = true;
 		} catch (Throwable t) {
 			open = false;
@@ -46,7 +57,10 @@ public final class GpuTimer {
 		}
 		open = false;
 		try {
+			//? if >=26.2 {
 			RenderSystem.getDevice().createCommandEncoder().writeTimestamp(pool, slot * 2 + 1);
+			//?} else
+			/*RenderSystem.getDevice().createCommandEncoder().timerQueryEnd(query[slot]);*/
 			pending[slot] = true;
 			lastUse = System.currentTimeMillis();
 		} catch (Throwable t) {
@@ -59,13 +73,22 @@ public final class GpuTimer {
 			if (!pending[i]) {
 				continue;
 			}
+			//? if >=26.2 {
 			OptionalLong a = pool.getValue(i * 2);
 			OptionalLong b = pool.getValue(i * 2 + 1);
 			if (a.isEmpty() || b.isEmpty()) {
 				continue;
 			}
-			pending[i] = false;
 			double ms = Math.max(0L, b.getAsLong() - a.getAsLong()) / 1.0e6;
+			//?} else {
+			/*OptionalLong a = query[i].getValue();
+			if (a.isEmpty()) {
+				continue;
+			}
+			query[i].close();
+			double ms = a.getAsLong() / 1.0e6;
+			*///?}
+			pending[i] = false;
 			smoothMs = smoothMs < 0 ? ms : smoothMs * 0.9 + ms * 0.1;
 		}
 	}

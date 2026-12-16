@@ -219,7 +219,10 @@ final class LookSteps {
 		server.runCommand("fill -30 200 -16 30 200 -16 minecraft:powered_rail[shape=east_west]");
 		context.waitTicks(20);
 		context.runOnClient(mc -> {
+			//? if >=26.2 {
 			mc.gui.hud.toggle();
+			//?} else
+			/*mc.options.hideGui = !mc.options.hideGui;*/
 			mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
 			Takes.testCam = CAM;
 		});
@@ -299,7 +302,10 @@ final class LookSteps {
 		context.runOnClient(mc -> {
 			Takes.testKeep = false;
 			Takes.testCam = null;
+			//? if >=26.2 {
 			mc.gui.hud.toggle();
+			//?} else
+			/*mc.options.hideGui = !mc.options.hideGui;*/
 		});
 		context.waitTicks(10);
 		t.note(tag + "live again: " + context.computeOnClient(mc -> Takes.describe().replaceAll("events.*flashes\\), ", "")));

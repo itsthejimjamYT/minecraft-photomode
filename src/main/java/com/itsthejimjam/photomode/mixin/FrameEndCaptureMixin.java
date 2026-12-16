@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode.mixin;
 
+import com.itsthejimjam.photomode.Mc;
 import com.itsthejimjam.photomode.FilterSession;
 import com.itsthejimjam.photomode.Histogram;
 import com.itsthejimjam.photomode.PhotoCapture;
@@ -30,7 +31,7 @@ public class FrameEndCaptureMixin {
 
 	@Inject(method = "renderFrame(Z)V", at = @At("TAIL"))
 	private void photomode$frameEnd(boolean advanceGameTime, CallbackInfo ci) {
-		RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+		RenderTarget main = Mc.main();
 		if (PhotoCapture.wantsBigFrame()) {
 			PhotoCapture.tick(main);
 		com.itsthejimjam.photomode.ShaderPackCompat.nextFrame();

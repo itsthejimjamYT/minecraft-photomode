@@ -33,7 +33,7 @@ final class TakeNames {
 	/** The window is up: every key and click belongs to it. */
 	static boolean open() {
 		if (WAITING.isEmpty() || Timeline.busy()
-				|| !SettingsPanelScreen.replayShowing() && !(Minecraft.getInstance().gui.screen() instanceof Ask)) {
+				|| !SettingsPanelScreen.replayShowing() && !(Mc.screen() instanceof Ask)) {
 			return false;
 		}
 		String w = SaveStates.world();
@@ -115,7 +115,7 @@ final class TakeNames {
 
 	static void testSkip() {
 		WAITING.clear();
-		if (Minecraft.getInstance().gui.screen() instanceof Ask) {
+		if (Mc.screen() instanceof Ask) {
 			Minecraft.getInstance().setScreenAndShow(null);
 		}
 	}

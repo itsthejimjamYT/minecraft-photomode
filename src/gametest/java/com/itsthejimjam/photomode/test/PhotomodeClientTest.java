@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode.test;
 
+import com.itsthejimjam.photomode.Mc;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -59,7 +60,10 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			TestServerContext server = world.getServer();
 			buildScene(server);
+			//? if >=26.2 {
 			world.getConnection().waitForChunksRender();
+			//?} else
+			/*world.getClientLevel().waitForChunksRender();*/
 			context.waitTicks(40);
 
 			note("shader pack active: " + context.computeOnClient(
@@ -309,7 +313,10 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				context.runOnClient(mc -> {
 					FilterSession.setShootModeIndex(3);
 					Framing.setSizeIndex(0);
+					//? if >=26.2 {
 					mc.gui.setScreen(null);
+					//?} else
+					/*mc.setScreen(null);*/
 				});
 				return;
 			}
@@ -337,7 +344,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 					com.itsthejimjam.photomode.View.update();
 					com.itsthejimjam.photomode.Ui.measure();
 					double[] h = com.itsthejimjam.photomode.View.hit(com.itsthejimjam.photomode.Ui.w() / 2, com.itsthejimjam.photomode.Ui.h() / 2, 60);
-					var cam = mc.gameRenderer.mainCamera();
+					var cam = Mc.camera();
 					var husk = mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.zombie.Husk.class,
 							new net.minecraft.world.phys.AABB(30, 190, -10, 60, 220, 30)).stream().findFirst().orElse(null);
 					return "camera " + cam.position() + " yaw " + cam.yRot() + " pitch " + cam.xRot() + "; ray hit " + (h == null ? "none"
@@ -601,11 +608,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 							case "lightning" -> {
 								com.itsthejimjam.photomode.TimeWeather.clouds = 0.8f;
 								com.itsthejimjam.photomode.TimeWeather.lightning = 1.0f;
-								var f = mc.gameRenderer.mainCamera().forwardVector();
+								var f = Mc.camera().forwardVector();
 								com.itsthejimjam.photomode.TimeWeather.boltAngle = (float) Math.atan2(f.z(), f.x()) + 0.30f;
 							}
 							case "bolt_m", "bolt_0", "bolt_p" -> {
-								var f = mc.gameRenderer.mainCamera().forwardVector();
+								var f = Mc.camera().forwardVector();
 								com.itsthejimjam.photomode.TimeWeather.lightning = 1.0f;
 								com.itsthejimjam.photomode.TimeWeather.boltAngle = (float) Math.atan2(f.z(), f.x())
 										+ (n.equals("bolt_m") ? -0.3f : n.equals("bolt_p") ? 0.3f : 0.0f);
@@ -617,7 +624,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 					context.waitTicks(10);
 					if (n.startsWith("bolt")) {
 						note("weather " + n + ": " + context.computeOnClient(mc -> {
-							var f = mc.gameRenderer.mainCamera().forwardVector();
+							var f = Mc.camera().forwardVector();
 							return "forward " + f + " angle " + com.itsthejimjam.photomode.TimeWeather.boltAngle;
 						}));
 					}

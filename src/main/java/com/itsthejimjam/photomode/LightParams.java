@@ -56,8 +56,8 @@ public final class LightParams {
 			lastLevel = mc.level;
 		}
 
-		Camera cam = mc.gameRenderer.mainCamera();
-		CameraRenderState state = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+		Camera cam = Mc.camera();
+		CameraRenderState state = Mc.cameraState();
 		Matrix4f proj = state.projectionMatrix;
 
 		// Perspective matrix: x_clip = m00 x, y_clip = m11 y, w_clip = -z, and

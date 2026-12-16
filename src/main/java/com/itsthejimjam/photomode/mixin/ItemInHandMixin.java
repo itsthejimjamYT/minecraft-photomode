@@ -17,7 +17,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ItemInHandRenderer.class)
 public class ItemInHandMixin {
 
+	//? if >=26.2 {
 	@Inject(method = "submitHandsWithItems", at = @At("HEAD"), cancellable = true)
+	//?} else
+	/*@Inject(method = "renderHandsWithItems", at = @At("HEAD"), cancellable = true)*/
 	private void photomode$hideHand(CallbackInfo ci) {
 		if (FilterSession.isActive()) {
 			ci.cancel();

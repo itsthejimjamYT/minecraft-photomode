@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode.test;
 
+import com.itsthejimjam.photomode.Mc;
 import java.util.Locale;
 
 import com.itsthejimjam.photomode.FilterSession;
@@ -91,7 +92,7 @@ final class SwingSteps {
 		context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 		t.note("names: player and time stood still " + p0.equals(context.computeOnClient(mc -> mc.player.position() + " " + mc.level.getGameTime())));
 		context.waitTicks(10);
-		t.note("names: Enter: screen " + context.computeOnClient(mc -> mc.gui.screen()) + "; " + context.computeOnClient(mc -> Takes.testNames()));
+		t.note("names: Enter: screen " + context.computeOnClient(mc -> Mc.screen()) + "; " + context.computeOnClient(mc -> Takes.testNames()));
 		for (int i = 0; i < 3; i++) {   // more takes in the same run: named the same, skipped, ended by itself
 			int k = i;
 			context.getInput().pressKey(GLFW.GLFW_KEY_J);
@@ -108,7 +109,7 @@ final class SwingSteps {
 				context.getInput().pressKey(k == 0 ? GLFW.GLFW_KEY_ENTER : GLFW.GLFW_KEY_ESCAPE);
 			}
 			context.waitTicks(10);
-			t.note("names: take " + (k + 2) + ": screen " + context.computeOnClient(mc -> mc.gui.screen()) + "; " + context.computeOnClient(mc -> Takes.testNames()));
+			t.note("names: take " + (k + 2) + ": screen " + context.computeOnClient(mc -> Mc.screen()) + "; " + context.computeOnClient(mc -> Takes.testNames()));
 		}
 		context.getInput().pressKey(GLFW.GLFW_KEY_P);
 		context.waitTicks(10);

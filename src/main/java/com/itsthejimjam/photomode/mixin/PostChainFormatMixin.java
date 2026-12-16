@@ -1,3 +1,4 @@
+//? if >=26.2 {
 package com.itsthejimjam.photomode.mixin;
 
 import java.util.Optional;
@@ -39,3 +40,4 @@ public abstract class PostChainFormatMixin {
 		return original.call(builder);
 	}
 }
+//?}

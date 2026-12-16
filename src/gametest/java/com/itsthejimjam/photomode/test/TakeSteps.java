@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode.test;
 
+import com.itsthejimjam.photomode.Mc;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -367,7 +368,7 @@ final class TakeSteps {
 		context.runOnClient(mc -> {
 			t.note("closing in an export: exporting " + Timeline.exporting());
 			FilterSession.exit();
-			t.note("closed: photo mode " + FilterSession.isActive() + ", screen " + mc.gui.screen() + ", busy " + Timeline.busy());
+			t.note("closed: photo mode " + FilterSession.isActive() + ", screen " + Mc.screen() + ", busy " + Timeline.busy());
 		});
 		context.runOnClient(mc -> {
 			mc.setScreenAndShow(null);

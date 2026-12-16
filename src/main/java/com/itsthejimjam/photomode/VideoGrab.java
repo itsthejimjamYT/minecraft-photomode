@@ -51,7 +51,7 @@ public final class VideoGrab {
 			return "Video recording works on Windows only";
 		}
 		Minecraft mc = Minecraft.getInstance();
-		RenderTarget main = mc.gameRenderer.mainRenderTarget();
+		RenderTarget main = Mc.main();
 		int[] c = Framing.cropRect(main.width, main.height);
 		w = c[2] & ~1;
 		h = c[3] & ~1;

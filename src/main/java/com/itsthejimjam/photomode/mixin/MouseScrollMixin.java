@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode.mixin;
 
+import com.itsthejimjam.photomode.Mc;
 import com.itsthejimjam.photomode.FilterSession;
 
 import net.minecraft.client.Minecraft;
@@ -21,7 +22,7 @@ public class MouseScrollMixin {
 
 	@Inject(method = "onScroll(JDD)V", at = @At("HEAD"), cancellable = true)
 	private void photomode$scrollToZoom(long handle, double xOffset, double yOffset, CallbackInfo ci) {
-		if (!FilterSession.isActive() || Minecraft.getInstance().gui.screen() != null) {
+		if (!FilterSession.isActive() || Mc.screen() != null) {
 			return;
 		}
 		if (!com.itsthejimjam.photomode.FreeCam.modifierWheel(yOffset)) {

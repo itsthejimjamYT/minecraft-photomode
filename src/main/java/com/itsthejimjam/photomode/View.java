@@ -25,12 +25,12 @@ public final class View {
 
 	public static void update() {
 		Minecraft mc = Minecraft.getInstance();
-		Camera cam = mc.gameRenderer.mainCamera();
+		Camera cam = Mc.camera();
 		ok = false;
 		if (cam == null || !cam.isInitialized() || mc.level == null) {
 			return;
 		}
-		Matrix4f proj = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.projectionMatrix;
+		Matrix4f proj = Mc.cameraState().projectionMatrix;
 		float tx = 1.0f / Math.abs(proj.m00());
 		float ty = 1.0f / Math.abs(proj.m11());
 		if (!Float.isFinite(tx) || !Float.isFinite(ty) || Math.abs(proj.m23() + 1.0f) > 1e-4f) {

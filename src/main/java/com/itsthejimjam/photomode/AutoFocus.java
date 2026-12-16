@@ -12,7 +12,6 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.framegraph.FrameGraphBuilder;
-import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
@@ -79,7 +78,7 @@ public final class AutoFocus {
 	/** Each frame the camera is up (FilterSession.pushParams). */
 	public static void update() {
 		Minecraft mc = Minecraft.getInstance();
-		Camera cam = mc.gameRenderer.mainCamera();
+		Camera cam = Mc.camera();
 		if (!FilterSession.isActive() || cam == null || !cam.isInitialized() || FilterSession.focusManual()) {
 			lockM = 0.0f;
 			notifyPending = false;
@@ -137,7 +136,7 @@ public final class AutoFocus {
 
 	private static RenderTarget ensureTarget() {
 		if (target == null) {
-			target = new TextureTarget("photomode autofocus probe", 1, 1, false, GpuFormat.RGBA8_UNORM);
+			target = Mc.target("photomode autofocus probe", 1, 1, false);
 		}
 		return target;
 	}
@@ -192,7 +191,7 @@ public final class AutoFocus {
 			return;
 		}
 		pushProbe(c);
-		float[] map = depthMapping(false);
+		float[] map = depthMapping(!Mc.reversedDepth());
 		probeWanted = false;
 		probeInFlight = true;
 		c.addToFrame(frame, w, h, bundle(frame, main));
@@ -220,7 +219,7 @@ public final class AutoFocus {
 
 	/** A, B and the kind of depth: distance = B / (t + A), t = depth (game) or 1 - depth (shader pack). */
 	private static float[] depthMapping(boolean pack) {
-		Matrix4f proj = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState.projectionMatrix;
+		Matrix4f proj = Mc.cameraState().projectionMatrix;
 		boolean glKind = proj.m32() < 0.0f;
 		float a = glKind ? (-proj.m22() - 1.0f) * 0.5f : proj.m22();
 		float b = glKind ? -proj.m32() * 0.5f : proj.m32();
@@ -232,14 +231,14 @@ public final class AutoFocus {
 		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "photomode autofocus read",
 				GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, 4L);
 		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t.getColorTexture(), buffer, 0L, () -> {
-			float raw;
-			try (GpuBufferSlice.MappedView view = buffer.map(true, false)) {
-				raw = Float.intBitsToFloat(view.data().duplicate().order(ByteOrder.LITTLE_ENDIAN).getInt(0));
+			float[] raw = new float[1];
+			try {
+				Mc.read(buffer, data -> raw[0] = Float.intBitsToFloat(data.duplicate().order(ByteOrder.LITTLE_ENDIAN).getInt(0)));
 			} finally {
 				buffer.close();
 			}
 			probeInFlight = false;
-			measured(raw, map);
+			measured(raw[0], map);
 		}, 0);
 	}
 
@@ -254,7 +253,7 @@ public final class AutoFocus {
 			m = Math.max(0.15f, Math.min(250.0f, m));
 		}
 		lastMeasured = m;
-		Camera cam = Minecraft.getInstance().gameRenderer.mainCamera();
+		Camera cam = Mc.camera();
 		lockM = m;
 		lockPose = cam == null ? new double[6]
 				: new double[] {cam.position().x, cam.position().y, cam.position().z, cam.yRot(), cam.xRot(), FreeCam.roll()};

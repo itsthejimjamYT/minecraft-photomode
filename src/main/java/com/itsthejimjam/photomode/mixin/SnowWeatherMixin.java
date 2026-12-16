@@ -12,10 +12,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.biome.Biome;
 
 /** GAME WEATHER "Snow": this client draws snow everywhere (picture only, the world is untouched). */
+//? if >=26.2 {
 @Mixin(ClientLevel.class)
+//?} else
+/*@Mixin(net.minecraft.client.renderer.WeatherEffectRenderer.class)*/
 public abstract class SnowWeatherMixin {
 	@Inject(method = "getPrecipitationAt", at = @At("HEAD"), cancellable = true)
-	private void photomode$snow(BlockPos pos, CallbackInfoReturnable<Biome.Precipitation> cir) {
+	private void photomode$snow(/*? if <26.2 {*//*net.minecraft.world.level.Level level, *//*?}*/BlockPos pos, CallbackInfoReturnable<Biome.Precipitation> cir) {
 		if (TimeWeather.forceSnow()) {
 			cir.setReturnValue(Biome.Precipitation.SNOW);
 		}

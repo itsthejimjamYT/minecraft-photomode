@@ -398,7 +398,7 @@ public final class TimeWeather {
 
 	private static void setLightning(float v) {
 		if (lightning <= 0.001f && v > 0.001f) {
-			var cam = Minecraft.getInstance().gameRenderer.mainCamera();
+			var cam = Mc.camera();
 			if (cam != null) {
 				var f = cam.forwardVector();
 				boltAngle = (float) Math.atan2(f.z(), f.x());   // the shader's second axis is world +Z (view space is left-handed)

@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode.test;
 
+import com.itsthejimjam.photomode.Mc;
 import java.util.Locale;
 
 import com.itsthejimjam.photomode.AutoFocus;
@@ -295,11 +296,11 @@ final class FocusSteps {
 		// ---- you die in camera mode
 		server.runCommand("kill @a");
 		c.waitTicks(30);
-		t.note("death: screen " + c.computeOnClient(mc -> mc.gui.screen()) + ", photo mode " + c.computeOnClient(mc -> FilterSession.isActive()));
+		t.note("death: screen " + c.computeOnClient(mc -> Mc.screen()) + ", photo mode " + c.computeOnClient(mc -> FilterSession.isActive()));
 		t.shot(c, "focus_dead");
 		c.runOnClient(mc -> mc.player.respawn());
 		c.waitTicks(30);
-		t.note("death: after the respawn: screen " + c.computeOnClient(mc -> mc.gui.screen()) + ", photo mode "
+		t.note("death: after the respawn: screen " + c.computeOnClient(mc -> Mc.screen()) + ", photo mode "
 				+ c.computeOnClient(mc -> FilterSession.isActive() + ", floating " + FreeCam.floating()));
 		c.runOnClient(mc -> {
 			if (!FilterSession.isActive()) {

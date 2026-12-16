@@ -7,7 +7,6 @@ import net.minecraft.world.phys.Vec3;
 
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -30,8 +29,6 @@ public abstract class FreeCamCameraMixin {
 	@Shadow @Final private Quaternionf rotation;
 	@Shadow @Final private Vector3f up;
 	@Shadow @Final private Vector3f left;
-	@Shadow @Final private static Vector3fc UP;
-	@Shadow @Final private static Vector3fc LEFT;
 
 	@Shadow protected abstract void setRotation(float yRot, float xRot);
 
@@ -57,8 +54,8 @@ public abstract class FreeCamCameraMixin {
 		float roll = FreeCam.roll();
 		if (roll != 0.0f) {
 			this.rotation.rotateZ((float) Math.toRadians(roll));
-			UP.rotate(this.rotation, this.up);
-			LEFT.rotate(this.rotation, this.left);
+			this.rotation.transform(0.0f, 1.0f, 0.0f, this.up);
+			this.rotation.transform(-1.0f, 0.0f, 0.0f, this.left);
 			this.matrixPropertiesDirty |= 3;
 		}
 		// Starting in first person the camera sits inside the player's head: the body is drawn

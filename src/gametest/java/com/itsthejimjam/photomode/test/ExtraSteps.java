@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode.test;
 
+import com.itsthejimjam.photomode.Mc;
 import java.util.Locale;
 
 import com.itsthejimjam.photomode.FilterSession;
@@ -76,7 +77,7 @@ final class ExtraSteps {
 		context.waitTicks(10);
 		t.photo(context, "7_night_place");
 		t.note("7_night_place: floor point under the light should be at picture uv "
-				+ context.computeOnClient(mc -> project(mc.gameRenderer.mainCamera(), under,
+				+ context.computeOnClient(mc -> project(Mc.camera(), under,
 						(double) Framing.outputWidth() / Framing.outputHeight())));
 
 		// --- a blue spot from the camera, 30 degrees

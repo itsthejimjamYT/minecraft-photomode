@@ -200,7 +200,7 @@ public final class Photomode implements ClientModInitializer {
 
 			// While the camera floats every key is kept from the game (Zelda: input mode 2):
 			// the left button is the shutter, everything else the game would act on is dropped.
-			if (FreeCam.floating() && mc.gui.screen() == null) {
+			if (FreeCam.floating() && Mc.screen() == null) {
 				while (mc.options.keyAttack.consumeClick()) {
 					if (FilterSession.isFocusPicking()) {
 						FilterSession.commitFocus();   // otherwise a click does nothing: photos are the Shoot key
@@ -291,7 +291,7 @@ public final class Photomode implements ClientModInitializer {
 	public static void setCleanView(boolean on) {
 		Minecraft mc = Minecraft.getInstance();
 		if (on) {
-			reopenMenu = mc.gui.screen() instanceof SettingsPanelScreen;
+			reopenMenu = Mc.screen() instanceof SettingsPanelScreen;
 			if (FilterSession.isFocusPicking()) {
 				FilterSession.cancelFocusPick();
 			}

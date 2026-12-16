@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode.test;
 
+import com.itsthejimjam.photomode.Mc;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -17,7 +18,10 @@ import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+//? if >=26.2 {
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerConnection;
+//?} else
+/*import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;*/
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 
@@ -71,8 +75,13 @@ final class LongSteps {
 
 	static void multiplayer(ClientGameTestContext context, PhotomodeClientTest t) {
 		try (TestDedicatedServerContext server = context.worldBuilder().createServer();
+				//? if >=26.2 {
 				TestDedicatedServerConnection c = server.connect()) {
 			c.waitForChunksRender();
+				//?} else {
+				/*TestServerConnection c = server.connect()) {
+			c.getClientLevel().waitForChunksRender();
+				*///?}
 			scene(server);
 			context.waitTicks(30);
 			// the second player: a real one to the server, with nobody at the other end
@@ -127,7 +136,7 @@ final class LongSteps {
 			context.getInput().pressKey(GLFW.GLFW_KEY_P);
 			context.waitTicks(10);
 			t.note("mp: P: photo mode " + context.computeOnClient(mc -> FilterSession.isActive()) + ", screen "
-					+ context.computeOnClient(mc -> mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName()));
+					+ context.computeOnClient(mc -> Mc.screen() == null ? "none" : Mc.screen().getClass().getSimpleName()));
 			t.shot(context, "mp_p");
 			// the other player on the Studio's list, in the live world
 			server.runCommand("item replace entity PMTest2 armor.head with minecraft:diamond_helmet");

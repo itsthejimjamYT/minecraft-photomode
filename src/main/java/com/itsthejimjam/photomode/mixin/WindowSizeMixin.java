@@ -18,6 +18,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Window.class)
 public class WindowSizeMixin {
 
+	//? if <26.2 {
+	/*/^* Before 26.2 the game resizes its picture only when the window says it was resized. ^/
+	@Inject(method = "isResized", at = @At("HEAD"), cancellable = true)
+	private void photomode$captureResize(CallbackInfoReturnable<Boolean> cir) {
+		Window w = (Window) (Object) this;
+		var main = com.itsthejimjam.photomode.Mc.main();
+		if (main != null && !w.isMinimized() && (main.width != w.getWidth() || main.height != w.getHeight())) {
+			cir.setReturnValue(true);
+		}
+	}
+	*///?}
+
 	@Inject(method = "getWidth", at = @At("HEAD"), cancellable = true)
 	private void photomode$captureWidth(CallbackInfoReturnable<Integer> cir) {
 		if (PhotoCapture.wantsBigFrame()) {

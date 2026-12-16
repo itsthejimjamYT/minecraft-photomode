@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode.mixin;
 
+import com.itsthejimjam.photomode.Mc;
 import com.itsthejimjam.photomode.FilterSession;
 import com.itsthejimjam.photomode.Photomode;
 import com.itsthejimjam.photomode.PhotoCapture;
@@ -34,10 +35,17 @@ public class LevelPostMixin {
 	private LevelTargetBundle targets;
 
 	@Inject(
-			method = "render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lorg/joml/Matrix4fc;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V",
+			method =
+			//? if >=26.2 {
+			"render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lorg/joml/Matrix4fc;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V",
+			//?} else
+			/*"renderLevel",*/
 			at = @At(
 					value = "INVOKE",
+					//? if >=26.2 {
 					target = "Lnet/minecraft/client/renderer/LevelRenderer;addAlwaysOnTopPass(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+					//?} else
+					/*target = "Lnet/minecraft/client/renderer/LevelRenderer;addLateDebugPass(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Matrix4fc;)V"))*/
 	private void photomode$addEffectChain(CallbackInfo ci, @Local FrameGraphBuilder frame) {
 		// With a shader pack active, the pack re-composites after this point and
 		// discards writes here — that case is handled by ShaderPackEffectMixin instead.
@@ -83,8 +91,8 @@ public class LevelPostMixin {
 		}
 		if (chain != null) {
 			FilterSession.pushParams(chain);
-			int w = mc.gameRenderer.mainRenderTarget().width;
-			int h = mc.gameRenderer.mainRenderTarget().height;
+			int w = Mc.main().width;
+			int h = Mc.main().height;
 			com.mojang.blaze3d.framegraph.FramePass t0 = frame.addPass("photomode_time0");
 			this.targets.main = t0.readsAndWrites(this.targets.main);
 			t0.executes(com.itsthejimjam.photomode.GpuTimer::begin);

@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode.mixin;
 
+import com.itsthejimjam.photomode.Mc;
 import com.itsthejimjam.photomode.FilterSession;
 import com.itsthejimjam.photomode.Photomode;
 import com.itsthejimjam.photomode.PhotoCapture;
@@ -44,13 +45,16 @@ public class ShaderPackEffectMixin {
 			method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
 			at = @At(
 					value = "INVOKE",
+					//? if >=26.2 {
 					target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
+					//?} else
+					/*target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))*/
 	private void photomode$afterLevel(CallbackInfo ci) {
 		if (FilterSession.isActive() && PhotoCapture.tiling()) {
 			Minecraft client = Minecraft.getInstance();
 			boolean withPack = ShaderPackCompat.shaderPackActive();
 			if (withPack) {
-				PhotoCapture.copyTile(client.gameRenderer.mainRenderTarget().getColorTexture(),
+				PhotoCapture.copyTile(Mc.main().getColorTexture(),
 						ShaderPackCompat.sceneDepthTexture());
 			}
 			if (PhotoCapture.wantsFinal()) {
@@ -103,12 +107,12 @@ public class ShaderPackEffectMixin {
 			com.itsthejimjam.photomode.GpuTimer.begin();
 			try {
 				if (com.itsthejimjam.photomode.AutoFocus.wantsProbe()) {
-					com.itsthejimjam.photomode.AutoFocus.process(mc.gameRenderer.mainRenderTarget(), this.resourcePool);
+					com.itsthejimjam.photomode.AutoFocus.process(Mc.main(), this.resourcePool);
 				}
 				if (sixteen) {
-					com.itsthejimjam.photomode.Photo16.process(chain, mc.gameRenderer.mainRenderTarget(), this.resourcePool);
+					com.itsthejimjam.photomode.Photo16.process(chain, Mc.main(), this.resourcePool);
 				} else {
-					chain.process(mc.gameRenderer.mainRenderTarget(), this.resourcePool);
+					chain.process(Mc.main(), this.resourcePool);
 				}
 			} finally {
 				com.itsthejimjam.photomode.GpuTimer.end();
@@ -117,8 +121,8 @@ public class ShaderPackEffectMixin {
 			// Only let a capture grab once the framebuffer AND the real OS window have both
 			// reached the target size — otherwise a pack composites its sky at the wrong
 			// scale, or DoF samples a stale-sized depth, and it drops out of the shot.
-			int mw = mc.gameRenderer.mainRenderTarget().width;
-			int mh = mc.gameRenderer.mainRenderTarget().height;
+			int mw = Mc.main().width;
+			int mh = Mc.main().height;
 			Window win = mc.getWindow();
 			boolean realWindowBig = Math.abs(win.getScreenWidth() - mw) <= 8
 					&& Math.abs(win.getScreenHeight() - mh) <= 8;
@@ -136,8 +140,11 @@ public class ShaderPackEffectMixin {
 			method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
 			at = @At(
 					value = "INVOKE",
+					//? if >=26.2 {
 					target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
+					//?} else
+					/*target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))*/
 	private void photomode$videoFrame(CallbackInfo ci) {
-		com.itsthejimjam.photomode.VideoGrab.onFrameEnd(Minecraft.getInstance().gameRenderer.mainRenderTarget());
+		com.itsthejimjam.photomode.VideoGrab.onFrameEnd(Mc.main());
 	}
 }

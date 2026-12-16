@@ -248,7 +248,7 @@ public final class SaveStates {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		var cam = mc.gameRenderer.mainCamera();
+		var cam = Mc.camera();
 		boolean fl = FreeCam.floating();
 		Rec r = CAMERAS.add();
 		r.lines.add(String.format(Locale.ROOT, "pose %.4f %.4f %.4f %.3f %.3f %.3f", fl ? FreeCam.x() : cam.position().x,

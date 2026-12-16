@@ -74,7 +74,7 @@ public final class SettingsPanelScreen extends Screen {
 	private static boolean replayFront;
 
 	public static boolean replayShowing() {
-		return replayFront && Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen;
+		return replayFront && Mc.screen() instanceof SettingsPanelScreen;
 	}
 
 	private static float panelH() {
@@ -263,8 +263,8 @@ public final class SettingsPanelScreen extends Screen {
 						listCell("Aspect", Framing.ASPECT_OPTIONS,
 								Framing::getAspectIndex, Framing::setAspectIndex,
 								Framing::stepAspect, Framing::resetAspect),
-						listCell("File Type", Photo16.OPTIONS, Photo16::index, Photo16::set,
-								d -> Photo16.set(Math.floorMod(Photo16.index() + d, 2)), () -> Photo16.set(1)),
+						hiddenUnless(Mc::has16Bit, listCell("File Type", Photo16.OPTIONS, Photo16::index, Photo16::set,
+								d -> Photo16.set(Math.floorMod(Photo16.index() + d, 2)), () -> Photo16.set(1))),
 						action("Double Exposure", PhotoCapture::doubleLabel, PhotoCapture::toggleDouble,
 								PhotoCapture::doubleOff, () -> false),
 						hiddenUnless(PhotoCapture::doubleOn, listCell("Exposure Blend", PhotoCapture.BLEND_OPTIONS,
@@ -649,7 +649,7 @@ public final class SettingsPanelScreen extends Screen {
 	/** The focus key with the menu open (spec 7b.6): only when the pointer is over the picture, not over the strip,
 	 *  a side window or the Replay timeline. Units as Ui. */
 	public static boolean pointerOverPicture(double mx, double my) {
-		if (!(Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen p)) {
+		if (!(Mc.screen() instanceof SettingsPanelScreen p)) {
 			return true;
 		}
 		Ui.measure();
@@ -759,19 +759,19 @@ public final class SettingsPanelScreen extends Screen {
 	// ------------------------------------------------------------------ for other classes and the background test
 
 	public static boolean lightsTabShowing() {
-		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen s && s.isTab("Lights");
+		return Mc.screen() instanceof SettingsPanelScreen s && s.isTab("Lights");
 	}
 
 	public static boolean sideWindowShowing() {
-		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen s && s.sideWindow() != null;
+		return Mc.screen() instanceof SettingsPanelScreen s && s.sideWindow() != null;
 	}
 
 	public static boolean isOpen() {
-		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen;
+		return Mc.screen() instanceof SettingsPanelScreen;
 	}
 
 	public static String testTabName() {
-		return Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen sc ? sc.tabs[activeTab].name() : "";
+		return Mc.screen() instanceof SettingsPanelScreen sc ? sc.tabs[activeTab].name() : "";
 	}
 
 	/**
@@ -779,7 +779,7 @@ public final class SettingsPanelScreen extends Screen {
 	 * side-window row ("#LABEL": {centre x, centre y, value column left, right}).
 	 */
 	public static double[] testPoint(String name) {
-		if (!(Minecraft.getInstance().gui.screen() instanceof SettingsPanelScreen sc)) {
+		if (!(Mc.screen() instanceof SettingsPanelScreen sc)) {
 			return null;
 		}
 		Ui.measure();
