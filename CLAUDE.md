@@ -752,3 +752,21 @@ fly in game".
   timeline's unless the right mouse button is held. Off while exporting and while a speed / length is typed. While keyed
   camera playback runs, the keys have no say (the track places the camera). This replaces the spec's 7b.1 rule.
 - The hint line drops its last entries when the bar is too narrow (it vanished whole before).
+
+## Replay: free movement, play key, arm swings, naming takes, take menu (James 2026-12-16) - background-tested, NOT yet tried by James
+- **Replaces the section above:** on the Replay tab EVERY fly key works without the right mouse button (Space / Shift / Z / C / V
+  too). Play / Pause has its own hotkey, **Y** (`key.photomode.play`, on the KEYS page; free in his options.txt: R, G, K are
+  other mods' keys). X still pauses a shown take. Checked by `PM_REPLAY=1`.
+- **Missing arm swings: cause found and fixed.** Only with his Fresh Animations player pack: it swings the arm only while
+  `body_yaw == sin(sqrt(swing_progress)*pi*2)*0.2` exactly. The body turn came from the take's fraction of a tick, EMF's
+  `swing_progress` (`getAttackAnim(getTickDelta())`) from the game's. `TakeSwingMixin`: a stand-in's `getAttackAnim`
+  always uses the take's fraction. The takes themselves were right, so old takes swing too. LIMIT: the pack fades the swing
+  in over time, so a paused moment jumped to (not played to) can show the arm at rest.
+- **After a recording** the timeline is on the live world (`stopRecording` -> `useTake(null)`); the take waits in `TakeNames`.
+  NAME THIS TAKE (text as Zelda's) opens on the Replay tab, once per new take ("1 of 3"); Enter saves, Esc keeps the date;
+  a used name gets " (2)". `Takes.rename` runs on SAVER after the file is written; `TakeFile.NEW_NAMES` maps old names
+  for timelines / undo. The list of takes to name is lost when the game closes (they keep their dates).
+- **Take menu:** the button right of RECORD (LIVE WORLD / the take's name). All takes and saved timelines are listed
+  (12 before); long menus scroll with the wheel.
+- `PM_SWING=1` (add `PM_EMF=1`): live and replayed arm side by side, naming, menu, Y. Also run with his own mods.
+- Next: James tries it; open from before: his word on the photo frame fix, creeper shake, feel of the controls.

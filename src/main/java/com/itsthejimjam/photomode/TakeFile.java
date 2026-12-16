@@ -60,6 +60,17 @@ final class TakeFile {
 		recent = t;
 	}
 
+	private static final Map<String, String> NEW_NAMES = new HashMap<>();   // timelines (undo too) know a take by its name
+
+	static void renamed(String from, String to) {
+		NEW_NAMES.put(from, to);
+		for (Take t : new Take[] {recent, Timeline.take()}) {
+			if (t != null && t.name.equals(from)) {
+				t.name = to;
+			}
+		}
+	}
+
 	static File folder() {
 		return new File(Minecraft.getInstance().gameDirectory, "photomode/takes");
 	}
@@ -69,7 +80,7 @@ final class TakeFile {
 
 	private static final Map<String, Object[]> HEADS = new HashMap<>();   // path and time -> {world, ticks}
 
-	/** This world's takes, newest first, at most 12. */
+	/** This world's takes, newest first. */
 	static List<Saved> saved() {
 		List<Saved> l = new ArrayList<>();
 		File[] fs = folder().listFiles((d, n) -> n.endsWith(EXT));
@@ -80,7 +91,7 @@ final class TakeFile {
 		String w = SaveStates.world();
 		for (File f : fs) {
 			Object[] h = HEADS.computeIfAbsent(f.getPath() + f.lastModified(), k -> head(f));
-			if (w.equals(h[0]) && l.size() < 12) {
+			if (w.equals(h[0])) {
 				l.add(new Saved(stem(f), Math.max(0, (int) h[1] - 1) / 20.0));
 			}
 		}
@@ -102,7 +113,8 @@ final class TakeFile {
 		return new Object[] {"", 0};
 	}
 
-	static Take load(String name) {
+	static Take load(String named) {
+		String name = new File(folder(), named + EXT).isFile() ? named : NEW_NAMES.getOrDefault(named, named);
 		if (recent != null && recent.name.equals(name)) {
 			return recent;
 		}

@@ -1206,12 +1206,12 @@ public final class Timeline {
 		}
 	}
 
-	/** Saved timelines, newest first, at most 12. */
+	/** Saved timelines, newest first. */
 	public static List<File> saved() {
 		File[] fs = folder().listFiles((d, n) -> n.endsWith(".pmtimeline"));
 		List<File> l = new ArrayList<>(fs == null ? List.of() : Arrays.asList(fs));
 		l.sort((a, b) -> Long.compare(b.lastModified(), a.lastModified()));
-		return l.size() > 12 ? l.subList(0, 12) : l;
+		return l;
 	}
 
 	public static String stem(File f) {

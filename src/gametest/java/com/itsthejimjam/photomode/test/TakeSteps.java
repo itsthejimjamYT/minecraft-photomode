@@ -216,6 +216,8 @@ final class TakeSteps {
 		}
 		context.getInput().pressKey(GLFW.GLFW_KEY_J);
 		context.waitTicks(20);
+		t.note("take: after J: " + context.computeOnClient(mc -> Takes.testNames()));
+		context.runOnClient(mc -> Takes.testPickLast());
 		t.note("take: J again: recording " + context.computeOnClient(mc -> Takes.recording()) + "; " + context.computeOnClient(mc -> Takes.describe()));
 		t.note("take: saved on the way " + Takes.testAutosaves + " times");
 		t.note("take: from its file: " + context.computeOnClient(mc -> Takes.testReload()));

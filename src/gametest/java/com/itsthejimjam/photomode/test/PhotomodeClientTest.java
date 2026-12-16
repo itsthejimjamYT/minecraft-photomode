@@ -677,7 +677,8 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				shot(context, "replay_menu");
 				for (int k : new int[] {org.lwjgl.glfw.GLFW.GLFW_KEY_W, org.lwjgl.glfw.GLFW.GLFW_KEY_A, org.lwjgl.glfw.GLFW.GLFW_KEY_S,
 						org.lwjgl.glfw.GLFW.GLFW_KEY_D, org.lwjgl.glfw.GLFW.GLFW_KEY_E, org.lwjgl.glfw.GLFW.GLFW_KEY_Q,
-						org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT, org.lwjgl.glfw.GLFW.GLFW_KEY_C, org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE}) {
+						org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT, org.lwjgl.glfw.GLFW.GLFW_KEY_C, org.lwjgl.glfw.GLFW.GLFW_KEY_V,
+						org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE, org.lwjgl.glfw.GLFW.GLFW_KEY_Y}) {
 					String a = context.computeOnClient(mc -> com.itsthejimjam.photomode.FreeCam.testPose());
 					context.getInput().holdKeyFor(k, 10);
 					context.waitTicks(10);
@@ -821,6 +822,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			// PM_LONG=1200: a busy recording of that many seconds
 			if (System.getenv("PM_LONG") != null) {
 				LongSteps.busy(context, server, this, Integer.parseInt(System.getenv("PM_LONG")));
+				return;
+			}
+			// PM_SWING=1: your arm in a take while mining and placing
+			if (System.getenv("PM_SWING") != null) {
+				SwingSteps.run(context, server, this);
 				return;
 			}
 			// PM_GEAR=1: armor and held things on scene characters

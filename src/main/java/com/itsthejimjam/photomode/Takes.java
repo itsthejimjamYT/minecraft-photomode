@@ -301,8 +301,10 @@ public final class Takes {
 			k.trim();
 		}
 		TakeFile.keep(t);
-		Timeline.useTake(t);
+		// the Replay tab opens on the live world, the take is on its menu (James 2026-12-16: several takes in one run)
+		Timeline.useTake(null);
 		Timeline.head = 0;
+		TakeNames.add(t);
 		// a long take takes a while to pack: not on the game's own thread
 		SAVER.execute(() -> {
 			String s;
@@ -315,6 +317,34 @@ public final class Takes {
 			}
 			String said = s;
 			Minecraft.getInstance().execute(() -> say(said));
+		});
+	}
+
+	/** A saved take gets another name, once its file is written. */
+	static void rename(String from, String wish) {
+		SAVER.execute(() -> {
+			String to = wish;
+			boolean ok = false;
+			try {
+				for (int i = 2; new File(TakeFile.folder(), to + TakeFile.EXT).exists(); i++) {
+					to = wish + " (" + i + ")";
+				}
+				java.nio.file.Files.move(new File(TakeFile.folder(), from + TakeFile.EXT).toPath(),
+						new File(TakeFile.folder(), to + TakeFile.EXT).toPath());
+				ok = true;
+			} catch (Exception e) {
+				Photomode.LOGGER.error("[Photomode] take not renamed", e);
+			}
+			String name = to;
+			boolean done = ok;
+			Minecraft.getInstance().execute(() -> {
+				if (done) {
+					TakeFile.renamed(from, name);
+					say("Take named \"" + name + "\"");
+				} else {
+					Toast.error("The take could not be named");
+				}
+			});
 		});
 	}
 
@@ -1385,10 +1415,22 @@ public final class Takes {
 	}
 
 	public static String testTrackKind(int track) {
-		return shown == null ? "?" : EntityType.getKey(shown.tracks.get(track).type).getPath();
+		return shown == null || track >= shown.tracks.size() ? null : EntityType.getKey(shown.tracks.get(track).type).getPath();
 	}
 
 	/** Test: as if other takes filled the memory. */
+	/** Test: the newest take under the timeline, its name not asked. */
+	public static void testPickLast() {
+		TakeNames.testSkip();
+		Timeline.useTake(TakeFile.load(TakeFile.saved().get(0).name()));
+	}
+
+	public static String testNames() {
+		return "naming " + TakeNames.open() + ", on " + (Timeline.take() == null ? "live world" : Timeline.take().name) + ", saved "
+				+ TakeFile.saved().stream().map(TakeFile.Saved::name).toList();
+	}
+
+
 	public static void testMemoryFull() {
 		recOther = Runtime.getRuntime().maxMemory();
 	}

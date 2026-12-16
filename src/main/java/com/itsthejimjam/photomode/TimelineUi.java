@@ -56,6 +56,7 @@ public final class TimelineUi {
 
 	private static List<Item> popup;
 	private static float popX, popY, popW;
+	private static int popRows, popOff;   // a long list shows as many rows as fit; the wheel scrolls it
 	private static String askKey;
 	private static long askAt;
 	private static int delAsk = -1;
@@ -76,7 +77,8 @@ public final class TimelineUi {
 	public static double[] testItem(String start) {
 		for (int i = 0; popup != null && i < popup.size(); i++) {
 			if (popup.get(i).text().startsWith(start)) {
-				return new double[] {Ui.toGui(popX + popW / 2), Ui.toGui(popY + i * 15 + 7)};
+				popOff = Math.max(0, Math.min(i, popup.size() - popRows));
+				return new double[] {Ui.toGui(popX + popW / 2), Ui.toGui(popY + (i - popOff) * 15 + 7)};
 			}
 		}
 		return null;
@@ -105,7 +107,9 @@ public final class TimelineUi {
 		}
 		popW = w + 22;
 		popX = Math.max(2, Math.min(x, Ui.w() - popW - 2));
-		popY = Math.max(2, yBottom - items.size() * 15);
+		popRows = Math.max(3, Math.min(items.size(), (int) ((yBottom - 2) / 15)));
+		popOff = 0;
+		popY = Math.max(2, yBottom - popRows * 15);
 		delAsk = -1;
 	}
 
@@ -231,6 +235,9 @@ public final class TimelineUi {
 		float bx = x0 + 6, fb = Ui.FONT * 1.1f;
 		bx = button(gr, Takes.recording() ? "STOP" : "RECORD", "record", bx, mx, my, !Timeline.exporting(), Takes.recording()) + 3;
 		boolean play = Timeline.busy();
+		Takes.Take on = Timeline.take();
+		String shown = on == null ? "LIVE WORLD" : on.name.length() > 24 ? on.name.substring(0, 23) + "..." : on.name;
+		bx = button(gr, shown + "  v", "takes", bx, mx, my, !play && !Takes.recording(), on != null) + 3;
 		String[][] defs = {{"|<", "start"}, {"<<", "prev"}, {play ? "PAUSE" : "PLAY", "play"}, {">>", "next"}};
 		for (String[] d : defs) {
 			bx = button(gr, d[0], d[1], bx, mx, my, !play || d[1].equals("play"), d[1].equals("play") && play) + 3;
@@ -245,7 +252,7 @@ public final class TimelineUi {
 		bx = button(gr, "EXPORT VIDEO", "export", bx, mx, my, !play && VideoRecorder.supported(), false) + 3;
 		bx = button(gr, "...", "more", bx, mx, my, !play, false) + 3;
 		String hint = dragHead && !ctrlDown() ? "hold Ctrl to see the keyed camera, Shift snaps to keys"
-				: "WASD: move   right mouse: look   Space: play   I / O: range   Ctrl+wheel: zoom   Shift+wheel: scroll   Ctrl+Z: undo";
+				: "WASD: move   right mouse: look   " + Photomode.keyName("play") + ": play   I / O: range   Ctrl+wheel: zoom   Shift+wheel: scroll   Ctrl+Z: undo";
 		float hf = Ui.FONT * 0.9f, hw = Ui.textW(hint, hf);
 		while (x1 - 8 - hw <= bx + 6 && hint.contains("   ")) {   // too narrow: the last ones are left out
 			hint = hint.substring(0, hint.lastIndexOf("   "));
@@ -494,11 +501,17 @@ public final class TimelineUi {
 
 	private static void drawPopup(GuiGraphicsExtractor gr, float mx, float my) {
 		float f = Ui.FONT * 1.1f;
-		Ui.fill(gr, popX, popY, popX + popW, popY + popup.size() * 15, POPUP_BG);
-		Ui.frame(gr, popX, popY, popX + popW, popY + popup.size() * 15, Ui.px(), BORDER);
-		for (int i = 0; i < popup.size(); i++) {
+		popOff = Math.max(0, Math.min(popOff, popup.size() - popRows));
+		Ui.fill(gr, popX, popY, popX + popW, popY + popRows * 15, POPUP_BG);
+		Ui.frame(gr, popX, popY, popX + popW, popY + popRows * 15, Ui.px(), BORDER);
+		if (popRows < popup.size()) {
+			float all = popRows * 15, size = Math.max(8, all * popRows / popup.size());
+			float at = popY + (all - size) * popOff / (popup.size() - popRows);
+			Ui.fill(gr, popX + popW - 3, at, popX + popW - 1, at + size, LABEL);
+		}
+		for (int i = popOff; i < popOff + popRows; i++) {
 			Item itm = popup.get(i);
-			float ry = popY + i * 15;
+			float ry = popY + (i - popOff) * 15;
 			boolean hov = itm.kind() != 1 && mx >= popX && mx < popX + popW && my >= ry && my < ry + 15;
 			if (hov) {
 				Ui.fill(gr, popX, ry, popX + popW, ry + 15, HOVER);
@@ -521,14 +534,14 @@ public final class TimelineUi {
 	}
 
 	private static boolean inPopup(float mx, float my) {
-		return mx >= popX && mx < popX + popW && my >= popY && my < popY + popup.size() * 15;
+		return mx >= popX && mx < popX + popW && my >= popY && my < popY + popRows * 15;
 	}
 
 	/** Mouse press; true = used. button 0 left, 1 right, 2 middle. */
 	public static boolean mouseClicked(float mx, float my, int button, boolean dbl) {
 		if (popup != null) {
 			if (inPopup(mx, my)) {
-				int i = (int) ((my - popY) / 15);
+				int i = Math.min(popup.size() - 1, popOff + (int) ((my - popY) / 15));
 				Item itm = popup.get(i);
 				if (itm.kind() == 1) {
 					return true;
@@ -548,7 +561,9 @@ public final class TimelineUi {
 				itm.run().run();
 				if (reopen || itm.kind() == 4 || itm.kind() == 2) {
 					if (rebuild != null && popup == was) {
+						int off = popOff;
 						rebuild.run();
+						popOff = off;
 					}
 				} else if (popup == was) {
 					popup = null;
@@ -736,6 +751,11 @@ public final class TimelineUi {
 	}
 
 	public static boolean mouseScrolled(float mx, float my, double dy) {
+		if (popup != null && inPopup(mx, my)) {
+			popOff = Math.max(0, Math.min(popOff + (dy > 0 ? -1 : 1), popup.size() - popRows));
+			delAsk = -1;
+			return true;
+		}
 		if (mx >= tx0 && mx < x1 && my >= y0 && my < y1 && (ctrlDown() || my >= rulerY && my < rulerY + RULER_H)) {
 			Timeline.zoomView(dy > 0 ? -1 : 1, tAt(mx));   // wheel up = closer, down = more seconds
 			return true;
@@ -755,6 +775,7 @@ public final class TimelineUi {
 
 	private static void pressButton(String id, float[] b) {
 		switch (id) {
+			case "takes" -> gameplayMenu(b[0], b[1] + 8);
 			case "start" -> Timeline.head = Timeline.rangeStart();
 			case "prev" -> {
 				double[] k = Timeline.prevNextKey(false);
@@ -1056,7 +1077,6 @@ public final class TimelineUi {
 			return false;   // flying
 		}
 		switch (key) {
-			case GLFW.GLFW_KEY_SPACE -> Timeline.togglePlay();
 			case GLFW.GLFW_KEY_I -> {
 				if (ctrl) {
 					Timeline.inPt = -1;

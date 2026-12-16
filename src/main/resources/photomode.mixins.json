@@ -49,6 +49,7 @@
 		"TakeNameMixin",
 		"TakeParticleTickMixin",
 		"TakePushMixin",
+		"TakeSwingMixin",
 		"WalkAnimationAccessor",
 		"WindowSizeMixin",
 		"WorldFreezeMixin"

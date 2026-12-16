@@ -48,7 +48,7 @@ public final class Photomode implements ClientModInitializer {
 	private static KeyMapping zoomOutKey;
 	private static KeyMapping hudKey;
 	private static KeyMapping helpKey;
-	private static KeyMapping recordKey;
+	private static KeyMapping recordKey, playKey;
 	private static int zoomHeld;
 
 	/** The "open settings panel" mapping, so the panel can close on the same key. */
@@ -76,6 +76,7 @@ public final class Photomode implements ClientModInitializer {
 		hudKey = register("game_hud", GLFW.GLFW_KEY_F6);
 		helpKey = register("help", GLFW.GLFW_KEY_H);
 		recordKey = register("record", GLFW.GLFW_KEY_J);   // works in the game too (James 2026-12-16); no F key, his wish
+		playKey = register("play", GLFW.GLFW_KEY_Y);   // free in James's options; R, G and K are other mods' keys there
 		// the KEYS window's rows, in its order (spec 3.12)
 		Keys.add("camera", "Camera", photoKey, 0, 0);
 		Keys.add("settings", "Settings", panelKey, 0, 0);
@@ -91,6 +92,7 @@ public final class Photomode implements ClientModInitializer {
 		Keys.add("snap_light", "Snap Light To Camera", snapLightKey, 0, 1);
 		Keys.add("preview_blur", "Blur While Editing", blurKey, 0, 1);
 		Keys.add("record", "Record Gameplay", recordKey, 0, 1);
+		Keys.add("play", "Replay: Play / Pause", playKey, 0, 1);
 		Keys.add("help", "Help (Keys)", helpKey, Keys.CTRL, 1);
 		Keys.load();
 		Editor.load();
@@ -127,7 +129,7 @@ public final class Photomode implements ClientModInitializer {
 				while (floatKey.consumeClick() || freezeKey.consumeClick() || shootKey.consumeClick()
 						|| cleanKey.consumeClick() || addLightKey.consumeClick() || snapLightKey.consumeClick()
 						|| blurKey.consumeClick() || zoomInKey.consumeClick() || zoomOutKey.consumeClick()
-						|| hudKey.consumeClick() || helpKey.consumeClick()) {
+						|| hudKey.consumeClick() || helpKey.consumeClick() || playKey.consumeClick()) {
 					// no-op
 				}
 				cleanView = false;
@@ -157,6 +159,9 @@ public final class Photomode implements ClientModInitializer {
 
 			if (clicked(floatKey)) {
 				FreeCam.toggle();
+			}
+			if (clicked(playKey) && (Timeline.busy() || Takes.shown())) {   // the menus are hidden
+				Timeline.togglePlay();
 			}
 			if (clicked(freezeKey)) {
 				toggleFreeze();
@@ -253,6 +258,8 @@ public final class Photomode implements ClientModInitializer {
 			Keys.setOpen(true);
 		} else if (Keys.matches(recordKey, event)) {
 			Takes.toggleRecording();
+		} else if (SettingsPanelScreen.replayShowing() && Keys.matches(playKey, event)) {
+			Timeline.togglePlay();
 		} else if (Keys.matches(photoKey, event)) {
 			Minecraft.getInstance().setScreenAndShow(null);
 			cleanView = false;
@@ -342,6 +349,7 @@ public final class Photomode implements ClientModInitializer {
 			case "focus" -> focusKey;
 			case "shoot" -> shootKey;
 			case "record" -> recordKey;
+			case "play" -> playKey;
 			default -> photoKey;
 		};
 		return Keys.name(k);

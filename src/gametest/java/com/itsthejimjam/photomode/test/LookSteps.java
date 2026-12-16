@@ -287,6 +287,7 @@ final class LookSteps {
 		t.note(tag + "recorded " + kinds.size() + " kinds: " + context.computeOnClient(mc -> Takes.describe()));
 		boolean ok = context.computeOnClient(mc -> {
 			Takes.testKeep = true;
+			Takes.testPickLast();
 			return Takes.show(Timeline.take());
 		});
 		t.note(tag + "shown without photo mode: " + ok);

@@ -1011,6 +1011,9 @@ public final class SettingsPanelScreen extends Screen {
 			drawPopup(gr, top, mx, my);
 		}
 		Keys.draw(gr, mx, my);
+		if (!Keys.isOpen()) {
+			TakeNames.draw(gr);
+		}
 	}
 
 	private void drawPopup(GuiGraphicsExtractor gr, float panelTop, float mx, float my) {
@@ -1098,6 +1101,9 @@ public final class SettingsPanelScreen extends Screen {
 
 		if (Keys.isOpen()) {
 			Keys.click(mx, my, event.button());
+			return true;
+		}
+		if (TakeNames.open() && event.button() != 1) {   // the right button still looks around
 			return true;
 		}
 		if (replayFront && TimelineUi.mouseClicked(mx, my, event.button(), doubleClick)) {
@@ -1380,6 +1386,10 @@ public final class SettingsPanelScreen extends Screen {
 
 	@Override
 	public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+		if (TakeNames.open() && !Keys.isOpen()) {
+			TakeNames.type(event.codepoint());
+			return true;
+		}
 		if (sideWindow() == STUDIO_WIN && openCell == null && !Keys.isOpen() && Studio.naming()) {
 			Studio.nameChar(event.codepoint());
 			return true;
@@ -1401,6 +1411,10 @@ public final class SettingsPanelScreen extends Screen {
 		SideWindow win = sideWindow();
 		if (Keys.isOpen()) {
 			Keys.key(event);
+			return true;
+		}
+		if (TakeNames.open()) {
+			TakeNames.key(event);
 			return true;
 		}
 		if (win == STUDIO_WIN && openCell == null && Studio.naming()) {

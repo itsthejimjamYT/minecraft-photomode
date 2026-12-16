@@ -121,6 +121,7 @@ final class LongSteps {
 			}
 			context.getInput().pressKey(GLFW.GLFW_KEY_J);
 			context.waitTicks(10);
+			context.runOnClient(mc -> Takes.testPickLast());
 			t.note("mp: " + context.computeOnClient(mc -> Takes.describe()));
 			t.note("mp: from its file: " + context.computeOnClient(mc -> Takes.testReload()));
 			context.getInput().pressKey(GLFW.GLFW_KEY_P);
@@ -381,6 +382,7 @@ final class LongSteps {
 				context.<Integer, RuntimeException>computeOnClient(mc -> Takes.testAutosaves), (System.nanoTime() - s0) / 1000000));
 		server.runOnServer(sv -> sv.tickRateManager().setTickRate(20.0f));
 		context.waitTicks(60);
+		context.runOnClient(mc -> Takes.testPickLast());
 		t.note("long: " + context.computeOnClient(mc -> Takes.describe()));
 		t.note("long: from its file: " + context.computeOnClient(mc -> {
 			long a = System.nanoTime();
