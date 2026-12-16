@@ -74,7 +74,11 @@ fabricApi {
 }
 
 // A test run never opens a window: not the loader's error window either.
-loom.runs.configureEach { property("fabric.noGui", "true") }
+loom.runs.configureEach {
+	property("fabric.noGui", "true")
+	// 1.21.11's test API can't follow the packets of the test's own server and says to set this.
+	if (System.getenv("PM_MP") != null && sc.current.parsed < "26.1") property("fabric.client.gametest.disableNetworkSynchronizer", "true")
+}
 
 // PM_JAVA=<java folder>: the test client runs on that Java (what players of the version have), and
 // "-Pcheck21" compiles with its javac, to see that nothing newer is used.
