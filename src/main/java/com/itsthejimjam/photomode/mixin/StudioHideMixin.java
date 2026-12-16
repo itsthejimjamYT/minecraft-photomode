@@ -19,6 +19,11 @@ public abstract class StudioHideMixin {
 			CallbackInfoReturnable<Boolean> cir) {
 		if (Studio.hiddenInPicture(entity)) {
 			cir.setReturnValue(false);
+			return;
+		}
+		Boolean own = Studio.ownCull(entity, culler);
+		if (own != null) {
+			cir.setReturnValue(own);
 		}
 	}
 }

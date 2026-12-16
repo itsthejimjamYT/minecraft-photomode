@@ -162,6 +162,26 @@ public final class Studio {
 	}
 
 	/** Where your own character's head is in the picture (with the Studio's move), or null. */
+	/**
+	 * Your own character moved in the Studio is drawn where the menu put it, but the game culls it by where the player
+	 * really stands: once that spot was out of view the character disappeared (James 2026-12-16, "now invisible").
+	 * Returns whether the moved character is in view, or null when it is not moved (the game decides).
+	 */
+	public static Boolean ownCull(Entity entity, net.minecraft.client.renderer.culling.Frustum culler) {
+		if (LIST.isEmpty() || !FilterSession.isActive()) {
+			return null;
+		}
+		Actor a = LIST.get(0);
+		if (!a.real || a.entity != entity) {
+			return null;
+		}
+		double dx = a.x - a.lpx, dy = a.y - a.lpy, dz = a.z - a.lpz;
+		if (dx == 0.0 && dy == 0.0 && dz == 0.0) {
+			return null;
+		}
+		return culler.isVisible(entity.getBoundingBox().move(dx, dy, dz).inflate(1.0));
+	}
+
 	public static double[] ownHead() {
 		var p = Minecraft.getInstance().player;
 		if (p == null) {
@@ -879,6 +899,18 @@ public final class Studio {
 		return false;
 	}
 
+	/** Model mods (Entity Model Features) hold this one's animation: a Studio character, or anything while time is
+	 *  frozen (and not run by HOLD TO UNFREEZE). */
+	static boolean holdsAnimation(Entity e) {
+		if (!FilterSession.isActive()) {
+			return false;
+		}
+		if (FreeCam.worldFrozen() && !TimeWeather.runHeld()) {
+			return true;
+		}
+		return e.getId() <= -7_000_000;
+	}
+
 	/** @param mainModel the character's own model (not a layer's: armour, held things) */
 	public static void applyPose(Model<?> model, Object state, boolean mainModel) {
 		Actor a = TAGS.get(state);
@@ -943,7 +975,8 @@ public final class Studio {
 		float x = x0, line = 0;
 		for (int i = 0; i < SECTIONS.length; i++) {
 			String t = sectionLabel(i);
-			float w = Ui.textW(t) + 12.0f;
+			float fs = Ui.TEXT * 0.85f;   // fits inside its 13-unit box (the full size ran over its edges)
+			float w = Ui.textW(t, fs) + 12.0f;
 			if (x + w > x1 && x > x0) {
 				x = x0;
 				line++;
@@ -955,7 +988,7 @@ public final class Studio {
 			} else {
 				Ui.frame(gr, x, ty + 1.0f, x + w - 3.0f, ty + 14.0f, 1.0f, hot ? 0xFFFFFFFF : 0x55FFFFFF);
 			}
-			Ui.text(gr, t, x + 4.5f, ty + 3.5f, i == section ? 0xFF000000 : (hot ? 0xFFFFFFFF : 0xFFBBBBBB), false);
+			Ui.text(gr, t, x + 4.5f, ty + 7.5f - fs * 0.5f - 0.5f, fs, i == section ? 0xFF000000 : (hot ? 0xFFFFFFFF : 0xFFBBBBBB), false);
 			sectionX[i * 3] = x;
 			sectionX[i * 3 + 1] = x + w;
 			sectionX[i * 3 + 2] = ty;
@@ -1315,10 +1348,7 @@ public final class Studio {
 		r.add(angle("ROTATE Z", Mth.wrapDegrees(a.yaw), Mth.wrapDegrees(a.real ? a.lyaw : a.spawnYaw), v -> a.yaw = (float) v));
 		List<String> names = a.jointNames;
 		r.add(SideWindow.heading("Pose"));
-		r.add(SideWindow.choice("IDLE ANIMATION", a.idle ? "On" : "Off (Held)", d -> {
-			a.idle = !a.idle;
-			a.heldAge = -1.0f;
-		}));
+		// IDLE ANIMATION row removed (James 2026-12-16); characters stay held (a.idle stays false)
 		if (names != null && names.contains("left_arm") && names.contains("torso")) {
 			// spec 6.10: Default, the character's own game poses, other characters' from the pose bank as
 			// "{label} ({source})", then the shared poses
@@ -1802,6 +1832,15 @@ public final class Studio {
 			}
 			return;
 		}
+		if (editingJoints()) {
+			// while joints are edited a drag never moves the character (James 2026-12-16: a missed head ring moved
+			// him off screen); a click on another character picks it
+			if (hit != selected) {
+				selected = hit;
+				openPage();
+			}
+			return;
+		}
 		if (hit != selected || !page) {
 			selected = hit;
 			openPage();
@@ -2027,6 +2066,34 @@ public final class Studio {
 		}
 		float h = a.entity != null ? a.entity.getBbHeight() : 1.8f;
 		return View.project(a.x, a.y + h * 0.5, a.z);
+	}
+
+	/** Test: a point on character i (menu units) that is no joint dot and no handle, or null. */
+	public static float[] testPointOffJoints(int i) {
+		View.update();
+		Ui.measure();
+		Actor a = LIST.get(i);
+		float[] b = screenBox(a);
+		if (b == null) {
+			return null;
+		}
+		for (int gy = 1; gy < 10; gy++) {
+			for (int gx = 0; gx <= 10; gx++) {
+				float x = b[0] + (b[2] - b[0]) * gx / 10.0f, y = b[1] + (b[3] - b[1]) * gy / 10.0f;
+				if (actorAt(x, y) == i && jointAt(a, x, y) < 0 && handleAt(a, x, y) == null) {
+					boolean far = true;
+					for (int j = 0; a.jointNames != null && j < a.jointNames.size(); j++) {
+						double[] w = a.jointPos.get(a.jointNames.get(j));
+						float[] q = w == null ? null : View.project(w[0], w[1], w[2]);
+						far &= q == null || Math.hypot(q[0] - x, q[1] - y) > 24.0;
+					}
+					if (far) {
+						return new float[] {x, y};
+					}
+				}
+			}
+		}
+		return null;
 	}
 
 	/** For the background test: one joint's rotation set directly. */

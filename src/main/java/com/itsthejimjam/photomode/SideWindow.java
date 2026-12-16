@@ -46,6 +46,7 @@ public final class SideWindow {
 		Runnable press;
 		Runnable press2;
 		Runnable reset;
+		Runnable letGo;          // button: runs when the mouse button that pressed it comes up (hold buttons)
 		String shown;            // text drawn as the label when it differs from the row's name
 		float height;            // CUSTOM
 		Painter paint;
@@ -85,6 +86,12 @@ public final class SideWindow {
 
 		public Row reset(Runnable r) {
 			this.reset = r;
+			return this;
+		}
+
+		/** A button that acts while held: {@code press} on the press, this when the mouse button comes up. */
+		public Row whileHeld(Runnable up) {
+			this.letGo = up;
 			return this;
 		}
 
@@ -161,17 +168,29 @@ public final class SideWindow {
 	 */
 	public static Row tabs(String[] labels, int current, IntConsumer pick) {
 		float[] at = new float[labels.length * 3];
-		return custom("@sections", 17.0f, (gr, x0, y0, x1, y1, mx, my) -> {
+		// boxes sized to the text with room round it (James 2026-12-16: "Time Controls" / "Weather Effects" did not fit);
+		// shrunk together when the row is too narrow
+		return custom("@sections", 20.0f, (gr, x0, y0, x1, y1, mx, my) -> {
+			float fs = Ui.TEXT * 0.92f, pad = 7.0f, gap = 4.0f, total = 0.0f;
+			for (String l : labels) {
+				total += Ui.textW(l, fs) + 2.0f * pad + gap;
+			}
+			float k = total > x1 - x0 ? Math.max(0.6f, (x1 - x0) / total) : 1.0f;
+			fs *= k;
+			pad *= k;
 			float x = x0;
 			for (int i = 0; i < labels.length; i++) {
-				float w = Ui.textW(labels[i]) + 12.0f;
-				boolean hot = mx >= x && mx < x + w && my >= y0 && my < y0 + 14.0f;
+				float w = Ui.textW(labels[i], fs) + 2.0f * pad;
+				float by0 = y0 + 2.0f, by1 = y0 + 18.0f;
+				boolean hot = mx >= x && mx < x + w && my >= by0 && my < by1;
 				if (i == current) {
-					Ui.fill(gr, x, y0 + 1.0f, x + w - 3.0f, y0 + 14.0f, 0xFFFFE24D);
+					Ui.fill(gr, x, by0, x + w, by1, 0xFFFFE24D);
 				} else {
-					Ui.frame(gr, x, y0 + 1.0f, x + w - 3.0f, y0 + 14.0f, 1.0f, hot ? 0xFFFFFFFF : 0x55FFFFFF);
+					Ui.frame(gr, x, by0, x + w, by1, 1.0f, hot ? 0xFFFFFFFF : 0x55FFFFFF);
 				}
-				Ui.text(gr, labels[i], x + 4.5f, y0 + 3.5f, i == current ? 0xFF000000 : (hot ? 0xFFFFFFFF : 0xFFBBBBBB), false);
+				Ui.text(gr, labels[i], x + pad, (by0 + by1) * 0.5f - fs * 0.5f - 0.5f, fs,
+						i == current ? 0xFF000000 : (hot ? 0xFFFFFFFF : 0xFFBBBBBB), false);
+				w += gap;
 				at[i * 3] = x;
 				at[i * 3 + 1] = x + w;
 				at[i * 3 + 2] = y0;
@@ -182,7 +201,7 @@ public final class SideWindow {
 				return;
 			}
 			for (int i = 0; i < labels.length; i++) {
-				if (mx >= at[i * 3] && mx < at[i * 3 + 1] && my >= at[i * 3 + 2] && my < at[i * 3 + 2] + 15.0f) {
+				if (mx >= at[i * 3] && mx < at[i * 3 + 1] && my >= at[i * 3 + 2] && my < at[i * 3 + 2] + 20.0f) {
 					pick.accept(i);
 				}
 			}
@@ -507,7 +526,14 @@ public final class SideWindow {
 							dropRowY = ry1;
 						}
 					}
-					Ui.textFit(gr, r.value, cxm, ty, fs, vx1 - vx0 - 28.0f, vc, false);
+					if (r.options != null && r.enabled) {
+						// inside the drop-down box, left of its arrow (James 2026-12-16: "Crossbow Charge", "Select a
+						// joint", "Default" ran over the arrow)
+						float bx0 = vx0 + 34.0f, bx1 = vx1 - 43.0f;
+						Ui.textFit(gr, r.value, (bx0 + bx1) * 0.5f, ty, fs, Math.max(10.0f, bx1 - bx0), vc, false);
+					} else {
+						Ui.textFit(gr, r.value, cxm, ty, fs, vx1 - vx0 - 28.0f, vc, false);
+					}
 				}
 				case SLIDER, HUE, SAT, TEMP -> {
 					Ui.text(gr, r.value, vx0, ty, fs, vc, false);
@@ -782,6 +808,7 @@ public final class SideWindow {
 					r.press2.run();
 				} else if (mx >= vx0 - 4.0f) {
 					r.press.run();
+					heldUp = r.letGo;
 				}
 				PanelSounds.dialTick(0.5f);
 			}
@@ -849,7 +876,14 @@ public final class SideWindow {
 	}
 
 	/** @return true if a drag ended (one undo step). */
+	private Runnable heldUp;
+
 	public boolean release() {
+		if (heldUp != null) {
+			Runnable up = heldUp;
+			heldUp = null;
+			up.run();
+		}
 		boolean was = dragLabel != null;
 		for (Row r : rows) {
 			if (was && r.label.equals(dragLabel) && r.kind == CUSTOM && r.mouse != null) {

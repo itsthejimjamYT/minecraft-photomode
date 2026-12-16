@@ -159,6 +159,23 @@ public final class TimeWeather {
 		}
 	}
 
+	/** HOLD TO UNFREEZE (James 2026-12-16, in place of STEP FRAME): time runs only while the button is held. */
+	private static boolean runHeld;
+
+	public static boolean runHeld() {
+		return runHeld;
+	}
+
+	public static void holdRun(boolean down) {
+		if (down && FreeCam.worldFrozen()) {
+			runHeld = true;
+			FreeCam.setWorldFrozen(false);
+		} else if (!down && runHeld) {
+			runHeld = false;
+			FreeCam.setWorldFrozen(true);
+		}
+	}
+
 	public static boolean slowMotion() {
 		return slow;
 	}
@@ -205,6 +222,9 @@ public final class TimeWeather {
 
 	/** Every client tick while photo mode is up: hold the chosen weather. */
 	public static void tick(Minecraft mc) {
+		if (runHeld && (!FilterSession.isActive() || !SettingsPanelScreen.isOpen())) {
+			holdRun(false);   // the release never reached the window (menu or photo mode closed)
+		}
 		if (mc.level != null && hold && FilterSession.isActive()) {
 			long game = dayTicks() - offset;
 			offset = Math.floorMod(heldTicks - game, 24000L);
@@ -344,7 +364,8 @@ public final class TimeWeather {
 		}
 		boolean server = Minecraft.getInstance().getSingleplayerServer() != null;
 		if (server) {
-			r.add(SideWindow.button("STEP FRAME", "Step", TimeWeather::step).enabled(FreeCam.worldFrozen()));
+			r.add(SideWindow.button("HOLD TO UNFREEZE", runHeld ? "Running" : "Hold", () -> holdRun(true))
+					.whileHeld(() -> holdRun(false)).enabled(FreeCam.worldFrozen() || runHeld));
 			r.add(SideWindow.choice("SLOW MOTION", slow ? "On" : "Off", d -> setSlowMotion(!slow)));
 		}
 		String shownTime = typed != null ? (typed.isEmpty() ? "__:00" : typed + "_") : SideWindow.fmt("%02d:%02d", hour(), minute());

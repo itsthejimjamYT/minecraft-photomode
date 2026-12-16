@@ -20,7 +20,11 @@ final class ModelMods {
 			Class<?> api = Class.forName("traben.entity_model_features.EMFAnimationApi");
 			Function<Object, Boolean> posed = e -> e instanceof Entity en && Studio.wantsGameModel(en);
 			Object a = api.getMethod("registerVanillaModelCondition", Function.class).invoke(null, posed);
-			Object b = api.getMethod("registerPauseCondition", Function.class).invoke(null, posed);
+			// paused: posed characters, every Studio character (held), and with Freeze Time on every model (James
+			// 2026-12-16: "slight pixel shake on a creeper's head" while frozen: the pack's animations run on their own
+			// clock, not the game's)
+			Function<Object, Boolean> held = e -> e instanceof Entity en && (Studio.wantsGameModel(en) || Studio.holdsAnimation(en));
+			Object b = api.getMethod("registerPauseCondition", Function.class).invoke(null, held);
 			Photomode.LOGGER.info("[Photomode] Entity Model Features found: posed characters use the game's model ({}, {})", a, b);
 		} catch (ClassNotFoundException e) {
 			// not installed

@@ -55,6 +55,22 @@ public final class TimelineUi {
 	private static int delAsk = -1;
 	private static long delAt;
 
+	/** Test: the centre of a strip button ("play", "start" ...) in GUI pixels, or null. */
+	public static double[] testButton(String id) {
+		for (int i = 0; i < btns.size(); i++) {
+			if (btnIds.get(i).equals(id)) {
+				float[] b = btns.get(i);
+				return new double[] {Ui.toGui((b[0] + b[2]) / 2.0f), Ui.toGui((b[1] + b[3]) / 2.0f)};
+			}
+		}
+		return null;
+	}
+
+	/** Test hook: the middle of the time ruler, in GUI units. */
+	public static double[] testRuler() {
+		return new double[] {Ui.toGui((tx0 + tx1) / 2.0f), Ui.toGui(rulerY + RULER_H / 2.0f)};
+	}
+
 	public static boolean popupOpen() {
 		return popup != null;
 	}
@@ -160,7 +176,7 @@ public final class TimelineUi {
 		bx = button(gr, "EXPORT VIDEO", "export", bx, mx, my, !play && VideoRecorder.supported(), false) + 3;
 		bx = button(gr, "...", "more", bx, mx, my, !play, false) + 3;
 		String hint = dragHead && !ctrlDown() ? "hold Ctrl to see the keyed camera, Shift snaps to keys"
-				: "right mouse: fly   Space: play   I / O: range   Ctrl+Z: undo";
+				: "right mouse: fly   Space: play   I / O: range   Ctrl+wheel: zoom   Ctrl+Z: undo";
 		float hf = Ui.FONT * 0.9f, hw = Ui.textW(hint, hf);
 		if (x1 - 8 - hw > bx + 6) {
 			Ui.text(gr, hint, x1 - 8 - hw, y0 + 4 + (BTN_H - hf) / 2 - 1, hf, dragHead ? ACCENT : HINT, false);
@@ -407,18 +423,21 @@ public final class TimelineUi {
 		if (!(mx >= x0 && mx < x1 && my >= y0 && my < y1)) {
 			return false;
 		}
-		if (Timeline.playing && button == 0) {
-			Timeline.stop(false);
-		}
 		// buttons
 		for (int i = 0; i < btns.size(); i++) {
 			float[] b = btns.get(i);
 			if (mx >= b[0] && mx < b[2] && my >= b[1] && my < b[3]) {
+				if (Timeline.playing && button == 0 && !btnIds.get(i).equals("play")) {
+					Timeline.stop(false);
+				}
 				if (b[4] > 0 && button != 2) {
 					pressButton(btnIds.get(i), b);
 				}
 				return true;
 			}
+		}
+		if (Timeline.playing && button == 0) {
+			Timeline.stop(false);   // a click anywhere else on the strip pauses (the PLAY button toggles by itself)
 		}
 		if (my >= rulerY && my < rulerY + RULER_H && mx >= tx0) {
 			if (button == 0) {
@@ -551,6 +570,10 @@ public final class TimelineUi {
 	}
 
 	public static boolean mouseScrolled(float mx, float my, double dy) {
+		if (mx >= tx0 && mx < x1 && my >= y0 && my < y1 && (ctrlDown() || my >= rulerY && my < rulerY + RULER_H)) {
+			Timeline.zoomView(dy > 0 ? -1 : 1);   // wheel up = closer, down = more seconds
+			return true;
+		}
 		if (mx >= x0 && mx < x1 && my >= rowsY && my < y1) {
 			scroll += dy > 0 ? -1 : 1;
 			return true;

@@ -233,6 +233,8 @@ Background test client, Iris 1.11.2 + Sodium 0.9.1, 854x480 window, photos 1920x
   tab's labels run into each other ("NEAR / FARBRIGHTNESS") and the "saved" line prints over the status line.
 
 ## Exact next step
+2026-12-16: James tries the build with the fixes of his 12-16 play test (last section) and answers the three design
+questions there (recording, speed / timelapse, focus). Older text below.
 James tries the 2026-12-11 night jar (Zelda-look menu, LIGHTING window, Studio, Time / Weather, faster blur). Then the "NOT like Zelda yet" list from item
 1, reading the spec section before each; run `bash tools/bgtest.sh` and `bash tools/bgtest.sh iris "Alpha Piscium
 v1.10.0-Beta2.zip"` after each step.
@@ -625,3 +627,38 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
   is the game's own angle less the character's own (so Crouch brings a zombie's raised arms down), plus the source's
   moves (crouch). Checked (PM_BANK): 8 poses on the player's copy and a zombie, pictures right
   (`build/run/clientGameTest/screenshots/*bank_*`). Not checked: a model replaced by Entity Model Features.
+
+## James's play test of 2026-12-16 (15 points, six screenshots) - fixes; checked by `PM_FB=1 bash tools/bgtest.sh`
+Test steps in `src/gametest/.../FeedbackSteps.java` (real clicks / wheel / held button through the test input). Also
+run with `PM_EMF=1` (Fresh Animations). Pictures `build/run/clientGameTest/pmtest/fb_*.png`. Not run with Iris.
+- **1 PLAY click did not pause: FIXED, checked.** The strip stopped playback on any click, then PLAY started it again.
+  Now only clicks that are not PLAY stop it. Test: click = playing, second click = stopped at 1.94 s.
+- **2 Pause jumped to the hand-set zoom: FIXED, checked.** `Timeline.stop()` cleared the zoom the keys set; it keeps it
+  now while photo mode is on. Test: paused at 1.94 s, zoom 24 mm = the keyed 24 mm.
+- **4 Zoom the strip out with no keys: BUILT, checked.** Wheel over the time ruler (or Ctrl + wheel over the strip):
+  10 / 20 / 30 / 60 / 120 / 300 / 600 s (`Timeline.VIEW_SPANS`, toast "Timeline shows N s"). Test: 3 steps = 60 s.
+- **8 Creeper head shaking while frozen: NOT reproduced.** Two shots 20 ticks apart while frozen are identical on the
+  entities, plain and with Fresh Animations. Changed anyway (from reading EMF's API, not from a seen shake): EMF
+  animations now pause while time is frozen (`Studio.holdsAnimation` in the EMF pause condition, `ModelMods`).
+  Whether his shake came from that is not proven: ask James if it is gone.
+- **9 STEP FRAME -> HOLD TO UNFREEZE: BUILT, checked.** Time runs while the button is held, frozen again on release
+  (`SideWindow.Row.whileHeld`, `TimeWeather.holdRun`; released also when the menu / photo mode closes). Test: +21
+  ticks in 20 while held, +0/+1 after.
+- **10 Photo size: BUILT, checked.** The list stops at the largest size that is really bigger (no wrap); options and
+  label are only "WxH" (no 2x / "(max)"). Test: 852x480 | 1704x960 | 2556x1440 | 3408x1920, six steps up stop at 3.
+- **11 Double exposure preview: BUILT, checked.** After the first shot it lies over the live view at the blend share
+  (`DoubleGhost`); gone after the second. It is an overlay, NOT the exact blend of the saved photo.
+- **12 Broken frame on a photo: FIXED in code, checked only by counter.** A bigger-than-window photo resizes the game
+  frame, and the window showed its top-left corner. The window now shows a copy of the frame taken at the shutter
+  (`HeldFrame` + `HeldFrameMixin` on `renderFrame`'s `blitFromTexture`). Test: the kept frame was shown for the 2
+  frames of a 2x photo. The test can't capture the window surface itself: James to confirm.
+- **13 IDLE ANIMATION row: REMOVED** (characters stay held).
+- **14 Joint editing moved the character / own character invisible: FIXED, checked.** A drag that misses the joints
+  no longer moves the actor (test: 150-unit drag = 0.000 blocks). The player's own actor moved away was culled at
+  the player's real spot: `Studio.ownCull` checks the moved box (`StudioHideMixin`). Test picture `fb_own_moved`:
+  visible 3 x / 8 z away.
+- **15 Text fit: FIXED, checked in pictures.** Drop-down values fit inside the box left of the arrow; TIME / WEATHER
+  tab titles in a 16-high box that shrinks when too narrow; Studio section tabs smaller.
+- **Asked James (no answer yet):** 3 scene recording (not built here: own recording vs Flashback, started from a
+  Replay-tab button); 5 / 6 one SPEED per timeline for slow motion and timelapse (Time's SLOW MOTION row is a fixed
+  x0.25, ESTIMATE); 7 focus design (a "Focus on" target per key + a rack-focus key).

@@ -259,9 +259,7 @@ public final class SettingsPanelScreen extends Screen {
 						action("Import Recipe", () -> "Open", Editor::importDialog, () -> false),
 				}),
 				new Tab("Shot", new Cell[] {   // spec 3.5
-						cell("Photo Size", Framing::sizeLabel, Framing.SIZE_OPTIONS,
-								Framing::getSizeIndex, Framing::setSizeIndex,
-								Framing::stepSize, Framing::resetSize),
+						sizeCell(),
 						listCell("Aspect", Framing.ASPECT_OPTIONS,
 								Framing::getAspectIndex, Framing::setAspectIndex,
 								Framing::stepAspect, Framing::resetAspect),
@@ -534,6 +532,19 @@ public final class SettingsPanelScreen extends Screen {
 			@Override public void step(int dir) { select.accept(index() + dir); }
 			@Override public void reset() { }
 			@Override public boolean locked() { return locked.getAsBoolean(); }
+		};
+	}
+
+	/** Photo Size: the real resolutions only, up to the biggest the photo can be (James 2026-12-16). */
+	private static Cell sizeCell() {
+		return new Cell() {
+			@Override public String label() { return "Photo Size"; }
+			@Override public String value() { return Framing.sizeLabel(); }
+			@Override public String[] options() { return Framing.sizeOptions(); }
+			@Override public int index() { return Mth.clamp(Framing.getSizeIndex(), 0, options().length - 1); }
+			@Override public void select(int i) { Framing.setSizeIndex(i); }
+			@Override public void step(int dir) { Framing.stepSize(dir); }
+			@Override public void reset() { Framing.resetSize(); }
 		};
 	}
 
@@ -1050,15 +1061,14 @@ public final class SettingsPanelScreen extends Screen {
 		popupBounds[3] = y1;
 	}
 
-	/** Spec 4 (CameraUi.cpp 3871-3884): mode, f, shutter, ISO, K, aspect, photo size ("(max)" when capped). */
+	/** Spec 4 (CameraUi.cpp 3871-3884): mode, f, shutter, ISO, K, aspect, photo size (the real size). */
 	public static String summaryLine() {
 		String mode = FilterSession.shootModeIndex() == 3 ? "" : FilterSession.shootModeLabel() + "  ·  ";
 		int wbK = FilterSession.getWhiteBalanceKelvin();
 		int[] real = PhotoCapture.realSize();
-		boolean capped = real[0] < Framing.outputWidth() || real[1] < Framing.outputHeight();
 		return mode + FilterSession.APERTURE_OPTIONS[FilterSession.apertureIndex()] + " · " + FilterSession.getShutterLabel()
 				+ " · ISO " + FilterSession.isoNumber() + (wbK == 5500 ? "" : " · " + wbK + "K") + "  ·  "
-				+ Framing.aspect().label() + " · " + real[0] + "x" + real[1] + (capped ? " (max)" : "");
+				+ Framing.aspect().label() + " · " + real[0] + "x" + real[1];
 	}
 
 	private static void commitEdits() {

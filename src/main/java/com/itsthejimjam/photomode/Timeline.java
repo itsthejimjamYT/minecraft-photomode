@@ -129,13 +129,26 @@ public final class Timeline {
 		if (heldLength > 0) {
 			return heldLength;
 		}
-		double len = 10.0;
+		double len = VIEW_SPANS[viewSpan];
 		for (Track t : tracks) {
 			for (Key k : t.keys) {
 				len = Math.max(len, k.t + 3.0);
 			}
 		}
 		return Math.max(len, outPt);
+	}
+
+	/** How much the strip shows at least (James 2026-12-16: zoom out before any keys, e.g. to key 60 s).
+	 *  Ctrl + wheel or the wheel over the ruler; 10 s = Zelda's strip. */
+	public static final double[] VIEW_SPANS = {10, 20, 30, 60, 120, 300, 600};
+	public static int viewSpan = 0;
+
+	public static void zoomView(int dir) {
+		int was = viewSpan;
+		viewSpan = Math.max(0, Math.min(VIEW_SPANS.length - 1, viewSpan + dir));
+		if (viewSpan != was) {
+			Toast.show(String.format(Locale.ROOT, "Timeline shows %.0f s", VIEW_SPANS[viewSpan]));
+		}
 	}
 
 	public static double rangeStart() {
@@ -579,7 +592,11 @@ public final class Timeline {
 		boolean wasExport = exporting;
 		playing = false;
 		exporting = false;
-		FilterSession.setFocalOverride(-1);
+		if (!FilterSession.isActive()) {
+			FilterSession.setFocalOverride(-1);
+		}
+		// paused: the zoom stays where the timeline had it at the playhead, as the camera does (James 2026-12-16:
+		// pausing at 1.9 s on the 24 mm stretch showed the 100 mm set by hand)
 		if (wasExport) {
 			VideoGrab.stop();
 		}

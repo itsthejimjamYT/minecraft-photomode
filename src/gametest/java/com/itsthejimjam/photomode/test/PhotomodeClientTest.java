@@ -798,6 +798,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				context.runOnClient(mc -> PhotoCapture.testRoute = 0);
 				return;
 			}
+			// PM_FB=1: James's 2026-12-16 feedback fixes
+			if (System.getenv("PM_FB") != null) {
+				FeedbackSteps.run(context, world, this);
+				return;
+			}
 			// PM_SCENE=1: only the scene steps (poses, items, backdrop, effects, saved scenes)
 			if (System.getenv("PM_SCENE") != null) {
 				if (!context.computeOnClient(mc -> FilterSession.isActive())) {

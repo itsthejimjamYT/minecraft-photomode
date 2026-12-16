@@ -121,6 +121,9 @@ public final class PhotoCapture {
 		waitFrames = 0;
 		packSettled = 0;
 		var live = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+		if (live == null || live.width != planW || live.height != planH || tiled) {
+			HeldFrame.hold();   // the window keeps the live picture while the game draws at the photo's size
+		}
 		packNeedsSettle = ShaderPackCompat.shaderPackActive() && !longExposure
 				&& (live == null || live.width != planW || live.height != planH);
 		resizeWaitFrames = 0;
@@ -375,6 +378,43 @@ public final class PhotoCapture {
 		}
 		return previewSize;
 	}
+	private static final int[][] SIZE_FOR = new int[Framing.SIZE_OPTIONS.length][];
+	private static long sizeForAt;
+	private static String sizeForKey;
+
+	/**
+	 * The size a photo at Photo Size {@code index} (0 = Screen .. 3 = 4x) would really be saved at, for the row's list
+	 * (James 2026-12-16: stop at the biggest size, show only the resolution). All four worked out together, once a
+	 * second or when the frame / pack changes.
+	 */
+	public static int[] realSizeFor(int index) {
+		long now = System.currentTimeMillis();
+		int[] base = Framing.baseSize();
+		String key = base[0] + "x" + base[1] + " " + ShaderPackCompat.shaderPackActive() + " " + doubleExposure + " "
+				+ PACK_MAX_EDGE;
+		if (phase == IDLE && (SIZE_FOR[0] == null || now - sizeForAt > 1000 || !key.equals(sizeForKey))) {
+			sizeForAt = now;
+			sizeForKey = key;
+			int keep = Framing.getSizeIndex();
+			try {
+				for (int i = 0; i < SIZE_FOR.length; i++) {
+					Framing.rawSizeIndex(i);
+					try {
+						plan(true);
+						SIZE_FOR[i] = tiled ? new int[] {tBw * tN, tBh * tN} : new int[] {planW, planH};
+					} catch (Throwable t) {
+						SIZE_FOR[i] = new int[] {Framing.outputWidth(), Framing.outputHeight()};
+					}
+					tiled = false;
+				}
+			} finally {
+				Framing.rawSizeIndex(keep);
+			}
+		}
+		int[] r = SIZE_FOR[Math.max(0, Math.min(SIZE_FOR.length - 1, index))];
+		return r != null ? r : new int[] {base[0], base[1]};
+	}
+
 	private static boolean planPack = false;
 
 	private static int[] renderSize() {
@@ -794,6 +834,7 @@ public final class PhotoCapture {
 
 	public static void doubleOff() {
 		doubleExposure = 0;
+		DoubleGhost.clear();
 		if (firstExposure != null) {
 			firstExposure.close();
 			firstExposure = null;
@@ -899,7 +940,12 @@ public final class PhotoCapture {
 			if (doubleExposure == 1) {
 				firstExposure = image;
 				doubleExposure = 2;
-				mc.execute(() -> announce(mc, "First exposure saved. Reframe and take the second photo."));
+				mc.execute(() -> {
+					if (firstExposure == image) {
+						DoubleGhost.set(image);   // shown over the view until the second shot
+					}
+					announce(mc, "First exposure kept. Line up the second photo.");
+				});
 				return;
 			}
 			boolean second = doubleExposure == 2 && firstExposure != null;
@@ -912,6 +958,7 @@ public final class PhotoCapture {
 			if (second) {
 				firstExposure = null;
 				doubleExposure = 0;
+				mc.execute(DoubleGhost::clear);
 			}
 			File dir = saveDir();
 			// the time stamp is to the second: a second photo in the same second gets _2, _3 ...

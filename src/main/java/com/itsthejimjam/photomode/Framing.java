@@ -76,8 +76,9 @@ public final class Framing {
 		aspectIndex = ASPECT_BASE;
 	}
 
+	/** Stops at the biggest size (James 2026-12-16: "stop at the max size, no further scrolling up"). */
 	public static void stepSize(int dir) {
-		sizeIndex = Math.floorMod(sizeIndex + dir, SIZE_OPTIONS.length);
+		sizeIndex = Math.max(0, Math.min(maxSizeIndex(), sizeIndex + dir));
 	}
 
 	public static int getSizeIndex() {
@@ -85,7 +86,40 @@ public final class Framing {
 	}
 
 	public static void setSizeIndex(int i) {
-		sizeIndex = Math.floorMod(i, SIZE_OPTIONS.length);
+		sizeIndex = Math.max(0, Math.min(maxSizeIndex(), i));
+	}
+
+	/** For PhotoCapture.realSizeFor only: no limit check (that check asks realSizeFor). */
+	static void rawSizeIndex(int i) {
+		sizeIndex = i;
+	}
+
+	/** The last Photo Size that gives a bigger photo than the one before it (graphics memory, shader-pack cap). */
+	public static int maxSizeIndex() {
+		int max = 0;
+		for (int i = 1; i < SIZE_OPTIONS.length; i++) {
+			int[] r = PhotoCapture.realSizeFor(i), p = PhotoCapture.realSizeFor(i - 1);
+			if ((long) r[0] * r[1] <= (long) p[0] * p[1]) {
+				break;
+			}
+			max = i;
+			int[] base = baseSize();
+			if (r[0] < base[0] * (i + 1) || r[1] < base[1] * (i + 1)) {
+				break;   // already smaller than asked: nothing bigger after it
+			}
+		}
+		return max;
+	}
+
+	/** The Photo Size list: the resolutions only, up to the biggest. */
+	public static String[] sizeOptions() {
+		int max = maxSizeIndex();
+		String[] o = new String[max + 1];
+		for (int i = 0; i <= max; i++) {
+			int[] r = PhotoCapture.realSizeFor(i);
+			o[i] = r[0] + "x" + r[1];
+		}
+		return o;
 	}
 
 	public static void resetSize() {
@@ -159,9 +193,11 @@ public final class Framing {
 
 	/** The Photo Size cell's value: {@code Screen 3840x2560}, {@code 2x 7680x5120}. */
 	public static String sizeLabel() {
+		if (sizeIndex > 0 && sizeIndex > maxSizeIndex()) {
+			sizeIndex = maxSizeIndex();   // less memory free than when it was picked
+		}
 		int[] real = PhotoCapture.realSize();
-		boolean capped = real[0] < outputWidth() || real[1] < outputHeight();
-		return SIZE_OPTIONS[sizeIndex] + " " + real[0] + "x" + real[1] + (capped ? " (max)" : "");
+		return real[0] + "x" + real[1];
 	}
 
 	/** e.g. {@code 3:2  ·  2x 7680x5120} */
