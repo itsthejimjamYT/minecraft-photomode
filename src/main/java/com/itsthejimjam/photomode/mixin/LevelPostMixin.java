@@ -63,7 +63,7 @@ public class LevelPostMixin {
 	private void photomode$addEffectChain(CallbackInfo ci) {
 		FrameGraphBuilder frame = new FrameGraphBuilder();
 		photomode$chain(frame, new LevelTargetBundle(frame.importExternal("main", Mc.main())));
-		frame.execute(com.itsthejimjam.photomode.legacy.GraphicsResourceAllocator.UNPOOLED);
+		frame.execute(com.mojang.blaze3d.resource.GraphicsResourceAllocator.UNPOOLED);
 	}
 	*///?}
 

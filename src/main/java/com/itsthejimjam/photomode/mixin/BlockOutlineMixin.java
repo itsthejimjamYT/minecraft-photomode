@@ -14,8 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class BlockOutlineMixin {
 	//? if >=26.2 {
 	@Inject(method = "submitBlockOutline", at = @At("HEAD"), cancellable = true)
-	//?} else
-	/*@Inject(method = "renderBlockOutline", at = @At("HEAD"), cancellable = true)*/
+	//?} else if >=1.21.2 {
+	/*@Inject(method = "renderBlockOutline", at = @At("HEAD"), cancellable = true)
+	*///?} else
+	/*@Inject(method = "renderHitOutline", at = @At("HEAD"), cancellable = true)*/
 	private void photomode$noOutline(CallbackInfo ci) {
 		if (FilterSession.isActive()) {
 			ci.cancel();

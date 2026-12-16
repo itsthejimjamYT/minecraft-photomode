@@ -23,15 +23,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Runs the filter's effect chain for the shader-pack path, injected at the end of
- * {@code GameRenderer.render} just before the GUI is drawn — so the DoF / grade / grain
+ * {@code GameRenderer.render} just before the GUI is drawn (1.21.1: at the depth clear that starts the GUI) — so the DoF / grade / grain
  * land on the composited level but never on the HUD.
  */
 @Mixin(GameRenderer.class)
 public class ShaderPackEffectMixin {
 
+	//? if >=1.21.2 {
 	@Shadow
 	@Final
 	private CrossFrameResourcePool resourcePool;
+	//?} else
+	/*private final CrossFrameResourcePool resourcePool = CrossFrameResourcePool.SHARED;*/
 
 	/** Before the frame renders, grow the real OS window to the capture size (once per shot). */
 	//? if >=26.3 {
@@ -53,8 +56,10 @@ public class ShaderPackEffectMixin {
 					value = "INVOKE",
 					//? if >=26.2 {
 					target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
-					//?} else
-					/*target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))*/
+					//?} else if >=1.21.2 {
+					/*target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+					*///?} else
+					/*target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(IZ)V", ordinal = 0))*/
 	private void photomode$afterLevel(CallbackInfo ci) {
 		if (FilterSession.isActive() && PhotoCapture.tiling()) {
 			Minecraft client = Minecraft.getInstance();
@@ -150,8 +155,10 @@ public class ShaderPackEffectMixin {
 					value = "INVOKE",
 					//? if >=26.2 {
 					target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
-					//?} else
-					/*target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))*/
+					//?} else if >=1.21.2 {
+					/*target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+					*///?} else
+					/*target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(IZ)V", ordinal = 0))*/
 	private void photomode$videoFrame(CallbackInfo ci) {
 		com.itsthejimjam.photomode.VideoGrab.onFrameEnd(Mc.main());
 	}

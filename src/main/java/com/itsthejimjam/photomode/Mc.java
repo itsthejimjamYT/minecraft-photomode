@@ -189,7 +189,7 @@ public final class Mc {
 		//? if >=1.21.2 {
 		return t.getColorTexture();
 		//?} else
-		/*return com.itsthejimjam.photomode.legacy.GlTexture.of(t.getColorTextureId(), "color");*/
+		/*return com.mojang.blaze3d.opengl.GlTexture.of(t.getColorTextureId(), "color");*/
 	}
 
 	/** The depth texture of one of the game's pictures (null if it has none). */
@@ -197,14 +197,14 @@ public final class Mc {
 		//? if >=1.21.2 {
 		return t.getDepthTexture();
 		//?} else
-		/*return t.useDepth ? com.itsthejimjam.photomode.legacy.GlTexture.of(t.getDepthTextureId(), "depth") : null;*/
+		/*return t.useDepth ? com.mojang.blaze3d.opengl.GlTexture.of(t.getDepthTextureId(), "depth") : null;*/
 	}
 
 	public static com.mojang.blaze3d.textures.GpuTextureView depthView(RenderTarget t) {
 		//? if >=1.21.2 {
 		return t.getDepthTextureView();
 		//?} else
-		/*return t.useDepth ? com.itsthejimjam.photomode.legacy.GpuDevice.get().createTextureView(depthTexture(t)) : null;*/
+		/*return t.useDepth ? RenderSystem.getDevice().createTextureView(depthTexture(t)) : null;*/
 	}
 
 	/** One of the mod's effect chains (assets/photomode/post_effect). */
@@ -212,7 +212,7 @@ public final class Mc {
 		//? if >=1.21.2 {
 		return Minecraft.getInstance().getShaderManager().getPostChain(id, targets);
 		//?} else
-		/*return com.itsthejimjam.photomode.legacy.PostChain.get(id);*/
+		/*return PostChain.get(id);*/
 	}
 
 	/** A picture of a target, made smaller by a whole factor (the mean of each block of pixels), handed over on the render thread. */
@@ -226,8 +226,8 @@ public final class Mc {
 			throw new IllegalArgumentException("Image size is not divisible by downscale factor");
 		}
 		GpuTexture tex = colorTexture(target);
-		var buffer = com.itsthejimjam.photomode.legacy.GpuDevice.get().createBuffer(() -> "screenshot",
-				com.itsthejimjam.photomode.legacy.GpuBuffer.USAGE_MAP_READ | com.itsthejimjam.photomode.legacy.GpuBuffer.USAGE_COPY_DST,
+		var buffer = RenderSystem.getDevice().createBuffer(() -> "screenshot",
+				com.mojang.blaze3d.buffers.GpuBuffer.USAGE_MAP_READ | com.mojang.blaze3d.buffers.GpuBuffer.USAGE_COPY_DST,
 				(long) w * h * tex.getFormat().blockSize());
 		copyToBuffer(tex, buffer, () -> {
 			try {
@@ -311,7 +311,7 @@ public final class Mc {
 		return t == null ? null : t.getTexture();
 		//?} else {
 		/*var t = Minecraft.getInstance().getTextureManager().getTexture(id);
-		return t == null ? null : com.itsthejimjam.photomode.legacy.GlTexture.of(t.getId(), id.toString());
+		return t == null ? null : com.mojang.blaze3d.opengl.GlTexture.of(t.getId(), id.toString());
 		*///?}
 	}
 

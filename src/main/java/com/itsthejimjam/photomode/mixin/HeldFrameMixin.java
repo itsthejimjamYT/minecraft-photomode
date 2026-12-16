@@ -19,12 +19,27 @@ public class HeldFrameMixin {
 	@ModifyArg(method = "renderFrame(Z)V", at = @At(value = "INVOKE",
 			target = "Lcom/mojang/blaze3d/systems/GpuSurface;blitFromTexture(Lcom/mojang/blaze3d/systems/CommandEncoder;Lcom/mojang/blaze3d/textures/GpuTextureView;)V"),
 			index = 1)
-	//?} else {
+	//?} else if >=1.21.2 {
 	/*@ModifyArg(method = "blitToScreen", at = @At(value = "INVOKE",
 			target = "Lcom/mojang/blaze3d/systems/CommandEncoder;presentTexture(Lcom/mojang/blaze3d/textures/GpuTextureView;)V"))
 	*///?}
+	//? if >=1.21.2 {
 	private GpuTextureView photomode$heldFrame(GpuTextureView shown) {
 		GpuTextureView held = HeldFrame.shown();
 		return held != null ? held : shown;
 	}
+	//?} else {
+	/*/^ 1.21.1: the main picture reaches the window through the blit shader's DiffuseSampler (other pictures, such as the
+	   entity outlines, use the same function and are left alone) ^/
+	@ModifyArg(method = "_blitToScreen", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/ShaderInstance;setSampler(Ljava/lang/String;Ljava/lang/Object;)V"),
+			index = 1)
+	private Object photomode$heldFrame(Object shown) {
+		if ((Object) this != Minecraft.getInstance().getMainRenderTarget()) {
+			return shown;
+		}
+		GpuTextureView held = HeldFrame.shown();
+		return held != null ? (Object) held.texture().glId() : shown;
+	}
+	*///?}
 }

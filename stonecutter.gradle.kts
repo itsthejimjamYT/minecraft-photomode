@@ -35,8 +35,8 @@ stonecutter parameters {
 		// (src/main/java/.../legacy, compiled only for those versions) take the same names. See docs/porting-notes.md.
 		string(current.parsed < "1.21.2") {
 			replace("com.mojang.blaze3d.textures.", "com.itsthejimjam.photomode.legacy.")
-			replace("com.mojang.blaze3d.buffers.", "com.itsthejimjam.photomode.legacy.")
-			replace("com.mojang.blaze3d.buffers.GpuBuffer", "com.itsthejimjam.photomode.legacy.GpuBuffer")   // (longer than 26.3's key, which would win)
+			replace("com.mojang.blaze3d.buffers.Std140Builder", "com.itsthejimjam.photomode.legacy.Std140Builder")
+			replace("com.mojang.blaze3d.buffers.Gpu", "com.itsthejimjam.photomode.legacy.Gpu")   // (26.3's key too: the longest key wins)
 			replace("com.mojang.blaze3d.GpuFormat", "com.itsthejimjam.photomode.legacy.GpuFormat")
 			replace("com.mojang.blaze3d.framegraph.", "com.itsthejimjam.photomode.legacy.")
 			replace("com.mojang.blaze3d.resource.", "com.itsthejimjam.photomode.legacy.")
@@ -45,7 +45,7 @@ stonecutter parameters {
 			replace("net.minecraft.client.renderer.PostChain;", "com.itsthejimjam.photomode.legacy.PostChain;")
 			replace("net.minecraft.client.renderer.PostPass;", "com.itsthejimjam.photomode.legacy.PostPass;")
 			replace("net.minecraft.client.renderer.LevelTargetBundle", "com.itsthejimjam.photomode.legacy.LevelTargetBundle")
-			replace("com.mojang.blaze3d.opengl.GlTexture", "com.itsthejimjam.photomode.legacy.GlTexture")
+			replace("com.mojang.blaze3d.opengl.", "com.itsthejimjam.photomode.legacy.")   // (only GlTexture is used)
 			replace("net.minecraft.util.Util.", "net.minecraft.Util.")
 			replace("net.minecraft.util.Util;", "net.minecraft.Util;")
 		}

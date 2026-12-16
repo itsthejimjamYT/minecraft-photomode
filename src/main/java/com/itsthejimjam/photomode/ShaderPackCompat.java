@@ -163,7 +163,14 @@ public final class ShaderPackCompat {
 				case NO_TRANSLUCENTS -> getDepthTextureNoTranslucents;
 				case NO_HAND -> getDepthTextureNoHand;
 			};
+			//? if >=1.21.2 {
 			return (GpuTexture) m.invoke(targets);
+			//?} else {
+			/*// Iris for 1.21.1 hands out OpenGL ids: an int, or its DepthTexture holding one
+			Object d = m.invoke(targets);
+			int id = d instanceof Integer i ? i : d == null ? 0 : (Integer) d.getClass().getMethod("getTextureId").invoke(d);
+			return id == 0 ? null : com.mojang.blaze3d.opengl.GlTexture.of(id, "iris depth");
+			*///?}
 		} catch (Throwable t) {
 			return null;
 		}
