@@ -179,17 +179,20 @@ public final class FreeCam {
 		boolean alt = keys && (down(w, GLFW.GLFW_KEY_LEFT_ALT) || down(w, GLFW.GLFW_KEY_RIGHT_ALT));
 
 		double f = 0, r = 0, u = 0;
+		// the Replay tab: W A S D, E and Q fly (James 2026-12-16; the spec wants the right mouse button held); the other
+		// fly keys are the timeline's (Space plays, Shift snaps, Ctrl + Z undoes) unless that button is held
+		boolean all = !SettingsPanelScreen.replayShowing() || TimelineUi.rightMouseHeld();
 		if (keys) {
 			if (down(w, GLFW.GLFW_KEY_W)) f += 1;
 			if (down(w, GLFW.GLFW_KEY_S)) f -= 1;
 			if (down(w, GLFW.GLFW_KEY_D)) r += 1;
 			if (down(w, GLFW.GLFW_KEY_A)) r -= 1;
-			if (down(w, GLFW.GLFW_KEY_E) || down(w, GLFW.GLFW_KEY_SPACE)) u += 1;
+			if (down(w, GLFW.GLFW_KEY_E) || all && down(w, GLFW.GLFW_KEY_SPACE)) u += 1;
 			boolean leftMouse = menuLeftHeld
 					|| GLFW.glfwGetMouseButton(w.handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-			if (down(w, GLFW.GLFW_KEY_Q) || (!leftMouse
+			if (down(w, GLFW.GLFW_KEY_Q) || (all && !leftMouse
 					&& (down(w, GLFW.GLFW_KEY_LEFT_SHIFT) || down(w, GLFW.GLFW_KEY_RIGHT_SHIFT)))) u -= 1;
-			if (!ctrl) {
+			if (!ctrl && all) {
 				float dr = 0;
 				if (down(w, GLFW.GLFW_KEY_Z)) dr -= 1;
 				if (down(w, GLFW.GLFW_KEY_C)) dr += 1;
@@ -256,8 +259,7 @@ public final class FreeCam {
 	/** Fly keys work with no screen open and with photo mode's own menu open. */
 	private static boolean keysAllowed(Minecraft mc) {
 		var screen = mc.gui.screen();
-		// the Replay tab: flying only while the right mouse button is held (spec 7b.1)
-		if (SettingsPanelScreen.replayShowing() && !TimelineUi.rightMouseHeld()) {
+		if (SettingsPanelScreen.replayShowing() && !TimelineUi.rightMouseHeld() && (Timeline.exporting() || TimelineUi.typing())) {
 			return false;
 		}
 		return mc.isWindowActive() && (screen == null || screen instanceof SettingsPanelScreen && !Studio.naming());
@@ -285,6 +287,10 @@ public final class FreeCam {
 		return (float) ((px - x) * fx + (py - y) * fy + (pz - z) * fz);
 	}
 
+	public static String testPose() {
+		return String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f roll %.1f", x, y, z, roll);
+	}
+
 	private static final boolean[] HELD = new boolean[GLFW.GLFW_KEY_LAST + 1];
 
 	/** From the keyboard handler: every key press and release. */
@@ -292,7 +298,8 @@ public final class FreeCam {
 		if (key >= 0 && key < HELD.length) {
 			HELD[key] = pressed;
 		}
-		if (pressed && key == GLFW.GLFW_KEY_V && floating() && keysAllowed(Minecraft.getInstance())) {
+		if (pressed && key == GLFW.GLFW_KEY_V && floating() && keysAllowed(Minecraft.getInstance())
+				&& (!SettingsPanelScreen.replayShowing() || TimelineUi.rightMouseHeld())) {
 			roll = 0.0f;   // level; on the press itself, a tap can be shorter than a frame
 		}
 	}

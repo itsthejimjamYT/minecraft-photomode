@@ -675,6 +675,21 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				});
 				context.waitTicks(10);
 				shot(context, "replay_menu");
+				for (int k : new int[] {org.lwjgl.glfw.GLFW.GLFW_KEY_W, org.lwjgl.glfw.GLFW.GLFW_KEY_A, org.lwjgl.glfw.GLFW.GLFW_KEY_S,
+						org.lwjgl.glfw.GLFW.GLFW_KEY_D, org.lwjgl.glfw.GLFW.GLFW_KEY_E, org.lwjgl.glfw.GLFW.GLFW_KEY_Q,
+						org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT, org.lwjgl.glfw.GLFW.GLFW_KEY_C, org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE}) {
+					String a = context.computeOnClient(mc -> com.itsthejimjam.photomode.FreeCam.testPose());
+					context.getInput().holdKeyFor(k, 10);
+					context.waitTicks(10);
+					note("replay: key " + k + " held, no mouse: " + a + " -> " + context.computeOnClient(mc ->
+							com.itsthejimjam.photomode.FreeCam.testPose() + " playing " + com.itsthejimjam.photomode.Timeline.playing));
+					context.runOnClient(mc -> {
+						if (com.itsthejimjam.photomode.Timeline.playing) {
+							com.itsthejimjam.photomode.Timeline.togglePlay();
+						}
+					});
+				}
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Timeline.head = 1.5);
 				note("replay: " + context.computeOnClient(mc -> {
 					double[] p = com.itsthejimjam.photomode.Timeline.cameraAt(1.5);
 					String text = com.itsthejimjam.photomode.Timeline.serialize();

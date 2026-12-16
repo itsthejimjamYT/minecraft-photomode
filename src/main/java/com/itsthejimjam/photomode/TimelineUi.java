@@ -245,8 +245,12 @@ public final class TimelineUi {
 		bx = button(gr, "EXPORT VIDEO", "export", bx, mx, my, !play && VideoRecorder.supported(), false) + 3;
 		bx = button(gr, "...", "more", bx, mx, my, !play, false) + 3;
 		String hint = dragHead && !ctrlDown() ? "hold Ctrl to see the keyed camera, Shift snaps to keys"
-				: "right mouse: fly   Space: play   I / O: range   Ctrl+wheel: zoom   Shift+wheel: scroll   Ctrl+Z: undo";
+				: "WASD: move   right mouse: look   Space: play   I / O: range   Ctrl+wheel: zoom   Shift+wheel: scroll   Ctrl+Z: undo";
 		float hf = Ui.FONT * 0.9f, hw = Ui.textW(hint, hf);
+		while (x1 - 8 - hw <= bx + 6 && hint.contains("   ")) {   // too narrow: the last ones are left out
+			hint = hint.substring(0, hint.lastIndexOf("   "));
+			hw = Ui.textW(hint, hf);
+		}
 		if (x1 - 8 - hw > bx + 6) {
 			Ui.text(gr, hint, x1 - 8 - hw, y0 + 4 + (BTN_H - hf) / 2 - 1, hf, dragHead ? ACCENT : HINT, false);
 		}
@@ -853,6 +857,11 @@ public final class TimelineUi {
 		l.add(opt(typing == 2 ? "Length (m:ss): " + typed + "_" : "Type a length" + (own ? " (" + Timeline.speedLabel() + ")" : ""), typing == 2 || own,
 				() -> startTyping(2)));
 		openPopup(l, x, y);
+	}
+
+	/** A speed or length is being typed: the keys are its. */
+	static boolean typing() {
+		return typing > 0 && popup != null;
 	}
 
 	private static void startTyping(int what) {

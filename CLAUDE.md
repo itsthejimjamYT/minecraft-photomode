@@ -746,3 +746,9 @@ fly in game".
   current skin, no gear. Looked-up players stay in the Players list until the game closes; a saved scene keeps the skin.
   Unknown name: "No player named X". While typing, keys don't fly the camera. Checked with two real names and a
   made-up one. **Not checked:** no internet ("Can't reach Minecraft's servers"), Ctrl+V.
+
+## Replay tab: WASD flies without the right mouse button (James 2026-12-16) - checked by `PM_REPLAY=1`, NOT yet tried by James
+- W A S D, E (up), Q (down) move the camera; Ctrl faster, Alt slower as elsewhere. Space (play), Shift, Z / C / V stay the
+  timeline's unless the right mouse button is held. Off while exporting and while a speed / length is typed. While keyed
+  camera playback runs, the keys have no say (the track places the camera). This replaces the spec's 7b.1 rule.
+- The hint line drops its last entries when the bar is too narrow (it vanished whole before).
