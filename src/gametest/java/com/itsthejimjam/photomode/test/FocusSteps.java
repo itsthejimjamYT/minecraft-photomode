@@ -113,6 +113,58 @@ final class FocusSteps {
 		c.waitTicks(2);
 	}
 
+	/** Daytime keys: one holds it, more move the sun, also past midnight and over a speed stretch; by hand in between. */
+	private static void daytime() {
+		c.runOnClient(mc -> {
+			Timeline.clearAll();
+			com.itsthejimjam.photomode.TimeWeather.setHold(false);
+			FreeCam.goTo(0.5, 203, -6.0, -90.0f, 10.0f, 0.0f);
+			Timeline.head = 3;
+		});
+		c.waitTicks(3);
+		track("Daytime");
+		plus(Timeline.DAY, 0);
+		t.shot(c, "day_menu");
+		item("Sunset");
+		t.note("daytime: Sunset at 3 s: " + day() + ", end " + c.computeOnClient(mc -> Timeline.rangeEnd()));
+		c.runOnClient(mc -> {
+			Timeline.head = 0;
+			Timeline.play(false);
+		});
+		for (int i = 0; i < 4; i++) {
+			c.waitTicks(40);
+			t.note("daytime: one key, playing: " + day());
+		}
+		c.runOnClient(mc -> {
+			Timeline.stop(false);
+			Timeline.head = 7;
+		});
+		plus(Timeline.DAY, 0);
+		item("Type a time");
+		type("05:30");
+		c.runOnClient(mc -> Timeline.testSpeedKey(4, 10));
+		t.note("daytime: " + c.computeOnClient(mc -> Timeline.serialize().lines().filter(l -> l.startsWith("tl_day")).toList().toString()));
+		for (double h : new double[] {0, 3, 5, 7, 9}) {
+			c.runOnClient(mc -> Timeline.scrub(h, false));
+			c.waitTicks(3);
+			t.note("daytime: 18:00 to 05:30: " + day());
+			t.shot(c, "day_" + (int) h);
+		}
+		c.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setHour(12));
+		c.waitTicks(5);
+		t.note("daytime: set to 12:00 by hand: " + day());
+		c.runOnClient(mc -> Timeline.scrub(5, false));
+		c.waitTicks(5);
+		t.note("daytime: playhead moved: " + day() + ", saved and read the same " + c.computeOnClient(mc -> {
+			String a = Timeline.serialize();
+			return Timeline.parse(a) && a.equals(Timeline.serialize());
+		}));
+		c.runOnClient(mc -> Timeline.removeTrack(Timeline.of(Timeline.DAY).get(0)));
+		c.waitTicks(5);
+		t.note("daytime: track removed: " + day());
+		c.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setHold(true));
+	}
+
 	/** A 60x stretch over the live world, its length typed; the world frozen before. */
 	private static void timelapse(TestServerContext server) {
 		server.runCommand("time set 1000");
@@ -322,6 +374,7 @@ final class FocusSteps {
 		c.waitTicks(10);
 		t.note("speed: stopped: the world at " + c.computeOnClient(mc -> mc.level.tickRateManager().tickrate()) + " ticks a second");
 		timelapse(server);
+		daytime();
 		c.runOnClient(mc -> {
 			Timeline.clearAll();
 			Timeline.head = 0;

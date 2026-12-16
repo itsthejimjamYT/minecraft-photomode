@@ -36,7 +36,7 @@ public final class Timeline {
 	/** Not chosen: a point racks over all the time from the point before it; anything else takes RACK_DEFAULT. */
 	static final double RACK_AUTO = -2;
 	private static Takes.Take take;
-	public static final int SPEED = 3;
+	public static final int SPEED = 3, DAY = 4;
 	/** Focus key modes, Zelda's numbers: 0 Point (+), 2 Link (here the player), 3 Target. */
 	public static final int F_POINT = 0, F_LINK = 2, F_TARGET = 3;
 
@@ -60,12 +60,14 @@ public final class Timeline {
 		public double rack = RACK_AUTO;
 		// speed
 		public double speed = 1;
+		/** Time of day in the game's ticks: 0 = 06:00, 1000 an hour. */
+		public int day;
 
 		Key copy() {
 			Key k = new Key();
 			k.t = t; k.ease = ease; k.x = x; k.y = y; k.z = z; k.pitch = pitch; k.yaw = yaw; k.roll = roll; k.mm = mm;
 			k.zoomMm = zoomMm; k.mode = mode; k.u = u; k.v = v; k.actor = actor;
-			k.spot = spot == null ? null : spot.clone(); k.name = name; k.rack = rack; k.speed = speed;
+			k.spot = spot == null ? null : spot.clone(); k.name = name; k.rack = rack; k.speed = speed; k.day = day;
 			return k;
 		}
 	}
@@ -102,7 +104,7 @@ public final class Timeline {
 	private static double waitLeft;
 	private static double worldRate = -1;
 	private static boolean refreeze;
-	private static final boolean[] armed = new boolean[4];
+	private static final boolean[] armed = new boolean[5];
 	private static double playFrom;
 	private static boolean exporting;
 	private static double stopHold = -1;
@@ -134,7 +136,7 @@ public final class Timeline {
 			return "FOCUS: " + (t.focusMode == F_LINK ? "CHARACTER" : t.focusMode == F_TARGET ? "SELECTED" : "POINT")
 					+ (same.size() > 1 ? " " + (same.indexOf(t) + 1) : "");
 		}
-		String base = t.kind == CAM ? "CAMERA" : t.kind == ZOOM ? "ZOOM" : "SPEED";
+		String base = t.kind == CAM ? "CAMERA" : t.kind == ZOOM ? "ZOOM" : t.kind == DAY ? "DAYTIME" : "SPEED";
 		return t.kind == CAM || n > 1 ? base + " " + indexIn(t) : base;
 	}
 
@@ -246,8 +248,9 @@ public final class Timeline {
 			return outPt;
 		}
 		double last = take != null ? take.seconds() : -1;
+		boolean oneDay = merged(DAY).size() == 1;   // it holds the time of day: no end of anything
 		for (Track t : tracks) {
-			if (t.on) {
+			if (t.on && !(t.kind == DAY && oneDay)) {
 				for (Key k : t.keys) {
 					last = Math.max(last, k.t);
 				}
@@ -360,6 +363,41 @@ public final class Timeline {
 	/** The timeline has the picture: HOLD DAYTIME then holds the time of day except in timelapse stretches. */
 	private static boolean dayKeyed;
 	private static long dayTicks;
+	private static long dayNow = -1;
+
+	/** The time of day the daytime keys say at t (ticks, above 24000 = the days after the first key's); -1 = no keys.
+	 *  One key holds it for the whole timeline; from key to key time goes forward, past midnight if need be. */
+	public static long dayAt(double t) {
+		List<Key> ks = merged(DAY);
+		if (ks.isEmpty()) {
+			return -1;
+		}
+		int i = segment(ks, t);
+		long at = ks.get(0).day;
+		for (int n = 1; n <= i; n++) {
+			at += Math.floorMod(ks.get(n).day - ks.get(n - 1).day, 24000);
+		}
+		if (i < 0 || i >= ks.size() - 1) {
+			return at;
+		}
+		Key a = ks.get(i), b = ks.get(i + 1);
+		double f = ease(a.ease, (t - a.t) / Math.max(1e-6, b.t - a.t), i == 0, i + 1 == ks.size() - 1);
+		return at + Math.round(Math.floorMod(b.day - a.day, 24000) * f);
+	}
+
+	/** What the daytime keys show now; -1 = they don't. */
+	static long dayNow() {
+		return dayNow;
+	}
+
+	/** The time of day was set by hand: shown until the timeline plays or the playhead moves. */
+	static void releaseDay() {
+		if (dayNow >= 0) {
+			dayKeyed = false;
+			dayNow = -1;
+			dayTicks = 0;
+		}
+	}
 
 	static long dayTicks() {
 		return dayTicks;
@@ -451,6 +489,7 @@ public final class Timeline {
 	static void leave() {
 		dayKeyed = false;
 		dayTicks = 0;
+		dayNow = -1;
 		releaseFocus();
 		exportSettle = -1;
 		if (hidMenus) {
@@ -519,7 +558,17 @@ public final class Timeline {
 		addKey(t, k);
 	}
 
+	/** A daytime key at the playhead. */
+	public static void addDay(Track t, int day) {
+		Key k = keyNow(t);
+		k.day = day;
+		addKey(t, k);
+	}
+
 	private static void addKey(Track t, Key k) {
+		if (t.kind == DAY) {
+			dayKeyed = true;   // seen at once
+		}
 		snapshot();
 		k.t = head;
 		Key old = null;
@@ -545,6 +594,8 @@ public final class Timeline {
 					: String.format(Locale.ROOT, "Zoom key %.0f mm at %s", k.zoomMm, at));
 		} else if (t.kind == SPEED) {
 			Toast.show("Speed " + num(k.speed) + "x from " + at);
+		} else if (t.kind == DAY) {
+			Toast.show("Daytime " + TimeWeather.hhmm(k.day) + " at " + at);
 		} else {
 			double[] p = placeOf(k);
 			Toast.show("Focus " + (k.mode == F_POINT ? p == null ? "point" : AutoFocus.label(depth(p)) : focusLabel(k)) + " at " + at);
@@ -573,6 +624,9 @@ public final class Timeline {
 			k.mm = FilterSession.currentFocalMm();
 		} else if (t.kind == ZOOM) {
 			k.zoomMm = FilterSession.currentFocalMm();
+		} else if (t.kind == DAY) {
+			k.ease = 1;   // the sun moves evenly
+			k.day = (int) TimeWeather.dayTicks();
 		} else {
 			k.mode = t.focusMode;
 			k.u = FilterSession.getFocusU();
@@ -745,6 +799,16 @@ public final class Timeline {
 		}
 		k.spot = Focusable.placeOf(k.actor);
 		addKey(t, k);
+	}
+
+	public static void testSpeedKey(double at, double speed) {
+		Track t = new Track(SPEED);
+		tracks.add(t);
+		tracks.sort((a, b) -> Integer.compare(a.kind, b.kind));
+		double h = head;
+		head = at;
+		addSpeed(t, speed);
+		head = h;
 	}
 
 	public static void testCameraKey() {
@@ -1166,7 +1230,8 @@ public final class Timeline {
 	/** Once a frame (FreeCam.frame): moves the playhead and puts camera, zoom and focus where the keys say. */
 	public static void frame() {
 		move();
-		dayTicks = dayKeyed ? timelapseTicks(head) : 0;
+		dayNow = dayKeyed ? dayAt(head) : -1;
+		dayTicks = dayKeyed && dayNow < 0 ? timelapseTicks(head) : 0;
 	}
 
 	private static void move() {
@@ -1278,14 +1343,18 @@ public final class Timeline {
 			FilterSession.setFocalOverride(k.zoomMm);
 		} else if (t.kind == FOCUS) {
 			applyFocus(k.t);
+		} else if (t.kind == DAY) {
+			dayKeyed = true;
 		}
 	}
 
 	/** Ctrl while dragging the playhead: the keyed camera is shown. */
 	public static void scrub(double t, boolean showKeyed) {
 		head = Math.max(0, t);
-		if (showKeyed) {
+		if (showKeyed || !merged(DAY).isEmpty()) {
 			dayKeyed = true;
+		}
+		if (showKeyed) {
 			place(head, true);
 		}
 	}
@@ -1327,6 +1396,11 @@ public final class Timeline {
 				b.append("tl_zoomtrack ").append(t.on ? 1 : 0).append('\n');
 				for (Key k : t.keys) {
 					b.append(String.format(Locale.ROOT, "tl_zoom %.4f %.2f %d\n", k.t, k.zoomMm, k.ease));
+				}
+			} else if (t.kind == DAY) {
+				b.append("tl_daytrack ").append(t.on ? 1 : 0).append('\n');
+				for (Key k : t.keys) {
+					b.append(String.format(Locale.ROOT, "tl_daykey %.4f %d %d\n", k.t, k.day, k.ease));
 				}
 			} else if (t.kind == SPEED) {
 				b.append("tl_speedtrack ").append(t.on ? 1 : 0).append('\n');
@@ -1407,6 +1481,20 @@ public final class Timeline {
 						k.zoomMm = Float.parseFloat(w[2]);
 						k.ease = Integer.parseInt(w[3]);
 						if (cur != null && cur.kind == ZOOM) {
+							cur.keys.add(k);
+						}
+					}
+					case "tl_daytrack" -> {
+						cur = new Track(DAY);
+						cur.on = !w[1].equals("0");
+						out.add(cur);
+					}
+					case "tl_daykey" -> {
+						Key k = new Key();
+						k.t = Double.parseDouble(w[1]);
+						k.day = Math.floorMod(Integer.parseInt(w[2]), 24000);
+						k.ease = Integer.parseInt(w[3]);
+						if (cur != null && cur.kind == DAY) {
 							cur.keys.add(k);
 						}
 					}

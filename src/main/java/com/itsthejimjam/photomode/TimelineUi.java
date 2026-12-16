@@ -31,7 +31,7 @@ public final class TimelineUi {
 	private static final List<Object> rows = new ArrayList<>();   // Integer kind = group header, Track = a row
 	private static final String GAMEPLAY = "GAMEPLAY";
 	private static int scroll, visibleRows;
-	private static final boolean[] folded = new boolean[4];
+	private static final boolean[] folded = new boolean[5];
 	private static final List<float[]> btns = new ArrayList<>();
 	private static final List<String> btnIds = new ArrayList<>();
 
@@ -216,7 +216,7 @@ public final class TimelineUi {
 	private static void buildRows() {
 		rows.clear();
 		rows.add(GAMEPLAY);
-		for (int kind = 0; kind < 4; kind++) {
+		for (int kind = 0; kind < 5; kind++) {
 			List<Track> l = Timeline.of(kind);
 			if (l.size() >= 2) {
 				rows.add(kind);
@@ -307,7 +307,7 @@ public final class TimelineUi {
 			boolean hovLabel = mx >= x0 && mx < tx0 - 40 && my >= ry && my < ry + ROW_H;
 			if (o instanceof Integer kind) {
 				Ui.fill(gr, x0, ry + px, x1, ry + ROW_H, 0x12FFFFFF);
-				String name = kind == 0 ? "CAMERAS" : kind == 1 ? "ZOOM" : kind == 2 ? "FOCUS" : "SPEED";
+				String name = kind == 0 ? "CAMERAS" : kind == 1 ? "ZOOM" : kind == 2 ? "FOCUS" : kind == 3 ? "SPEED" : "DAYTIME";
 				Ui.text(gr, (folded[kind] ? "> " : "v ") + name + " (" + Timeline.of(kind).size() + ")", x0 + 6,
 						cy - lf / 2 - 1, lf, hovLabel ? ACCENT : LABEL, false);
 				if (folded[kind]) {
@@ -369,6 +369,7 @@ public final class TimelineUi {
 						? "click + to keep the camera as it is now, at the playhead" : "(no keys)")
 						: t.kind == Timeline.ZOOM ? "(no keys: the zoom stays as you set it)"
 						: t.kind == Timeline.SPEED ? "(no keys: normal speed)"
+						: t.kind == Timeline.DAY ? "(no keys: one key holds the time, more move the sun)"
 						: t.focusMode == Timeline.F_LINK ? "(no keys: + focuses on your character from the playhead)"
 						: t.focusMode == Timeline.F_POINT ? "(no keys: click what to focus on, then +)"
 						: "(no keys: click a mob, object or spot, then +)";
@@ -398,6 +399,8 @@ public final class TimelineUi {
 						span(gr, tx(Timeline.rackStart(k)), cy + 4, kx, cy + 4 + Math.max(px, 1), ACCENT);
 					}
 					Ui.text(gr, s, kx + 6, cy - hf / 2 - 1, hf, LABEL, false);
+				} else if (t.kind == Timeline.DAY) {
+					Ui.text(gr, TimeWeather.hhmm(k.day), kx + 6, cy - hf / 2 - 1, hf, LABEL, false);
 				} else if (t.kind == Timeline.SPEED) {
 					String s = Timeline.num2(k.speed) + "x";
 					double end = Timeline.speedEnd(k.t);
@@ -847,6 +850,7 @@ public final class TimelineUi {
 				l.add(it("Camera", () -> addTrack(Timeline.CAM, 0)));
 				l.add(it("Zoom", () -> addTrack(Timeline.ZOOM, 0)));
 				l.add(it("Speed", () -> addTrack(Timeline.SPEED, 0)));
+				l.add(it("Daytime", () -> addTrack(Timeline.DAY, 0)));
 				l.add(it("Focus: my character", () -> addTrack(Timeline.FOCUS, Timeline.F_LINK)));
 				l.add(it("Focus: focus point", () -> addTrack(Timeline.FOCUS, Timeline.F_POINT)));
 				l.add(it("Focus: selected mob, object or spot", () -> addTrack(Timeline.FOCUS, Timeline.F_TARGET)));
@@ -919,7 +923,7 @@ public final class TimelineUi {
 			c = (char) ('0' + key - GLFW.GLFW_KEY_KP_0);
 		} else if (key == GLFW.GLFW_KEY_PERIOD || key == GLFW.GLFW_KEY_KP_DECIMAL) {
 			c = '.';
-		} else if (key == GLFW.GLFW_KEY_SEMICOLON && typing == 2) {
+		} else if (key == GLFW.GLFW_KEY_SEMICOLON && typing != 1) {
 			c = ':';
 		}
 		if (c != 0) {
@@ -929,6 +933,15 @@ public final class TimelineUi {
 		} else if (key == GLFW.GLFW_KEY_ESCAPE) {
 			typing = 0;
 		} else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+			if (typing == 3) {
+				int day = TimeWeather.ticksOf(typed);
+				if (day >= 0) {
+					typing = 0;
+					popup = null;
+					dayPick.accept(day);
+				}
+				return;
+			}
 			double v = Timeline.seconds(typed);
 			if (v > 0) {
 				int what = typing;
@@ -947,6 +960,9 @@ public final class TimelineUi {
 		if (t.kind == Timeline.SPEED) {
 			typing = 0;
 			addSpeedMenu(t, Timeline.head, x, y);
+		} else if (t.kind == Timeline.DAY) {
+			typing = 0;
+			addDayMenu(t, Timeline.head, x, y);
 		} else {
 			Timeline.addKey(t);
 		}
@@ -961,6 +977,38 @@ public final class TimelineUi {
 			Timeline.addSpeed(t, s);
 		}, s -> Timeline.addStretch(t, at, s));
 		openPopup(l, x, y - 8);
+	}
+
+	private static java.util.function.IntConsumer dayPick;
+
+	private static void addDayMenu(Track t, double at, float x, float y) {
+		rebuild = () -> addDayMenu(t, at, x, y);
+		List<Item> l = new ArrayList<>();
+		l.add(hdr("Daytime at " + Timeline.clock(at) + ":"));
+		int now = (int) TimeWeather.dayTicks();
+		l.add(it("As it is now (" + TimeWeather.hhmm(now) + ")", () -> addDayAt(t, at, now)));
+		days(l, -1, d -> addDayAt(t, at, d));
+		openPopup(l, x, y - 8);
+	}
+
+	private static void addDayAt(Track t, double at, int day) {
+		Timeline.head = at;
+		Timeline.addDay(t, day);
+	}
+
+	private static final String[] DAYS = {"Sunrise", "Noon", "Sunset", "Midnight"};
+
+	/** Quick times and a row to type any other; {@code now} = the key's own (-1: a new key). */
+	private static void days(List<Item> l, int now, java.util.function.IntConsumer pick) {
+		dayPick = pick;
+		boolean own = now >= 0;
+		for (int i = 0; i < 4; i++) {
+			int d = i * 6000;
+			own &= now != d;
+			l.add(new Item(DAYS[i] + " (" + TimeWeather.hhmm(d) + ")", now == d ? 2 : 0, () -> pick.accept(d), null));
+		}
+		l.add(opt(typing == 3 ? "Time (HH:MM): " + typed + "_" : "Type a time" + (own ? " (" + TimeWeather.hhmm(now) + ")" : ""),
+				typing == 3 || own, () -> startTyping(3)));
 	}
 
 	/** What a typed speed and a typed length go to. */
@@ -1005,7 +1053,7 @@ public final class TimelineUi {
 	}
 
 	private static String kindName(Track t) {
-		return t.kind == Timeline.CAM ? "Camera " + Timeline.indexIn(t) : t.kind == Timeline.ZOOM ? "Zoom" : t.kind == Timeline.SPEED ? "Speed" : "Focus";
+		return t.kind == Timeline.CAM ? "Camera " + Timeline.indexIn(t) : t.kind == Timeline.ZOOM ? "Zoom" : t.kind == Timeline.SPEED ? "Speed" : t.kind == Timeline.DAY ? "Daytime" : "Focus";
 	}
 
 	private static void keyMenu(Track t, Key k, float x, float y) {
@@ -1020,6 +1068,14 @@ public final class TimelineUi {
 				}, s -> {
 					Timeline.snapshot();
 					Timeline.setStretch(t, k, s);
+				});
+			}
+			if (t.kind == Timeline.DAY) {
+				l.add(hdr("Daytime at " + Timeline.clock(k.t) + ":"));
+				days(l, k.day, d -> {
+					Timeline.snapshot();
+					k.day = d;
+					Timeline.goToKey(t, k);
 				});
 			}
 			l.add(hdr(String.format(Locale.ROOT, "%s key at %s: move to the next key", kindName(t), Timeline.clock(k.t))));
@@ -1047,6 +1103,7 @@ public final class TimelineUi {
 		l.add(it("Go to this key", () -> Timeline.goToKey(t, k)));
 		if (t.kind != Timeline.SPEED && t.focusMode != Timeline.F_LINK) {
 			l.add(it(t.kind == Timeline.CAM ? "Set to the camera as it is now" : t.kind == Timeline.ZOOM ? "Set to the zoom as it is now"
+					: t.kind == Timeline.DAY ? "Set to the daytime as it is now"
 					: "Set to the focus as it is now", () -> Timeline.setToNow(t, k)));
 		}
 		l.add(it("Delete key", () -> {
@@ -1063,8 +1120,13 @@ public final class TimelineUi {
 		List<Item> l = new ArrayList<>();
 		l.add(hdr(String.format(Locale.ROOT, "At %s:", Timeline.clock(at))));
 		l.add(it("Add a " + kindName(t) + " key here", () -> {
-			if (t.kind == Timeline.SPEED) {
-				addSpeedMenu(t, at, x, y);
+			if (t.kind == Timeline.SPEED || t.kind == Timeline.DAY) {
+				typing = 0;
+				if (t.kind == Timeline.SPEED) {
+					addSpeedMenu(t, at, x, y);
+				} else {
+					addDayMenu(t, at, x, y);
+				}
 				return;
 			}
 			double h = Timeline.head;

@@ -55,6 +55,15 @@ public final class TimeWeather {
 		if (raw) {
 			return ticks;
 		}
+		long keyed = FilterSession.isActive() ? Timeline.dayNow() : -1;
+		if (keyed < 0) {
+			firstDay = Long.MIN_VALUE;
+		} else {   // the Replay timeline's daytime keys, from the day they took over
+			if (firstDay == Long.MIN_VALUE) {
+				firstDay = Math.floorDiv(ticks, 24000L) * 24000L;
+			}
+			return firstDay + keyed;
+		}
 		if (hold && FilterSession.isActive()) {   // the held time of day, on the day nearest to the game's
 			long t = ticks + offset;
 			return t + Math.floorMod(heldTicks - t + 12000L, 24000L) - 12000L + Timeline.dayTicks();
@@ -65,6 +74,7 @@ public final class TimeWeather {
 
 	/** Set while the game's own clock is asked for. */
 	private static boolean raw;
+	private static long firstDay = Long.MIN_VALUE;
 
 	private static long gameTicks() {
 		raw = true;
@@ -75,7 +85,7 @@ public final class TimeWeather {
 		}
 	}
 
-	private static long dayTicks() {
+	static long dayTicks() {
 		ClientLevel l = Minecraft.getInstance().level;
 		return l == null ? 0L : Math.floorMod(l.getDefaultClockTime(), 24000L);
 	}
@@ -95,6 +105,7 @@ public final class TimeWeather {
 
 	/** Shows this tick of the day (0 = 06:00). */
 	private static void setShown(long want) {
+		Timeline.releaseDay();
 		want = Math.floorMod(want, 24000L);
 		offset = Math.floorMod(offset + want - dayTicks(), 24000L);
 		heldTicks = Math.floorMod(want - Timeline.dayTicks(), 24000L);
@@ -154,8 +165,25 @@ public final class TimeWeather {
 		return true;
 	}
 
+	/** "18:30" for a tick of the day. */
+	static String hhmm(long ticks) {
+		long m = Math.floorMod(ticks, 24000L) * 60 / 1000 + 6 * 60;
+		return String.format(java.util.Locale.ROOT, "%02d:%02d", m / 60 % 24, m % 60);
+	}
+
 	/** HH:MM, HHMM, HMM or HH; true when it was a time. */
 	public static boolean applyTyped(String t) {
+		int ticks = ticksOf(t);
+		if (ticks < 0) {
+			return false;
+		}
+		setShown(ticks);
+		Toast.show("Time set to " + hhmm(ticks));
+		return true;
+	}
+
+	/** The tick of the day for a typed time; -1 = not a time (said to the user). */
+	static int ticksOf(String t) {
 		int h = -1, m = 0;
 		try {
 			if (t.contains(":")) {
@@ -173,12 +201,10 @@ public final class TimeWeather {
 		}
 		if (h < 0 || h > 23 || m < 0 || m > 59) {
 			Toast.show("Enter HHMM (e.g. 0530, 1234) or HH:MM");
-			return false;
+			return -1;
 		}
 		// the game's day starts at 06:00 (tick 0); 1000 ticks an hour
-		setShown(Math.floorMod(h - 6, 24) * 1000L + Math.round(m * 1000.0 / 60.0));
-		Toast.show(String.format(java.util.Locale.ROOT, "Time set to %02d:%02d", h, m));
-		return true;
+		return Math.floorMod(h - 6, 24) * 1000 + (int) Math.ceil(m * 1000.0 / 60.0);
 	}
 
 	// ---- STEP FRAME / SLOW MOTION (single player: the server's tick manager)

@@ -278,6 +278,18 @@ final class TakeSteps {
 				}
 			});
 		}
+		// one daytime key holds the take's sky, also at 10x
+		context.runOnClient(mc -> {
+			Timeline.testSpeed(10, 0);
+			Timeline.head = 2;
+			Timeline.addDay(Timeline.addTrack(Timeline.DAY), 18000);
+		});
+		for (double h : new double[] {0, 3, 5}) {
+			context.runOnClient(mc -> Timeline.scrub(h, false));
+			context.waitTicks(3);
+			t.note("take: midnight key at 2 s: day tick " + context.computeOnClient(mc -> mc.level.getDefaultClockTime() % 24000 + " at " + Timeline.head + " s"));
+		}
+		context.runOnClient(mc -> Timeline.removeTrack(Timeline.of(Timeline.DAY).get(0)));
 		// the explosion while playing
 		context.runOnClient(mc -> {
 			Timeline.testSpeed(1, 0);

@@ -803,3 +803,11 @@ Replaces what the sections above say about the SPEED button, "Play it all in", t
 - Frozen live world with speed keys: runs while the timeline plays, frozen again after.
 - Limit: the live world's game ticks go only as fast as the PC manages (10x = 200 a second); the sun is exact anyway. The test
   framework ties server ticks to frames (about 60 a second), so ticks above that are NOT measured.
+
+## Daytime track (2026-12-16, James's idea) - checked by PM_FOCUS (Iris) and PM_TAKE, NOT yet tried by James
+- + TRACK > Daytime. "+" = as it is now, Sunrise / Noon / Sunset / Midnight, or a typed time. One key holds the time of day for the
+  whole timeline (and does not count as the timeline's end); from key to key the sun moves evenly (key menu: other eases), always
+  forward, past midnight if need be. Picture only, as DAY TIME: live world, frozen world and takes.
+- Wins over HOLD DAYTIME, a take's own clock and the sun of speed stretches (`Timeline.dayAt`, read in `TimeWeather.shownTicks`).
+  DAY TIME set by hand shows until the timeline plays or the playhead moves. File: `tl_daytrack`, `tl_daykey t ticks ease`.
+- A jump from night to day looks washed out / black for a moment with a shader pack: its exposure adapting, not the track.
