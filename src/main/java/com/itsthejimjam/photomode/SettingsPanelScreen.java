@@ -216,6 +216,13 @@ public final class SettingsPanelScreen extends Screen {
 								FilterSession::setFocusFollowsIndex,
 								d -> FilterSession.setFocusFollowsIndex(FilterSession.focusFollowsIndex() + d),
 								() -> FilterSession.setFocusFollowsIndex(0)),
+						// tilt-shift lens (Lens): tilt moves the sharp plane, so it goes with the blur; shift doesn't
+						hiddenUnless(FilterSession::depthOfField, stepCell("Tilt", Lens.TILT_OPTIONS, Lens::tiltIndex,
+								Lens::setTiltIndex, 24)),
+						hiddenUnless(() -> FilterSession.depthOfField() && Lens.tilted(), stepCell("Tilt Direction",
+								Lens.DIR_OPTIONS, Lens::dirIndex, Lens::setDirIndex, 0)),
+						stepCell("Shift X", Lens.SHIFT_OPTIONS, Lens::shiftXIndex, Lens::setShiftXIndex, 24),
+						stepCell("Shift Y", Lens.SHIFT_OPTIONS, Lens::shiftYIndex, Lens::setShiftYIndex, 24),
 						listCell("Depth of Field", FilterSession.TOGGLE,
 								FilterSession::dofIndex, FilterSession::setDofIndex,
 								FilterSession::stepDof, FilterSession::resetDof),

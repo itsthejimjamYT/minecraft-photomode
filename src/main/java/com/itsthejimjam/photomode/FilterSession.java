@@ -875,6 +875,7 @@ public final class FilterSession {
 		resetRealistic();
 		resetDof();
 		resetFocusMode();
+		Lens.reset();
 		resetFreezeOpen();
 		FreeCam.resetScales();
 		FreeCam.resetRange();

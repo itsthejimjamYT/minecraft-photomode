@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bash tools/suite.sh <version-loader> [iris] <X ...>: test parts one after another ("full" = the main run, TAKE = PM_TAKE=1 ...).
+# bash tools/suite.sh <version-loader> [iris] <X ...>: test parts one after another ("full" = the main run, TAKE = PM_TAKE=1, TILT = the tilt-shift lens ...).
 # Results in versions/<version-loader>/build/suite[_iris][_vulkan with PM_GFX=vulkan]/: sum.txt, r_X.txt (the test's lines), l_X.log, p_X/ (pictures).
 cd "$(dirname "$0")/.."
 V=$1; shift; IRIS=; [ "$1" = iris ] && { IRIS=iris; shift; }
