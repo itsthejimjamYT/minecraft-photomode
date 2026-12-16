@@ -51,7 +51,7 @@ final class TakeFile {
 	}
 
 	static final String EXT = ".pmtake";
-	private static final int MAGIC = 0x504D5431;   // "PMT1"
+	private static final int MAGIC = 0x504D5432;   // "PMT2"
 
 	/** The take used last, kept in memory: undo and "Live world" and back don't read the file again. */
 	private static Take recent;
@@ -198,6 +198,9 @@ final class TakeFile {
 				b.writeVarInt(e.tick);
 				b.writeByte(type);
 				block(b, one);
+				if (b.readableBytes() > PART) {
+					flush(b, out);
+				}
 			}
 			flush(b, out);
 		} finally {
@@ -206,6 +209,9 @@ final class TakeFile {
 		}
 		Files.move(part.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
 	}
+
+	/** The events lie in parts of about this many bytes: hours of them never have to fit one buffer. */
+	private static final int PART = 1 << 20;
 
 	private static void block(RegistryFriendlyByteBuf b, RegistryFriendlyByteBuf one) {
 		b.writeVarInt(one.readableBytes());
@@ -342,6 +348,9 @@ final class TakeFile {
 			b = next(in, regs);
 			int events = b.readVarInt(), lost = 0;
 			for (int q = 0; q < events; q++) {
+				if (!b.isReadable()) {
+					b = next(in, regs);
+				}
 				Ev e = new Ev();
 				e.tick = b.readVarInt();
 				e.type = b.readUnsignedByte();

@@ -440,6 +440,10 @@ public final class SettingsPanelScreen extends Screen {
 
 	private static boolean shiftHeld;
 
+	static boolean shiftHeld() {
+		return shiftHeld;
+	}
+
 	/** Spec 3.5: the folder path, shortened to "..." + the last 12 characters when longer than 15. */
 	private static String saveToLabel() {
 		String p = PhotoCapture.saveDir().getAbsolutePath();

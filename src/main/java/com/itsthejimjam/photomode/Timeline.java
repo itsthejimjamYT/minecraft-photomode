@@ -28,9 +28,10 @@ public final class Timeline {
 	public static final String[] EASES = {"Smooth", "Linear", "Hold (jump)", "Ease In", "Ease Out", "Slow Smooth"};
 	public static final String[] END_MODES = {"Stop", "Loop", "Ping-pong (live world only)"};
 	public static final int[] WAITS = {0, 1, 2, 3, 5};
-	public static final double[] SPEEDS = {0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 4, 6, 8, 12, 20, 30, 60};
-	/** "Play it in" choices, seconds. */
-	public static final double[] LENGTHS = {3, 5, 10, 15, 30, 60};
+	/** Quick choices only: any other speed or length can be typed (James 2026-12-16: no limits). */
+	public static final double[] SPEEDS = {0.1, 0.25, 0.5, 1, 2, 4, 10, 20, 60};
+	/** "Play it all in" choices, seconds. */
+	public static final double[] LENGTHS = {5, 10, 30, 60, 300, 600, 1200};
 	public static final double[] RACKS = {0, 0.25, 0.5, 1, 2, 3, -1};
 	/** ESTIMATE: a quick, clearly visible pull. */
 	static final double RACK_DEFAULT = 0.5;
@@ -140,7 +141,7 @@ public final class Timeline {
 		if (heldLength > 0) {
 			return heldLength;
 		}
-		double len = VIEW_SPANS[viewSpan];
+		double len = 10.0;
 		for (Track t : tracks) {
 			for (Key k : t.keys) {
 				len = Math.max(len, k.t + 3.0);
@@ -150,17 +151,79 @@ public final class Timeline {
 		return Math.max(len, outPt);
 	}
 
-	/** How much the strip shows at least (James 2026-12-16: zoom out before any keys, e.g. to key 60 s).
-	 *  Ctrl + wheel or the wheel over the ruler; 10 s = Zelda's strip. */
-	public static final double[] VIEW_SPANS = {10, 20, 30, 60, 120, 300, 600};
-	public static int viewSpan = 0;
+	/** The part of the timeline the strip shows: seconds shown (0 = all of it) and where it starts. Ctrl + wheel or the
+	 *  wheel over the ruler zooms: out past the end too (to key 60 s before there is anything), in to one second. */
+	private static double viewLen, viewFrom;
+	private static final double[] VIEW_STEPS = {1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800, 3600};
 
-	public static void zoomView(int dir) {
-		int was = viewSpan;
-		viewSpan = Math.max(0, Math.min(VIEW_SPANS.length - 1, viewSpan + dir));
-		if (viewSpan != was) {
-			Toast.show(String.format(Locale.ROOT, "Timeline shows %.0f s", VIEW_SPANS[viewSpan]));
+	public static double viewSpan() {
+		return viewLen > 0 ? viewLen : length();
+	}
+
+	public static double viewStart() {
+		return Math.max(0, Math.min(viewFrom, length() - viewSpan()));
+	}
+
+	public static void viewAll() {
+		viewLen = viewFrom = 0;
+	}
+
+	public static void scrollView(double to) {
+		viewFrom = Math.max(0, Math.min(to, length() - viewSpan()));
+	}
+
+	/** The next smaller (-1) or larger (1) step; above an hour each is twice the one before, without end. */
+	private static double viewStep(double span, int dir) {
+		double best = VIEW_STEPS[0];
+		for (int i = 0;; i++) {
+			double s = i < VIEW_STEPS.length ? VIEW_STEPS[i] : 3600 * Math.pow(2, i - VIEW_STEPS.length + 1);
+			if (dir > 0 && s > span + 1e-6) {
+				return s;
+			}
+			if (dir < 0 && s > span - 1e-6) {
+				return best;
+			}
+			best = s;
 		}
+	}
+
+	/** One step closer (-1) or further (1); the moment {@code at} stays where it is on the strip. */
+	public static void zoomView(int dir, double at) {
+		double span = viewSpan(), all = length(), to = viewStep(span, dir);
+		if (span < all - 1e-6 && to > all) {
+			to = all;
+		}
+		if (Math.abs(to - span) < 1e-6) {
+			return;
+		}
+		double from = at - (at - viewStart()) / span * to;
+		viewLen = Math.abs(to - all) < 1e-6 ? 0 : to;
+		scrollView(from);
+		Toast.show("Timeline shows " + clock(to));
+	}
+
+	/** "12.3 s", "2:05", "1:00:00". */
+	public static String clock(double s) {
+		long tenths = Math.round(s * 10);
+		if (tenths < 600) {
+			return String.format(Locale.ROOT, "%.1f s", s);
+		}
+		long h = tenths / 36000, m = tenths / 600 % 60, sec = tenths / 10 % 60, f = tenths % 10;
+		return (h > 0 ? String.format(Locale.ROOT, "%d:%02d:%02d", h, m, sec) : String.format(Locale.ROOT, "%d:%02d", m, sec))
+				+ (f > 0 ? "." + f : "");
+	}
+
+	/** Seconds from "90", "20:00" or "1:00:00"; -1 = not a time. */
+	static double seconds(String s) {
+		double all = 0;
+		try {
+			for (String p : s.split(":", -1)) {
+				all = all * 60 + Double.parseDouble(p);
+			}
+		} catch (NumberFormatException e) {
+			return -1;
+		}
+		return all > 0 ? all : -1;
 	}
 
 	public static double rangeStart() {
@@ -187,7 +250,7 @@ public final class Timeline {
 	/** Timeline seconds (and game seconds) to one real second. */
 	public static double rate() {
 		double r = playLength > 0 ? (rangeEnd() - rangeStart()) / playLength : speed;
-		return Math.max(0.01, Math.min(200.0, r));
+		return Math.max(1e-4, r);
 	}
 
 	/** How long the range takes to play. */
@@ -196,7 +259,11 @@ public final class Timeline {
 	}
 
 	public static String speedLabel() {
-		return playLength > 0 ? num(playLength) + " s" : num(speed) + "x";
+		return playLength >= 60 ? clock(playLength) : playLength > 0 ? num(playLength) + " s" : num(speed) + "x";
+	}
+
+	public static String num2(double v) {
+		return num(v);
 	}
 
 	static String num(double v) {
@@ -215,6 +282,7 @@ public final class Timeline {
 			}
 			Takes.hide();
 			take = t;
+			viewAll();
 		}
 	}
 
@@ -294,7 +362,7 @@ public final class Timeline {
 			t.keys.add(k);
 			t.sort();
 		}
-		String at = String.format(Locale.ROOT, "%.1f s", k.t);
+		String at = clock(k.t);
 		if (t.kind == CAM) {
 			Toast.show("Camera " + indexIn(t) + " key at " + at + (old != null ? " replaced" : ""));
 		} else if (t.kind == ZOOM) {

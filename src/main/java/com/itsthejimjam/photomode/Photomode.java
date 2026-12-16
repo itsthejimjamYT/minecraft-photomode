@@ -210,6 +210,7 @@ public final class Photomode implements ClientModInitializer {
 			CustomRecipes.save();
 			JbsConfig.saveIfDirty();
 			Editor.saveIfChanged();
+			Takes.finish();
 		});
 
 		ModelMods.init();

@@ -96,10 +96,10 @@ final class FeedbackSteps {
 			}
 		}
 		t.note("fb replay: strip length with no keys after 3 wheel steps down over the ruler: "
-				+ context.computeOnClient(mc -> Timeline.length()) + " s");
+				+ context.computeOnClient(mc -> Timeline.viewSpan()) + " s");
 		t.shot(context, "fb_replay_zoomed");
 		context.runOnClient(mc -> {
-			Timeline.viewSpan = 0;
+			Timeline.viewAll();
 			Timeline.clearAll();
 		});
 

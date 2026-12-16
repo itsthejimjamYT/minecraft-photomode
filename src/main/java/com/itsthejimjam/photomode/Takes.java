@@ -12,6 +12,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import com.itsthejimjam.photomode.mixin.LevelParticleInvoker;
@@ -72,8 +75,13 @@ public final class Takes {
 
 	/** Stand-ins' entity ids: above the Studio's (-7,100,000 and down), counted up. */
 	private static final int ID_FROM = -6_900_000, ID_TO = -6_000_000;
-	/** Longest take in ticks: 20 minutes (ESTIMATE, this mod's own limit, to keep memory in hand). */
-	private static final int MAX_TICKS = 20 * 60 * 20;
+	/** No time limit (James 2026-12-16). Only when takes fill this share of the memory the game may use is the recording
+	 *  saved and ended, before the game would run out and lose it (the share is this mod's choice). */
+	private static final double MEMORY_SHARE = 0.45;
+	/** A long recording is saved as it goes, this often (this mod's choice): a crash loses no more than that. */
+	private static final int AUTOSAVE_TICKS = 5 * 60 * 20;
+	/** Usual sizes in memory (ESTIMATE). */
+	private static final long EVENT_BYTES = 170, CHANGE_BYTES = 90, TRACK_BYTES = 400;
 
 	// floats of one sample
 	private static final int X = 0, Y = 1, Z = 2, YROT = 3, XROT = 4, BODY = 5, HEAD = 6, WALK = 7, WALKV = 8, SWING = 9,
@@ -116,6 +124,40 @@ public final class Takes {
 			return s[row[i] * N + k];
 		}
 
+		/** Room kept for growing is given back once nothing is added any more. */
+		void trim() {
+			if (row.length > count) {
+				row = Arrays.copyOf(row, count);
+			}
+			if (s.length > rows * N) {
+				s = Arrays.copyOf(s, rows * N);
+			}
+		}
+
+		/** As it is now, for saving while the recording goes on: the arrays only ever grow at their end. */
+		Track still() {
+			Track t = new Track();
+			t.type = type;
+			t.profile = profile;
+			t.self = self;
+			t.living = living;
+			t.name = name;
+			t.index = index;
+			t.first = first;
+			t.count = count;
+			t.data = data;
+			t.tickCount = tickCount;
+			t.walkScale = walkScale;
+			t.scale = scale;
+			t.eye = eye;
+			t.row = row;
+			t.rows = rows;
+			t.s = s;
+			t.changes.addAll(changes);
+			t.rides.addAll(rides);
+			return t;
+		}
+
 		boolean alive(int tick) {
 			return tick >= first && tick + 1 < first + count;
 		}
@@ -148,6 +190,15 @@ public final class Takes {
 		public double seconds() {
 			return Math.max(0, ticks - 1) / 20.0;
 		}
+
+		/** About how much memory it takes. */
+		long bytes() {
+			long b = clock.length * 8L + events.size() * EVENT_BYTES;
+			for (Track t : tracks) {
+				b += TRACK_BYTES + t.row.length * 4L + t.s.length * 4L + t.changes.size() * CHANGE_BYTES;
+			}
+			return b;
+		}
 	}
 
 	// ------------------------------------------------------------------ recording
@@ -155,6 +206,16 @@ public final class Takes {
 	private static Take rec;
 	private static ClientLevel recLevel;
 	private static RegistryAccess recRegs;
+	/** How much of the memory allowed for takes is in use, 1 = full; and what the take already on the timeline has of it. */
+	private static double recFull;
+	private static long recOther;
+	private static volatile boolean saving;
+	/** One file at a time, in order; the thread goes away by itself when idle. */
+	private static final ThreadPoolExecutor SAVER = new ThreadPoolExecutor(1, 1, 1, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
+			r -> new Thread(r, "photomode take"));
+	static {
+		SAVER.allowCoreThreadTimeOut(true);
+	}
 	private static final Map<Entity, Track> recOf = new IdentityHashMap<>();
 	private static String note;
 	private static long noteUntil;
@@ -209,6 +270,10 @@ public final class Takes {
 		t.oz = Math.floor(mc.player.getZ());
 		t.name = new SimpleDateFormat("yyyy-MM-dd HH.mm.ss").format(new Date());
 		recOf.clear();
+		Take other = Timeline.take();
+		TakeFile.keep(other);   // any other take is let go of: room for this one
+		recOther = other == null ? 0 : other.bytes();
+		recFull = 0;
 		recLevel = mc.level;
 		recRegs = mc.level.registryAccess();
 		rec = t;
@@ -228,24 +293,72 @@ public final class Takes {
 		for (Track k : t.tracks) {
 			k.last = null;
 			k.gear = null;
+			k.trim();
 		}
 		TakeFile.keep(t);
 		Timeline.useTake(t);
 		Timeline.head = 0;
 		// a long take takes a while to pack: not on the game's own thread
-		Thread w = new Thread(() -> {
+		SAVER.execute(() -> {
 			String s;
 			try {
-				TakeFile.write(t, new File(TakeFile.folder(), t.name + TakeFile.EXT), regs);
-				s = why != null ? why : String.format(Locale.ROOT, "Take saved: %.1f s", t.seconds());
+				TakeFile.write(t, file(t), regs);
+				s = (why != null ? why : "Take saved") + ": " + Timeline.clock(t.seconds());
 			} catch (Exception e) {
 				Photomode.LOGGER.error("[Photomode] take not saved", e);
 				s = "The take could not be saved";
 			}
 			String said = s;
 			Minecraft.getInstance().execute(() -> say(said));
-		}, "photomode take");
-		w.start();
+		});
+	}
+
+	private static File file(Take t) {
+		return new File(TakeFile.folder(), t.name + TakeFile.EXT);
+	}
+
+	/** What there is so far goes to the take's file, while the recording goes on. */
+	private static void autosave() {
+		if (saving) {
+			return;   // the last one is still being written
+		}
+		Take t = new Take();
+		t.name = rec.name;
+		t.world = rec.world;
+		t.ox = rec.ox;
+		t.oy = rec.oy;
+		t.oz = rec.oz;
+		t.ticks = rec.ticks;
+		t.clock = rec.clock;
+		for (Track k : rec.tracks) {
+			t.tracks.add(k.seen == rec.ticks - 1 ? k.still() : k);   // one that is gone does not change any more
+		}
+		t.events.addAll(rec.events);
+		RegistryAccess regs = recRegs;
+		saving = true;
+		SAVER.execute(() -> {
+			try {
+				TakeFile.write(t, file(t), regs);
+				testAutosaves++;
+			} catch (Exception e) {
+				Photomode.LOGGER.error("[Photomode] take not saved on the way", e);
+			} finally {
+				saving = false;
+			}
+		});
+	}
+
+	/** The game closes: a running recording is saved, and what is being written gets done. */
+	public static void finish() {
+		if (rec != null) {
+			stopRecording(null);
+		}
+		SAVER.shutdown();
+		try {
+			SAVER.awaitTermination(10, TimeUnit.MINUTES);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 	}
 
 	private static Track begin(Entity e, Minecraft mc) {
@@ -289,7 +402,7 @@ public final class Takes {
 			return;
 		}
 		if (mc.level != recLevel || mc.player == null) {
-			stopRecording("Take saved: it ended at the world change");
+			stopRecording("The world changed, take saved");
 			return;
 		}
 		if (mc.isPaused() || !mc.level.tickRateManager().runsNormally()) {
@@ -307,7 +420,15 @@ public final class Takes {
 			sample(t, e);
 			t.seen = tick;
 		}
-		recOf.values().removeIf(t -> t.seen != tick);   // gone (or out of sight: it starts anew if it comes back)
+		recOf.values().removeIf(t -> {   // gone (or out of sight: it starts anew if it comes back)
+			if (t.seen == tick) {
+				return false;
+			}
+			t.last = null;
+			t.gear = null;
+			t.trim();
+			return true;
+		});
 		for (Map.Entry<Entity, Track> en : recOf.entrySet()) {
 			Entity v = en.getKey().getVehicle();
 			Track t = en.getValue(), vt = v == null ? null : recOf.get(v);
@@ -318,22 +439,29 @@ public final class Takes {
 			}
 		}
 		if (tick >= rec.clock.length) {
-			rec.clock = Arrays.copyOf(rec.clock, rec.clock.length * 2);
+			rec.clock = Arrays.copyOf(rec.clock, rec.clock.length + rec.clock.length / 2);
 		}
 		rec.clock[tick] = mc.level.getDefaultClockTime();
 		rec.ticks++;
-		if (rec.ticks >= MAX_TICKS) {
-			stopRecording("Take saved: 20 minutes is the most");
+		if (rec.ticks % 100 == 0) {
+			recFull = (recOther + rec.bytes()) / (Runtime.getRuntime().maxMemory() * MEMORY_SHARE);
+			if (recFull >= 1.0) {
+				stopRecording("The game's memory is full, take saved");
+				return;
+			}
+		}
+		if (rec.ticks % testAutosaveTicks == 0) {
+			autosave();
 		}
 	}
 
 	private static void sample(Track t, Entity e) {
 		int i = t.count++;
 		if (t.count > t.row.length) {
-			t.row = Arrays.copyOf(t.row, t.row.length * 2);
+			t.row = Arrays.copyOf(t.row, t.row.length + t.row.length / 2);
 		}
 		if ((t.rows + 1) * N > t.s.length) {
-			t.s = Arrays.copyOf(t.s, t.s.length * 2);
+			t.s = Arrays.copyOf(t.s, t.s.length + t.s.length / 2);
 		}
 		float[] s = t.s;
 		int o = t.rows * N;
@@ -514,6 +642,10 @@ public final class Takes {
 	private static float part;
 	private static int evAt;           // events before this one have been done
 	private static int nextId = ID_FROM;
+	/** The tracks there at the moment shown, and the first one that begins later (tracks lie in order of their start):
+	 *  an hour holds thousands, and going through them all for every tick would be slow. */
+	private static final List<Track> there = new ArrayList<>();
+	private static int later;
 	private static final Map<BlockPos, Object[]> liveBlocks = new LinkedHashMap<>();
 	private static boolean clientFrozen;
 	private static float clientRate = 20.0f;
@@ -563,6 +695,8 @@ public final class Takes {
 		shownLevel = mc.level;
 		tick = -1;
 		evAt = 0;
+		there.clear();
+		later = 0;
 		nextId = ID_FROM;
 		clientFrozen = mc.level.tickRateManager().isFrozen();
 		clientRate = mc.level.tickRateManager().tickrate();
@@ -590,6 +724,7 @@ public final class Takes {
 			drop(t);
 			t.bad = false;
 		}
+		there.clear();
 		if (mc.level == shownLevel) {
 			liveBlocks.forEach((p, s) -> put(p, (BlockState) s[0], (CompoundTag) s[1]));
 			for (Ev e : shown.events) {
@@ -698,14 +833,24 @@ public final class Takes {
 				shownLevel.destroyBlockProgress(-1000 - e.i, e.pos, -1);
 			}
 		}
+		boolean on = tick >= 0 && n >= tick;
 		tick = n;
-		for (Track t : shown.tracks) {
+		for (Track t : there) {
 			if (!t.alive(n)) {
 				drop(t);
-			} else if (t.ghost == null || t.ghost.isRemoved()) {
+			}
+		}
+		there.clear();
+		for (later = 0; later < shown.tracks.size() && shown.tracks.get(later).first <= n; later++) {
+			Track t = shown.tracks.get(later);
+			if (!t.alive(n)) {
+				continue;
+			}
+			there.add(t);
+			if (t.ghost == null || t.ghost.isRemoved()) {
 				make(t, n - t.first);
 			} else {
-				changes(t, -1, n - t.first);
+				changes(t, on ? t.at : -1, n - t.first);   // forward: only what is new since
 				pose(t, n - t.first);
 			}
 		}
@@ -713,11 +858,17 @@ public final class Takes {
 	}
 
 	private static void step(int n, boolean tickThem) {
-		for (Track t : shown.tracks) {
-			if (!t.alive(n)) {
-				drop(t);
-				continue;
+		for (; later < shown.tracks.size() && shown.tracks.get(later).first <= n; later++) {
+			there.add(shown.tracks.get(later));
+		}
+		there.removeIf(t -> {
+			if (t.alive(n)) {
+				return false;
 			}
+			drop(t);
+			return true;
+		});
+		for (Track t : there) {
 			int i = n - t.first;
 			if (t.ghost == null || t.ghost.isRemoved()) {
 				make(t, i);
@@ -859,7 +1010,9 @@ public final class Takes {
 			}
 			g.recreateFromPacket(new ClientboundAddEntityPacket(nextId, UUID.randomUUID(), shown.ox + t.v(i, X), shown.oy + t.v(i, Y),
 					shown.oz + t.v(i, Z), t.v(i, XROT), t.v(i, YROT), t.type, t.data, Vec3.ZERO, t.v(i, HEAD)));
-			nextId += 16;   // an ender dragon's parts take the ids after its own
+			do {   // an ender dragon's parts take the ids after its own; round again in a long session
+				nextId = nextId + 32 >= ID_TO ? ID_FROM : nextId + 16;
+			} while (shownLevel.getEntity(nextId) != null);
 			g.noPhysics = true;
 			if (g instanceof LivingEntity le && t.scale != 1.0f && le.getAttribute(Attributes.SCALE) != null) {
 				le.getAttribute(Attributes.SCALE).setBaseValue(t.scale);
@@ -970,7 +1123,7 @@ public final class Takes {
 	}
 
 	private static void rides(int n) {
-		for (Track t : shown.tracks) {
+		for (Track t : there) {
 			if (t.ghost == null || t.rides.isEmpty()) {
 				continue;
 			}
@@ -1040,7 +1193,7 @@ public final class Takes {
 
 	static Track of(Entity ghost) {
 		if (shown != null) {
-			for (Track t : shown.tracks) {
+			for (Track t : there) {
 				if (t.ghost == ghost) {
 					return t;
 				}
@@ -1071,7 +1224,10 @@ public final class Takes {
 		Ui.begin(gr);
 		try {
 			int s = (int) recordedSeconds();
-			String t = rec != null ? String.format(Locale.ROOT, "REC %d:%02d   %s to stop", s / 60, s % 60, Photomode.keyName("record")) : note;
+			String at = s >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+					: String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
+			String full = recFull >= 0.7 ? String.format(Locale.ROOT, "   memory %d%%", (int) (recFull * 100)) : "";
+			String t = rec != null ? "REC " + at + "   " + Photomode.keyName("record") + " to stop" + full : note;
 			float w = Ui.textW(t) + (rec != null ? 24 : 12);
 			float x = (Ui.w() - w) / 2.0f, y = 8;
 			Ui.fill(gr, x, y, x + w, y + 18, 0x90000000);
@@ -1103,6 +1259,60 @@ public final class Takes {
 			before += k.changes.size();
 		}
 		return describe() + ", " + changes + " of " + before + " changes, " + new File(TakeFile.folder(), was.name + TakeFile.EXT).length() + " bytes";
+	}
+
+	/** Test: as if other takes filled the memory. */
+	public static void testMemoryFull() {
+		recOther = Runtime.getRuntime().maxMemory();
+	}
+
+	public static int testAutosaveTicks = AUTOSAVE_TICKS;
+	public static volatile int testAutosaves;
+
+	/** Test: the chosen take over and over until it is this long, as a recording of that length would be. */
+	public static String testLong(double seconds, RegistryAccess regs) throws Exception {
+		Take a = Timeline.take(), t = new Take();
+		t.name = "long test";
+		t.world = a.world;
+		t.ox = a.ox;
+		t.oy = a.oy;
+		t.oz = a.oz;
+		int times = (int) Math.ceil(seconds * 20 / a.ticks);
+		t.ticks = times * a.ticks;
+		t.clock = new long[t.ticks];
+		for (int q = 0; q < times; q++) {
+			int from = q * a.ticks, base = t.tracks.size();
+			System.arraycopy(a.clock, 0, t.clock, from, a.ticks);
+			for (Track k : a.tracks) {
+				Track c = k.still();
+				c.first = k.first + from;
+				c.index = t.tracks.size();
+				c.rides.replaceAll(r -> new int[] {r[0], r[1] < 0 ? -1 : r[1] + base});
+				t.tracks.add(c);
+			}
+			for (Ev e : a.events) {
+				Ev c = new Ev();
+				c.tick = e.tick + from;
+				c.type = e.type;
+				c.i = e.type == ENTITY_EVENT || e.type == EMITTER ? e.i + base : e.i;
+				c.j = e.j;
+				c.pos = e.pos;
+				c.a = e.a;
+				c.b = e.b;
+				c.d = e.d;
+				c.nbt = e.nbt;
+				t.events.add(c);
+			}
+		}
+		long t0 = System.nanoTime();
+		TakeFile.write(t, file(t), regs);
+		long t1 = System.nanoTime();
+		Take back = TakeFile.read(file(t), regs);
+		long t2 = System.nanoTime();
+		Timeline.useTake(back);
+		return String.format(Locale.ROOT, "%s, %d tracks, %d of %d events, %.0f MB in memory, file %.1f MB, written in %.1f s, read in %.1f s",
+				Timeline.clock(back.seconds()), back.tracks.size(), back.events.size(), t.events.size(), back.bytes() / 1e6,
+				file(t).length() / 1e6, (t1 - t0) / 1e9, (t2 - t1) / 1e9);
 	}
 
 	public static int testFrames;

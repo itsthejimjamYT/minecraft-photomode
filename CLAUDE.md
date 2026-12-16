@@ -666,8 +666,8 @@ James: "build them all, but i do want a hotkey for starting and stopping the rec
 fly in game".
 - **Recording (`Takes.java`, files `TakeFile.java`):** J (`key.photomode.record`; free in his profile) or RECORD on the
   Replay tab starts / stops; starting closes photo mode, "REC 0:12" at the top. Kept tick by tick from what THIS client
-  sees: every entity's place, pose, gear and synced data, block changes, particles, sounds, the clock. 20 minutes at
-  most (ESTIMATE). Saved to `photomode/takes/<date>.pmtake` (6 s = 30 KB) and put on the timeline (GAMEPLAY row; its
+  sees: every entity's place, pose, gear and synced data, block changes, particles, sounds, the clock. No time
+  limit (see "No limits" below). Saved to `photomode/takes/<date>.pmtake` (6 s = 30 KB) and put on the timeline (GAMEPLAY row; its
   ... menu: Live world, this world's takes, delete).
 - **Playing:** stand-ins (entity ids -6,900,000..-6,000,000) in the real world; live entities hidden and not ticked,
   server frozen, live blocks put back afterwards; nothing is sent and the save is not changed. Every frame lies between
@@ -676,7 +676,7 @@ fly in game".
   where it was recorded (toast says so).
 - **Not recorded:** text / contents changes of block entities, fishing lines, who shot a projectile, entities out of
   the client's range, weather. A take belongs to the Minecraft version and mods it was made with.
-- **SPEED button:** 0.1x..60x for keys and game together, or "play it all in" 3..60 s; the export menu shows the
+- **SPEED button:** quick choices and any typed speed or length (see "No limits" below); the export menu shows the
   resulting length. Live world: the server's tick rate (lowest 1); `FastTickMixin` lets the client tick faster than
   20 a second. Measured: 4x = 80 ticks/s, 0.5x = 10. **12x reached only 119 ticks/s, not 240, in the test** (timeline
   itself ran 12x; one client tick per drawn frame at 120 fps looks like the limit, not looked into).
@@ -693,3 +693,21 @@ fly in game".
 - **Test trap:** the gametest framework runs one client tick to one server tick: with the server at 20/s a faster client
   drops to 20 frames a second and exports lose frames. The test speeds the frozen server up for that; not a mod bug.
   The old hang at exit came once more (Fresh Animations run, all steps done; the next run passed).
+
+### No limits on length (James 2026-12-16: "we shouldn't have limits. if i wanna do a 20 minute timelapse i should be able to ... a massive build that could take an hour") - checked by `PM_TAKE=1`, NOT yet tried by James
+- **Recording:** no time limit. It is written to its file every 5 minutes while it runs (a crash loses at most that) and
+  when the game closes (`Takes.finish`). Only when takes fill 45 % of the game's memory is it saved and ended by itself;
+  "memory N%" shows beside REC from 70 %. Size: 68 bytes per moving entity and tick = about 5 MB an hour each in memory
+  (calculated), so 100 that never stand still = about 0.5 GB an hour, plus particles and sounds.
+- **Speed / play length:** quick choices, "Type a speed" and "Type a length" (45, 20:00, 1:00:00); no upper limit.
+- **Strip:** wheel over the ruler / Ctrl + wheel zooms from 1 s to everything (and past the end, without end) around the
+  pointer; Shift + wheel or the bar at the bottom scrolls; the view follows the playhead. Times from a minute up read
+  2:05 / 1:00:00.
+- **Measured on an hour made by repeating the 6 s test take 576 times** (5184 characters, 306,000 events): 84 MB in
+  memory, file 5.7 MB, written in 0.4 s, read in 0.2 s, jumps 0..4 ms; played in 20 min / 1 min / 10 s at the right
+  speed, longest frame 9 ms at 120 fps. Memory-full stop, autosave and save on closing checked.
+  **Not checked:** a real hour of play (more characters and particles than the test, walking far away), Shift + wheel
+  with a real keyboard, dragging the scroll bar.
+- File format is now PMT2; takes of the first build (never in James's profile) are not read.
+- Still limited: live-world timelapses (the server ticks no faster than it can), the lists of takes and saved timelines
+  show the newest 12.

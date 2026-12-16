@@ -216,7 +216,7 @@ public final class TimeWeather {
 			rateBefore = server.tickRateManager().tickrate();
 		}
 		rateChanged = f != 1.0;
-		float rate = f == 1.0 ? rateBefore : Math.max(1.0f, (float) (20.0 * f));   // the game's lowest is 1
+		float rate = f == 1.0 ? rateBefore : Math.max(1.0f, Math.min(10000.0f, (float) (20.0 * f)));   // the game's own lowest and highest
 		server.execute(() -> server.tickRateManager().setTickRate(rate));
 	}
 

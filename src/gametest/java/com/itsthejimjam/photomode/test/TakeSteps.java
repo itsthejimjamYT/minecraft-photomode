@@ -51,6 +51,112 @@ final class TakeSteps {
 		context.waitTicks(5);
 	}
 
+	/** An hour-long take (this one over and over): file, scrubbing, a timelapse, the strip's zoom, a typed length. */
+	private static void hour(ClientGameTestContext context, TestSingleplayerContext world, PhotomodeClientTest t, double s) {
+		String was = context.computeOnClient(mc -> Timeline.serialize());
+		t.note("hour: " + context.computeOnClient(mc -> {
+			Timeline.tracks.forEach(k -> k.keys.clear());
+			try {
+				return Takes.testLong(3600, mc.level.registryAccess());
+			} catch (Exception e) {
+				return "FAILED " + e;
+			}
+		}));
+		context.runOnClient(mc -> {   // a camera move over the whole hour
+			FreeCam.goTo(-5.5, 203.5, -4.0, -25.0f, 18.0f, 0.0f);
+			Timeline.head = 0;
+			Timeline.testCameraKey();
+			FreeCam.goTo(5.5, 206.5, -4.0, 15.0f, 25.0f, 0.0f);
+			Timeline.head = 3600;
+			Timeline.testCameraKey();
+		});
+		context.waitTicks(10);
+		t.note("hour: shown: " + context.computeOnClient(mc -> Takes.describe()));
+		for (double h : new double[] {3590, 5, 1800}) {
+			t.note(String.format(Locale.ROOT, "hour: jump to %s took %d ms, %s", Timeline.clock(h), context.<Long, RuntimeException>computeOnClient(mc -> {
+				Timeline.scrub(h, false);
+				long a = System.nanoTime();
+				Takes.frame();
+				return (System.nanoTime() - a) / 1000000;
+			}), context.computeOnClient(mc -> Takes.describe().replaceAll("events.*at tick", "at tick"))));
+			context.waitTicks(3);
+		}
+		t.shot(context, "hour_all");
+		// the wheel over the ruler: closer, then Shift + wheel along
+		double[] ruler = context.computeOnClient(mc -> TimelineUi.testRuler());
+		context.getInput().setCursorPos(ruler[0] * s, ruler[1] * s);
+		context.waitTicks(2);
+		for (int i = 0; i < 7; i++) {
+			context.getInput().scroll(1);
+			context.waitTicks(1);
+		}
+		t.note(String.format(Locale.ROOT, "hour: 7 wheel steps closer: %.1f s shown from %.1f s", context.<Double, RuntimeException>computeOnClient(mc -> Timeline.viewSpan()),
+				context.<Double, RuntimeException>computeOnClient(mc -> Timeline.viewStart())));
+		context.waitTicks(2);
+		t.shot(context, "hour_close");
+		context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+		double[] row = context.computeOnClient(mc -> TimelineUi.testButton("speed"));
+		context.getInput().setCursorPos(ruler[0] * s, (ruler[1] + (ruler[1] - row[1])) * s);
+		context.waitTicks(2);
+		context.getInput().scroll(-1);
+		context.waitTicks(2);
+		context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+		t.note(String.format(Locale.ROOT, "hour: Shift + wheel: from %.1f s", context.<Double, RuntimeException>computeOnClient(mc -> Timeline.viewStart())));
+		// a length typed: 20:00
+		double[] speed = context.computeOnClient(mc -> TimelineUi.testButton("speed"));
+		context.getInput().setCursorPos(speed[0] * s, speed[1] * s);
+		context.waitTicks(2);
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		double[] item = context.computeOnClient(mc -> TimelineUi.testItem("Type a length"));
+		context.getInput().setCursorPos(item[0] * s, item[1] * s);
+		context.waitTicks(2);
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.waitTicks(2);
+		for (int k : new int[] {GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_0, GLFW.GLFW_KEY_SEMICOLON, GLFW.GLFW_KEY_0, GLFW.GLFW_KEY_0}) {
+			context.getInput().pressKey(k);
+			context.waitTicks(1);
+		}
+		t.shot(context, "hour_typing");
+		context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		context.waitTicks(2);
+		t.note("hour: typed 20:00: " + context.computeOnClient(mc -> Timeline.speedLabel() + ", " + Timeline.num2(Timeline.rate()) + "x"));
+		// the whole hour in 20 minutes, 1 minute, 10 seconds
+		world.getServer().runOnServer(sv -> sv.tickRateManager().setTickRate(100.0f));   // see "export in 3 s" below
+		for (double len : new double[] {1200, 60, 10}) {
+			context.runOnClient(mc -> {
+				Timeline.playLength = len;
+				Timeline.head = 0;
+				Timeline.play(false);
+			});
+			context.waitTicks(5);
+			context.runOnClient(mc -> {
+				Takes.testFrames = 0;
+				Takes.testLongest = 0;
+				Takes.testLast = System.nanoTime();
+			});
+			double[] a = context.computeOnClient(mc -> new double[] {System.nanoTime() * 1e-9, Timeline.head});
+			context.waitTicks(40);
+			double[] b = context.computeOnClient(mc -> new double[] {System.nanoTime() * 1e-9, Timeline.head});
+			t.note(String.format(Locale.ROOT, "hour: in %s: %.1f timeline seconds a second (wanted %.1f), %s", Timeline.clock(len), (b[1] - a[1]) / (b[0] - a[0]),
+					context.<Double, RuntimeException>computeOnClient(mc -> Timeline.rate()), context.computeOnClient(mc -> Takes.testFrames + " frames in "
+							+ Math.round((b[0] - a[0]) * 100) / 100.0 + " s, longest " + Takes.testLongest / 1000000 + " ms, strip from " + Timeline.clock(Timeline.viewStart()))));
+			context.runOnClient(mc -> {
+				if (Timeline.playing) {
+					Timeline.stop(false);
+				}
+			});
+		}
+		context.runOnClient(mc -> {
+			t.note("hour: file deleted, memory for the game " + Runtime.getRuntime().maxMemory() / 1000000 + " MB");
+			Timeline.parse(was);
+			new java.io.File(mc.gameDirectory, "photomode/takes/long test.pmtake").delete();
+		});
+		world.getServer().runOnServer(sv -> sv.tickRateManager().setTickRate(20.0f));
+		context.waitTicks(5);
+		t.note("hour: the short take again: " + context.computeOnClient(mc -> Takes.describe()));
+	}
+
 	static void run(ClientGameTestContext context, TestSingleplayerContext world, PhotomodeClientTest t) {
 		world.getServer().runCommand("gamerule spawn_mobs false");
 		world.getServer().runCommand("kill @e[type=!player]");
@@ -70,6 +176,7 @@ final class TakeSteps {
 		}
 
 		// ---- recording with the key, in the game
+		context.runOnClient(mc -> Takes.testAutosaveTicks = 40);
 		context.getInput().pressKey(GLFW.GLFW_KEY_J);
 		context.waitTicks(2);
 		t.note("take: J in the game: recording " + context.computeOnClient(mc -> Takes.recording()) + ", photo mode "
@@ -110,6 +217,7 @@ final class TakeSteps {
 		context.getInput().pressKey(GLFW.GLFW_KEY_J);
 		context.waitTicks(20);
 		t.note("take: J again: recording " + context.computeOnClient(mc -> Takes.recording()) + "; " + context.computeOnClient(mc -> Takes.describe()));
+		t.note("take: saved on the way " + Takes.testAutosaves + " times");
 		t.note("take: from its file: " + context.computeOnClient(mc -> Takes.testReload()));
 		String hole = block(context, 8, 199, 14);
 		double[] liveMe = me.get(me.size() - 1);
@@ -216,6 +324,8 @@ final class TakeSteps {
 			return Timeline.parse(before) + ", same " + before.equals(Timeline.serialize());
 		}));
 
+		hour(context, world, t, s);
+
 		// ---- export in 3 s
 		// this test framework runs one client tick to one server tick (the game itself doesn't): a server at 20 a second
 		// holds the faster client to 20 frames a second, so the (frozen) server ticks faster here
@@ -298,7 +408,18 @@ final class TakeSteps {
 		context.getInput().pressKey(GLFW.GLFW_KEY_J);
 		context.waitTicks(10);
 		t.note("J: recording " + context.computeOnClient(mc -> Takes.recording()) + "; " + context.computeOnClient(mc -> Takes.describe()));
+		// memory full: saved and ended by itself
+		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.waitTicks(30);
+		boolean on = context.computeOnClient(mc -> Takes.recording());
+		context.runOnClient(mc -> Takes.testMemoryFull());
+		context.waitTicks(110);
+		t.note("memory full: was recording " + on + ", now " + context.computeOnClient(mc -> Takes.recording() + "; " + Takes.describe()));
 		t.note("live world after: server rate " + world.getServer().computeOnServer(sv -> sv.tickRateManager().tickrate()) + ", client "
 				+ context.computeOnClient(mc -> mc.level.tickRateManager().tickrate()));
+		// left running: the game closing must save it
+		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.waitTicks(50);
+		t.note("left recording as the world closes: " + context.computeOnClient(mc -> Takes.recording()));
 	}
 }
