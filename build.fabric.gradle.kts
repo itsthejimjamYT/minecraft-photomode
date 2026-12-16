@@ -64,6 +64,10 @@ tasks.withType<Jar>().configureEach {
 	from(rootProject.file("LICENSE")) { rename { "${it}_photomode" } }
 }
 
+// The test client runs on Fabric's own client game test API, or on our copy of it (the "harness", see
+// docs/porting-notes.md) when PM_HARNESS is set; the copy's sources and mixins only go in then.
+val harness = System.getenv("PM_HARNESS") != null
+
 // Background test client (never part of the shipped jar), see CLAUDE.md "Testing".
 fabricApi {
 	configureTests {
@@ -78,6 +82,28 @@ fabricApi {
 
 // A test run never opens a window: not the loader's error window either.
 loom.runs.configureEach { property("fabric.noGui", "true") }
+
+if (harness) {
+	// Fabric's runner stays off (its mixins apply only with -Dfabric.client.gametest); ours is switched on instead.
+	loom.runs.named("clientGameTest") {
+		systemProperties.set(systemProperties.map { p -> p.filterKeys { !it.startsWith("fabric.client.gametest") } + ("pm.harness" to "1") })
+	}
+	// This version's own sources are not rewritten (the active one): the test sources go through a copy that names our API.
+	if (sc.current.isActive) {
+		val copy = tasks.register<Sync>("harnessSources") {
+			from(rootProject.file("src/gametest/java"))
+			into(layout.buildDirectory.dir("generated/harness/gametest/java"))
+			filter { it.replace("net.fabricmc.fabric.api.client.gametest.v1", "com.itsthejimjam.photomode.test.harness") }
+		}
+		sourceSets.matching { it.name == "gametest" }.configureEach { java.setSrcDirs(listOf(copy.map { it.destinationDir })) }
+		tasks.matching { it.name == "compileGametestJava" }.configureEach { dependsOn(copy) }
+	}
+} else {
+	sourceSets.matching { it.name == "gametest" }.configureEach { java.exclude("**/test/harness/**") }
+}
+tasks.matching { it.name == "processGametestResources" }.configureEach {
+	(this as ProcessResources).filesMatching("fabric.mod.json") { filter { line -> if (!harness && "photomode-harness" in line) "" else line } }
+}
 
 // PM_JAVA=<java folder>: the test client runs on that Java (what players of the version have), and
 // "-Pcheck21" compiles with its javac, to see that nothing newer is used.

@@ -1,0 +1,21 @@
+{
+	"required": true,
+	"package": "com.itsthejimjam.photomode.test.harness.mixin",
+	"compatibilityLevel": "JAVA_17",
+	"plugin": "com.itsthejimjam.photomode.test.harness.HarnessPlugin",
+	"client": [
+		"ClientMixin",
+		"DedicatedServerMixin",
+		"GlEncoderMixin",
+		"InputConstantsMixin",
+		"MainMixin",
+		"MonitorManagerMixin",
+		"OptionsMixin",
+		"ScreenMixin",
+		"ServerMixin",
+		"WindowMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
