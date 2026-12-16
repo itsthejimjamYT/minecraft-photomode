@@ -163,7 +163,7 @@ public final class SaveStates {
 		String w = mc.hasSingleplayerServer() && mc.getSingleplayerServer() != null
 				? "save:" + mc.getSingleplayerServer().getWorldData().getLevelName()
 				: mc.getCurrentServer() != null ? "server:" + mc.getCurrentServer().ip : "?";
-		return w + " | " + (mc.level == null ? "?" : mc.level.dimension().identifier().toString());
+		return w + " | " + (mc.level == null ? "?" : McWorld.dimension(mc.level).toString());
 	}
 
 	// ------------------------------------------------------------------ scenes
@@ -250,9 +250,9 @@ public final class SaveStates {
 		var cam = Mc.camera();
 		boolean fl = FreeCam.floating();
 		Rec r = CAMERAS.add();
-		r.lines.add(String.format(Locale.ROOT, "pose %.4f %.4f %.4f %.3f %.3f %.3f", fl ? FreeCam.x() : cam.position().x,
-				fl ? FreeCam.y() : cam.position().y, fl ? FreeCam.z() : cam.position().z, fl ? FreeCam.yaw() : cam.yRot(),
-				fl ? FreeCam.pitch() : cam.xRot(), fl ? FreeCam.roll() : 0.0f));
+		r.lines.add(String.format(Locale.ROOT, "pose %.4f %.4f %.4f %.3f %.3f %.3f", fl ? FreeCam.x() : McWorld.camPos(cam).x,
+				fl ? FreeCam.y() : McWorld.camPos(cam).y, fl ? FreeCam.z() : McWorld.camPos(cam).z, fl ? FreeCam.yaw() : McWorld.camYaw(cam),
+				fl ? FreeCam.pitch() : McWorld.camPitch(cam), fl ? FreeCam.roll() : 0.0f));
 		r.lines.add("lens " + FilterSession.focalIndex() + " " + Framing.getAspectIndex());
 		r.lines.add(String.format(Locale.ROOT, "focus %.4f %.4f", FilterSession.getFocusU(), FilterSession.getFocusV()));
 		CAMERAS.save();

@@ -1,3 +1,4 @@
+//? if >=1.21.2 {
 package com.itsthejimjam.photomode.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,3 +25,35 @@ public abstract class SnowWeatherMixin {
 		}
 	}
 }
+//?} else {
+/*package com.itsthejimjam.photomode.mixin;
+
+import com.itsthejimjam.photomode.TimeWeather;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.biome.Biome;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+/^*
+ * GAME WEATHER "Snow": this client draws snow everywhere (picture only, the world is untouched). Before 1.21.2 the
+ * level renderer asks each biome itself, whether it has weather at all first.
+ ^/
+@Mixin(LevelRenderer.class)
+public abstract class SnowWeatherMixin {
+	@WrapOperation(method = "renderSnowAndRain", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/biome/Biome;hasPrecipitation()Z"))
+	private boolean photomode$any(Biome biome, Operation<Boolean> original) {
+		return TimeWeather.forceSnow() || original.call(biome);
+	}
+
+	@WrapOperation(method = {"renderSnowAndRain", "tickRain"}, at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/world/level/biome/Biome;getPrecipitationAt(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/biome/Biome$Precipitation;"))
+	private Biome.Precipitation photomode$snow(Biome biome, BlockPos pos, Operation<Biome.Precipitation> original) {
+		return TimeWeather.forceSnow() ? Biome.Precipitation.SNOW : original.call(biome, pos);
+	}
+}
+*///?}

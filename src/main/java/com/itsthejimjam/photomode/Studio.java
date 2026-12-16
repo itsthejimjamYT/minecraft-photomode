@@ -21,14 +21,18 @@ import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.RemotePlayer;
+//? if >=1.21.2 {
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+//?} else {
+/*import com.itsthejimjam.photomode.McWorld.EntityRenderState;
+import com.itsthejimjam.photomode.McWorld.LivingEntityRenderState;
+*///?}
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -36,7 +40,10 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.entity.player.PlayerModelPart;
+//? if >=1.21.9 {
 import net.minecraft.world.entity.player.PlayerSkin;
+//?} else
+/*import net.minecraft.client.resources.PlayerSkin;*/
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -49,6 +56,8 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+//? if >=1.21.9
+import net.minecraft.client.input.KeyEvent;
 
 /**
  * The Studio tab (docs/zelda-ui-spec.md 6.6 - 6.9), with Minecraft's own characters:
@@ -171,8 +180,8 @@ public final class Studio {
 			}
 			if (skin == null) {
 				var mc = Minecraft.getInstance();
-				var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(a.who.id());
-				skin = info != null ? info::getSkin : mc.getSkinManager().createLookup(a.who, false);
+				var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(McWorld.id(a.who));
+				skin = info != null ? info::getSkin : McWorld.skinLookup(a.who);
 			}
 			return skin.get();
 		}
@@ -419,7 +428,7 @@ public final class Studio {
 			Toast.show("32 characters is the most");
 			return false;
 		}
-		Item it = BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
+		Item it = McWorld.byId(BuiltInRegistries.ITEM, Identifier.parse(id));
 		if (it == null || it == Items.AIR) {
 			return false;
 		}
@@ -554,12 +563,12 @@ public final class Studio {
 		Minecraft mc = Minecraft.getInstance();
 		Map<UUID, GameProfile> all = new LinkedHashMap<>();
 		if (mc.getConnection() != null) {
-			mc.getConnection().getListedOnlinePlayers().forEach(i -> all.put(i.getProfile().id(), i.getProfile()));
+			mc.getConnection().getListedOnlinePlayers().forEach(i -> all.put(McWorld.id(i.getProfile()), i.getProfile()));
 		}
 		if (mc.level != null) {
 			mc.level.players().forEach(p -> {
 				if (p.getId() >= 0) {   // stand-ins and copies have ids below 0
-					all.putIfAbsent(p.getGameProfile().id(), p.getGameProfile());
+					all.putIfAbsent(McWorld.id(p.getGameProfile()), p.getGameProfile());
 				}
 			});
 		}
@@ -569,7 +578,7 @@ public final class Studio {
 			all.remove(mc.player.getUUID());
 		}
 		List<GameProfile> l = new ArrayList<>(all.values());
-		l.sort(Comparator.comparing(GameProfile::name, String.CASE_INSENSITIVE_ORDER));
+		l.sort(Comparator.comparing(McWorld::name, String.CASE_INSENSITIVE_ORDER));
 		return l;
 	}
 
@@ -584,8 +593,8 @@ public final class Studio {
 
 	/** In view: the copy takes their place (they are not drawn while it is there); else it comes to the focus point. */
 	static boolean addPlayer(GameProfile who) {
-		var p = seen(who.id());
-		if (!add(null, who.name())) {
+		var p = seen(McWorld.id(who));
+		if (!add(null, McWorld.name(who))) {
 			return false;
 		}
 		Actor a = sel();
@@ -616,11 +625,11 @@ public final class Studio {
 	/** Test: by name. */
 	public static String testAddPlayer(String name) {
 		for (GameProfile g : players()) {
-			if (g.name().equals(name)) {
+			if (McWorld.name(g).equals(name)) {
 				addPlayer(g);
 			}
 		}
-		return players().stream().map(GameProfile::name).toList() + ", scene " + LIST.stream().map(a -> a.name).toList();
+		return players().stream().map(McWorld::name).toList() + ", scene " + LIST.stream().map(a -> a.name).toList();
 	}
 
 	/** Test: the copies of other players, and whether their own skin is there (not one of the game's default ones). */
@@ -628,7 +637,7 @@ public final class Studio {
 		StringBuilder b = new StringBuilder();
 		for (Actor a : LIST) {
 			if (a.who != null && a.entity instanceof PlayerCopy p) {
-				b.append(a.name).append(" skin ").append(p.getSkin().body().texturePath()).append("; ");
+				b.append(a.name).append(" skin ").append(McWorld.skinTexture(p.getSkin())).append("; ");
 			}
 		}
 		return b.toString();
@@ -757,13 +766,13 @@ public final class Studio {
 	}
 
 	private static ItemStack stack(String id) {
-		Item it = id == null ? null : BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
+		Item it = id == null ? null : McWorld.byId(BuiltInRegistries.ITEM, Identifier.parse(id));
 		return it == null ? ItemStack.EMPTY : new ItemStack(it);
 	}
 
 	private static void spawnItem(Actor a, Minecraft mc) {
 		try {
-			Display.ItemDisplay d = net.minecraft.world.entity.EntityTypes.ITEM_DISPLAY.create(mc.level, EntitySpawnReason.COMMAND);
+			Display.ItemDisplay d = McWorld.create(net.minecraft.world.entity.EntityTypes.ITEM_DISPLAY, mc.level, false);
 			if (d == null) {
 				return;
 			}
@@ -782,7 +791,7 @@ public final class Studio {
 	/** A placed item: its place, and its turn and size (kept in the display's own transformation). */
 	private static void placeItem(Actor a) {
 		Display.ItemDisplay d = a.prop;
-		d.snapTo(a.x, a.y, a.z, 0.0f, 0.0f);
+		McWorld.snapTo(d, a.x, a.y, a.z, 0.0f, 0.0f);
 		d.setOldPosAndRot();
 		String sig = a.yaw + "," + a.pitch + "," + a.roll + "," + a.size;
 		if (!sig.equals(a.propSig)) {
@@ -850,24 +859,24 @@ public final class Studio {
 				itemTypes();   // has the game fill its tabs
 				java.util.Set<Item> in = new java.util.LinkedHashSet<>();
 				for (String tab : new String[] {"combat", "tools_and_utilities"}) {
-					var t = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(Identifier.withDefaultNamespace(tab));
+					var t = McWorld.byId(BuiltInRegistries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace(tab));
 					if (t != null) {
 						t.getDisplayItems().forEach(i -> in.add(i.getItem()));
 					}
 				}
 				for (Item i : in) {
-					var eq = new ItemStack(i).get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
-					if (eq == null || eq.slot().getType() == EquipmentSlot.Type.HAND) {
+					EquipmentSlot eq = McWorld.wornSlot(i);
+					if (eq == null || eq.getType() == EquipmentSlot.Type.HAND) {
 						l.add(entry(i));
 					}
 				}
 				// other mods' things, wherever those mods list them (James 2026-12-16): all but blocks and worn things
 				List<ItemEntry> other = new ArrayList<>();
 				for (Item i : BuiltInRegistries.ITEM) {
-					var eq = new ItemStack(i).get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
+					EquipmentSlot eq = McWorld.wornSlot(i);
 					if (!in.contains(i) && !BuiltInRegistries.ITEM.getKey(i).getNamespace().equals("minecraft")
 							&& !(i instanceof net.minecraft.world.item.BlockItem)
-							&& (eq == null || eq.slot().getType() == EquipmentSlot.Type.HAND)) {
+							&& (eq == null || eq.getType() == EquipmentSlot.Type.HAND)) {
 						other.add(entry(i));
 					}
 				}
@@ -877,12 +886,7 @@ public final class Studio {
 			}
 			boolean animal = s.getType() != EquipmentSlot.Type.HUMANOID_ARMOR;
 			for (Item i : BuiltInRegistries.ITEM) {
-				var eq = new ItemStack(i).get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
-				//? if >=26.1 {
-				if (eq != null && eq.slot() == s && eq.canBeEquippedBy(e.typeHolder())
-				//?} else
-				/*if (eq != null && eq.slot() == s && eq.canBeEquippedBy(e.getType())*/
-						&& (!animal || eq.allowedEntities().isPresent())) {
+				if (McWorld.wearable(i, e, s, animal)) {
 					l.add(entry(i));
 				}
 			}
@@ -898,7 +902,10 @@ public final class Studio {
 	private static List<EquipmentSlot> gearSlots(LivingEntity e) {
 		boolean armor = false, hands = false, mouth = false, head = false;
 		if (Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(e)
+				//? if >=1.21.2 {
 				instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?, ?> r) {
+				//?} else
+				/*instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?> r) {*/
 			for (Object l : ((com.itsthejimjam.photomode.mixin.RendererLayersAccessor) r).photomode$layers()) {
 				armor |= l instanceof net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 				hands |= l instanceof net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
@@ -921,7 +928,7 @@ public final class Studio {
 			s.add(EquipmentSlot.LEGS);
 			s.add(EquipmentSlot.FEET);
 		}
-		for (EquipmentSlot o : new EquipmentSlot[] {EquipmentSlot.BODY, EquipmentSlot.SADDLE}) {
+		for (EquipmentSlot o : McWorld.animalSlots()) {
 			if (!gearFor(e, o).isEmpty()) {
 				s.add(o);
 			}
@@ -1044,7 +1051,7 @@ public final class Studio {
 				for (EquipmentSlot s : EquipmentSlot.values()) {
 					e.setItemSlot(s, mc.player.getItemBySlot(s).copy());
 				}
-			} else if (a.type.create(mc.level, EntitySpawnReason.COMMAND) instanceof LivingEntity le) {
+			} else if (McWorld.create(a.type, mc.level, false) instanceof LivingEntity le) {
 				e = le;
 			} else {
 				return;
@@ -1056,7 +1063,7 @@ public final class Studio {
 			if (e instanceof Mob m) {
 				m.setNoAi(true);
 			}
-			e.snapTo(a.x, a.y, a.z, a.yaw, 0.0f);
+			McWorld.snapTo(e, a.x, a.y, a.z, a.yaw, 0.0f);
 			a.entity = e;
 			place(a);
 			mc.level.addEntity(e);
@@ -1084,7 +1091,7 @@ public final class Studio {
 			headYaw = a.yaw + h[0];
 			pitch = h[1];
 		}
-		e.snapTo(a.x, a.y, a.z, a.yaw, pitch);
+		McWorld.snapTo(e, a.x, a.y, a.z, a.yaw, pitch);
 		e.setDeltaMovement(Vec3.ZERO);
 		e.yBodyRot = a.yaw;
 		e.yBodyRotO = a.yaw;
@@ -1255,9 +1262,18 @@ public final class Studio {
 	}
 
 	/** @param mainModel the character's own model (not a layer's: armour, held things) */
+	//? if >=1.21.2 {
 	public static void applyPose(Model<?> model, Object state, boolean mainModel) {
 		Actor a = TAGS.get(state);
 		ModelPart root = model.root();
+	//?} else {
+	/*public static void applyPose(Model model, Object state, boolean mainModel) {
+		Actor a = TAGS.get(state);
+		ModelPart root = McWorld.root(model);
+		if (root == null) {
+			return;
+		}
+	*///?}
 		if (a == null || a.entity == null) {
 			Rig.apply(root, null, null, null, null);   // the elbows and knees of a shared model go straight again
 			return;
@@ -1394,7 +1410,7 @@ public final class Studio {
 		}
 	}
 
-	static void nameKey(net.minecraft.client.input.KeyEvent e) {
+	static void nameKey(KeyEvent e) {
 		if (e.isEscape()) {
 			naming = false;
 		} else if (Input.key(e) == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE) {
@@ -1415,11 +1431,20 @@ public final class Studio {
 		java.util.concurrent.CompletableFuture.supplyAsync(() -> {
 			UUID[] id = new UUID[1];
 			Exception[] no = new Exception[1];
+			//? if >=1.21.9 {
 			mc.services().profileRepository().findProfilesByNames(new String[] {name}, new com.mojang.authlib.ProfileLookupCallback() {
 				@Override
 				public void onProfileLookupSucceeded(String n, UUID u) {
 					id[0] = u;
 				}
+			//?} else {
+			/*new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(mc.getProxy()).createProfileRepository()
+					.findProfilesByNames(new String[] {name}, new com.mojang.authlib.ProfileLookupCallback() {
+				@Override
+				public void onProfileLookupSucceeded(GameProfile g) {
+					id[0] = g.getId();
+				}
+			*///?}
 
 				@Override
 				public void onProfileLookupFailed(String n, Exception e) {
@@ -1435,12 +1460,18 @@ public final class Studio {
 				}
 				throw new IllegalStateException("name lookup failed", no[0]);
 			}
+			//? if >=1.21.9 {
 			var r = mc.services().sessionService().fetchProfile(id[0], true);
+			//?} else
+			/*var r = mc.getMinecraftSessionService().fetchProfile(id[0], true);*/
 			if (r == null) {
 				throw new IllegalStateException("skin lookup failed");
 			}
 			return java.util.Optional.of(r.profile());
+		//? if >=1.21.2 {
 		}, net.minecraft.util.Util.ioPool()).whenCompleteAsync((r, e) -> {
+		//?} else
+		/*}, net.minecraft.Util.ioPool()).whenCompleteAsync((r, e) -> {*/
 			looking = false;
 			if (e != null) {
 				org.slf4j.LoggerFactory.getLogger("photomode").warn("[Photomode] username lookup", e);
@@ -1450,13 +1481,13 @@ public final class Studio {
 			} else {
 				GameProfile g = r.get();
 				typedName = "";
-				if (mc.player != null && g.id().equals(mc.player.getUUID())) {
+				if (mc.player != null && McWorld.id(g).equals(mc.player.getUUID())) {
 					if (FilterSession.isActive()) {
 						addSelf();
 					}
 					return;
 				}
-				NAMED.put(g.id(), g);
+				NAMED.put(McWorld.id(g), g);
 				if (FilterSession.isActive()) {   // photo mode closed meanwhile: it waits in the list
 					addPlayer(g);
 				}
@@ -1505,7 +1536,7 @@ public final class Studio {
 		if (e instanceof net.minecraft.world.entity.player.Player && e.getId() > -7_000_000 && FilterSession.isActive()) {
 			UUID id = Takes.recordedId(e);
 			for (Actor a : LIST) {
-				if (a.who != null && a.who.id().equals(id)) {
+				if (a.who != null && McWorld.id(a.who).equals(id)) {
 					return true;   // their copy stands in for them
 				}
 			}
@@ -1647,8 +1678,8 @@ public final class Studio {
 					rows.add(SideWindow.button("Username", looking ? "Loading..." : naming ? typedName + "_" : typedName.isEmpty() ? "Type"
 							: typedName, () -> naming = !looking).enabled(!full));
 					for (GameProfile g : players()) {
-						if (jumpHas(g.name())) {
-							rows.add(SideWindow.button("player " + g.id(), "+ Add", () -> addPlayer(g)).shown(g.name()).enabled(!full));
+						if (jumpHas(McWorld.name(g))) {
+							rows.add(SideWindow.button("player " + McWorld.id(g), "+ Add", () -> addPlayer(g)).shown(McWorld.name(g)).enabled(!full));
 						}
 					}
 				}
@@ -2574,7 +2605,7 @@ public final class Studio {
 	static void writeScene(List<String> out) {
 		for (Actor a : LIST) {
 			String kind = a.real ? "me" : a.isItem() ? "item" : a.who != null ? "player" : a.type == null ? "self" : "mob";
-			String id = a.isItem() ? a.item : a.who != null ? a.who.id().toString() : a.type == null ? "-" : EntityType.getKey(a.type).toString();
+			String id = a.isItem() ? a.item : a.who != null ? McWorld.id(a.who).toString() : a.type == null ? "-" : EntityType.getKey(a.type).toString();
 			out.add(String.format(Locale.ROOT, "actor %s %s %.4f %.4f %.4f %.3f %d %.3f %.3f %.4f %d %s", kind, id, a.x, a.y,
 					a.z, a.yaw, a.lookHead ? 1 : 0, a.pitch, a.roll, a.size, a.holder == null ? -1 : LIST.indexOf(a.holder),
 					a.slot == null ? "-" : a.slot.getName()));
@@ -2586,7 +2617,7 @@ public final class Studio {
 						out.add("wore " + s.getName() + " " + BuiltInRegistries.ITEM.getKey(i.getItem()));
 					}
 				});
-				for (var t : a.who.properties().get("textures")) {
+				for (var t : McWorld.properties(a.who).get("textures")) {
 					out.add("skin " + t.value() + " " + (t.signature() == null ? "-" : t.signature()));
 				}
 			}
@@ -2630,7 +2661,7 @@ public final class Studio {
 							} else if (f[1].equals("player")) {
 								a.who = new GameProfile(UUID.fromString(f[2]), "-");
 							} else if (f[1].equals("mob")) {
-								a.type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(f[2]));
+								a.type = McWorld.byId(BuiltInRegistries.ENTITY_TYPE, Identifier.parse(f[2]));
 							}
 							if (LIST.size() < MAX) {
 								LIST.add(a);
@@ -2658,7 +2689,7 @@ public final class Studio {
 						if (cur != null && !cur.real) {
 							cur.name = line.trim().substring(5);
 							if (cur.who != null) {
-								cur.who = new GameProfile(cur.who.id(), cur.name);
+								cur.who = new GameProfile(McWorld.id(cur.who), cur.name);
 							}
 						}
 					}
@@ -2668,7 +2699,7 @@ public final class Studio {
 						com.google.common.collect.Multimap<String, com.mojang.authlib.properties.Property> m =
 								com.google.common.collect.HashMultimap.create();
 						m.put("textures", new com.mojang.authlib.properties.Property("textures", f[1], f[2].equals("-") ? null : f[2]));
-						cur.who = new GameProfile(cur.who.id(), cur.who.name(), new com.mojang.authlib.properties.PropertyMap(m));
+						cur.who = McWorld.profile(McWorld.id(cur.who), McWorld.name(cur.who), m);
 					}
 					case "pose" -> {
 						if (cur != null) {

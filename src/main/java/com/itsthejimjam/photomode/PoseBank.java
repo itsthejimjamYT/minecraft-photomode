@@ -14,6 +14,7 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+//? if >=1.21.2 {
 import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
@@ -21,6 +22,7 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.entity.state.PiglinRenderState;
 import net.minecraft.client.renderer.entity.state.SkeletonRenderState;
 import net.minecraft.client.renderer.entity.state.ZombieRenderState;
+//?}
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.monster.piglin.PiglinArmPose;
@@ -64,6 +66,7 @@ public final class PoseBank {
 
 	// ------------------------------------------------------------------ building
 
+	//? if >=1.21.2 {
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	public static int build() {
 		Minecraft mc = Minecraft.getInstance();
@@ -205,6 +208,228 @@ public final class PoseBank {
 			model.resetPose();   // the model is shared with every character drawn: leave it standing
 		}
 	}
+	//?} else {
+	/*/^ Before 1.21.2 a model is set up straight from an entity, not from a render state: each pose is set on a
+	   stand-in entity of that kind (made here, never added to the world) and on the model's own fields. ^/
+
+	/^* What a pose sets (the fields the 26.2 code sets in the render state). ^/
+	private static final class Probe {
+		boolean crouching, riding, aggressive, swing;
+		float swimAmount, walkPos, walkSpeed, age;
+		int ticksUsing;
+		HumanoidModel.ArmPose rightArmPose;
+		PiglinArmPose piglin;
+	}
+
+	private static Probe probe = new Probe();
+
+	@SuppressWarnings({"rawtypes", "unchecked"})
+	public static int build() {
+		Minecraft mc = Minecraft.getInstance();
+		List<Entry> out = new ArrayList<>();
+		net.minecraft.client.multiplayer.ClientLevel level = mc.level;
+		if (mc.player != null && level != null) {
+			EntityRenderer pr = mc.getEntityRenderDispatcher().getRenderer(mc.player);
+			net.minecraft.world.entity.LivingEntity pe = new net.minecraft.client.player.RemotePlayer(level,
+					new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Pose")) {
+				@Override
+				public int getTicksUsingItem() {
+					return probe.ticksUsing;
+				}
+
+				@Override
+				public boolean isUsingItem() {
+					return probe.ticksUsing > 0;
+				}
+
+				@Override
+				public net.minecraft.world.item.ItemStack getUseItem() {
+					return probe.ticksUsing > 0 ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CROSSBOW)
+							: net.minecraft.world.item.ItemStack.EMPTY;
+				}
+			};
+			String src = "Player";
+			add(out, src, pr, pe, "Walk", s -> walk(s));
+			add(out, src, pr, pe, "Crouch", s -> s.crouching = true);
+			add(out, src, pr, pe, "Sit", s -> s.riding = true);
+			add(out, src, pr, pe, "Swim", s -> {
+				s.swimAmount = 1.0f;
+				s.walkPos = 5.0f;
+			});
+			add(out, src, pr, pe, "Swing", s -> s.swing = true);
+			arm(out, src, pr, pe, "Hold Item", HumanoidModel.ArmPose.ITEM, 0);
+			arm(out, src, pr, pe, "Block", HumanoidModel.ArmPose.BLOCK, 0);
+			arm(out, src, pr, pe, "Aim Bow", HumanoidModel.ArmPose.BOW_AND_ARROW, 0);
+			/^ the trident's throw is THROW_SPEAR before 1.21.2; the spear itself (26.x) is not in this version ^/
+			arm(out, src, pr, pe, "Throw Trident", HumanoidModel.ArmPose.THROW_SPEAR, 0);
+			arm(out, src, pr, pe, "Crossbow Charge", HumanoidModel.ArmPose.CROSSBOW_CHARGE, 12);
+			arm(out, src, pr, pe, "Crossbow Aim", HumanoidModel.ArmPose.CROSSBOW_HOLD, 0);
+			arm(out, src, pr, pe, "Spyglass", HumanoidModel.ArmPose.SPYGLASS, 0);
+			arm(out, src, pr, pe, "Horn", HumanoidModel.ArmPose.TOOT_HORN, 0);
+			arm(out, src, pr, pe, "Brush", HumanoidModel.ArmPose.BRUSH, 10);
+		}
+		Map<EntityType<?>, EntityRenderer<?>> renderers = ((EntityRenderDispatcherAccessor) mc.getEntityRenderDispatcher())
+				.photomode$renderers();
+		EntityRenderer zr = renderers.get(net.minecraft.world.entity.EntityType.ZOMBIE);
+		if (zr != null && level != null) {
+			String src = sourceOf(net.minecraft.world.entity.EntityType.ZOMBIE);
+			var ze = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+			add(out, src, zr, ze, "Arms Out", s -> { });
+			add(out, src, zr, ze, "Attack", s -> {
+				s.aggressive = true;
+				s.swing = true;
+			});
+		}
+		EntityRenderer sr = renderers.get(net.minecraft.world.entity.EntityType.SKELETON);
+		if (sr != null && level != null) {
+			var se = net.minecraft.world.entity.EntityType.SKELETON.create(level);
+			if (se != null) {
+				se.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
+						new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW));
+			}
+			add(out, sourceOf(net.minecraft.world.entity.EntityType.SKELETON), sr, se, "Aim Bow", s -> s.aggressive = true);
+		}
+		EntityRenderer pg = renderers.get(net.minecraft.world.entity.EntityType.PIGLIN);
+		if (pg != null && level != null) {
+			String src = sourceOf(net.minecraft.world.entity.EntityType.PIGLIN);
+			var ge = new net.minecraft.world.entity.monster.piglin.Piglin(net.minecraft.world.entity.EntityType.PIGLIN, level) {
+				@Override
+				public PiglinArmPose getArmPose() {
+					return probe.piglin != null ? probe.piglin : super.getArmPose();
+				}
+
+				@Override
+				public int getTicksUsingItem() {
+					return probe.ticksUsing;
+				}
+
+				@Override
+				public net.minecraft.world.item.ItemStack getUseItem() {
+					return probe.ticksUsing > 0 ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CROSSBOW)
+							: net.minecraft.world.item.ItemStack.EMPTY;
+				}
+			};
+			add(out, src, pg, ge, "Admire", s -> s.piglin = PiglinArmPose.ADMIRING_ITEM);
+			add(out, src, pg, ge, "Dance", s -> {
+				s.piglin = PiglinArmPose.DANCING;
+				s.age = 5.0f;
+			});
+			add(out, src, pg, ge, "Crossbow Charge", s -> {
+				s.piglin = PiglinArmPose.CROSSBOW_CHARGE;
+				s.ticksUsing = 12;
+			});
+			add(out, src, pg, ge, "Crossbow Aim", s -> s.piglin = PiglinArmPose.CROSSBOW_HOLD);
+			add(out, src, pg, ge, "Attack", s -> {
+				s.piglin = PiglinArmPose.ATTACKING_WITH_MELEE_WEAPON;
+				s.swing = true;
+			});
+		}
+		BANK.clear();
+		BANK.addAll(out);
+		loaded = true;
+		Photomode.LOGGER.info("[Photomode] pose bank built: {} poses", BANK.size());
+		return BANK.size();
+	}
+
+	private static void walk(Probe s) {
+		s.walkPos = 0.0f;
+		s.walkSpeed = 1.0f;
+	}
+
+	private static void arm(List<Entry> out, String src, EntityRenderer<?> r, net.minecraft.world.entity.LivingEntity e,
+			String label, HumanoidModel.ArmPose pose, int ticks) {
+		add(out, src, r, e, label, s -> {
+			s.rightArmPose = pose;
+			s.ticksUsing = ticks;
+		});
+	}
+
+	@SuppressWarnings({"rawtypes", "unchecked"})
+	private static void add(List<Entry> out, String source, EntityRenderer r, net.minecraft.world.entity.LivingEntity e,
+			String label, Consumer<Probe> set) {
+		if (e == null || !(r instanceof LivingEntityRenderer lr) || !(lr.getModel() instanceof HumanoidModel model)) {
+			return;
+		}
+		try {
+			float[][] neutral = read(model, e, s -> { });
+			float[][] posed = read(model, e, set);
+			Map<String, float[]> parts = new LinkedHashMap<>();
+			boolean differs = false;
+			for (int i = 0; i < PARTS.length; i++) {
+				float[] v = new float[9];
+				for (int k = 0; k < 3; k++) {
+					v[k] = (float) Math.toDegrees(posed[i][k]);
+					v[3 + k] = (float) Math.toDegrees(posed[i][k] - neutral[i][k]);
+					v[6 + k] = (posed[i][3 + k] - neutral[i][3 + k]) / 16.0f;
+					differs |= Math.abs(v[3 + k]) > 0.5f || Math.abs(v[6 + k]) > 0.01f;
+				}
+				parts.put(PARTS[i], v);
+			}
+			if (!differs && !label.equals("Arms Out")) {
+				return;   // the state does not show on this model
+			}
+			out.add(new Entry(label, source, parts));
+		} catch (Throwable t) {
+			Photomode.LOGGER.warn("[Photomode] pose bank: {} ({}) could not be read: {}", label, source, t.toString());
+		} finally {
+			probe = new Probe();
+		}
+	}
+
+	@SuppressWarnings({"rawtypes", "unchecked"})
+	private static float[][] read(HumanoidModel h, net.minecraft.world.entity.LivingEntity e, Consumer<Probe> set) {
+		Probe p = new Probe();
+		set.accept(p);
+		probe = p;
+		// the model is shared with every character drawn: everything it holds is put back after
+		ModelPart root = McWorld.root(h);
+		List<ModelPart> all = root != null ? root.getAllParts().toList()
+				: List.of(h.head, h.hat, h.body, h.rightArm, h.leftArm, h.rightLeg, h.leftLeg);
+		List<net.minecraft.client.model.geom.PartPose> before = new ArrayList<>();
+		for (ModelPart m : all) {
+			before.add(m.storePose());
+		}
+		float attack = h.attackTime, swim = h.swimAmount;
+		boolean riding = h.riding, young = h.young, crouching = h.crouching;
+		HumanoidModel.ArmPose left = h.leftArmPose, right = h.rightArmPose;
+		try {
+			if (e instanceof net.minecraft.world.entity.Mob m) {
+				m.setAggressive(p.aggressive);
+			}
+			e.swingingArm = net.minecraft.world.InteractionHand.MAIN_HAND;
+			h.leftArmPose = HumanoidModel.ArmPose.EMPTY;
+			h.rightArmPose = HumanoidModel.ArmPose.EMPTY;
+			h.prepareMobModel(e, p.walkPos, p.walkSpeed, 0.0f);
+			h.attackTime = p.swing ? 0.25f : 0.0f;
+			h.riding = p.riding;
+			h.young = false;
+			h.crouching = p.crouching;
+			h.swimAmount = p.swimAmount;
+			if (p.rightArmPose != null) {
+				h.rightArmPose = p.rightArmPose;
+			}
+			h.setupAnim(e, p.walkPos, p.walkSpeed, p.age, 0.0f, 0.0f);
+			ModelPart[] ps = {h.head, h.body, h.rightArm, h.leftArm, h.rightLeg, h.leftLeg};
+			float[][] v = new float[ps.length][];
+			for (int i = 0; i < ps.length; i++) {
+				ModelPart q = ps[i];
+				v[i] = new float[] {q.xRot, q.yRot, q.zRot, q.x, q.y, q.z};
+			}
+			return v;
+		} finally {
+			for (int i = 0; i < all.size(); i++) {
+				all.get(i).loadPose(before.get(i));
+			}
+			h.attackTime = attack;
+			h.swimAmount = swim;
+			h.riding = riding;
+			h.young = young;
+			h.crouching = crouching;
+			h.leftArmPose = left;
+			h.rightArmPose = right;
+		}
+	}
+	*///?}
 
 	// ------------------------------------------------------------------ use
 

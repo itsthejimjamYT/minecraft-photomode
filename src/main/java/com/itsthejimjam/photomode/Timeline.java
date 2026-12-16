@@ -613,10 +613,10 @@ public final class Timeline {
 					Toast.show("The camera's place is not known");
 					return null;
 				}
-				var p = cam.position();
+				var p = McWorld.camPos(cam);
 				k.x = p.x; k.y = p.y; k.z = p.z;
-				k.yaw = cam.yRot();
-				k.pitch = cam.xRot();
+				k.yaw = McWorld.camYaw(cam);
+				k.pitch = McWorld.camPitch(cam);
 			} else {
 				k.x = FreeCam.x(); k.y = FreeCam.y(); k.z = FreeCam.z();
 				k.yaw = FreeCam.yaw(); k.pitch = FreeCam.pitch(); k.roll = FreeCam.roll();

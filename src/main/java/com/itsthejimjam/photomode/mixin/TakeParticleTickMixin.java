@@ -21,4 +21,12 @@ public abstract class TakeParticleTickMixin {
 	private void photomode$out(CallbackInfo ci) {
 		Takes.ambient(false);
 	}
+
+	//? if <1.21.2 {
+	/*/^ before 1.21.2 the cracks of a block being mined are made here ^/
+	@Inject(method = "crack", at = @At("HEAD"))
+	private void photomode$breaking(net.minecraft.core.BlockPos pos, net.minecraft.core.Direction dir, CallbackInfo ci) {
+		Takes.breakingEffect(pos, dir);
+	}
+	*///?}
 }

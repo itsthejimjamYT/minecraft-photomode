@@ -28,7 +28,7 @@ final class Focusable {
 			if (e.isRemoved() || Takes.hides(e) || e.level() != Minecraft.getInstance().level) {
 				return null;
 			}
-			Vec3 p = e.getEyePosition(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(
+			Vec3 p = e.getEyePosition(McWorld.partialTick(
 					!e.level().tickRateManager().isEntityFrozen(e)));
 			return new double[] {p.x, p.y, p.z};
 		}

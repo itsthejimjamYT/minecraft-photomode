@@ -17,7 +17,6 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
-import com.itsthejimjam.photomode.mixin.LevelParticleInvoker;
 import com.itsthejimjam.photomode.mixin.SyncedDataAccessor;
 import com.itsthejimjam.photomode.mixin.WalkAnimationAccessor;
 import com.mojang.authlib.GameProfile;
@@ -38,7 +37,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Leashable;
@@ -49,7 +47,10 @@ import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
+//? if >=1.21.9 {
 import net.minecraft.world.entity.player.PlayerSkin;
+//?} else
+/*import net.minecraft.client.resources.PlayerSkin;*/
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -264,7 +265,7 @@ public final class Takes {
 		}
 		if (FilterSession.isActive()) {
 			if (SettingsPanelScreen.isOpen()) {
-				mc.setScreenAndShow(null);
+				McWorld.setScreen(null);
 			}
 			FilterSession.exit();
 		}
@@ -419,11 +420,11 @@ public final class Takes {
 		if (e instanceof Player p) {
 			t.profile = p.getGameProfile();
 			t.self = e == mc.player;
-			t.name = p.getGameProfile().name();
+			t.name = McWorld.name(p.getGameProfile());
 		}
 		if (e instanceof LivingEntity le) {
 			t.living = true;
-			t.walkScale = ((WalkAnimationAccessor) le.walkAnimation).photomode$positionScale();
+			t.walkScale = McWorld.walkScale(le);
 			t.scale = le.getAttributes().hasAttribute(Attributes.SCALE) ? (float) le.getAttributeValue(Attributes.SCALE) : 1.0f;
 		}
 		if (e instanceof FallingBlockEntity fb) {
@@ -934,7 +935,7 @@ public final class Takes {
 
 	private static void jump(int n) {
 		rough = true;
-		Minecraft.getInstance().particleEngine.clearParticles();   // smoke and sparks of another moment
+		McWorld.clearParticles();   // smoke and sparks of another moment
 		List<Ev> ev = shown.events;
 		// an event at tick k happened between samples k - 1 and k: done once k is the newer of the two shown
 		while (evAt < ev.size() && ev.get(evAt).tick <= n + 1) {
@@ -1011,7 +1012,7 @@ public final class Takes {
 			switch (e.type) {
 				case BLOCK -> put(e.pos, (BlockState) e.b, null);
 				case BLOCK_EVENT -> l.blockEvent(e.pos, (Block) e.a, e.i, e.j);
-				case PARTICLE -> ((LevelParticleInvoker) l).photomode$addParticle((ParticleOptions) e.a, (e.i & 1) != 0,
+				case PARTICLE -> McWorld.addParticle(l, (ParticleOptions) e.a, (e.i & 1) != 0,
 						(e.i & 2) != 0, e.d[0], e.d[1], e.d[2], e.d[3], e.d[4], e.d[5]);
 				case SOUND -> {
 					// far from normal speed the sounds would pile up or drag: left out (this mod's choice)
@@ -1020,10 +1021,7 @@ public final class Takes {
 					}
 				}
 				case DESTROY -> l.addDestroyBlockEffect(e.pos, (BlockState) e.a);
-				//? if <26.3 {
-				case BREAKING -> l.addBreakingBlockEffect(e.pos, Direction.from3DDataValue(e.i));
-				//?} else
-				/*case BREAKING -> l.addBreakingBlockEffects(e.pos, Direction.from3DDataValue(e.i), false);*/
+				case BREAKING -> McWorld.breakingEffect(l, e.pos, Direction.from3DDataValue(e.i));
 				case CRACK -> l.destroyBlockProgress(-1000 - e.i, e.pos, e.j);
 				case FLASH -> l.setSkyFlashTime(e.i);
 				case EMITTER -> {
@@ -1084,12 +1082,12 @@ public final class Takes {
 			if (track == null) {
 				return super.getSkin();
 			}
-			if (mc.player != null && mc.player.getUUID().equals(track.profile.id())) {
+			if (mc.player != null && mc.player.getUUID().equals(McWorld.id(track.profile))) {
 				return mc.player.getSkin();
 			}
 			if (track.skin == null) {
-				var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(track.profile.id());
-				track.skin = info != null ? info::getSkin : mc.getSkinManager().createLookup(track.profile, false);
+				var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(McWorld.id(track.profile));
+				track.skin = info != null ? info::getSkin : McWorld.skinLookup(track.profile);
 			}
 			return track.skin.get();
 		}
@@ -1116,7 +1114,7 @@ public final class Takes {
 		}
 		quiet = true;
 		try {
-			Entity g = t.profile != null ? new TakePlayer(shownLevel, t) : t.type.create(shownLevel, EntitySpawnReason.LOAD);
+			Entity g = t.profile != null ? new TakePlayer(shownLevel, t) : McWorld.create(t.type, shownLevel, true);
 			if (g == null || g instanceof FishingHook) {   // a fishing line needs its player's own state: left out
 				t.bad = true;
 				return;
@@ -1222,7 +1220,7 @@ public final class Takes {
 			le.yHeadRotO = t.v(i, HEAD);
 			le.yHeadRot = near(t.v(j, HEAD), le.yHeadRotO);
 			WalkAnimationAccessor w = (WalkAnimationAccessor) le.walkAnimation;
-			w.photomode$setPositionScale(t.walkScale);
+			McWorld.setWalkScale(le, t.walkScale);
 			w.photomode$setSpeedOld(t.v(i, WALKV));
 			w.photomode$setSpeed(t.v(j, WALKV));
 			w.photomode$setPosition(t.v(j, WALK));
@@ -1268,7 +1266,7 @@ public final class Takes {
 				try {
 					t.ghost.stopRiding();
 					if (v != null) {
-						t.ghost.startRiding(v, true, false);
+						McWorld.ride(t.ghost, v);
 					}
 				} finally {
 					quiet = false;
@@ -1326,7 +1324,7 @@ public final class Takes {
 		if (shown != null) {
 			for (Track t : there) {
 				if (t.profile != null && !t.self && t.ghost instanceof Player p) {
-					m.put(t.profile.id(), p);
+					m.put(McWorld.id(t.profile), p);
 				}
 			}
 		}
@@ -1335,7 +1333,7 @@ public final class Takes {
 
 	/** Who a player in the picture is: a stand-in has an id of its own. */
 	static java.util.UUID recordedId(Entity e) {
-		return e instanceof TakePlayer p && p.track != null ? p.track.profile.id() : e.getUUID();
+		return e instanceof TakePlayer p && p.track != null ? McWorld.id(p.track.profile) : e.getUUID();
 	}
 
 	static Track of(Entity ghost) {
@@ -1367,6 +1365,7 @@ public final class Takes {
 		if (rec == null && !say || Photomode.cleanView() || PhotoCapture.wantsBigFrame()) {
 			return;
 		}
+		//? if >=1.21.2
 		gr.nextStratum();
 		Ui.begin(gr);
 		try {

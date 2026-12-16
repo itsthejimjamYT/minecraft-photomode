@@ -18,6 +18,9 @@ java {
 	withSourcesJar()
 }
 
+// The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.2): not part of newer versions.
+if (sc.current.parsed >= "1.21.2") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }
+
 tasks.withType<JavaCompile>().configureEach {
 	if (javaVersion >= 22) options.release = javaVersion
 	else {   // java.lang.foreign (video recording) is a preview in Java 21: there, but only "release" builds refuse it

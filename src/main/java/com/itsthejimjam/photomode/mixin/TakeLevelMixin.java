@@ -36,6 +36,7 @@ public abstract class TakeLevelMixin {
 		}
 	}
 
+	//? if >=1.21.2 {
 	@Inject(method = "doAddParticle", at = @At("HEAD"), cancellable = true)
 	private void photomode$particle(ParticleOptions p, boolean overrideLimiter, boolean always, double x, double y, double z,
 			double xd, double yd, double zd, CallbackInfo ci) {
@@ -43,6 +44,7 @@ public abstract class TakeLevelMixin {
 			ci.cancel();
 		}
 	}
+	//?}
 
 	@Inject(method = "playSound(DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZJ)V", at = @At("HEAD"),
 			cancellable = true)
@@ -58,6 +60,7 @@ public abstract class TakeLevelMixin {
 		Takes.destroyEffect(pos, state);
 	}
 
+	//? if >=1.21.2 {
 	//? if <26.3 {
 	@Inject(method = "addBreakingBlockEffect", at = @At("HEAD"))
 	private void photomode$breaking(BlockPos pos, Direction dir, CallbackInfo ci) {
@@ -66,6 +69,7 @@ public abstract class TakeLevelMixin {
 	private void photomode$breaking(BlockPos pos, Direction dir, boolean sound, CallbackInfo ci) {*/
 		Takes.breakingEffect(pos, dir);
 	}
+	//?}
 
 	@Inject(method = "destroyBlockProgress", at = @At("HEAD"))
 	private void photomode$crack(int id, BlockPos pos, int progress, CallbackInfo ci) {

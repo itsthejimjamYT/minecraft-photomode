@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode;
 
+//? if >=1.21.2
 import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
@@ -55,6 +56,7 @@ public final class Swings {
 		//?}
 	}
 
+	//? if >=1.21.2 {
 	/** For the pose bank: a quarter into a swing with the right hand. */
 	static void quarter(ArmedEntityRenderState s) {
 		//? if >=26.3 {
@@ -72,6 +74,7 @@ public final class Swings {
 		*///?}
 		//?}
 	}
+	//?}
 
 	//? if >=26.3 {
 	/*private static SwingStateAccessor state(LivingEntity e) {

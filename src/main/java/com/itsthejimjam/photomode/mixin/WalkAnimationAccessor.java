@@ -14,8 +14,10 @@ public interface WalkAnimationAccessor {
 	@Accessor("speed")
 	float photomode$speed();
 
+	//? if >=1.21.2 {
 	@Accessor("positionScale")
 	float photomode$positionScale();
+	//?}
 
 	@Accessor("position")
 	void photomode$setPosition(float v);
@@ -26,6 +28,8 @@ public interface WalkAnimationAccessor {
 	@Accessor("speedOld")
 	void photomode$setSpeedOld(float v);
 
+	//? if >=1.21.2 {
 	@Accessor("positionScale")
 	void photomode$setPositionScale(float v);
+	//?}
 }

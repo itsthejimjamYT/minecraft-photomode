@@ -400,7 +400,7 @@ public final class TimeWeather {
 		if (lightning <= 0.001f && v > 0.001f) {
 			var cam = Mc.camera();
 			if (cam != null) {
-				var f = cam.forwardVector();
+				var f = McWorld.camForward(cam);
 				boltAngle = (float) Math.atan2(f.z(), f.x());   // the shader's second axis is world +Z (view space is left-handed)
 			}
 		}

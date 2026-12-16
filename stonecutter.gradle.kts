@@ -30,6 +30,21 @@ stonecutter parameters {
 			replace("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
 			replace("com/mojang/blaze3d/pipeline/RenderPipeline", "com/mojang/renderpearl/api/pipeline/RenderPipeline")
 		}
+		string(current.parsed < "1.21.11") { replace("Identifier", "ResourceLocation") }
+		// Before 1.21.2 there is no GPU layer, frame graph or new post chain: the mod's own OpenGL stand-ins
+		// (src/main/java/.../legacy, compiled only for those versions) take the same names. See docs/porting-notes.md.
+		string(current.parsed < "1.21.2") {
+			replace("com.mojang.blaze3d.textures.", "com.itsthejimjam.photomode.legacy.")
+			replace("com.mojang.blaze3d.buffers.", "com.itsthejimjam.photomode.legacy.")
+			replace("com.mojang.blaze3d.GpuFormat", "com.itsthejimjam.photomode.legacy.GpuFormat")
+			replace("com.mojang.blaze3d.framegraph.", "com.itsthejimjam.photomode.legacy.")
+			replace("com.mojang.blaze3d.resource.", "com.itsthejimjam.photomode.legacy.")
+			replace("com.mojang.blaze3d.systems.GpuQuery", "com.itsthejimjam.photomode.legacy.GpuQuery")
+			replace("RenderSystem.getDevice()", "com.itsthejimjam.photomode.legacy.GpuDevice.get()")
+			replace("net.minecraft.client.renderer.PostChain;", "com.itsthejimjam.photomode.legacy.PostChain;")
+			replace("net.minecraft.client.renderer.PostPass;", "com.itsthejimjam.photomode.legacy.PostPass;")
+			replace("net.minecraft.client.renderer.LevelTargetBundle", "com.itsthejimjam.photomode.legacy.LevelTargetBundle")
+		}
 		string(current.parsed < "26.1") {
 			replace("GuiGraphicsExtractor", "GuiGraphics")
 			replace(".getClientLevel()", ".getClientWorld()")   // the test code

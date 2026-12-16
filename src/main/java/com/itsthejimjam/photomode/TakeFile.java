@@ -311,7 +311,7 @@ final class TakeFile {
 				for (double d : e.d) {
 					b.writeDouble(d);
 				}
-				b.writeIdentifier(((SoundEvent) e.a).location());
+				b.writeIdentifier(McWorld.soundId((SoundEvent) e.a));
 				b.writeEnum((SoundSource) e.b);
 			}
 			default -> {
@@ -386,7 +386,7 @@ final class TakeFile {
 
 	private static Track readTrack(RegistryFriendlyByteBuf b, BlockState[] st) {
 		Track k = new Track();
-		k.type = BuiltInRegistries.ENTITY_TYPE.getValue(b.readIdentifier());
+		k.type = McWorld.byId(BuiltInRegistries.ENTITY_TYPE, b.readIdentifier());
 		if (b.readBoolean()) {
 			k.profile = ByteBufCodecs.GAME_PROFILE.decode(b);
 		}
@@ -448,7 +448,7 @@ final class TakeFile {
 			}
 			case Takes.BLOCK_EVENT -> {
 				e.pos = b.readBlockPos();
-				e.a = BuiltInRegistries.BLOCK.getValue(b.readIdentifier());
+				e.a = McWorld.byId(BuiltInRegistries.BLOCK, b.readIdentifier());
 				e.i = b.readVarInt();
 				e.j = b.readVarInt();
 			}
@@ -466,7 +466,7 @@ final class TakeFile {
 					e.d[i] = b.readDouble();
 				}
 				Identifier id = b.readIdentifier();
-				SoundEvent s = BuiltInRegistries.SOUND_EVENT.getValue(id);
+				SoundEvent s = McWorld.byId(BuiltInRegistries.SOUND_EVENT, id);
 				e.a = s != null ? s : SoundEvent.createVariableRangeEvent(id);
 				e.b = b.readEnum(SoundSource.class);
 			}
