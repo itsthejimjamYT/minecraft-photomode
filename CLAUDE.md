@@ -738,7 +738,7 @@ fly in game".
 - **Installed in "Another One" 2026-12-16** at James's word; the jar before it is in the profile's `_old-jars`.
   Next: his own try (photo frame, creeper shake, controls); open: hide name tags, weather / sign text in takes.
 
-## Hide Name Tags, players by username (2026-12-16) - background-tested (`PM_MP=1`), NOT yet tried by James, NOT yet in his profile
+## Hide Name Tags, players by username (2026-12-16) - background-tested (`PM_MP=1`), installed in "Another One" 2026-12-16, NOT yet tried by James
 - **Studio > Scene > Hide Name Tags:** no names over players / named mobs (`TakeDrawMixin` clears the tag while the picture
   is extracted). Off after Clear Scene, like the other Hide rows.
 - **Studio > Add Character > Username:** click, type (or Ctrl+V), Enter: the name is looked up at Minecraft's own servers
