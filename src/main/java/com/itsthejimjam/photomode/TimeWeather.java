@@ -79,7 +79,7 @@ public final class TimeWeather {
 	private static long gameTicks() {
 		raw = true;
 		try {
-			return Minecraft.getInstance().level.getDefaultClockTime();
+			return Mc.dayTime(Minecraft.getInstance().level);
 		} finally {
 			raw = false;
 		}
@@ -87,7 +87,7 @@ public final class TimeWeather {
 
 	static long dayTicks() {
 		ClientLevel l = Minecraft.getInstance().level;
-		return l == null ? 0L : Math.floorMod(l.getDefaultClockTime(), 24000L);
+		return l == null ? 0L : Math.floorMod(Mc.dayTime(l), 24000L);
 	}
 
 	/** The game's day starts at 06:00 (tick 0). */

@@ -838,14 +838,20 @@ public final class SettingsPanelScreen extends Screen {
 	}
 
 	@Override
+	//? if >=26.1 {
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	//?} else
+	/*public void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {*/
 		// Deliberately empty: the picture is never dimmed.
 	}
 
 	// ------------------------------------------------------------------ drawing
 
 	@Override
+	//? if >=26.1 {
 	public void extractRenderState(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
+	//?} else
+	/*public void render(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {*/
 		if (PhotoCapture.wantsBigFrame() || Photomode.cleanView()) {
 			return;   // never in a photo; hidden in Clean View
 		}

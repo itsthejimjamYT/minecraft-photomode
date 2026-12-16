@@ -14,8 +14,10 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.multiplayer.ClientLevel;
+import org.joml.Matrix4f;
 
 /** The game's own things whose place differs between Minecraft versions. */
 public final class Mc {
@@ -90,10 +92,42 @@ public final class Mc {
 		/*return false;*/
 	}
 
-	public static CameraRenderState cameraState() {
+	/** Before 26.1: the projection the world is drawn with this frame (CameraTileMixin). */
+	public static final Matrix4f PROJECTION = new Matrix4f();
+
+	/** The projection the world is drawn with. */
+	public static Matrix4f projection() {
 		//? if >=26.2 {
-		return Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+		return Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState.projectionMatrix;
+		//?} else if >=26.1 {
+		/*return Minecraft.getInstance().gameRenderer.getGameRenderState().levelRenderState.cameraRenderState.projectionMatrix;
+		*///?} else
+		/*return PROJECTION;*/
+	}
+
+	/** The time of day the level shows, in ticks since its first day. */
+	public static long dayTime(ClientLevel level) {
+		//? if >=26.1 {
+		return level.getDefaultClockTime();
 		//?} else
-		/*return Minecraft.getInstance().gameRenderer.getGameRenderState().levelRenderState.cameraRenderState;*/
+		/*return level.getDayTime();*/
+	}
+
+	/** Before 26.1 the game resizes its picture only from the window's own event: this does it when a photo wants a size. */
+	public static void matchSize() {
+		//? if <26.1 {
+		/*Minecraft mc = Minecraft.getInstance();
+		var w = mc.getWindow();
+		if (w.getWidth() > 0 && w.getHeight() > 0 && (main().width != w.getWidth() || main().height != w.getHeight())) {
+			mc.resizeDisplay();
+		}
+		*///?}
+	}
+
+	public static void verticalLine(GuiGraphicsExtractor g, int x, int y0, int y1, int color) {
+		//? if >=26.1 {
+		g.verticalLine(x, y0, y1, color);
+		//?} else
+		/*g.vLine(x, y0, y1, color);*/
 	}
 }

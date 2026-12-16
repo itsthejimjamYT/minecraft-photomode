@@ -205,7 +205,7 @@ public final class Histogram {
 
 		graphics.fill(x + 5, bottom, x + 5 + cols, bottom + 1, fade(0x33FFFFFF));
 		for (int q = 1; q < 4; q++) {
-			graphics.verticalLine(x + 5 + q * cols / 4, plotTop, bottom, fade(0x18FFFFFF));
+			Mc.verticalLine(graphics, x + 5 + q * cols / 4, plotTop, bottom, fade(0x18FFFFFF));
 		}
 		if (!hasData) {
 			return;
@@ -227,11 +227,11 @@ public final class Histogram {
 			}
 			int bx = x + 5 + c;
 			if (luma) {
-				graphics.verticalLine(bx, bottom, bottom - barHeight(l, maxLum, span), fade(0xE0FFFFFF));
+				Mc.verticalLine(graphics, bx, bottom, bottom - barHeight(l, maxLum, span), fade(0xE0FFFFFF));
 			} else {
-				graphics.verticalLine(bx, bottom, bottom - barHeight(b, maxRgb, span), fade(0x907090FF));
-				graphics.verticalLine(bx, bottom, bottom - barHeight(g, maxRgb, span), fade(0x9070FF70));
-				graphics.verticalLine(bx, bottom, bottom - barHeight(r, maxRgb, span), fade(0x90FF7070));
+				Mc.verticalLine(graphics, bx, bottom, bottom - barHeight(b, maxRgb, span), fade(0x907090FF));
+				Mc.verticalLine(graphics, bx, bottom, bottom - barHeight(g, maxRgb, span), fade(0x9070FF70));
+				Mc.verticalLine(graphics, bx, bottom, bottom - barHeight(r, maxRgb, span), fade(0x90FF7070));
 			}
 		}
 	}

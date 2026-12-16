@@ -19,7 +19,11 @@ java {
 }
 
 tasks.withType<JavaCompile>().configureEach {
-	options.release = javaVersion
+	if (javaVersion >= 22) options.release = javaVersion
+	else {   // java.lang.foreign (video recording) is a preview in Java 21: there, but only "release" builds refuse it
+		sourceCompatibility = "$javaVersion"
+		targetCompatibility = "$javaVersion"
+	}
 	options.compilerArgs.addAll(listOf("-Xmaxerrs", "3000"))
 }
 
@@ -52,6 +56,18 @@ fabricApi {
 		enableClientGameTests = true
 		eula = true
 		clearRunDirectory = false
+	}
+}
+
+// PM_JAVA=<java folder>: the test client runs on that Java (what players of the version have), and
+// "-Pcheck21" compiles with its javac, to see that nothing newer is used.
+System.getenv("PM_JAVA")?.let { home ->
+	tasks.withType<JavaExec>().configureEach { setExecutable("$home/bin/java.exe") }
+	if (providers.gradleProperty("check21").isPresent) tasks.withType<JavaCompile>().configureEach {
+		options.isFork = true
+		options.forkOptions.executable = "$home/bin/javac.exe"
+		options.release = javaVersion
+		options.compilerArgs.addAll(listOf("--enable-preview", "-Xlint:-preview"))
 	}
 }
 

@@ -39,7 +39,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class HudSuppressMixin {
 
 	@Inject(
+			//? if >=26.1 {
 			method = {"extractCrosshair", "extractHotbarAndDecorations", "extractEffects"},
+			//?} else
+			/*method = {"renderCrosshair", "renderHotbarAndDecorations", "renderEffects"},*/
 			at = @At("HEAD"),
 			cancellable = true)
 	private void photomode$suppressVanillaHud(CallbackInfo ci) {
@@ -48,7 +51,10 @@ public class HudSuppressMixin {
 		}
 	}
 
+	//? if >=26.1 {
 	@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+	//?} else
+	/*@Inject(method = "render", at = @At("HEAD"), cancellable = true)*/
 	private void photomode$suppressAllHudWhileCapturing(CallbackInfo ci) {
 		if (FilterSession.isActive() && PhotoCapture.wantsBigFrame() && !PhotoCapture.showProgressThisFrame()) {
 			ci.cancel();

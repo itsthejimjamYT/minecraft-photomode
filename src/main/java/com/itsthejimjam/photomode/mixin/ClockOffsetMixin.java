@@ -3,15 +3,22 @@ package com.itsthejimjam.photomode.mixin;
 import com.itsthejimjam.photomode.TimeWeather;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 
+//? if >=26.1
 import net.minecraft.client.ClientClockManager;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /** Time / Weather: DAY TIME moves the clock this client shows, not the world's. */
+//? if >=26.1 {
 @Mixin(ClientClockManager.class)
+//?} else
+/*@Mixin(net.minecraft.client.multiplayer.ClientLevel.ClientLevelData.class)*/
 public abstract class ClockOffsetMixin {
+	//? if >=26.1 {
 	@ModifyReturnValue(method = "getTotalTicks", at = @At("RETURN"))
+	//?} else
+	/*@ModifyReturnValue(method = "getDayTime", at = @At("RETURN"))*/
 	private long photomode$dayTime(long ticks) {
 		return TimeWeather.shownTicks(ticks);
 	}

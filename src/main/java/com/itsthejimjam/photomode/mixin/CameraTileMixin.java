@@ -15,9 +15,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * A tiled photo draws one part of the picture a frame: the projection the frame is drawn with is narrowed to that
  * part here (the camera itself, and what the game culls for, stay those of the whole picture).
  */
+//? if >=26.1 {
 @Mixin(Camera.class)
+//?} else
+/*@Mixin(net.minecraft.client.renderer.GameRenderer.class)*/
 public class CameraTileMixin {
 
+	//? if >=26.1 {
 	@Inject(method = "extractRenderState(Lnet/minecraft/client/renderer/state/level/CameraRenderState;F)V", at = @At("TAIL"))
 	private void photomode$tile(CameraRenderState state, float partialTick, CallbackInfo ci) {
 		Matrix4f t = PhotoCapture.tileMatrix();
@@ -25,4 +29,16 @@ public class CameraTileMixin {
 			state.projectionMatrix.mulLocal(t);
 		}
 	}
+	//?} else {
+	/*@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 0,
+			target = "Lnet/minecraft/client/renderer/GameRenderer;getProjectionMatrix(F)Lorg/joml/Matrix4f;"))
+	private Matrix4f photomode$tile(Matrix4f projection) {
+		Matrix4f t = PhotoCapture.tileMatrix();
+		if (t != null) {
+			projection.mulLocal(t);
+		}
+		com.itsthejimjam.photomode.Mc.PROJECTION.set(projection);
+		return projection;
+	}
+	*///?}
 }

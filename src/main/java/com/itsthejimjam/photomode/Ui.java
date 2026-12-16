@@ -305,7 +305,10 @@ public final class Ui {
 			gr.pose().pushMatrix();
 			gr.pose().translate(x, y);
 			gr.pose().scale(size / 9.0f, size / 9.0f);
+			//? if >=26.1 {
 			gr.text(Minecraft.getInstance().font, s, 0, 0, color, shadow);
+			//?} else
+			/*gr.drawString(Minecraft.getInstance().font, s, 0, 0, color, shadow);*/
 			gr.pose().popMatrix();
 			return;
 		}

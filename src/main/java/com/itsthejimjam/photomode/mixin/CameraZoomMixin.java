@@ -14,12 +14,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * {@code calculateFov} feeds both the projection matrix and {@code Camera.getFov()}, so
  * hooking its return keeps everything consistent.
  */
+//? if >=26.1 {
 @Mixin(Camera.class)
+//?} else
+/*@Mixin(net.minecraft.client.renderer.GameRenderer.class)*/
 public class CameraZoomMixin {
 
+	//? if >=26.1 {
 	@Inject(method = "calculateFov(F)F", at = @At("RETURN"), cancellable = true)
 	private void photomode$zoomFov(float partialTicks, CallbackInfoReturnable<Float> cir) {
 		if (FilterSession.isActive()) {
+	//?} else
+	/*@Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+	private void photomode$zoomFov(Camera camera, float partialTicks, boolean world, CallbackInfoReturnable<Float> cir) {
+		if (world && FilterSession.isActive()) {*/
 			cir.setReturnValue(FilterSession.applyZoomToFov(cir.getReturnValueF()));
 		}
 	}

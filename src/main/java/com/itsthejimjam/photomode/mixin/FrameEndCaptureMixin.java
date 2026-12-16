@@ -24,12 +24,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Minecraft.class)
 public class FrameEndCaptureMixin {
 
+	//? if >=26.1 {
 	@Inject(method = "renderFrame(Z)V", at = @At("HEAD"))
+	//?} else
+	/*@Inject(method = "runTick(Z)V", at = @At("HEAD"))*/
 	private void photomode$frameStart(boolean advanceGameTime, CallbackInfo ci) {
+		Mc.matchSize();
 		PhotoCapture.beginFrame();
 	}
 
+	//? if >=26.1 {
 	@Inject(method = "renderFrame(Z)V", at = @At("TAIL"))
+	//?} else
+	/*@Inject(method = "runTick(Z)V", at = @At("TAIL"))*/
 	private void photomode$frameEnd(boolean advanceGameTime, CallbackInfo ci) {
 		RenderTarget main = Mc.main();
 		if (PhotoCapture.wantsBigFrame()) {

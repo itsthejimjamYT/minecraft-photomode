@@ -496,7 +496,7 @@ public final class Takes {
 		if (tick >= rec.clock.length) {
 			rec.clock = Arrays.copyOf(rec.clock, rec.clock.length + rec.clock.length / 2);
 		}
-		rec.clock[tick] = mc.level.getDefaultClockTime();
+		rec.clock[tick] = Mc.dayTime(mc.level);
 		rec.ticks++;
 		if (rec.ticks % 100 == 0) {
 			recFull = (recOther + rec.bytes()) / (Runtime.getRuntime().maxMemory() * MEMORY_SHARE);

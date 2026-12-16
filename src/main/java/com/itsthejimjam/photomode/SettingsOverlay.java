@@ -27,7 +27,10 @@ public final class SettingsOverlay implements HudElement {
 	private static final int METER_CLIP = 0xFFF25C5C;
 
 	@Override
+	//? if >=26.1 {
 	public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	//?} else
+	/*public void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {*/
 		if (!FilterSession.isActive()) {
 			return;
 		}

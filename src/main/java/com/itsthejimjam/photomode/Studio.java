@@ -878,7 +878,10 @@ public final class Studio {
 			boolean animal = s.getType() != EquipmentSlot.Type.HUMANOID_ARMOR;
 			for (Item i : BuiltInRegistries.ITEM) {
 				var eq = new ItemStack(i).get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
+				//? if >=26.1 {
 				if (eq != null && eq.slot() == s && eq.canBeEquippedBy(e.typeHolder())
+				//?} else
+				/*if (eq != null && eq.slot() == s && eq.canBeEquippedBy(e.getType())*/
 						&& (!animal || eq.allowedEntities().isPresent())) {
 					l.add(entry(i));
 				}

@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Window.class)
 public class WindowSizeMixin {
 
-	//? if <26.2 {
+	//? if >=26.1 && <26.2 {
 	/*/^* Before 26.2 the game resizes its picture only when the window says it was resized. ^/
 	@Inject(method = "isResized", at = @At("HEAD"), cancellable = true)
 	private void photomode$captureResize(CallbackInfoReturnable<Boolean> cir) {

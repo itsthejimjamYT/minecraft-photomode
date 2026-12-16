@@ -25,7 +25,9 @@ public abstract class FreeCamCameraMixin {
 	@Shadow private float xRot;
 	@Shadow private float yRot;
 	@Shadow private boolean detached;
+	//? if >=26.1 {
 	@Shadow private int matrixPropertiesDirty;
+	//?}
 	@Shadow @Final private Quaternionf rotation;
 	@Shadow @Final private Vector3f up;
 	@Shadow @Final private Vector3f left;
@@ -34,8 +36,12 @@ public abstract class FreeCamCameraMixin {
 
 	@Shadow protected abstract void setPosition(double x, double y, double z);
 
+	//? if >=26.1 {
 	@Inject(method = "alignWithEntity(F)V", at = @At("TAIL"))
 	private void photomode$floatCamera(float partialTicks, CallbackInfo ci) {
+	//?} else
+	/*@Inject(method = "setup", at = @At("TAIL"))
+	private void photomode$floatCamera(CallbackInfo ci) {*/
 		if (!FreeCam.floating()) {
 			com.itsthejimjam.photomode.Takes.frame();
 			double[] test = com.itsthejimjam.photomode.Takes.testCam;
@@ -56,6 +62,7 @@ public abstract class FreeCamCameraMixin {
 			this.rotation.rotateZ((float) Math.toRadians(roll));
 			this.rotation.transform(0.0f, 1.0f, 0.0f, this.up);
 			this.rotation.transform(-1.0f, 0.0f, 0.0f, this.left);
+			//? if >=26.1
 			this.matrixPropertiesDirty |= 3;
 		}
 		// Starting in first person the camera sits inside the player's head: the body is drawn

@@ -3,6 +3,11 @@ mod.version = "0.1.0"
 deps.fabric_loader = "0.19.5"
 loomx.loom_version = "1.20.2"
 
+[fabric."1.21.11"]
+mod.mc_compat = "1.21.11"
+deps.fabric_api = "0.141.7+1.21.11"
+mixins.skip = "PostChainFormatMixin"
+
 [fabric."26.1.2"]
 mod.mc_compat = "~26.1"
 deps.fabric_api = "0.155.5+26.1.2"
@@ -11,3 +16,11 @@ mixins.skip = "PostChainFormatMixin"
 [fabric."26.2"]
 mod.mc_compat = "~26.2"
 deps.fabric_api = "0.158.0+26.2"
+
+[fabric."26.3"]
+mod.mc_compat = "~26.3"
+deps.fabric_api = "0.169.4+26.3"
+
+[fabric."26.4"]
+mod.mc_compat = "~26.4"
+deps.fabric_api = "0.169.4+26.4.1"

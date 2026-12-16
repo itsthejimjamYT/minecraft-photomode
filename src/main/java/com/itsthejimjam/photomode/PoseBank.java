@@ -80,7 +80,10 @@ public final class PoseBank {
 			});
 			add(out, src, pr, "Swing", s -> {
 				((ArmedEntityRenderState) s).attackTime = 0.25f;
+				//? if >=26.1 {
 				((ArmedEntityRenderState) s).attackArm = HumanoidArm.RIGHT;
+				//?} else
+				/*((HumanoidRenderState) s).attackArm = HumanoidArm.RIGHT;*/
 			});
 			arm(out, src, pr, "Hold Item", HumanoidModel.ArmPose.ITEM, 0);
 			arm(out, src, pr, "Block", HumanoidModel.ArmPose.BLOCK, 0);

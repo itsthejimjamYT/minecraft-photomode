@@ -27,7 +27,12 @@ public abstract class TakeDrawMixin {
 		if (com.itsthejimjam.photomode.Studio.hideTags()
 				&& cir.getReturnValue() instanceof net.minecraft.client.renderer.entity.state.EntityRenderState s) {
 			s.nameTag = null;
+			//? if >=26.1 {
 			s.scoreText = null;
+			//?} else
+			/*if (s instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState a) {
+				a.scoreText = null;
+			}*/
 		}
 	}
 

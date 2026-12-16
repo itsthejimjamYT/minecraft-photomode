@@ -61,12 +61,18 @@ final class TakeNames {
 		}
 
 		@Override
+		//? if >=26.1 {
 		public void extractBackground(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
+		//?} else
+		/*public void renderBackground(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {*/
 			// the picture is not dimmed
 		}
 
 		@Override
+		//? if >=26.1 {
 		public void extractRenderState(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
+		//?} else
+		/*public void render(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {*/
 			Ui.begin(gr);
 			try {
 				TakeNames.draw(gr);

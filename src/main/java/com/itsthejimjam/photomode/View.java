@@ -30,7 +30,7 @@ public final class View {
 		if (cam == null || !cam.isInitialized() || mc.level == null) {
 			return;
 		}
-		Matrix4f proj = Mc.cameraState().projectionMatrix;
+		Matrix4f proj = Mc.projection();
 		float tx = 1.0f / Math.abs(proj.m00());
 		float ty = 1.0f / Math.abs(proj.m11());
 		if (!Float.isFinite(tx) || !Float.isFinite(ty) || Math.abs(proj.m23() + 1.0f) > 1e-4f) {

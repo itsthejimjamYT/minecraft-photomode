@@ -13,7 +13,6 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.PostPass;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 
 import org.joml.Matrix4f;
@@ -57,8 +56,7 @@ public final class LightParams {
 		}
 
 		Camera cam = Mc.camera();
-		CameraRenderState state = Mc.cameraState();
-		Matrix4f proj = state.projectionMatrix;
+		Matrix4f proj = Mc.projection();
 
 		// Perspective matrix: x_clip = m00 x, y_clip = m11 y, w_clip = -z, and
 		// z_clip = m22 z + m32. With the distance ahead d = -z the depth the game stores is
@@ -78,9 +76,9 @@ public final class LightParams {
 		if (!logged && Lights.anyOn()) {
 			logged = true;
 			Photomode.LOGGER.info(
-					"[Photomode] lights: projection m00={} m11={} m22={} m32={} m23={} | camera fov={} depthFar={} usable={}",
+					"[Photomode] lights: projection m00={} m11={} m22={} m32={} m23={} usable={}",
 					proj.m00(), proj.m11(), proj.m22(), proj.m32(), proj.m23(),
-					cam == null ? Float.NaN : cam.getFov(), state.depthFar, usable);
+					usable);
 		}
 
 		View.update();

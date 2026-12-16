@@ -219,7 +219,7 @@ public final class AutoFocus {
 
 	/** A, B and the kind of depth: distance = B / (t + A), t = depth (game) or 1 - depth (shader pack). */
 	private static float[] depthMapping(boolean pack) {
-		Matrix4f proj = Mc.cameraState().projectionMatrix;
+		Matrix4f proj = Mc.projection();
 		boolean glKind = proj.m32() < 0.0f;
 		float a = glKind ? (-proj.m22() - 1.0f) * 0.5f : proj.m22();
 		float b = glKind ? -proj.m32() * 0.5f : proj.m32();
