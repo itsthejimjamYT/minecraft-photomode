@@ -789,3 +789,17 @@ Replaces what the sections above say about the SPEED button, "Play it all in", t
 - **Menus:** a second click on what opened a menu closes it. **Wheel:** over the time = zoom, over the tracks = along in time (all
   shown: through the rows), over the names = through the rows. No Ctrl / Shift wheel.
 - Files: `tl_format 2`, `tl_speedtrack`, `tl_speedkey t speed ease`; older files load (one speed -> a speed key at 0).
+
+## Speed keys make a timelapse (2026-12-16, James: "its not making a timelapse") - checked by PM_FOCUS (also with Iris), NOT yet tried by James
+- **Why it looked like nothing:** HOLD DAYTIME is on while the camera is up, so sun, shadows and sky stood still at any speed;
+  shader packs' own clock (clouds, water) ran in real time; and over the live world a 10x stretch was itself played 10 times
+  as fast (3 s of timeline gone in 0.3 s).
+- **Now:** stretches faster than 1x move the held time of day on (`Timeline.timelapseTicks`, a function of the playhead, so scrubbing,
+  looping and exporting agree; 1x and slower stay held); Iris's frameTimeCounter and this mod's weather clock run at `rate()`.
+- **Live world: timeline seconds = video seconds** (camera keys keep their timing, only the world runs faster / slower); a TAKE is
+  retimed as before (its stretch plays 10 times as fast). Replaces "camera, take and live world follow" above for the live world.
+- **Type a length:** take = that stretch played in m:ss; live world = the stretch lasts m:ss (moves the next speed key, or adds a 1x
+  key; from "+" it starts at 10x). Last speed key with nothing after it: the live world plays on to the end of the strip.
+- Frozen live world with speed keys: runs while the timeline plays, frozen again after.
+- Limit: the live world's game ticks go only as fast as the PC manages (10x = 200 a second); the sun is exact anyway. The test
+  framework ties server ticks to frames (about 60 a second), so ticks above that are NOT measured.

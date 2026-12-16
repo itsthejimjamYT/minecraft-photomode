@@ -88,6 +88,77 @@ final class FocusSteps {
 		c.runOnClient(mc -> Timeline.stop(false));
 	}
 
+	private static String shader() {
+		return c.computeOnClient(mc -> {
+			try {
+				Object timer = Class.forName("net.irisshaders.iris.uniforms.SystemTimeUniforms").getField("TIMER").get(null);
+				return String.format(Locale.ROOT, ", shader clock %.2f", (float) timer.getClass().getMethod("getFrameTimeCounter").invoke(timer));
+			} catch (ReflectiveOperationException e) {
+				return "";
+			}
+		});
+	}
+
+	private static String day() {
+		return c.computeOnClient(mc -> String.format(Locale.ROOT, "%.2f s (%sx): day tick %d, game tick %d", Timeline.head, Timeline.num2(Timeline.rate()),
+				mc.level.getDefaultClockTime() % 24000, mc.level.getGameTime())) + shader();
+	}
+
+	private static void type(String s) {
+		for (char k : s.toCharArray()) {
+			c.getInput().pressKey(k == ':' ? GLFW.GLFW_KEY_SEMICOLON : GLFW.GLFW_KEY_0 + k - '0');
+			c.waitTicks(1);
+		}
+		c.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		c.waitTicks(2);
+	}
+
+	/** A 60x stretch over the live world, its length typed; the world frozen before. */
+	private static void timelapse(TestServerContext server) {
+		server.runCommand("time set 1000");
+		c.waitTicks(10);
+		c.runOnClient(mc -> {
+			Timeline.clearAll();
+			com.itsthejimjam.photomode.TimeWeather.setHour(8);
+			FreeCam.goTo(0.5, 203, -6.0, -90.0f, -25.0f, 0.0f);
+			FilterSession.setApertureIndex(20);
+			FreeCam.setWorldFrozen(true);
+			Timeline.head = 1;
+		});
+		c.waitTicks(3);
+		track("Speed");
+		plus(Timeline.SPEED, 0);
+		item("Type a length");
+		type("0:04");
+		t.note("timelapse: typed 0:04: " + c.computeOnClient(mc -> Timeline.serialize().lines().filter(l -> l.startsWith("tl_speed")).toList().toString()));
+		c.runOnClient(mc -> Timeline.head = 1);
+		plus(Timeline.SPEED, 0);
+		item("60x");
+		t.shot(c, "lapse_track");
+		t.note("timelapse: " + c.computeOnClient(mc -> Timeline.serialize().lines().filter(l -> l.startsWith("tl_speed")).toList() + ", plays in "
+				+ Timeline.playSeconds() + " s"));
+		c.runOnClient(mc -> {
+			Timeline.outPt = 7;
+			Timeline.head = 0;
+			Timeline.play(false);
+		});
+		int shots = 0;
+		for (int i = 0; i < 2000 && c.computeOnClient(mc -> Timeline.playing); i++) {
+			if (c.computeOnClient(mc -> Timeline.head) >= shots + 0.5) {
+				t.note("timelapse: " + day());
+				t.shot(c, "lapse_" + shots++);
+			}
+			c.waitTicks(1);
+		}
+		t.note("timelapse: ended: " + day() + ", frozen again " + c.computeOnClient(mc -> FreeCam.worldFrozen()));
+		for (double h : new double[] {3, 0}) {
+			c.runOnClient(mc -> Timeline.scrub(h, true));
+			c.waitTicks(3);
+			t.note("timelapse: scrubbed: " + day());
+		}
+		c.runOnClient(mc -> FreeCam.setWorldFrozen(false));
+	}
+
 	static void run(ClientGameTestContext context, TestServerContext server, PhotomodeClientTest test) {
 		c = context;
 		t = test;
@@ -250,6 +321,14 @@ final class FocusSteps {
 		t.note("speed: each second:" + b);
 		c.waitTicks(10);
 		t.note("speed: stopped: the world at " + c.computeOnClient(mc -> mc.level.tickRateManager().tickrate()) + " ticks a second");
+		timelapse(server);
+		c.runOnClient(mc -> {
+			Timeline.clearAll();
+			Timeline.head = 0;
+			Timeline.testCameraKey();
+			Timeline.outPt = 5;
+		});
+		c.waitTicks(3);
 		// ---- the wheel
 		double s = c.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
 		double[] r = c.computeOnClient(mc -> TimelineUi.testRuler());

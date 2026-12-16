@@ -52,8 +52,27 @@ public final class TimeWeather {
 
 	/** The clock this client shows for the game's {@code ticks}: a take brings its own (HOLD DAYTIME still wins). */
 	public static long shownTicks(long ticks) {
+		if (raw) {
+			return ticks;
+		}
+		if (hold && FilterSession.isActive()) {   // the held time of day, on the day nearest to the game's
+			long t = ticks + offset;
+			return t + Math.floorMod(heldTicks - t + 12000L, 24000L) - 12000L + Timeline.dayTicks();
+		}
 		long rec = hold ? -1L : Takes.clockTicks();
 		return (rec >= 0 ? rec : ticks) + clockOffset();
+	}
+
+	/** Set while the game's own clock is asked for. */
+	private static boolean raw;
+
+	private static long gameTicks() {
+		raw = true;
+		try {
+			return Minecraft.getInstance().level.getDefaultClockTime();
+		} finally {
+			raw = false;
+		}
 	}
 
 	private static long dayTicks() {
@@ -78,14 +97,15 @@ public final class TimeWeather {
 	private static void setShown(long want) {
 		want = Math.floorMod(want, 24000L);
 		offset = Math.floorMod(offset + want - dayTicks(), 24000L);
-		heldTicks = want;
+		heldTicks = Math.floorMod(want - Timeline.dayTicks(), 24000L);
 	}
 
 	/** Camera opened: Hold Daytime on, at the time shown now (the DAY TIME reset goes back to it). */
 	public static void onOpen() {
 		offset = 0L;
-		hold = true;
+		hold = false;
 		openTicks = dayTicks();
+		hold = true;
 		heldTicks = openTicks;
 		typed = null;
 	}
@@ -95,8 +115,9 @@ public final class TimeWeather {
 	}
 
 	public static void setHold(boolean on) {
+		long now = dayTicks();   // the time shown stays
 		hold = on;
-		heldTicks = dayTicks();
+		setShown(now);
 	}
 
 	// ---- typing a time (spec 3.11: digits and one ':', at most 5; Enter applies HH:MM, HHMM, HMM or HH; Esc cancels)
@@ -253,8 +274,7 @@ public final class TimeWeather {
 			holdRun(false);   // the release never reached the window (menu or photo mode closed)
 		}
 		if (mc.level != null && hold && FilterSession.isActive()) {
-			long game = dayTicks() - offset;
-			offset = Math.floorMod(heldTicks - game, 24000L);
+			offset = Math.floorMod(heldTicks - gameTicks(), 24000L);
 		}
 		if (mc.level != null && weather != 0 && FilterSession.isActive()) {
 			mc.level.setRainLevel(weather >= 2 ? 1.0f : 0.0f);   // Snow: falls as rain does, drawn as snow (SnowWeatherMixin)
@@ -337,7 +357,7 @@ public final class TimeWeather {
 		double dt = lastNs == 0 ? 0 : Math.min((now - lastNs) * 1e-9, 0.25);
 		lastNs = now;
 		if (!FreeCam.worldFrozen()) {
-			clock = (clock + dt) % 100000.0;
+			clock = (clock + dt * (Timeline.playing ? Timeline.rate() : 1.0)) % 100000.0;
 		}
 		return (float) clock;
 	}

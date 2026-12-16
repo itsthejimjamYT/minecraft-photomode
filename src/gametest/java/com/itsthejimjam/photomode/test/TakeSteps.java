@@ -271,6 +271,7 @@ final class TakeSteps {
 			t.note(String.format(Locale.ROOT, "take: speed %.2f / play length %.0f: %.2f timeline seconds in %.2f s (rate %.2f), playing %s", sp[0],
 					sp[1], b[1] - a[1], b[0] - a[0], (double) context.<Double, RuntimeException>computeOnClient(mc -> Timeline.rate()),
 					context.computeOnClient(mc -> Timeline.playing)));
+			t.note("take: day tick " + context.computeOnClient(mc -> mc.level.getDefaultClockTime() % 24000 + " at " + Timeline.head + " s"));
 			context.runOnClient(mc -> {
 				if (Timeline.playing) {
 					Timeline.stop(false);

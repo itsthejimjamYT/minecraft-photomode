@@ -357,6 +357,13 @@ public final class TimelineUi {
 				Key a = t.keys.get(i), b = t.keys.get(i + 1);
 				span(gr, tx(a.t), cy, tx(b.t), cy + px, a.ease == 2 ? DIVIDER : LABEL);
 			}
+			if (t.kind == Timeline.SPEED && t.on) {   // the stretches that are not 1x
+				for (Key k : t.keys) {
+					if (k.speed != 1) {
+						span(gr, tx(k.t), ry + 4, tx(Timeline.speedEnd(k.t)), ry + ROW_H - 4, 0x30FFE24D);
+					}
+				}
+			}
 			if (t.keys.isEmpty()) {
 				String empty = t.kind == Timeline.CAM ? (Timeline.indexIn(t) == 1
 						? "click + to keep the camera as it is now, at the playhead" : "(no keys)")
@@ -392,7 +399,10 @@ public final class TimelineUi {
 					}
 					Ui.text(gr, s, kx + 6, cy - hf / 2 - 1, hf, LABEL, false);
 				} else if (t.kind == Timeline.SPEED) {
-					Ui.text(gr, Timeline.num2(k.speed) + "x", kx + 6, cy - hf / 2 - 1, hf, LABEL, false);
+					String s = Timeline.num2(k.speed) + "x";
+					double end = Timeline.speedEnd(k.t);
+					String all = s + "   " + Timeline.clock(Timeline.playSeconds(k.t, Math.max(k.t, end)));
+					Ui.text(gr, k.speed != 1 && tx(end) - kx > Ui.textW(all, hf) + 14 ? all : s, kx + 6, cy - hf / 2 - 1, hf, LABEL, false);
 				}
 			}
 		}
@@ -924,7 +934,7 @@ public final class TimelineUi {
 				int what = typing;
 				typing = 0;
 				popup = null;
-				speedPick.accept(what == 1 ? v : speedStretch / v);
+				(what == 1 ? speedPick : lengthPick).accept(v);
 				return;
 			}
 			Toast.show(typing == 1 ? "Enter a speed, e.g. 3 or 0.4" : "Enter a length, e.g. 45, 20:00 or 1:00:00");
@@ -946,21 +956,22 @@ public final class TimelineUi {
 		rebuild = () -> addSpeedMenu(t, at, x, y);
 		List<Item> l = new ArrayList<>();
 		l.add(hdr("Speed from " + Timeline.clock(at) + ":"));
-		speeds(l, -1, Timeline.speedEnd(at) - at, s -> {
+		speeds(l, -1, at, s -> {
 			Timeline.head = at;
 			Timeline.addSpeed(t, s);
-		});
+		}, s -> Timeline.addStretch(t, at, s));
 		openPopup(l, x, y - 8);
 	}
 
-	/** What a typed speed goes to, and the timeline seconds a typed length is for. */
-	private static java.util.function.DoubleConsumer speedPick;
-	private static double speedStretch;
+	/** What a typed speed and a typed length go to. */
+	private static java.util.function.DoubleConsumer speedPick, lengthPick;
 
 	/** Quick choices and a row to type any other; {@code now} = the key's own (-1: a new key). */
-	private static void speeds(List<Item> l, double now, double stretch, java.util.function.DoubleConsumer pick) {
+	private static void speeds(List<Item> l, double now, double at, java.util.function.DoubleConsumer pick,
+			java.util.function.DoubleConsumer length) {
 		speedPick = pick;
-		speedStretch = stretch;
+		lengthPick = length;
+		double end = Timeline.speedEnd(at);
 		boolean own = now > 0;
 		for (double s : Timeline.SPEEDS) {
 			own &= now != s;
@@ -968,8 +979,9 @@ public final class TimelineUi {
 		}
 		l.add(opt(typing == 1 ? "Speed: " + typed + "_" : "Type a speed" + (own ? " (" + Timeline.num(now) + "x)" : ""), typing == 1 || own,
 				() -> startTyping(1)));
-		if (stretch > 0.05) {
-			l.add(opt(typing == 2 ? "Length (m:ss): " + typed + "_" : "Type a length", typing == 2, () -> startTyping(2)));
+		if (end - at > 0.05 || Timeline.take() == null) {
+			l.add(opt(typing == 2 ? "Length (m:ss): " + typed + "_" : "Type a length"
+					+ (now > 0 && end > at ? " (" + Timeline.clock(Timeline.playSeconds(at, end)) + ")" : ""), typing == 2, () -> startTyping(2)));
 		}
 	}
 
@@ -1002,9 +1014,12 @@ public final class TimelineUi {
 		if (t.kind != Timeline.FOCUS) {
 			if (t.kind == Timeline.SPEED) {
 				l.add(hdr("Speed from " + Timeline.clock(k.t) + ":"));
-				speeds(l, k.speed, Timeline.speedEnd(k.t) - k.t, s -> {
+				speeds(l, k.speed, k.t, s -> {
 					Timeline.snapshot();
 					k.speed = s;
+				}, s -> {
+					Timeline.snapshot();
+					Timeline.setStretch(t, k, s);
 				});
 			}
 			l.add(hdr(String.format(Locale.ROOT, "%s key at %s: move to the next key", kindName(t), Timeline.clock(k.t))));

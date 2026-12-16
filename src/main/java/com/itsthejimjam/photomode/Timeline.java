@@ -101,6 +101,7 @@ public final class Timeline {
 	private static long lastNs;
 	private static double waitLeft;
 	private static double worldRate = -1;
+	private static boolean refreeze;
 	private static final boolean[] armed = new boolean[4];
 	private static double playFrom;
 	private static boolean exporting;
@@ -252,12 +253,17 @@ public final class Timeline {
 				}
 			}
 		}
+		List<Key> sp = merged(SPEED);
+		if (take == null && !sp.isEmpty() && sp.get(sp.size() - 1).speed != 1 && sp.get(sp.size() - 1).t >= last) {
+			return length();   // the live world goes on at that speed: not over where it starts
+		}
 		return last > 0 ? last : length();
 	}
 
 	// ------------------------------------------------------------------ speed and the gameplay take
 
-	/** Timeline seconds (and game seconds) to one real second. */
+	/** Game seconds to one real second. A take's timeline runs as fast (its seconds are the recording's); over the live
+	 *  world the timeline's seconds are the video's: a 10x stretch of 20 s is 20 s of video of a world 10 times as fast. */
 	public static double rate() {
 		return speedAt(head);
 	}
@@ -295,6 +301,9 @@ public final class Timeline {
 
 	/** Where the playhead is {@code dt} real seconds on from t: speed keys on the way are not jumped over. */
 	static double advance(double t, double dt, int dir) {
+		if (take == null) {
+			return t + dir * dt;
+		}
 		List<Key> ks = merged(SPEED);
 		for (int n = 0; n < 1000 && dt > 1e-9; n++) {
 			double at = t + dir * 1e-7, next = dir > 0 ? Double.POSITIVE_INFINITY : Double.NEGATIVE_INFINITY;
@@ -319,6 +328,15 @@ public final class Timeline {
 
 	/** How long a and b lie apart when played. */
 	static double playSeconds(double a, double b) {
+		return take == null ? Math.max(0, b - a) : sum(a, b, s -> 1 / s);
+	}
+
+	/** Game time that went by in the stretches faster than 1x before t, in ticks: the sun moves on there. */
+	private static long timelapseTicks(double t) {
+		return Math.round(20 * sum(0, t, s -> s <= 1 ? 0 : take == null ? s : 1));
+	}
+
+	private static double sum(double a, double b, java.util.function.DoubleUnaryOperator ofSpeed) {
 		List<Key> ks = merged(SPEED);
 		double all = 0;
 		while (b - a > 1e-9) {
@@ -327,7 +345,7 @@ public final class Timeline {
 			boolean ramp = i >= 0 && i < ks.size() - 1 && ks.get(i).ease != 2;
 			int n = ramp ? 200 : 1;
 			for (int j = 0; j < n; j++) {
-				all += (end - a) / n / speedAt(ks, a + (end - a) * (j + 0.5) / n);
+				all += (end - a) / n * ofSpeed.applyAsDouble(speedAt(ks, a + (end - a) * (j + 0.5) / n));
 			}
 			a = end;
 		}
@@ -337,6 +355,51 @@ public final class Timeline {
 	/** How long the range takes to play. */
 	public static double playSeconds() {
 		return playSeconds(rangeStart(), rangeEnd());
+	}
+
+	/** The timeline has the picture: HOLD DAYTIME then holds the time of day except in timelapse stretches. */
+	private static boolean dayKeyed;
+	private static long dayTicks;
+
+	static long dayTicks() {
+		return dayTicks;
+	}
+
+	/** A speed key's stretch made {@code seconds} long when played: a take's stretch is played faster or slower, over the
+	 *  live world it ends there (the next speed key moves, or the world is back at 1x). */
+	static void setStretch(Track t, Key k, double seconds) {
+		if (take != null) {
+			k.speed = (speedEnd(k.t) - k.t) / seconds;
+			return;
+		}
+		double end = k.t + seconds;
+		for (Track o : tracks) {
+			for (Key n : o.keys) {
+				if (o.kind == SPEED && o.on && n.t > k.t + SAME && Math.abs(n.t - speedEnd(k.t)) < 1e-6) {
+					n.t = end;
+					o.sort();
+					return;
+				}
+			}
+		}
+		Key n = new Key();
+		n.ease = 2;
+		n.t = end;
+		t.keys.add(n);
+		t.sort();
+	}
+
+	/** A speed key at {@code at} whose stretch plays in so many seconds; over the live world at 10x. */
+	static void addStretch(Track t, double at, double seconds) {
+		head = at;
+		addSpeed(t, 10);
+		for (Key k : t.keys) {
+			if (Math.abs(k.t - at) < SAME) {
+				setStretch(t, k, seconds);
+				Toast.show(num(k.speed) + "x for " + clock(seconds));
+				return;
+			}
+		}
 	}
 
 	/** Where a speed key's stretch ends: the next speed key, else the end of the range. */
@@ -386,6 +449,8 @@ public final class Timeline {
 
 	/** Photo mode closes: nothing plays on, and the live world comes back. */
 	static void leave() {
+		dayKeyed = false;
+		dayTicks = 0;
 		releaseFocus();
 		exportSettle = -1;
 		if (hidMenus) {
@@ -1001,6 +1066,11 @@ public final class Timeline {
 		exporting = export;
 		playing = true;
 		worldRate = -1;
+		dayKeyed = true;
+		if (take == null && FreeCam.worldFrozen() && !merged(SPEED).isEmpty()) {   // speed keys need time to run
+			FreeCam.setWorldFrozen(false);
+			refreeze = true;
+		}
 		if (!FreeCam.floating()) {
 			FreeCam.start();
 		}
@@ -1016,6 +1086,10 @@ public final class Timeline {
 		playing = false;
 		exporting = false;
 		TimeWeather.setReplayRate(0);
+		if (refreeze) {
+			refreeze = false;
+			FreeCam.setWorldFrozen(true);
+		}
 		if (!FilterSession.isActive()) {
 			FilterSession.setFocalOverride(-1);
 		}
@@ -1091,6 +1165,11 @@ public final class Timeline {
 
 	/** Once a frame (FreeCam.frame): moves the playhead and puts camera, zoom and focus where the keys say. */
 	public static void frame() {
+		move();
+		dayTicks = dayKeyed ? timelapseTicks(head) : 0;
+	}
+
+	private static void move() {
 		if (exportSettle >= 0) {
 			if (!FilterSession.isActive()) {
 				exportSettle = -1;
@@ -1206,6 +1285,7 @@ public final class Timeline {
 	public static void scrub(double t, boolean showKeyed) {
 		head = Math.max(0, t);
 		if (showKeyed) {
+			dayKeyed = true;
 			place(head, true);
 		}
 	}

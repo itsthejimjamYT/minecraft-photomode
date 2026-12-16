@@ -2,6 +2,7 @@ package com.itsthejimjam.photomode.mixin;
 
 import com.itsthejimjam.photomode.FilterSession;
 import com.itsthejimjam.photomode.FreeCam;
+import com.itsthejimjam.photomode.Timeline;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -25,9 +26,12 @@ public class ShaderClockMixin {
 
 	@Unique
 	private float photomode$held = Float.NaN;
+	@Unique
+	private float photomode$before;
 
 	@Inject(method = "beginFrame", at = @At("HEAD"), remap = false, require = 0)
 	private void photomode$noteClock(long frameStartTime, CallbackInfo ci) {
+		photomode$before = frameTimeCounter;
 		photomode$held = FilterSession.isActive() && FreeCam.worldFrozen() ? frameTimeCounter : Float.NaN;
 	}
 
@@ -35,6 +39,9 @@ public class ShaderClockMixin {
 	private void photomode$holdClock(long frameStartTime, CallbackInfo ci) {
 		if (!Float.isNaN(photomode$held)) {
 			frameTimeCounter = photomode$held;
+		} else if (Timeline.playing && Timeline.rate() != 1.0 && frameTimeCounter >= photomode$before) {
+			// the Replay timeline's speed: the pack's clouds and water too (it starts over at an hour, as Iris does)
+			frameTimeCounter = (float) ((photomode$before + (frameTimeCounter - photomode$before) * Timeline.rate()) % 3600.0);
 		}
 	}
 }
