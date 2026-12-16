@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 import numpy as np
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/versions/'
 v = sys.argv[1]; s = 'suite_iris' if 'iris' in sys.argv[2:] else 'suite'
+s += '_' + os.environ['PM_GFX'] if os.environ.get('PM_GFX') else ''
 base = os.environ.get('PM_BASE', R + '26.2-fabric/build/' + s); cur = R + v + '/build/' + s
 num = re.compile(r'-?\d+(?:\.\d+)?')
 DROP = re.compile(r'\bfps\b|\d ms\b|frames \d+, longest|\d{4}-\d\d-\d\d|\bMB\b')
