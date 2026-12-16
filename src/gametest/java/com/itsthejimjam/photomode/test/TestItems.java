@@ -6,6 +6,10 @@ import net.fabricmc.api.ModInitializer;
 /*import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.registries.RegisterEvent;
+*///?} else {
+/*import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.RegisterEvent;
 *///?}
 
 import net.minecraft.core.Registry;
@@ -23,6 +27,9 @@ import net.minecraft.world.item.equipment.Equippable;
 //? if fabric {
 public class TestItems implements ModInitializer {
 //?} else if neoforge {
+/*@Mod("photomode_test")
+public class TestItems {
+*///?} else {
 /*@Mod("photomode_test")
 public class TestItems {
 *///?}
@@ -50,6 +57,15 @@ public class TestItems {
 	/*// the game's registries take new entries only in their RegisterEvent here
 	public TestItems(IEventBus modBus) {
 		modBus.addListener(RegisterEvent.class, e -> {
+			if (e.getRegistryKey().equals(Registries.ITEM)) {
+				addAll((key, item) -> e.register(Registries.ITEM, key.identifier(), item));
+			}
+		});
+	}
+	*///?} else {
+	/*// the game's registries take new entries only in their RegisterEvent here
+	public TestItems(FMLJavaModLoadingContext context) {
+		RegisterEvent.getBus(context.getModBusGroup()).addListener(e -> {
 			if (e.getRegistryKey().equals(Registries.ITEM)) {
 				addAll((key, item) -> e.register(Registries.ITEM, key.identifier(), item));
 			}

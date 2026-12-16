@@ -28,6 +28,13 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent;
 import net.neoforged.neoforge.common.NeoForge;
+*///?} else {
+/*import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLPaths;
 *///?}
 
 /**
@@ -130,6 +137,65 @@ public final class Loader {
 
 	public static boolean isModLoaded(String id) {
 		return ModList.get().isLoaded(id);
+	}
+}
+*///?} else {
+/*@Mod(Photomode.MOD_ID)
+public final class Loader {
+	private static final List<KeyMapping> KEYS = new ArrayList<>();
+	private static final List<Identifier> HUD_IDS = new ArrayList<>();
+	private static final List<Consumer<GuiGraphicsExtractor>> HUDS = new ArrayList<>();
+	private static final List<Runnable> STOPPING = new ArrayList<>();
+
+	// As on NeoForge the start waits for the game's key mappings (Forge makes the mods on worker threads); the game's
+	// constructor fires that event on its own thread, as Fabric's start runs. Forge 26.2 has no client-stopping
+	// event: ForgeStopMixin calls stoppingNow() where Fabric and NeoForge fire theirs (Minecraft.exitWorldAndClose).
+	public Loader() {
+		RegisterKeyMappingsEvent.BUS.addListener(e -> {
+			Photomode.init();
+			KeyMapping.Category.register(Photomode.CATEGORY.id());   // the game sorts the Controls screen by these
+			KEYS.forEach(e::register);
+		});
+		AddGuiOverlayLayersEvent.BUS.addListener(e -> {
+			for (int i = 0; i < HUDS.size(); i++) {
+				Consumer<GuiGraphicsExtractor> draw = HUDS.get(i);
+				e.getLayeredDraw().add(HUD_IDS.get(i), (gr, delta) -> draw.accept(gr));
+			}
+		});
+	}
+
+	static KeyMapping key(KeyMapping mapping) {
+		KEYS.add(mapping);
+		return mapping;
+	}
+
+	static void hud(Identifier id, Consumer<GuiGraphicsExtractor> draw) {
+		HUD_IDS.add(id);
+		HUDS.add(draw);
+	}
+
+	static void tickStart(Consumer<Minecraft> run) {
+		TickEvent.ClientTickEvent.Pre.BUS.addListener(e -> run.accept(Minecraft.getInstance()));
+	}
+
+	static void tickEnd(Consumer<Minecraft> run) {
+		TickEvent.ClientTickEvent.Post.BUS.addListener(e -> run.accept(Minecraft.getInstance()));
+	}
+
+	static void stopping(Runnable run) {
+		STOPPING.add(run);
+	}
+
+	public static void stoppingNow() {
+		STOPPING.forEach(Runnable::run);
+	}
+
+	public static Path configDir() {
+		return FMLPaths.CONFIGDIR.get();
+	}
+
+	public static boolean isModLoaded(String id) {
+		return ModList.isLoaded(id);
 	}
 }
 *///?}

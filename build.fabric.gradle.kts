@@ -31,7 +31,7 @@ tasks.withType<JavaCompile>().configureEach {
 extra["pm.props"] = mapOf("version" to "${sc.properties["mod.version"]}", "minecraft" to "${sc.properties["mod.mc_compat"]}", "java" to "$javaVersion")
 extra["pm.meta"] = listOf("fabric.mod.json")
 extra["pm.drop"] = listOf("META-INF/neoforge.mods.toml", "META-INF/mods.toml")
-extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() }
+extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "ForgeStopMixin"   // Forge only
 extra["pm.oldDepth"] = sc.current.parsed < "26.2"
 extra["pm.triangle"] = sc.current.parsed >= "26.4"
 extra["pm.spirv"] = sc.current.parsed >= "26.3"

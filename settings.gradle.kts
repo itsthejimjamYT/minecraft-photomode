@@ -10,6 +10,8 @@ pluginManagement {
 	plugins {
 		id("net.neoforged.moddev") version "2.0.150"
 		id("net.neoforged.moddev.legacyforge") version "2.0.150"
+		id("net.minecraftforge.gradle") version "7.0.42"
+		id("net.minecraftforge.jarjar") version "0.2.3"
 	}
 }
 
@@ -27,7 +29,7 @@ stonecutter {
 		}
 		match("1.21.11", "fabric")
 		match("26.1.2", "fabric")
-		match("26.2", "fabric", "neoforge")
+		match("26.2", "fabric", "neoforge", "forge")
 		match("26.3", "fabric")
 		match("26.4", "fabric")
 		vcsVersion = "26.2-fabric"

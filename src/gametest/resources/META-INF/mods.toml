@@ -1,0 +1,16 @@
+# The background tests as a mod of their own (Forge; Fabric: fabric.mod.json). Never part of the shipped jar.
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "photomode_test"
+version = "1.0.0"
+displayName = "Photomode background tests"
+
+[[dependencies.photomode_test]]
+modId = "photomode"
+mandatory = true
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "CLIENT"

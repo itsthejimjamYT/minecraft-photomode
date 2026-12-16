@@ -34,7 +34,7 @@ extra["pm.props"] = mapOf("version" to "${sc.properties["mod.version"]}", "minec
 	"java" to "$javaVersion", "loader" to sc.properties["deps.neoforge"].split('.').take(2).joinToString("."))
 extra["pm.meta"] = listOf("META-INF/neoforge.mods.toml")
 extra["pm.drop"] = listOf("fabric.mod.json", "META-INF/mods.toml")
-extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() }
+extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "ForgeStopMixin"   // Forge only
 extra["pm.oldDepth"] = sc.current.parsed < "26.2"
 extra["pm.triangle"] = sc.current.parsed >= "26.4"
 extra["pm.spirv"] = sc.current.parsed >= "26.3"
@@ -51,6 +51,7 @@ tasks.withType<Jar>().configureEach {
 
 // Background test client (never part of the shipped jar), see CLAUDE.md "Testing" and docs/porting-notes.md: the
 // test sources run as a second mod (photomode_test) on our test harness; run folder build/run/clientGameTest as Fabric's.
+apply(from = rootProject.file("gradle/testrun.gradle.kts"))
 val gametest = sourceSets.create("gametest") {
 	compileClasspath += sourceSets.main.get().output
 	runtimeClasspath += sourceSets.main.get().output
@@ -67,8 +68,20 @@ neoForge {
 			sourceSet = gametest
 			loadedMods = listOf(mods["photomode"], mods["photomode_test"])
 			systemProperty("pm.harness", "1")
-			systemProperty("fml.earlyWindowControl", "false")
+			jvmArgument("-javaagent:${extra["pm.agentJar"]}")
+			programArguments.addAll("--username", "Player0")   // the name (and so the skin) Fabric's test client has
 		}
+	}
+}
+// NeoForge's own early loading window stays off (it would show before the game's hidden one): FML reads that only
+// from config/fml.toml in the run folder (FMLConfig, earlyWindowControl; no system property).
+tasks.named("runClientGameTest") {
+	doFirst {
+		val f = file("build/run/clientGameTest/config/fml.toml")
+		f.parentFile.mkdirs()
+		val keys = mapOf("earlyWindowControl" to "false", "versionCheck" to "false")   // no window, nothing asked from the net
+		val lines = if (f.exists()) f.readLines().filter { l -> keys.keys.none { l.trimStart().startsWith(it) } } else listOf()
+		f.writeText((lines + keys.map { "${it.key} = ${it.value}" }).joinToString("\n") + "\n")
 	}
 }
 tasks.named<ProcessResources>("processGametestResources") {
