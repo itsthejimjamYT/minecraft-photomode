@@ -12,7 +12,7 @@
 	"environment": "client",
 	"entrypoints": {
 		"client": [
-			"com.itsthejimjam.photomode.Photomode"
+			"com.itsthejimjam.photomode.Loader"
 		]
 	},
 	"mixins": [

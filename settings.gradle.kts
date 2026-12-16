@@ -5,6 +5,11 @@ pluginManagement {
 		maven("https://maven.fabricmc.net/") { name = "Fabric" }
 		maven("https://maven.neoforged.net/releases/") { name = "NeoForged" }
 		maven("https://maven.kikugie.dev/releases") { name = "KikuGie" }
+		maven("https://maven.minecraftforge.net/") { name = "Forge" }
+	}
+	plugins {
+		id("net.neoforged.moddev") version "2.0.150"
+		id("net.neoforged.moddev.legacyforge") version "2.0.150"
 	}
 }
 
@@ -22,7 +27,7 @@ stonecutter {
 		}
 		match("1.21.11", "fabric")
 		match("26.1.2", "fabric")
-		match("26.2", "fabric")
+		match("26.2", "fabric", "neoforge")
 		match("26.3", "fabric")
 		match("26.4", "fabric")
 		vcsVersion = "26.2-fabric"
