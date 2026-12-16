@@ -42,7 +42,9 @@ else
 fi
 # Which renderer the game uses (26.2 and later can choose; 26.4 takes Vulkan by itself): PM_GFX=vulkan or opengl (default).
 case $V in 1.*|26.1*) ;; *)
-  [ -f $RUN/options.txt ] || echo 'preferredGraphicsBackend:"default"' > $RUN/options.txt
+  # a settings file without a version number counts as an old one, and the game then resets this choice
+  [ -f $RUN/options.txt ] || { W=$(unzip -p $GRADLE_USER_HOME/caches/fabric-loom/${V%-*}/minecraft-merged.jar version.json | grep -oE '"world_version": *[0-9]+' | grep -oE '[0-9]+$')
+    printf 'version:%s\npreferredGraphicsBackend:"default"\n' "$W" > $RUN/options.txt; }
   grep -q '^preferredGraphicsBackend:' $RUN/options.txt || echo 'preferredGraphicsBackend:"default"' >> $RUN/options.txt
   sed -i "s|^preferredGraphicsBackend:.*|preferredGraphicsBackend:\"${PM_GFX:-opengl}\"|" $RUN/options.txt ;;
 esac
