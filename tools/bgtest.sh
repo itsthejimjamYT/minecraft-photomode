@@ -20,7 +20,7 @@ mkdir -p $RUN/mods $RUN/shaderpacks $RUN/config
 rm -f $RUN/mods/iris-*.jar $RUN/mods/sodium-*.jar
 if [ "$1" = iris ]; then
   PACK="${2:-ComplementaryUnbound_r5.9.3.zip}"
-  cp $SRC/mods/*.jar $RUN/mods/; cp "$SRC/shaderpacks/$PACK" $RUN/shaderpacks/
+  cp $SRC/mods/*.jar $RUN/mods/; cp "/e/Claude/Minecraft/_scratch/pm_iris/shaderpacks/$PACK" $RUN/shaderpacks/
   printf 'enableShaders=true\nshaderPack=%s\ndisableUpdateMessage=true\n' "$PACK" > $RUN/config/iris.properties
   echo "with Iris, pack $PACK"
 fi
