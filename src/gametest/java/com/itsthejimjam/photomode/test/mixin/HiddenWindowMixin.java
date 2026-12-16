@@ -1,11 +1,17 @@
 package com.itsthejimjam.photomode.test.mixin;
 
-import com.mojang.blaze3d.platform.Window;
+//? if >=26.4 {
+/*import com.mojang.blaze3d.platform.Window;
+*///?} else
+import net.minecraft.client.Minecraft;
 
 import org.spongepowered.asm.mixin.Mixin;
 
-/** Since 26.4 the game makes its window hidden and shows it later: never in a test run (see BackgroundWindowMixin). */
-@Mixin(Window.class)
+/** The game shows its window some time after making it (26.2, 26.4): never in a test run (see BackgroundWindowMixin). */
+//? if >=26.4 {
+/*@Mixin(Window.class)
+*///?} else
+@Mixin(Minecraft.class)
 public class HiddenWindowMixin {
 	//? if >=26.4 {
 	/*@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "*", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE",
@@ -14,4 +20,11 @@ public class HiddenWindowMixin {
 		return true;
 	}
 	*///?}
+
+	//? if >=26.2 <26.3 {
+	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "*", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE",
+			target = "Lorg/lwjgl/glfw/GLFW;glfwShowWindow(J)V"))
+	private void photomodeTest$stayHidden(long window, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
+	}
+	//?}
 }

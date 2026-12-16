@@ -1,6 +1,8 @@
 package com.itsthejimjam.photomode;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 
 import java.io.File;
@@ -77,6 +79,12 @@ public final class VideoGrab {
 	/** End of a frame (FrameEndCaptureMixin): pick up finished reads, start a new one when a frame is due. */
 	public static void onFrameEnd(RenderTarget main) {
 		boolean rec = VideoRecorder.recording();
+		if (VulkanInfo.active()) {
+			if (rec) {
+				grabVulkan(main);
+			}
+			return;
+		}
 		if (!rec) {
 			if (pbo[0] != 0 && !VideoRecorder.closingLast()) {
 				freeBuffers();
@@ -150,6 +158,47 @@ public final class VideoGrab {
 		} finally {
 			GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, oldPack);
 		}
+	}
+
+	private static int reading;
+
+	/** The same through the game's own copy: at most 4 reads under way. The whole picture is read, the frame cut out of it. */
+	private static void grabVulkan(RenderTarget main) {
+		GpuTexture color = main.getColorTexture();
+		if (reading >= RING || color == null || main.width < x0 + w || main.height < y0 + h) {
+			if (VideoRecorder.claim() >= 0) {
+				VideoRecorder.leftOut();
+			}
+			return;
+		}
+		long slot = VideoRecorder.claim();
+		if (slot < 0) {
+			return;
+		}
+		int fullW = main.width, cutX = x0, cutY = y0, cutW = w, cutH = h;
+		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "photomode video read",
+				GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, (long) fullW * main.height * 4);
+		reading++;
+		Mc.copyToBuffer(color, buffer, () -> {
+			reading--;
+			try {
+				if (VideoRecorder.recording()) {
+					Mc.read(buffer, data -> {
+						ByteBuffer cut = org.lwjgl.system.MemoryUtil.memAlloc(cutW * cutH * 4);
+						try {
+							for (int y = 0; y < cutH; y++) {
+								cut.put(y * cutW * 4, data, ((cutY + y) * fullW + cutX) * 4, cutW * 4);
+							}
+							VideoRecorder.offer(cut, cutW, cutH, slot);
+						} finally {
+							org.lwjgl.system.MemoryUtil.memFree(cut);
+						}
+					});
+				}
+			} finally {
+				buffer.close();
+			}
+		});
 	}
 
 	private static void freeBuffers() {
