@@ -1093,6 +1093,7 @@ public final class SettingsPanelScreen extends Screen {
 		boolean left = event.button() == 0;
 		boolean mid = event.button() == 2;
 		FreeCam.menuLeftHeld |= left;
+		Studio.stopNaming();
 		SideWindow win = sideWindow();
 
 		if (Keys.isOpen()) {
@@ -1378,6 +1379,15 @@ public final class SettingsPanelScreen extends Screen {
 	}
 
 	@Override
+	public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+		if (sideWindow() == STUDIO_WIN && openCell == null && !Keys.isOpen() && Studio.naming()) {
+			Studio.nameChar(event.codepoint());
+			return true;
+		}
+		return super.charTyped(event);
+	}
+
+	@Override
 	public boolean keyPressed(KeyEvent event) {
 		int key = event.key();
 		if (key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT) {
@@ -1391,6 +1401,10 @@ public final class SettingsPanelScreen extends Screen {
 		SideWindow win = sideWindow();
 		if (Keys.isOpen()) {
 			Keys.key(event);
+			return true;
+		}
+		if (win == STUDIO_WIN && openCell == null && Studio.naming()) {
+			Studio.nameKey(event);
 			return true;
 		}
 		if (replayFront && openCell == null && TimelineUi.keyPressed(key, ctrl || event.hasControlDown())) {

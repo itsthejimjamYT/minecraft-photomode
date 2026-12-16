@@ -24,6 +24,11 @@ public abstract class TakeDrawMixin {
 	@Inject(method = "extractEntity", at = @At("RETURN"))
 	private void photomode$gearOut(Entity entity, float part, CallbackInfoReturnable<?> cir) {
 		com.itsthejimjam.photomode.Studio.reading(entity, false);
+		if (com.itsthejimjam.photomode.Studio.hideTags()
+				&& cir.getReturnValue() instanceof net.minecraft.client.renderer.entity.state.EntityRenderState s) {
+			s.nameTag = null;
+			s.scoreText = null;
+		}
 	}
 
 	@ModifyVariable(method = "extractEntity", at = @At("HEAD"), argsOnly = true)

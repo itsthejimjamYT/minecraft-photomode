@@ -737,3 +737,12 @@ fly in game".
   test framework when the world closes (seen in about 1 run in 4 with the profile's mods). The framework is not in his game.
 - **Installed in "Another One" 2026-12-16** at James's word; the jar before it is in the profile's `_old-jars`.
   Next: his own try (photo frame, creeper shake, controls); open: hide name tags, weather / sign text in takes.
+
+## Hide Name Tags, players by username (2026-12-16) - background-tested (`PM_MP=1`), NOT yet tried by James, NOT yet in his profile
+- **Studio > Scene > Hide Name Tags:** no names over players / named mobs (`TakeDrawMixin` clears the tag while the picture
+  is extracted). Off after Clear Scene, like the other Hide rows.
+- **Studio > Add Character > Username:** click, type (or Ctrl+V), Enter: the name is looked up at Minecraft's own servers
+  (`services().profileRepository()` / `sessionService()`, off the render thread) and the copy is added with that player's
+  current skin, no gear. Looked-up players stay in the Players list until the game closes; a saved scene keeps the skin.
+  Unknown name: "No player named X". While typing, keys don't fly the camera. Checked with two real names and a
+  made-up one. **Not checked:** no internet ("Can't reach Minecraft's servers"), Ctrl+V.

@@ -11,6 +11,7 @@ import com.itsthejimjam.photomode.SettingsPanelScreen;
 import com.itsthejimjam.photomode.Studio;
 import com.itsthejimjam.photomode.Takes;
 import com.itsthejimjam.photomode.Timeline;
+import com.itsthejimjam.photomode.View;
 import com.mojang.authlib.GameProfile;
 
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -166,6 +167,67 @@ final class LongSteps {
 			context.waitTicks(6);
 			t.note("mp: after Clear Scene, real one hidden " + context.computeOnClient(mc -> mc.level.players().stream().filter(p -> p.getId() >= 0
 					&& p != mc.player).map(Studio::hiddenInPicture).toList()));
+			// name tags, and players by username (asks Minecraft's own servers)
+			context.runOnClient(mc -> {
+				FreeCam.start();
+				FreeCam.goTo(2.5, 202.0, 0.5, 0.0f, 5.0f, 0.0f);
+				SettingsPanelScreen.testOpenTab("Studio");
+				Studio.setSection(0);
+			});
+			context.waitTicks(6);
+			t.shot(context, "name_1_tags");
+			context.runOnClient(mc -> Studio.testHide(4, true));
+			context.waitTicks(4);
+			t.shot(context, "name_2_hidden");
+			context.runOnClient(mc -> {
+				Studio.testHide(4, false);
+				Studio.setSection(1);
+			});
+			context.waitTicks(4);
+			for (String n : new String[] {"jeb_", "Notch", "zz_nosuch_9x7q"}) {
+				double[] p = context.computeOnClient(mc -> SettingsPanelScreen.testPoint("#Username"));
+				double g = context.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
+				context.getInput().setCursorPos(p[2] * g + 12, p[1] * g);
+				context.waitTick();
+				context.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+				context.waitTick();
+				String was = context.computeOnClient(mc -> at(new double[] {View.px, View.py, View.pz}));
+				context.getInput().holdKeyFor(org.lwjgl.glfw.GLFW.GLFW_KEY_D, 8);
+				context.getInput().typeChars(n + " !");
+				context.waitTicks(2);
+				t.shot(context, "name_3_typed_" + n);
+				String now = context.computeOnClient(mc -> at(new double[] {View.px, View.py, View.pz}));
+				context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER);
+				context.waitTicks(100);
+				t.note("mp: username " + n + ": camera " + was + " -> " + now + "; "
+						+ context.computeOnClient(mc -> Studio.testAddPlayer("-") + " " + Studio.testNamed()));
+				t.shot(context, "name_4_" + n);
+				context.runOnClient(mc -> Studio.setSection(1));
+				context.waitTicks(3);
+			}
+			context.runOnClient(mc -> {   // both side by side, seen from the front
+				for (int i = 1; i <= 2; i++) {
+					var a = Studio.get(i);
+					a.x = 1.6 + i * 1.1;
+					a.y = 200;
+					a.z = 4.6;
+					a.yaw = 180;
+				}
+				FreeCam.goTo(3.6, 201.4, 1.4, 0.0f, 5.0f, 0.0f);
+				Studio.testGear(1, "mainhand", "minecraft:diamond_sword");
+				Studio.setSection(0);
+			});
+			context.waitTicks(10);
+			t.shot(context, "name_6_both");
+			t.note("mp: scene with them saved and read: " + context.computeOnClient(mc -> Studio.testRoundTrip()));
+			context.waitTicks(40);
+			t.shot(context, "name_5_read");
+			t.photo(context, "name_photo");
+			context.runOnClient(mc -> {
+				Studio.clear();
+				mc.setScreenAndShow(null);
+			});
+			context.waitTicks(6);
 			server.runCommand("say a chat line");
 			context.waitTicks(3);
 			t.photo(context, "mp_photo");

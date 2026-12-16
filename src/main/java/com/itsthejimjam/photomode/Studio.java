@@ -564,6 +564,7 @@ public final class Studio {
 			});
 		}
 		Takes.playersShown().forEach((id, e) -> all.putIfAbsent(id, e.getGameProfile()));
+		NAMED.forEach(all::putIfAbsent);
 		if (mc.player != null) {
 			all.remove(mc.player.getUUID());
 		}
@@ -620,6 +621,17 @@ public final class Studio {
 			}
 		}
 		return players().stream().map(GameProfile::name).toList() + ", scene " + LIST.stream().map(a -> a.name).toList();
+	}
+
+	/** Test: the copies of other players, and whether their own skin is there (not one of the game's default ones). */
+	public static String testNamed() {
+		StringBuilder b = new StringBuilder();
+		for (Actor a : LIST) {
+			if (a.who != null && a.entity instanceof PlayerCopy p) {
+				b.append(a.name).append(" skin ").append(p.getSkin().body().texturePath()).append("; ");
+			}
+		}
+		return b.toString();
 	}
 
 	private static void openPage() {
@@ -1346,11 +1358,104 @@ public final class Studio {
 	}
 
 	// ---- Hide Players / Monsters / Villagers / Animals (spec 6.6: Zelda's Hide Link / Monsters / NPCs / Animals)
-	public static final String[] HIDE_LABELS = {"Hide Players", "Hide Monsters", "Hide Villagers", "Hide Animals"};
-	static final boolean[] HIDE = new boolean[4];
+	public static final String[] HIDE_LABELS = {"Hide Players", "Hide Monsters", "Hide Villagers", "Hide Animals", "Hide Name Tags"};
+	static final boolean[] HIDE = new boolean[HIDE_LABELS.length];
 
 	static boolean anyHidden() {
-		return HIDE[0] || HIDE[1] || HIDE[2] || HIDE[3];
+		return HIDE[0] || HIDE[1] || HIDE[2] || HIDE[3] || HIDE[4];
+	}
+
+	/** Names over players, named mobs and copies are left out of the picture. */
+	public static boolean hideTags() {
+		return HIDE[4] && FilterSession.isActive();
+	}
+
+	// ---- Add Character > Username: any player's skin, looked up where the game itself looks skins up (James 2026-12-16)
+	private static final Map<UUID, GameProfile> NAMED = new LinkedHashMap<>();   // those looked up since the game started
+	private static boolean naming;
+	private static boolean looking;
+	private static String typedName = "";
+
+	/** A username is being typed: every key belongs to it. */
+	static boolean naming() {
+		return naming && section == 1 && !page;
+	}
+
+	static void stopNaming() {
+		naming = false;
+	}
+
+	static void nameChar(int c) {
+		if (typedName.length() < 16 && (c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_')) {
+			typedName += (char) c;
+		}
+	}
+
+	static void nameKey(net.minecraft.client.input.KeyEvent e) {
+		if (e.isEscape()) {
+			naming = false;
+		} else if (e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE) {
+			typedName = typedName.substring(0, Math.max(0, typedName.length() - 1));
+		} else if (e.isPaste()) {
+			Minecraft.getInstance().keyboardHandler.getClipboard().trim().chars().forEach(Studio::nameChar);
+		} else if (e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+			naming = false;
+			if (!typedName.isEmpty()) {
+				lookUp(typedName);
+			}
+		}
+	}
+
+	private static void lookUp(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		looking = true;
+		java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+			UUID[] id = new UUID[1];
+			Exception[] no = new Exception[1];
+			mc.services().profileRepository().findProfilesByNames(new String[] {name}, new com.mojang.authlib.ProfileLookupCallback() {
+				@Override
+				public void onProfileLookupSucceeded(String n, UUID u) {
+					id[0] = u;
+				}
+
+				@Override
+				public void onProfileLookupFailed(String n, Exception e) {
+					no[0] = e;
+				}
+			});
+			if (id[0] == null) {
+				if (no[0] instanceof com.mojang.authlib.yggdrasil.ProfileNotFoundException) {
+					return java.util.Optional.<GameProfile>empty();
+				}
+				throw new IllegalStateException("name lookup failed", no[0]);
+			}
+			var r = mc.services().sessionService().fetchProfile(id[0], true);
+			if (r == null) {
+				throw new IllegalStateException("skin lookup failed");
+			}
+			return java.util.Optional.of(r.profile());
+		}, net.minecraft.util.Util.ioPool()).whenCompleteAsync((r, e) -> {
+			looking = false;
+			if (e != null) {
+				org.slf4j.LoggerFactory.getLogger("photomode").warn("[Photomode] username lookup", e);
+				Toast.show("Can't reach Minecraft's servers");
+			} else if (r.isEmpty()) {
+				Toast.show("No player named " + name);
+			} else {
+				GameProfile g = r.get();
+				typedName = "";
+				if (mc.player != null && g.id().equals(mc.player.getUUID())) {
+					if (FilterSession.isActive()) {
+						addSelf();
+					}
+					return;
+				}
+				NAMED.put(g.id(), g);
+				if (FilterSession.isActive()) {   // photo mode closed meanwhile: it waits in the list
+					addPlayer(g);
+				}
+			}
+		}, mc);
 	}
 
 	/** Test: IDLE ANIMATION of the last placed character. */
@@ -1533,6 +1638,8 @@ public final class Studio {
 					var p = Minecraft.getInstance().player;
 					rows.add(SideWindow.button(p == null ? "You" : p.getName().getString(), "+ Add", Studio::addSelf)
 							.enabled(!full));
+					rows.add(SideWindow.button("Username", looking ? "Loading..." : naming ? typedName + "_" : typedName.isEmpty() ? "Type"
+							: typedName, () -> naming = !looking).enabled(!full));
 					for (GameProfile g : players()) {
 						if (jumpHas(g.name())) {
 							rows.add(SideWindow.button("player " + g.id(), "+ Add", () -> addPlayer(g)).shown(g.name()).enabled(!full));
