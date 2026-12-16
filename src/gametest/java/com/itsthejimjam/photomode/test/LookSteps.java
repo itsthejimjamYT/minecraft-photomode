@@ -46,7 +46,10 @@ final class LookSteps {
 	}
 
 	private static Map<String, Object> read(Minecraft mc, Entity e) {
+		//? if >=1.21.2 {
 		Object s = mc.getEntityRenderDispatcher().extractEntity(e, PART);
+		//?} else
+		/*Object s = drawnFrom(e);*/
 		Map<String, Object> m = new LinkedHashMap<>();
 		for (Class<?> c = s.getClass(); c != Object.class; c = c.getSuperclass()) {
 			for (Field f : c.getDeclaredFields()) {
@@ -73,6 +76,59 @@ final class LookSteps {
 		m.put("(rides)", v == null ? "-" : EntityType.getKey(v.getType()).getPath());
 		return m;
 	}
+
+	//? if <1.21.2 {
+	/*/^* Before 1.21.2 there is no render state: the game draws straight from the entity. What it reads from it (as the
+	 *  later render states hold it, same names), at the moment it draws it (a take's own moment, as TakeDrawMixin). ^/
+	public static final class Drawn {
+		double x, y, z;
+		float yRot, xRot, bodyRot, headRot, ageInTicks, eyeHeight, boundingBoxWidth, boundingBoxHeight, scale;
+		float walkAnimationPos, walkAnimationSpeed, attackTime, swimAmount;
+		int deathTime, hurtTime;
+		boolean isInvisible, isDiscrete, isCrouching, displayFireAnimation, isInWater, isBaby, isAutoSpinAttack,
+				isFullyFrozen, hasRedOverlay, isSleeping;
+		net.minecraft.world.entity.Pose pose;
+		net.minecraft.core.Direction bedOrientation;
+	}
+
+	private static Drawn drawnFrom(Entity e) {
+		float p = Takes.partial(e, PART);
+		Drawn d = new Drawn();
+		d.x = net.minecraft.util.Mth.lerp(p, e.xOld, e.getX());
+		d.y = net.minecraft.util.Mth.lerp(p, e.yOld, e.getY());
+		d.z = net.minecraft.util.Mth.lerp(p, e.zOld, e.getZ());
+		d.yRot = net.minecraft.util.Mth.lerp(p, e.yRotO, e.getYRot());
+		d.xRot = net.minecraft.util.Mth.lerp(p, e.xRotO, e.getXRot());
+		d.ageInTicks = e.tickCount + p;
+		d.eyeHeight = e.getEyeHeight();
+		d.boundingBoxWidth = e.getBbWidth();
+		d.boundingBoxHeight = e.getBbHeight();
+		d.isInvisible = e.isInvisible();
+		d.isDiscrete = e.isDiscrete();
+		d.isCrouching = e.isCrouching();
+		d.displayFireAnimation = e.displayFireAnimation();
+		d.isInWater = e.isInWater();
+		d.isFullyFrozen = e.isFullyFrozen();
+		d.pose = e.getPose();
+		if (e instanceof net.minecraft.world.entity.LivingEntity le) {
+			d.bodyRot = net.minecraft.util.Mth.rotLerp(p, le.yBodyRotO, le.yBodyRot);
+			d.headRot = net.minecraft.util.Mth.wrapDegrees(net.minecraft.util.Mth.rotLerp(p, le.yHeadRotO, le.yHeadRot) - d.bodyRot);
+			d.scale = le.getScale();
+			d.walkAnimationPos = le.walkAnimation.position(p);
+			d.walkAnimationSpeed = le.walkAnimation.speed(p);
+			d.attackTime = le.getAttackAnim(PART);   // TakeSwingMixin moves it to the take's moment itself
+			d.swimAmount = le.getSwimAmount(p);
+			d.deathTime = le.deathTime;
+			d.hurtTime = le.hurtTime;
+			d.hasRedOverlay = le.hurtTime > 0 || le.deathTime > 0;
+			d.isBaby = le.isBaby();
+			d.isAutoSpinAttack = le.isAutoSpinAttack();
+			d.isSleeping = le.isSleeping();
+			d.bedOrientation = le.getBedOrientation();
+		}
+		return d;
+	}
+	*///?}
 
 	private static boolean same(String name, Object a, Object b) {
 		if (a instanceof Number x && b instanceof Number y) {
@@ -188,7 +244,7 @@ final class LookSteps {
 	static void run(ClientGameTestContext context, TestServerContext server, PhotomodeClientTest t, String tag) {
 		if (context.computeOnClient(mc -> FilterSession.isActive())) {
 			context.runOnClient(mc -> {
-				mc.setScreenAndShow(null);
+				com.itsthejimjam.photomode.McWorld.setScreen(null);
 				FilterSession.exit();
 			});
 		}
@@ -239,8 +295,13 @@ final class LookSteps {
 		server.runCommand("summon minecraft:cow -2.5 200 -18.5 {Tags:[\"led\"]}");
 		server.runOnServer(sv -> {
 			var p = sv.getPlayerList().getPlayers().get(0);
+			//? if >=1.21.2 {
 			p.level().getAllEntities().forEach(e -> {
 				if (e instanceof net.minecraft.world.entity.animal.cow.Cow c && c.entityTags().contains("led")) {
+			//?} else {
+			/*p.serverLevel().getAllEntities().forEach(e -> {
+				if (e instanceof net.minecraft.world.entity.animal.Cow c && c.entityTags().contains("led")) {
+			*///?}
 					c.setLeashedTo(p, true);
 				}
 			});

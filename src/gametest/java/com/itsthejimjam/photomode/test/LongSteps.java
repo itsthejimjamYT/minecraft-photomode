@@ -78,9 +78,12 @@ final class LongSteps {
 				//? if >=26.2 {
 				TestDedicatedServerConnection c = server.connect()) {
 			c.waitForChunksRender();
-				//?} else {
+				//?} else if >=1.21.2 {
 				/*TestServerConnection c = server.connect()) {
 			c.getClientLevel().waitForChunksRender();
+				*///?} else {
+				/*TestServerConnection c = server.connect()) {
+			c.waitForChunksRender();
 				*///?}
 			scene(server);
 			context.waitTicks(30);
@@ -175,7 +178,7 @@ final class LongSteps {
 			t.shot(context, "mp_player_read");
 			context.runOnClient(mc -> {
 				Studio.clear();
-				mc.setScreenAndShow(null);
+				com.itsthejimjam.photomode.McWorld.setScreen(null);
 			});
 			context.waitTicks(6);
 			t.note("mp: after Clear Scene, real one hidden " + context.computeOnClient(mc -> mc.level.players().stream().filter(p -> p.getId() >= 0
@@ -238,7 +241,7 @@ final class LongSteps {
 			t.photo(context, "name_photo");
 			context.runOnClient(mc -> {
 				Studio.clear();
-				mc.setScreenAndShow(null);
+				com.itsthejimjam.photomode.McWorld.setScreen(null);
 			});
 			context.waitTicks(6);
 			server.runCommand("say a chat line");
@@ -311,7 +314,7 @@ final class LongSteps {
 				if (Timeline.playing) {
 					Timeline.stop(false);
 				}
-				mc.setScreenAndShow(null);
+				com.itsthejimjam.photomode.McWorld.setScreen(null);
 				FilterSession.exit();
 			});
 			context.waitTicks(20);
@@ -330,7 +333,7 @@ final class LongSteps {
 	static void busy(ClientGameTestContext context, TestServerContext server, PhotomodeClientTest t, int seconds) {
 		if (context.computeOnClient(mc -> FilterSession.isActive())) {
 			context.runOnClient(mc -> {
-				mc.setScreenAndShow(null);
+				com.itsthejimjam.photomode.McWorld.setScreen(null);
 				FilterSession.exit();
 			});
 		}
@@ -346,7 +349,8 @@ final class LongSteps {
 		context.runOnClient(mc -> {
 			Takes.testAutosaves = 0;
 			Takes.testTickMillis = 5;
-			// else the game goes down to 10 frames a second after 10 minutes without a key
+			// else the game goes down to 10 frames a second after 10 minutes without a key (1.21.1 has no such limit)
+			//? if >=1.21.2
 			mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
 		});
 		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_J));

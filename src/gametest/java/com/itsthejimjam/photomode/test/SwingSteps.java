@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 
 import net.minecraft.client.Minecraft;
+//? if >=1.21.2
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -26,11 +27,15 @@ final class SwingSteps {
 		if (!(e instanceof Player p)) {
 			return "-";
 		}
+		// before 1.21.2 (no render state) the renderer gives the model getAttackAnim itself (a take's moment: TakeSwingMixin)
+		//? if >=1.21.2 {
 		var s = (HumanoidRenderState) Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(p, 0.5f);
 		//? if >=26.3 {
 		/*float a = s.swingAnimation;
 		*///?} else
 		float a = s.attackTime;
+		//?} else
+		/*float a = p.getAttackAnim(0.5f);*/
 		return String.format(Locale.ROOT, "%.2f/%.2f", com.itsthejimjam.photomode.Swings.at(p), a);
 	}
 
@@ -62,7 +67,7 @@ final class SwingSteps {
 		context.waitTicks(20);
 		if (context.computeOnClient(mc -> FilterSession.isActive())) {
 			context.runOnClient(mc -> {
-				mc.setScreenAndShow(null);
+				com.itsthejimjam.photomode.McWorld.setScreen(null);
 				FilterSession.exit();
 			});
 			context.waitTicks(5);

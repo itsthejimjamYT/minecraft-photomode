@@ -173,7 +173,7 @@ final class TakeSteps {
 		context.waitTicks(10);
 		if (context.computeOnClient(mc -> FilterSession.isActive())) {
 			context.runOnClient(mc -> {
-				mc.setScreenAndShow(null);
+				com.itsthejimjam.photomode.McWorld.setScreen(null);
 				FilterSession.exit();
 			});
 			context.waitTicks(5);
@@ -371,7 +371,7 @@ final class TakeSteps {
 			t.note("closed: photo mode " + FilterSession.isActive() + ", screen " + Mc.screen() + ", busy " + Timeline.busy());
 		});
 		context.runOnClient(mc -> {
-			mc.setScreenAndShow(null);
+			com.itsthejimjam.photomode.McWorld.setScreen(null);
 			FilterSession.exit();
 		});
 		context.waitTicks(10);

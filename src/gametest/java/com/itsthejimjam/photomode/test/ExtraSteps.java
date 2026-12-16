@@ -180,10 +180,10 @@ final class ExtraSteps {
 
 	/** Picture uv (origin bottom-left) of a world point, from the camera's position, axes and view angle. */
 	private static String project(Camera cam, double[] w, double aspect) {
-		Vec3 p = cam.position();
-		Vector3fc f = cam.forwardVector();
-		Vector3fc u = cam.upVector();
-		Vector3fc l = cam.leftVector();
+		Vec3 p = com.itsthejimjam.photomode.McWorld.camPos(cam);
+		Vector3fc f = com.itsthejimjam.photomode.McWorld.camForward(cam);
+		Vector3fc u = com.itsthejimjam.photomode.McWorld.camUp(cam);
+		Vector3fc l = com.itsthejimjam.photomode.McWorld.camLeft(cam);
 		double dx = w[0] - p.x;
 		double dy = w[1] - p.y;
 		double dz = w[2] - p.z;

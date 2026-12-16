@@ -66,7 +66,7 @@ tasks.withType<Jar>().configureEach {
 
 // The test client runs on Fabric's own client game test API, or on our copy of it (the "harness", see
 // docs/porting-notes.md) when PM_HARNESS is set; the copy's sources and mixins only go in then.
-val harness = System.getenv("PM_HARNESS") != null
+val harness = System.getenv("PM_HARNESS") != null || sc.current.parsed < "1.21.4"   // Fabric API has the client game test API since 1.21.4
 
 // Background test client (never part of the shipped jar), see CLAUDE.md "Testing".
 fabricApi {
