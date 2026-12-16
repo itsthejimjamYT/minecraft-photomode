@@ -3,6 +3,7 @@
 	"package": "com.itsthejimjam.photomode.mixin",
 	"compatibilityLevel": "JAVA_${java}",
 	"client": [
+		"PostPassFormatMixin",
 		"GlTextureAccessor",
 		"LevelRendererAccessor",
 		"LivingSwingAccessor",
