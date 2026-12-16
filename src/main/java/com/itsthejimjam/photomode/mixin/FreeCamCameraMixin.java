@@ -40,10 +40,12 @@ public abstract class FreeCamCameraMixin {
 	@Inject(method = "alignWithEntity(F)V", at = @At("TAIL"))
 	private void photomode$floatCamera(float partialTicks, CallbackInfo ci) {
 		if (!FreeCam.floating()) {
+			com.itsthejimjam.photomode.Takes.frame();
 			return;
 		}
 		Vec3 eye = this.position;
 		FreeCam.frame(this.position, this.yRot, this.xRot);
+		com.itsthejimjam.photomode.Takes.frame();
 		this.setPosition(FreeCam.x(), FreeCam.y(), FreeCam.z());
 		this.setRotation(FreeCam.yaw(), FreeCam.pitch());
 		float roll = FreeCam.roll();
@@ -56,7 +58,7 @@ public abstract class FreeCamCameraMixin {
 		// Starting in first person the camera sits inside the player's head: the body is drawn
 		// only once the camera has left it (0.75 block from the eyes; the head is 0.5 wide).
 		// (the head as it stands in the picture: the Studio can have moved your character away from the camera)
-		double[] head = com.itsthejimjam.photomode.Studio.ownHead();
+		double[] head = com.itsthejimjam.photomode.Takes.shown() ? null : com.itsthejimjam.photomode.Studio.ownHead();
 		double hx = head != null ? head[0] : eye.x, hy = head != null ? head[1] : eye.y, hz = head != null ? head[2] : eye.z;
 		double dx = FreeCam.x() - hx, dy = FreeCam.y() - hy, dz = FreeCam.z() - hz;
 		this.detached = this.detached || dx * dx + dy * dy + dz * dz > 0.75 * 0.75;

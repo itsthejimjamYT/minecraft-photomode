@@ -308,10 +308,25 @@ public final class FreeCam {
 	}
 
 	public static boolean worldFrozen() {
-		return frozeWorld;
+		return Takes.shown() ? !Timeline.playing : frozeWorld;   // a take shown: time is the timeline's
+	}
+
+	/** A gameplay take is shown (true) or left: the single-player server stands still meanwhile. */
+	static void holdServer(boolean held) {
+		MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+		boolean frozen = held || frozeWorld;
+		if (server != null) {
+			server.execute(() -> server.tickRateManager().setFrozen(frozen));
+		}
 	}
 
 	public static void setWorldFrozen(boolean frozen) {
+		if (Takes.shown()) {   // the freeze key and HOLD TO UNFREEZE pause and play the take
+			if (frozen == Timeline.playing) {
+				Timeline.togglePlay();
+			}
+			return;
+		}
 		MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
 		if (server == null) {
 			frozeWorld = false;

@@ -15,10 +15,10 @@ import net.minecraft.client.Minecraft;
 
 /**
  * The Replay tab's timeline (docs/zelda-ui-spec.md 7b.1, Zelda's Photomode.cpp:3013-3906): camera, zoom and focus
- * tracks of keys, played over the live world. Cameras cut: the camera shown at t is the enabled camera with the latest
+ * tracks of keys, played over the live world or a gameplay take ({@link Takes}). Cameras cut: the camera shown at t is the enabled camera with the latest
  * key at or before t. Camera moves are Catmull-Rom through the shown camera's keys; zoom is eased in log space; focus
- * keys are the + mark (moved between two Point keys), the player ("Link") or a Target. Gameplay takes are the Zelda
- * build's own (Longshot) and are left out here.
+ * keys stay on a point, the player ("Link") or a character, and focus is pulled from one to the next over the key's rack
+ * time. SPEED (or a play length) runs the keys and the game together, slower or faster (James 2026-12-16).
  */
 public final class Timeline {
 	private Timeline() {
@@ -28,6 +28,15 @@ public final class Timeline {
 	public static final String[] EASES = {"Smooth", "Linear", "Hold (jump)", "Ease In", "Ease Out", "Slow Smooth"};
 	public static final String[] END_MODES = {"Stop", "Loop", "Ping-pong (live world only)"};
 	public static final int[] WAITS = {0, 1, 2, 3, 5};
+	public static final double[] SPEEDS = {0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 4, 6, 8, 12, 20, 30, 60};
+	/** "Play it in" choices, seconds. */
+	public static final double[] LENGTHS = {3, 5, 10, 15, 30, 60};
+	public static final double[] RACKS = {0, 0.25, 0.5, 1, 2, 3, -1};
+	/** ESTIMATE: a quick, clearly visible pull. */
+	static final double RACK_DEFAULT = 0.5;
+	/** How fast the timeline and the game run; a play length above 0 sets it from the range instead. */
+	public static double speed = 1.0, playLength;
+	private static Takes.Take take;
 	/** Focus key modes, Zelda's numbers: 0 Point (+), 2 Link (here the player), 3 Target. */
 	public static final int F_POINT = 0, F_LINK = 2, F_TARGET = 3;
 
@@ -45,12 +54,14 @@ public final class Timeline {
 		public Object actor;
 		public double[] spot;
 		public String name = "";
+		/** Seconds focus takes to come over from the key before; 0 = at once, -1 = all the way from that key. */
+		public double rack = RACK_DEFAULT;
 
 		Key copy() {
 			Key k = new Key();
 			k.t = t; k.ease = ease; k.x = x; k.y = y; k.z = z; k.pitch = pitch; k.yaw = yaw; k.roll = roll; k.mm = mm;
 			k.zoomMm = zoomMm; k.mode = mode; k.u = u; k.v = v; k.actor = actor;
-			k.spot = spot == null ? null : spot.clone(); k.name = name;
+			k.spot = spot == null ? null : spot.clone(); k.name = name; k.rack = rack;
 			return k;
 		}
 	}
@@ -135,6 +146,7 @@ public final class Timeline {
 				len = Math.max(len, k.t + 3.0);
 			}
 		}
+		len = take != null ? Math.max(len, take.seconds()) : len;
 		return Math.max(len, outPt);
 	}
 
@@ -159,7 +171,7 @@ public final class Timeline {
 		if (outPt >= 0) {
 			return outPt;
 		}
-		double last = -1;
+		double last = take != null ? take.seconds() : -1;
 		for (Track t : tracks) {
 			if (t.on) {
 				for (Key k : t.keys) {
@@ -168,6 +180,56 @@ public final class Timeline {
 			}
 		}
 		return last > 0 ? last : length();
+	}
+
+	// ------------------------------------------------------------------ speed and the gameplay take
+
+	/** Timeline seconds (and game seconds) to one real second. */
+	public static double rate() {
+		double r = playLength > 0 ? (rangeEnd() - rangeStart()) / playLength : speed;
+		return Math.max(0.01, Math.min(200.0, r));
+	}
+
+	/** How long the range takes to play. */
+	public static double playSeconds() {
+		return (rangeEnd() - rangeStart()) / rate();
+	}
+
+	public static String speedLabel() {
+		return playLength > 0 ? num(playLength) + " s" : num(speed) + "x";
+	}
+
+	static String num(double v) {
+		return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(Math.round(v * 100) / 100.0);
+	}
+
+	public static Takes.Take take() {
+		return take;
+	}
+
+	/** Chooses the take under the timeline; null = the live world. */
+	public static void useTake(Takes.Take t) {
+		if (t != take) {
+			if (playing) {
+				stop(false);
+			}
+			Takes.hide();
+			take = t;
+		}
+	}
+
+	/** Photo mode closes: nothing plays on, and the live world comes back. */
+	static void leave() {
+		exportSettle = -1;
+		if (hidMenus) {
+			hidMenus = false;
+			Photomode.endCleanView();   // not the menu back: it would stay open over the game
+		}
+		if (playing) {
+			stop(false);
+		}
+		FilterSession.setFocalOverride(-1);
+		Takes.hide();
 	}
 
 	// ------------------------------------------------------------------ undo (whole timeline per edit, 50 steps)
@@ -268,15 +330,44 @@ public final class Timeline {
 			k.u = FilterSession.getFocusU();
 			k.v = FilterSession.getFocusV();
 			if (k.mode == F_TARGET) {
-				k.actor = Studio.actorAtFocus();
+				k.actor = Focusable.atMark();
 				k.spot = k.actor == null ? Studio.focusPoint() : null;
-				k.name = k.actor != null ? Studio.nameOf(k.actor) : "the spot";
+				k.name = k.actor != null ? Focusable.nameOf(k.actor) : "the spot";
 			} else if (k.mode == F_LINK) {
 				var p = Minecraft.getInstance().player;
 				k.name = p == null ? "Player" : p.getName().getString();
 			}
 		}
 		return k;
+	}
+
+	/** What a focus key stays on, chosen from the "Focus on" list: the + mark's point, the player or a character. */
+	static Key focusKey(int mode, Object actor, String name) {
+		Track t = new Track(FOCUS);
+		t.focusMode = mode == F_TARGET ? F_POINT : mode;
+		Key k = keyNow(t);
+		k.mode = mode;
+		if (mode == F_TARGET) {
+			k.actor = actor;
+			k.name = name;
+		}
+		return k;
+	}
+
+	/** A focus key at the playhead (or in place of the one there). */
+	public static void addFocus(Track t, Key k) {
+		snapshot();
+		k.t = head;
+		for (Key e : t.keys) {
+			if (Math.abs(e.t - head) < SAME) {
+				k.t = e.t;
+				k.rack = e.rack;
+			}
+		}
+		t.keys.removeIf(e -> Math.abs(e.t - head) < SAME);
+		t.keys.add(k);
+		t.sort();
+		Toast.show(String.format(Locale.ROOT, "Focus on %s at %.1f s", focusLabel(k), k.t));
 	}
 
 	/** "Set to the camera / zoom / focus as it is now" on a key. */
@@ -289,9 +380,6 @@ public final class Timeline {
 		snapshot();
 		n.t = k.t;
 		n.ease = k.ease;
-		if (t.kind == FOCUS) {
-			n.mode = k.mode;
-		}
 		t.keys.set(t.keys.indexOf(k), n);
 	}
 
@@ -344,6 +432,9 @@ public final class Timeline {
 		tracks.clear();
 		tracks.add(new Track(CAM));
 		inPt = outPt = -1;
+		speed = 1.0;
+		playLength = 0;
+		useTake(null);
 		head = 0;
 		Toast.show("Timeline cleared (Ctrl+Z brings it back)");
 	}
@@ -365,7 +456,27 @@ public final class Timeline {
 	}
 
 	public static String focusLabel(Key k) {
-		return k.mode == F_LINK ? FilterSession.focusFollowsOptions()[1] : k.mode == F_TARGET ? "Target: " + k.name : "Point";
+		return k.mode == F_LINK ? FilterSession.focusFollowsOptions()[1] : k.mode == F_TARGET ? k.name : "the point";
+	}
+
+	/** Test hooks: a focus key at the playhead on "point", "you" or the first character of that name; a camera key. */
+	public static void testFocus(String on) {
+		Track t = of(FOCUS).isEmpty() ? addTrack(FOCUS) : of(FOCUS).get(0);
+		if (on.equals("point") || on.equals("you")) {
+			addFocus(t, focusKey(on.equals("you") ? F_LINK : F_POINT, null, ""));
+			return;
+		}
+		for (Focusable.Choice c : Focusable.choices()) {
+			if (c.name().equals(on)) {
+				addFocus(t, focusKey(F_TARGET, c.actor(), c.name()));
+				return;
+			}
+		}
+		Photomode.LOGGER.warn("[Photomode] test: nothing called {} to focus on: {}", on, Focusable.choices());
+	}
+
+	public static void testCameraKey() {
+		addKey(of(CAM).get(0));
 	}
 
 	// ------------------------------------------------------------------ evaluation
@@ -525,7 +636,32 @@ public final class Timeline {
 		return (float) Math.exp(Math.log(a.zoomMm) + (Math.log(b.zoomMm) - Math.log(a.zoomMm)) * f);
 	}
 
-	/** Applies the focus row at t: the + mark (moved between Point keys), the player or a Target. */
+	/** How far a key's focus is from the camera now; 250 blocks when there is nothing (the sky). */
+	private static double distanceOf(Key k) {
+		double[] p = k.mode == F_LINK ? Focusable.ownHead() : k.mode == F_TARGET ? k.actor != null ? Focusable.placeOf(k.actor) : k.spot : null;
+		if (p != null) {
+			double d = FreeCam.depthOf(p[0], p[1], p[2]);
+			return d > 0.05 ? d : 0.05;
+		}
+		View.update();
+		Ui.measure();
+		double[] h = View.ok ? View.hit(k.u * Ui.w(), (1.0f - k.v) * Ui.h(), 250.0) : null;
+		return h == null ? 250.0 : Math.max(0.05, FreeCam.depthOf(h[0], h[1], h[2]));
+	}
+
+	/** Focus pulled from key a to key b: even in 1 / distance, as a lens ring moves; f 0..1. */
+	private static void rack(Key a, Key b, double f) {
+		f = f * f * (3.0 - 2.0 * f);
+		double m = 1.0 / ((1.0 - f) / distanceOf(a) + f / distanceOf(b));
+		Key at = f < 0.5 ? a : b;
+		if (at.mode == F_POINT) {
+			FilterSession.followFromTimeline(0, null, null, null);
+			FilterSession.setFocusQuiet(at.u, at.v);
+		}
+		FilterSession.setRack((float) m);
+	}
+
+	/** Applies the focus row at t: a point, the player or a character, and the pull from the one before. */
 	static void applyFocus(double t) {
 		Track tr = activeRow(FOCUS, t);
 		if (tr == null) {
@@ -534,10 +670,22 @@ public final class Timeline {
 		List<Key> ks = tr.keys;
 		int i = Math.max(0, segment(ks, t));
 		Key a = ks.get(i);
+		Key before = i > 0 ? ks.get(i - 1) : null, next = i < ks.size() - 1 ? ks.get(i + 1) : null;
+		if (before != null && a.rack > 0) {
+			double len = next == null ? a.rack : Math.min(a.rack, next.t - a.t);
+			if (t - a.t < len) {
+				rack(before, a, (t - a.t) / len);
+				return;
+			}
+		}
+		if (next != null && next.rack < 0 && t >= a.t && !(a.mode == F_POINT && next.mode == F_POINT)) {
+			rack(a, next, (t - a.t) / Math.max(1e-6, next.t - a.t));
+			return;
+		}
 		if (a.mode == F_POINT) {
 			float u = a.u, v = a.v;
-			if (i < ks.size() - 1 && ks.get(i + 1).mode == F_POINT && segment(ks, t) >= 0) {
-				Key b = ks.get(i + 1);
+			if (next != null && next.mode == F_POINT && next.rack < 0 && t >= a.t) {   // two points: the mark slides over
+				Key b = next;
 				double f = ease(a.ease, (t - a.t) / Math.max(1e-6, b.t - a.t), i == 0, i + 1 == ks.size() - 1);
 				u += (float) ((b.u - a.u) * f);
 				v += (float) ((b.v - a.v) * f);
@@ -561,9 +709,16 @@ public final class Timeline {
 		}
 	}
 
+	private static boolean nothing() {
+		if (!anyKeys() && take == null) {
+			Toast.show("Add a key or record gameplay first");
+			return true;
+		}
+		return false;
+	}
+
 	public static boolean play(boolean export) {
-		if (!anyKeys()) {
-			Toast.show("Add a key first (+ KEY keeps the camera as it is now)");
+		if (nothing() || take != null && !Takes.show(take)) {
 			return false;
 		}
 		double s = rangeStart(), e = rangeEnd();
@@ -578,6 +733,9 @@ public final class Timeline {
 		stopHold = -1;
 		exporting = export;
 		playing = true;
+		if (!Takes.shown()) {
+			TimeWeather.setReplayRate(rate());
+		}
 		if (!FreeCam.floating()) {
 			FreeCam.start();
 		}
@@ -592,6 +750,7 @@ public final class Timeline {
 		boolean wasExport = exporting;
 		playing = false;
 		exporting = false;
+		TimeWeather.setReplayRate(0);
 		if (!FilterSession.isActive()) {
 			FilterSession.setFocalOverride(-1);
 		}
@@ -615,8 +774,7 @@ public final class Timeline {
 
 	/** EXPORT VIDEO: the range played once with recording on, menus hidden in the file, End forced to Stop. */
 	public static void export(int fps) {
-		if (!anyKeys()) {
-			Toast.show("Add a key first (+ KEY keeps the camera as it is now)");
+		if (nothing() || take != null && !Takes.show(take)) {
 			return;
 		}
 		if (!FreeCam.floating()) {
@@ -698,7 +856,7 @@ public final class Timeline {
 			return;
 		}
 		double s = rangeStart(), e = rangeEnd();
-		head += dt * dir;
+		head += dt * dir * rate();
 		if (dir > 0 && head >= e || dir < 0 && head <= s) {
 			int mode = exporting ? 0 : endMode;
 			if (mode == 1) {
@@ -797,6 +955,10 @@ public final class Timeline {
 	public static String serialize() {
 		StringBuilder b = new StringBuilder("photomode_timeline 1\n");
 		b.append(String.format(Locale.ROOT, "tl_len %.3f\ntl_range %.3f %.3f\n", length(), inPt, outPt));
+		b.append(String.format(Locale.ROOT, "tl_speed %.4f %.3f\n", speed, playLength));
+		if (take != null) {
+			b.append("tl_take ").append(take.name).append('\n');
+		}
 		for (Track t : tracks) {
 			if (t.kind == CAM) {
 				b.append(t.on ? "tl_cam\n" : "tl_cam 0\n");
@@ -813,10 +975,14 @@ public final class Timeline {
 			} else {
 				b.append("tl_focustrack ").append(t.on ? 1 : 0).append(' ').append(t.focusMode).append('\n');
 				for (Key k : t.keys) {
-					double[] s = k.spot != null ? k.spot : new double[3];
-					// t v ease mode u v kind sx sy sz id track ox oy oz name (here: kind 0, id = Studio index or -1)
-					b.append(String.format(Locale.ROOT, "tl_focus %.4f 0 %d %d %.4f %.4f 0 %.4f %.4f %.4f %d 0 0 0 0 %s\n", k.t,
-							k.ease, k.mode, k.u, k.v, s[0], s[1], s[2], Studio.indexOf(k.actor), k.name.replace('\n', ' ')));
+					double[] s = k.spot != null ? k.spot : k.actor != null ? Focusable.placeOf(k.actor) : null;
+					s = s == null ? new double[3] : s;
+					// t v ease mode u v kind sx sy sz id track ox oy oz name (here: kind 0, id = Studio index or -1,
+					// track = a live or a take's character, ox = the rack time)
+					b.append(String.format(Locale.ROOT, "tl_focus %.4f 0 %d %d %.4f %.4f 0 %.4f %.4f %.4f %d %s %.3f 0 0 %s\n", k.t,
+							k.ease, k.mode, k.u, k.v, s[0], s[1], s[2],
+							k.actor instanceof Takes.Track || k.actor instanceof net.minecraft.world.entity.Entity ? -1 : Studio.indexOf(k.actor),
+							Focusable.token(k.actor), k.rack, k.name.replace('\n', ' ')));
 				}
 			}
 		}
@@ -825,8 +991,22 @@ public final class Timeline {
 
 	public static boolean parse(String text) {
 		List<Track> out = new ArrayList<>();
-		double in = -1, outP = -1;
+		double in = -1, outP = -1, sp = 1.0, pl = 0.0;
+		Takes.Take was = take;
+		String takeName = null;
+		for (String line : text.split("\n")) {
+			if (line.startsWith("tl_take ")) {
+				takeName = line.substring(8).trim();
+			}
+		}
+		// before the keys: they can name its characters
+		Takes.Take tk = takeName == null ? null : was != null && was.name.equals(takeName) ? was : TakeFile.load(takeName);
+		if (takeName != null && tk == null) {
+			Toast.error("That take could not be read");
+		}
+		useTake(tk);
 		Track cur = null;
+		boolean hasRack = text.contains("tl_speed ");
 		for (String line : text.split("\n")) {
 			String[] w = line.trim().split(" ", -1);
 			try {
@@ -834,6 +1014,10 @@ public final class Timeline {
 					case "tl_range" -> {
 						in = Double.parseDouble(w[1]);
 						outP = Double.parseDouble(w[2]);
+					}
+					case "tl_speed" -> {
+						sp = Double.parseDouble(w[1]);
+						pl = Double.parseDouble(w[2]);
 					}
 					case "tl_cam" -> {
 						cur = new Track(CAM);
@@ -879,10 +1063,11 @@ public final class Timeline {
 						k.u = Float.parseFloat(w[5]);
 						k.v = Float.parseFloat(w[6]);
 						k.spot = new double[] {Double.parseDouble(w[8]), Double.parseDouble(w[9]), Double.parseDouble(w[10])};
-						k.actor = Studio.byIndex(Integer.parseInt(w[11]));
+						k.actor = w[12].contains(":") ? Focusable.byToken(w[12]) : Studio.byIndex(Integer.parseInt(w[11]));
 						if (k.actor != null) {
 							k.spot = null;
 						}
+						k.rack = hasRack ? Double.parseDouble(w[13]) : -1;   // older files: two points slide, as they did
 						k.name = String.join(" ", Arrays.copyOfRange(w, 16, w.length));
 						if (k.mode < 0) {
 							k.mode = F_POINT;   // old fixed-distance keys
@@ -909,12 +1094,14 @@ public final class Timeline {
 		tracks.addAll(out);
 		inPt = in;
 		outPt = outP;
+		speed = sp;
+		playLength = pl;
 		return true;
 	}
 
 	/** Save Scene lines: the timeline, each line behind "timeline ". */
 	public static void write(List<String> out) {
-		if (!anyKeys()) {
+		if (!anyKeys() && take == null) {
 			return;
 		}
 		for (String l : serialize().split("\n")) {
@@ -941,7 +1128,7 @@ public final class Timeline {
 
 	public static void save() {
 		File dir = folder();
-		String stem = "Live world " + new SimpleDateFormat("yyyy-MM-dd HH.mm.ss").format(new Date());
+		String stem = (take != null ? "Take " : "Live world ") + new SimpleDateFormat("yyyy-MM-dd HH.mm.ss").format(new Date());
 		try {
 			dir.mkdirs();
 			Files.writeString(new File(dir, stem + ".pmtimeline").toPath(), serialize(), StandardCharsets.UTF_8);

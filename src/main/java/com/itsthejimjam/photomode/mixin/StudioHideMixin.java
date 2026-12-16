@@ -17,7 +17,7 @@ public abstract class StudioHideMixin {
 	@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
 	private <E extends Entity> void photomode$hide(E entity, Frustum culler, double x, double y, double z,
 			CallbackInfoReturnable<Boolean> cir) {
-		if (Studio.hiddenInPicture(entity)) {
+		if (com.itsthejimjam.photomode.Takes.hides(entity) || Studio.hiddenInPicture(entity)) {
 			cir.setReturnValue(false);
 			return;
 		}

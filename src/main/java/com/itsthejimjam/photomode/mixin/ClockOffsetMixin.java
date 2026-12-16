@@ -13,6 +13,6 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class ClockOffsetMixin {
 	@ModifyReturnValue(method = "getTotalTicks", at = @At("RETURN"))
 	private long photomode$dayTime(long ticks) {
-		return ticks + TimeWeather.clockOffset();
+		return TimeWeather.shownTicks(ticks);
 	}
 }

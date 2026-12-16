@@ -468,6 +468,11 @@ public final class Studio {
 		return i < 0 ? null : LIST.get(i);
 	}
 
+	/** Your own live character (the list's first entry), not a placed one. */
+	static boolean isOwn(Object actor) {
+		return ((Actor) actor).real;
+	}
+
 	static String nameOf(Object actor) {
 		return ((Actor) actor).name;
 	}

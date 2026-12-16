@@ -48,6 +48,7 @@ public final class Photomode implements ClientModInitializer {
 	private static KeyMapping zoomOutKey;
 	private static KeyMapping hudKey;
 	private static KeyMapping helpKey;
+	private static KeyMapping recordKey;
 	private static int zoomHeld;
 
 	/** The "open settings panel" mapping, so the panel can close on the same key. */
@@ -74,7 +75,8 @@ public final class Photomode implements ClientModInitializer {
 		zoomOutKey = register("zoom_out", GLFW.GLFW_KEY_PAGE_DOWN);
 		hudKey = register("game_hud", GLFW.GLFW_KEY_F6);
 		helpKey = register("help", GLFW.GLFW_KEY_H);
-		// the KEYS window's rows, in its order (spec 3.12); Record Gameplay is left out: gameplay takes are the Zelda build's own (Longshot)
+		recordKey = register("record", GLFW.GLFW_KEY_J);   // works in the game too (James 2026-12-16); no F key, his wish
+		// the KEYS window's rows, in its order (spec 3.12)
 		Keys.add("camera", "Camera", photoKey, 0, 0);
 		Keys.add("settings", "Settings", panelKey, 0, 0);
 		Keys.add("clean_view", "Clean View", cleanKey, 0, 0);
@@ -88,15 +90,22 @@ public final class Photomode implements ClientModInitializer {
 		Keys.add("add_light", "+ Light", addLightKey, 0, 1);
 		Keys.add("snap_light", "Snap Light To Camera", snapLightKey, 0, 1);
 		Keys.add("preview_blur", "Blur While Editing", blurKey, 0, 1);
+		Keys.add("record", "Record Gameplay", recordKey, 0, 1);
 		Keys.add("help", "Help (Keys)", helpKey, Keys.CTRL, 1);
 		Keys.load();
 		Editor.load();
 
 		HudElementRegistry.addLast(id("overlay"), new SettingsOverlay());
+		HudElementRegistry.addLast(id("recording"), (gr, delta) -> Takes.drawHud(gr));
+		ClientTickEvents.END_CLIENT_TICK.register(Takes::endTick);
 
 		ClientTickEvents.START_CLIENT_TICK.register(mc -> {
 			Studio.tick(mc);
 			TimeWeather.tick(mc);
+			Takes.tick(mc);
+			if (clicked(recordKey)) {
+				Takes.toggleRecording();
+			}
 			if (clicked(photoKey)) {
 				if (FilterSession.isActive()) {
 					cleanView = false;
@@ -217,7 +226,7 @@ public final class Photomode implements ClientModInitializer {
 	private static void toggleFreeze() {
 		if (FreeCam.canFreeze()) {
 			FreeCam.setWorldFrozen(!FreeCam.worldFrozen());
-			Toast.show(FreeCam.worldFrozen() ? "Time frozen" : "Time running");
+			Toast.show(Takes.shown() ? FreeCam.worldFrozen() ? "Paused" : "Playing" : FreeCam.worldFrozen() ? "Time frozen" : "Time running");
 		}
 	}
 
@@ -241,6 +250,8 @@ public final class Photomode implements ClientModInitializer {
 			FilterSession.setGameHudShown(!FilterSession.gameHudShown());
 		} else if (Keys.matches(helpKey, event)) {
 			Keys.setOpen(true);
+		} else if (Keys.matches(recordKey, event)) {
+			Takes.toggleRecording();
 		} else if (Keys.matches(photoKey, event)) {
 			Minecraft.getInstance().setScreenAndShow(null);
 			cleanView = false;
@@ -288,6 +299,12 @@ public final class Photomode implements ClientModInitializer {
 		}
 	}
 
+	/** Photo mode closes while the menus are hidden: they stay closed. */
+	static void endCleanView() {
+		cleanView = false;
+		reopenMenu = false;
+	}
+
 	public static String cleanKeyName() {
 		return Keys.name(cleanKey);
 	}
@@ -323,6 +340,7 @@ public final class Photomode implements ClientModInitializer {
 			case "settings" -> panelKey;
 			case "focus" -> focusKey;
 			case "shoot" -> shootKey;
+			case "record" -> recordKey;
 			default -> photoKey;
 		};
 		return Keys.name(k);

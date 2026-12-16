@@ -109,6 +109,9 @@ public final class View {
 			best = bestP.distanceTo(from);
 		}
 		for (Entity e : mc.level.entitiesForRendering()) {
+			if (Takes.hides(e)) {
+				continue;
+			}
 			var o = e.getBoundingBox().clip(from, to);
 			if (o.isPresent()) {
 				double dd = o.get().distanceTo(from);

@@ -145,6 +145,7 @@ public final class FilterSession {
 		if (!active) {
 			return;
 		}
+		Timeline.leave();   // a take gives the live world back first
 		active = false;
 		focusPicking = false;
 		FreeCam.stop();
@@ -210,6 +211,7 @@ public final class FilterSession {
 		focusU = Mth.clamp(cursorU, 0.0f, 1.0f);
 		focusV = Mth.clamp(cursorV, 0.0f, 1.0f);
 		focusPicking = false;
+		rackM = -1.0f;
 		AutoFocus.newPoint();
 		if (focusFollows == 2) {
 			pickTarget();   // a new focus point picks the target again
@@ -227,6 +229,7 @@ public final class FilterSession {
 	/** The Replay timeline's focus key: Point (0), the player (1) or a Target (2) given by the key, no toast. */
 	public static void followFromTimeline(int mode, Object actor, double[] spot, String name) {
 		focusFollows = Mth.clamp(mode, 0, 2);
+		rackM = -1.0f;
 		if (mode == 2) {
 			targetActor = actor;
 			targetSpot = spot;
@@ -234,7 +237,22 @@ public final class FilterSession {
 		}
 	}
 
+	/** The Replay timeline's rack focus: between two targets focus is at this distance (blocks), -1 = not racking. */
+	private static float rackM = -1.0f;
+	private static double[] rackFrom;
+
+	static void setRack(float m) {
+		rackM = m;
+		rackFrom = new double[] {FreeCam.x(), FreeCam.y(), FreeCam.z()};
+	}
+
+	/** Test hook: where focus is now, in blocks; below 0 = the autofocus at the + mark has it. */
+	public static float testFocusDistance() {
+		return followDistance();
+	}
+
 	public static void setFocus(float u, float v) {
+		rackM = -1.0f;
 		focusU = Mth.clamp(u, 0.0f, 1.0f);
 		focusV = Mth.clamp(v, 0.0f, 1.0f);
 		AutoFocus.newPoint();
@@ -781,6 +799,7 @@ public final class FilterSession {
 	public static int focusFollowsIndex() { return focusFollows; }
 	public static void setFocusFollowsIndex(int i) {
 		int before = focusFollows;
+		rackM = -1.0f;
 		focusFollows = Mth.clamp(i, 0, 2);
 		if (focusFollows == 2) {
 			if (!pickTarget()) {
@@ -800,7 +819,7 @@ public final class FilterSession {
 			Toast.error("Camera unavailable for focus lock");
 			return false;
 		}
-		Object actor = Studio.actorAtFocus();
+		Object actor = Focusable.atMark();
 		double[] spot = null;
 		if (actor == null) {
 			spot = Studio.focusHit();
@@ -811,7 +830,7 @@ public final class FilterSession {
 		}
 		targetActor = actor;
 		targetSpot = spot;
-		targetName = actor != null ? Studio.nameOf(actor) : "the spot";
+		targetName = actor != null ? Focusable.nameOf(actor) : "the spot";
 		float d = followDistance();
 		Toast.show(d > 0 ? String.format(Locale.ROOT, "Focus follows %s (%.2f m)", targetName, d) : "Focus follows " + targetName);
 		return true;
@@ -821,8 +840,15 @@ public final class FilterSession {
 	 *  picture), or -1. */
 	private static float followDistance() {
 		var p = net.minecraft.client.Minecraft.getInstance().player;
+		if (rackM > 0) {
+			// paused in the middle of a rack the picture stays; flying off from there focuses as usual again
+			if (Timeline.busy() || rackFrom[0] == FreeCam.x() && rackFrom[1] == FreeCam.y() && rackFrom[2] == FreeCam.z()) {
+				return rackM;
+			}
+			rackM = -1.0f;
+		}
 		if (focusFollows == 2) {
-			double[] c = targetActor != null ? Studio.centreOf(targetActor) : targetSpot;
+			double[] c = targetActor != null ? Focusable.placeOf(targetActor) : targetSpot;
 			if (c == null) {
 				return -1.0f;   // lost: back to the + mark's autofocus
 			}
@@ -832,9 +858,8 @@ public final class FilterSession {
 		if (focusFollows != 1 || p == null) {
 			return -1.0f;
 		}
-		double[] at = Studio.ownHead();
-		float d = at != null ? FreeCam.depthOf(at[0], at[1], at[2])
-				: FreeCam.depthOf(p.getX(), p.getEyeY(), p.getZ());
+		double[] at = Focusable.ownHead();
+		float d = FreeCam.depthOf(at[0], at[1], at[2]);
 		return d > 0.05f ? d : -1.0f;
 	}
 

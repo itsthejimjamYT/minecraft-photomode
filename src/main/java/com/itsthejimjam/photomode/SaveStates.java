@@ -159,7 +159,7 @@ public final class SaveStates {
 	private static final Store CAMERAS = new Store("cameras.txt", "camera", "Camera");
 
 	/** The save or server, and the dimension in it. */
-	private static String world() {
+	static String world() {
 		Minecraft mc = Minecraft.getInstance();
 		String w = mc.hasSingleplayerServer() && mc.getSingleplayerServer() != null
 				? "save:" + mc.getSingleplayerServer().getWorldData().getLevelName()

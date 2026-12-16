@@ -10,6 +10,7 @@
   "key.photomode.focus": "Pick focus point",
   "key.photomode.float": "Floating camera on / off",
   "key.photomode.freeze": "Freeze time",
+  "key.photomode.record": "Record gameplay (start / stop)",
   "key.photomode.zoom_in": "Zoom In (with Ctrl; change it in photo mode's KEYS window)",
   "key.photomode.zoom_out": "Zoom Out (with Ctrl)",
   "key.photomode.game_hud": "Game HUD",

@@ -35,15 +35,25 @@ public final class TimeWeather {
 	private static long heldTicks, openTicks;
 	/** The time being typed (digits and one ':'), or null. */
 	private static String typed;
-	/** SLOW MOTION: the server's tick rate while on (5 = x0.25; ESTIMATE, Zelda's rate for it was not read). */
-	private static final float SLOW_RATE = 5.0f;
-	private static boolean slow;
+	/** SLOW MOTION: the live world's speeds (the same numbers as the Replay timeline's). */
+	private static final String[] SLOWS = {"Off", "0.75x", "0.5x", "0.25x", "0.1x"};
+	private static final float[] SLOW_RATES = {1.0f, 0.75f, 0.5f, 0.25f, 0.1f};
+	private static int slow;
+	/** The Replay timeline plays the live world at this speed (0 = it doesn't). */
+	private static double replayRate;
+	private static boolean rateChanged;
 	private static float rateBefore = 20.0f;
 	private static int weather;
 	private static float savedRain, savedThunder;
 
 	public static long clockOffset() {
 		return FilterSession.isActive() ? offset : 0L;
+	}
+
+	/** The clock this client shows for the game's {@code ticks}: a take brings its own (HOLD DAYTIME still wins). */
+	public static long shownTicks(long ticks) {
+		long rec = hold ? -1L : Takes.clockTicks();
+		return (rec >= 0 ? rec : ticks) + clockOffset();
 	}
 
 	private static long dayTicks() {
@@ -177,19 +187,36 @@ public final class TimeWeather {
 	}
 
 	public static boolean slowMotion() {
-		return slow;
+		return slow > 0;
 	}
 
-	public static void setSlowMotion(boolean on) {
+	public static void setSlowMotion(int i) {
+		slow = Math.floorMod(i, SLOWS.length);
+		applyRate();
+	}
+
+	/** The Replay timeline plays the live world at {@code rate} (1 = as it is); 0 when it stops. */
+	static void setReplayRate(double rate) {
+		replayRate = rate;
+		applyRate();
+	}
+
+	/** One place sets the world's speed: the timeline's while it plays, else SLOW MOTION's. */
+	private static void applyRate() {
 		var server = Minecraft.getInstance().getSingleplayerServer();
-		if (server == null || on == slow) {
+		if (server == null) {
+			rateChanged = false;
 			return;
 		}
-		slow = on;
-		if (on) {
+		double f = replayRate > 0 && replayRate != 1.0 ? replayRate : SLOW_RATES[slow];
+		if (f == 1.0 && !rateChanged) {
+			return;
+		}
+		if (!rateChanged) {
 			rateBefore = server.tickRateManager().tickrate();
 		}
-		float rate = on ? SLOW_RATE : rateBefore;
+		rateChanged = f != 1.0;
+		float rate = f == 1.0 ? rateBefore : Math.max(1.0f, (float) (20.0 * f));   // the game's lowest is 1
 		server.execute(() -> server.tickRateManager().setTickRate(rate));
 	}
 
@@ -277,11 +304,11 @@ public final class TimeWeather {
 		setWeatherIndex(0);
 		offset = 0L;
 		typed = null;
-		setSlowMotion(false);
+		setSlowMotion(0);
 	}
 
 	public static void resetPage() {
-		if (FreeCam.worldFrozen()) {
+		if (FreeCam.worldFrozen() && !Takes.shown()) {
 			FreeCam.setWorldFrozen(false);
 		}
 		onClose();
@@ -366,7 +393,8 @@ public final class TimeWeather {
 		if (server) {
 			r.add(SideWindow.button("HOLD TO UNFREEZE", runHeld ? "Running" : "Hold", () -> holdRun(true))
 					.whileHeld(() -> holdRun(false)).enabled(FreeCam.worldFrozen() || runHeld));
-			r.add(SideWindow.choice("SLOW MOTION", slow ? "On" : "Off", d -> setSlowMotion(!slow)));
+			r.add(SideWindow.choice("SLOW MOTION", SLOWS[slow], d -> setSlowMotion(slow + d))
+					.options(SLOWS, slow, TimeWeather::setSlowMotion).reset(() -> setSlowMotion(0)));
 		}
 		String shownTime = typed != null ? (typed.isEmpty() ? "__:00" : typed + "_") : SideWindow.fmt("%02d:%02d", hour(), minute());
 		r.add(SideWindow.slider(SideWindow.SLIDER, "DAY TIME", shownTime, hour() / 23.0f,

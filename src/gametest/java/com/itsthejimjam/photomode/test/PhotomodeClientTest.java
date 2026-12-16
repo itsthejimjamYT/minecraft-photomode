@@ -548,7 +548,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				long g3 = context.computeOnClient(mc -> mc.level.getGameTime());
 				note("time: frozen, two steps: game time " + g0 + " -> " + g1 + " -> " + g2 + " -> (10 ticks later) " + g3);
 				context.runOnClient(mc -> FreeCam.setWorldFrozen(false));
-				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setSlowMotion(true));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setSlowMotion(3));
 				context.waitTicks(10);
 				long s0 = context.computeOnClient(mc -> mc.level.getGameTime());
 				long ms0 = System.currentTimeMillis();
@@ -557,7 +557,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				long ms1 = System.currentTimeMillis();
 				note("time: slow motion: " + (s1 - s0) + " game ticks in " + (ms1 - ms0) + " ms, rate "
 						+ context.computeOnClient(mc -> mc.level.tickRateManager().tickrate()));
-				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setSlowMotion(false));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setSlowMotion(0));
 				context.waitTicks(10);
 				note("time: slow motion off, rate " + context.computeOnClient(mc -> mc.level.tickRateManager().tickrate()));
 				context.runOnClient(mc -> com.itsthejimjam.photomode.SettingsPanelScreen.testOpenTab("Time / Weather"));
@@ -796,6 +796,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 					context.waitTicks(20);
 				}
 				context.runOnClient(mc -> PhotoCapture.testRoute = 0);
+				return;
+			}
+			// PM_TAKE=1: gameplay takes, speed, rack focus
+			if (System.getenv("PM_TAKE") != null) {
+				TakeSteps.run(context, world, this);
 				return;
 			}
 			// PM_FB=1: James's 2026-12-16 feedback fixes

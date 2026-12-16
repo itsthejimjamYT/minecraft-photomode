@@ -233,8 +233,8 @@ Background test client, Iris 1.11.2 + Sodium 0.9.1, 854x480 window, photos 1920x
   tab's labels run into each other ("NEAR / FARBRIGHTNESS") and the "saved" line prints over the status line.
 
 ## Exact next step
-2026-12-16: James tries the build with the fixes of his 12-16 play test (last section) and answers the three design
-questions there (recording, speed / timelapse, focus). Older text below.
+2026-12-16: James tries the build with the fixes of his 12-16 play test and the three things built after it (last
+section: gameplay takes on J, timeline speed, Focus on). Older text below.
 James tries the 2026-12-11 night jar (Zelda-look menu, LIGHTING window, Studio, Time / Weather, faster blur). Then the "NOT like Zelda yet" list from item
 1, reading the spec section before each; run `bash tools/bgtest.sh` and `bash tools/bgtest.sh iris "Alpha Piscium
 v1.10.0-Beta2.zip"` after each step.
@@ -491,7 +491,7 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
       first key 1 s before recording (Minecraft only: shader packs re-adjust exposure after the jump and washed out
       the start). Checked by `PM_REPLAY=1` plain + Iris: midpoint pose / zoom exact, save round trip equal, 3 s
       range exported (97 frames, menus hidden, camera moves and cuts). NOT clicked by hand: drop-downs, key drag,
-      double-click, scrubbing with Ctrl / Shift, row scroll. Gameplay takes = Zelda only (left out).
+      double-click, scrubbing with Ctrl / Shift, row scroll. Gameplay takes: built 2026-12-16, last section.
 - [x] Weather overlays (3.11): all rows of the spec with its ranges and defaults (`TimeWeather.java`), drawn in this
       mod's own lights pass (`shaders/include/lights.glsl`, `weather()`; uniforms W0..W5 in `LightsConfig`, fed by
       `LightParams`). Written for this mod after Zelda's described behaviour, no photomode code: fog clear to FOG
@@ -515,7 +515,7 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
       time stands still; Off = it runs); DAY TIME's reset = the time when the camera opened; typing: a digit with the
       pointer on the DAY TIME row starts it (Zelda's opening click was not read), value shows the digits + `_`, Enter
       applies HH:MM / HHMM / HMM / HH with Zelda's toasts, Esc cancels, Backspace. STEP FRAME = the game's own
-      `/tick step 1` (enabled while frozen), SLOW MOTION = tick rate 5 (x0.25: ESTIMATE, Zelda's rate not read), put
+      `/tick step 1` (enabled while frozen), SLOW MOTION = tick rate 5 (x0.25; since 2026-12-16 a choice of 0.75x / 0.5x / 0.25x / 0.1x), put
       back on close / Reset Page. Both only in single player. Checked by `PM_TIME=1`: held 100 ticks unchanged, Off
       +6 min in 100 ticks, five typed times incl. the error, key typing, two steps = +1 tick each, slow motion 40 ticks
       in 8.0 s and back to 20.
@@ -659,6 +659,37 @@ run with `PM_EMF=1` (Fresh Animations). Pictures `build/run/clientGameTest/pmtes
   visible 3 x / 8 z away.
 - **15 Text fit: FIXED, checked in pictures.** Drop-down values fit inside the box left of the arrow; TIME / WEATHER
   tab titles in a 16-high box that shrinks when too narrow; Studio section tabs smaller.
-- **Asked James (no answer yet):** 3 scene recording (not built here: own recording vs Flashback, started from a
-  Replay-tab button); 5 / 6 one SPEED per timeline for slow motion and timelapse (Time's SLOW MOTION row is a fixed
-  x0.25, ESTIMATE); 7 focus design (a "Focus on" target per key + a rack-focus key).
+- **3, 5 / 6, 7 (recording, speed, focus):** James: "build them all" + a key to record in the game: next section.
+
+## Gameplay takes, timeline speed, Focus on (2026-12-16) - checked by `PM_TAKE=1 bash tools/bgtest.sh`, NOT yet tried by James
+James: "build them all, but i do want a hotkey for starting and stopping the recording process so it can be done on the
+fly in game".
+- **Recording (`Takes.java`, files `TakeFile.java`):** J (`key.photomode.record`; free in his profile) or RECORD on the
+  Replay tab starts / stops; starting closes photo mode, "REC 0:12" at the top. Kept tick by tick from what THIS client
+  sees: every entity's place, pose, gear and synced data, block changes, particles, sounds, the clock. 20 minutes at
+  most (ESTIMATE). Saved to `photomode/takes/<date>.pmtake` (6 s = 30 KB) and put on the timeline (GAMEPLAY row; its
+  ... menu: Live world, this world's takes, delete).
+- **Playing:** stand-ins (entity ids -6,900,000..-6,000,000) in the real world; live entities hidden and not ticked,
+  server frozen, live blocks put back afterwards; nothing is sent and the save is not changed. Every frame lies between
+  samples n and n + 1 with the take's own fraction (`TakeDrawMixin`). A jump (scrubbing) clears particles. Sounds only
+  at 0.45x..2.05x. The sun follows the take only with HOLD DAYTIME off. A take plays only in its own world and near
+  where it was recorded (toast says so).
+- **Not recorded:** text / contents changes of block entities, fishing lines, who shot a projectile, entities out of
+  the client's range, weather. A take belongs to the Minecraft version and mods it was made with.
+- **SPEED button:** 0.1x..60x for keys and game together, or "play it all in" 3..60 s; the export menu shows the
+  resulting length. Live world: the server's tick rate (lowest 1); `FastTickMixin` lets the client tick faster than
+  20 a second. Measured: 4x = 80 ticks/s, 0.5x = 10. **12x reached only 119 ticks/s, not 240, in the test** (timeline
+  itself ran 12x; one client tick per drawn frame at 120 fps looks like the limit, not looked into).
+  Very fast timelapses of the live world therefore run the world slower than the keys; a take does not have this limit.
+- **Focus on:** "+" on the focus row lists Point, you, and the characters near by (Studio, live, or the take's); the key
+  stays on it. "Pull focus over": Jump, 0.25..3 s (0.5 default, ESTIMATE), From the last key; even in 1 / distance.
+  Row menu "Focus follows" is gone; one focus row (old files with several still load). `Focusable.java`.
+- **Checked:** zombie, player, block and crater at 12 moments identical to what was live; read back from its file;
+  rack 15.4 -> 10.6 blocks over 0.5 s; speeds above; export in 3 s = 98 frames; real J key, real click on RECORD; also
+  with Fresh Animations and with Iris + Alpha Piscium (`PM_EMF=1`, `iris`). PM_FB, PM_REPLAY, PM_TIME still pass.
+  **Not checked:** multiplayer, Iris pictures against the live game, vehicles / riding, long takes (memory, saving
+  time), the menus clicked by hand, how the sound and motion feel.
+- **Bug found and fixed:** closing photo mode in the middle of an export left the menu open over the game.
+- **Test trap:** the gametest framework runs one client tick to one server tick: with the server at 20/s a faster client
+  drops to 20 frames a second and exports lose frames. The test speeds the frozen server up for that; not a mod bug.
+  The old hang at exit came once more (Fresh Animations run, all steps done; the next run passed).
