@@ -11,7 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Test runs must never take the foreground: the game window is created without focus
- * and far off-screen (it still renders: the game draws into its own targets).
+ * and hidden (it still renders: the game draws into its own targets). Off-screen alone is not enough: the game
+ * puts its window back in the middle of the monitor (setMode), seen in the multiplayer test.
  */
 //? if >=26.3 {
 /*@Mixin(targets = {"com.mojang.renderpearl.backend.opengl.GlBackend", "com.mojang.renderpearl.backend.vulkan.VulkanBackend"})
@@ -36,6 +37,7 @@ public class BackgroundWindowMixin {
 	private static void photomodeTest$background(CallbackInfoReturnable<Long> cir) {
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUSED, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUS_ON_SHOW, GLFW.GLFW_FALSE);
+		GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_X, -20000);
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_Y, -20000);
 	}
@@ -46,9 +48,20 @@ public class BackgroundWindowMixin {
 			com.llamalad7.mixinextras.injector.wrapoperation.Operation<Long> original) {
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUSED, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUS_ON_SHOW, GLFW.GLFW_FALSE);
+		GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_X, -20000);
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_Y, -20000);
 		return original.call(w, h, title, monitor, share);
 	}
 	*///?}
+
+	//? if <26.3 {
+	/** The game (re)places its window here, on a monitor for full screen: never in a test. */
+	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "setMode", at = @At(value = "INVOKE",
+			target = "Lorg/lwjgl/glfw/GLFW;glfwSetWindowMonitor(JJIIIII)V"))
+	private void photomodeTest$stayHidden(long window, long monitor, int x, int y, int w, int h, int rate,
+			com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
+		original.call(window, 0L, -20000, -20000, w, h, -1);
+	}
+	//?}
 }
