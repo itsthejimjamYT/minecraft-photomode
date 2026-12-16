@@ -105,6 +105,7 @@ public final class Photomode implements ClientModInitializer {
 			Studio.tick(mc);
 			TimeWeather.tick(mc);
 			Takes.tick(mc);
+			Takes.askName();
 			if (clicked(recordKey)) {
 				Takes.toggleRecording();
 			}

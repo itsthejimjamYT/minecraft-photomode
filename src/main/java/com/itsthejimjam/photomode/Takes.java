@@ -256,6 +256,7 @@ public final class Takes {
 	public static void toggleRecording() {
 		if (rec != null) {
 			stopRecording(null);
+			askName = true;   // from the next tick: the key that stopped it must not land in the name
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
@@ -282,6 +283,16 @@ public final class Takes {
 		recLevel = mc.level;
 		recRegs = mc.level.registryAccess();
 		rec = t;
+	}
+
+	private static boolean askName;
+
+	/** Start of a client tick. */
+	static void askName() {
+		if (askName) {
+			askName = false;
+			TakeNames.ask();
+		}
 	}
 
 	private static void stopRecording(String why) {
@@ -1423,6 +1434,10 @@ public final class Takes {
 	public static void testPickLast() {
 		TakeNames.testSkip();
 		Timeline.useTake(TakeFile.load(TakeFile.saved().get(0).name()));
+	}
+
+	public static void testSkipNames() {
+		TakeNames.testSkip();
 	}
 
 	public static String testNames() {

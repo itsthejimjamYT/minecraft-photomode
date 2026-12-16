@@ -5,12 +5,14 @@ import java.util.Deque;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 import org.lwjgl.glfw.GLFW;
 
 /**
- * NAME THIS TAKE, as in the Zelda build (CameraUi.cpp DrawTakeName): asked on the Replay tab for every take recorded
- * since it was last open, one after the other. Enter keeps the name, Esc the date and time.
+ * NAME THIS TAKE, as in the Zelda build (CameraUi.cpp DrawTakeName): asked in the game as soon as a recording is
+ * stopped (James 2026-12-16). One that ended by itself (memory full, world left) is asked for on the Replay tab. Enter keeps the name, Esc the date and time.
  */
 final class TakeNames {
 	private TakeNames() {
@@ -30,12 +32,63 @@ final class TakeNames {
 
 	/** The window is up: every key and click belongs to it. */
 	static boolean open() {
-		if (WAITING.isEmpty() || !SettingsPanelScreen.replayShowing() || Timeline.busy()) {
+		if (WAITING.isEmpty() || Timeline.busy()
+				|| !SettingsPanelScreen.replayShowing() && !(Minecraft.getInstance().gui.screen() instanceof Ask)) {
 			return false;
 		}
 		String w = SaveStates.world();
 		WAITING.removeIf(n -> !n.world().equals(w));
 		return !WAITING.isEmpty();
+	}
+
+	/** A recording was stopped by hand. */
+	static void ask() {
+		typed = "";
+		if (!WAITING.isEmpty()) {
+			Minecraft.getInstance().setScreenAndShow(new Ask());
+		}
+	}
+
+	/** The window over the running game; a single-player world waits meanwhile. */
+	private static final class Ask extends Screen {
+		Ask() {
+			super(Component.literal("Name this take"));
+		}
+
+		@Override
+		public boolean isPauseScreen() {
+			return true;
+		}
+
+		@Override
+		public void extractBackground(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
+			// the picture is not dimmed
+		}
+
+		@Override
+		public void extractRenderState(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
+			Ui.begin(gr);
+			try {
+				TakeNames.draw(gr);
+			} finally {
+				Ui.end(gr);
+			}
+		}
+
+		@Override
+		public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+			type(event.codepoint());
+			return true;
+		}
+
+		@Override
+		public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+			key(event);
+			if (!TakeNames.open()) {
+				Minecraft.getInstance().setScreenAndShow(null);
+			}
+			return true;
+		}
 	}
 
 	static void type(int c) {
@@ -62,6 +115,9 @@ final class TakeNames {
 
 	static void testSkip() {
 		WAITING.clear();
+		if (Minecraft.getInstance().gui.screen() instanceof Ask) {
+			Minecraft.getInstance().setScreenAndShow(null);
+		}
 	}
 
 	private static void next() {

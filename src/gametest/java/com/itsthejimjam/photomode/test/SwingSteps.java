@@ -82,36 +82,45 @@ final class SwingSteps {
 		t.note("swing: block placed " + context.computeOnClient(mc -> mc.player.getMainHandItem().getCount() < 64));
 		context.getInput().pressKey(GLFW.GLFW_KEY_J);
 		context.waitTicks(20);
-		for (int i = 0; i < 2; i++) {   // two more takes in the same run
-			context.getInput().pressKey(GLFW.GLFW_KEY_J);
-			context.waitTicks(25);
-			context.getInput().pressKey(GLFW.GLFW_KEY_J);
-			context.waitTicks(10);
-		}
-		context.getInput().pressKey(GLFW.GLFW_KEY_P);
-		context.waitTicks(10);
-		t.note("names: before Replay: " + context.computeOnClient(mc -> Takes.testNames()));
-		context.runOnClient(mc -> SettingsPanelScreen.testOpenTab("Replay"));
-		context.waitTicks(5);
-		t.note("names: Replay open: " + context.computeOnClient(mc -> Takes.testNames()));
-		String p0 = context.computeOnClient(mc -> FreeCam.testPose());
+		t.note("names: stopped: " + context.computeOnClient(mc -> Takes.testNames()));
+		String p0 = context.computeOnClient(mc -> mc.player.position() + " " + mc.level.getGameTime());
 		context.getInput().holdKeyFor(GLFW.GLFW_KEY_W, 5);
-		context.getInput().typeChars("wall: dig & place. ");
+		context.getInput().typeChars("jump: dig & place. ");
 		context.waitTicks(3);
 		t.shot(context, "names_ask");
 		context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		t.note("names: player and time stood still " + p0.equals(context.computeOnClient(mc -> mc.player.position() + " " + mc.level.getGameTime())));
 		context.waitTicks(10);
-		t.note("names: camera stood still while typing " + p0.equals(context.computeOnClient(mc -> FreeCam.testPose())) + "; " + context.computeOnClient(mc -> Takes.testNames()));
-		context.getInput().typeChars("WALL dig & place");
-		context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+		t.note("names: Enter: screen " + context.computeOnClient(mc -> mc.gui.screen()) + "; " + context.computeOnClient(mc -> Takes.testNames()));
+		for (int i = 0; i < 3; i++) {   // more takes in the same run: named the same, skipped, ended by itself
+			int k = i;
+			context.getInput().pressKey(GLFW.GLFW_KEY_J);
+			context.waitTicks(25);
+			if (k == 2) {
+				context.runOnClient(mc -> Takes.testMemoryFull());
+				context.waitTicks(110);
+			} else {
+				context.getInput().pressKey(GLFW.GLFW_KEY_J);
+				context.waitTicks(5);
+				if (k == 0) {
+					context.getInput().typeChars("Jump dig & place");
+				}
+				context.getInput().pressKey(k == 0 ? GLFW.GLFW_KEY_ENTER : GLFW.GLFW_KEY_ESCAPE);
+			}
+			context.waitTicks(10);
+			t.note("names: take " + (k + 2) + ": screen " + context.computeOnClient(mc -> mc.gui.screen()) + "; " + context.computeOnClient(mc -> Takes.testNames()));
+		}
+		context.getInput().pressKey(GLFW.GLFW_KEY_P);
 		context.waitTicks(10);
-		t.note("names: same name again: " + context.computeOnClient(mc -> Takes.testNames()));
+		context.runOnClient(mc -> SettingsPanelScreen.testOpenTab("Replay"));
+		context.waitTicks(5);
+		t.note("names: Replay, the one that ended by itself: " + context.computeOnClient(mc -> Takes.testNames()));
 		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-		context.waitTicks(10);
-		t.note("names: third skipped: " + context.computeOnClient(mc -> Takes.testNames() + ", menu open " + SettingsPanelScreen.isOpen()));
+		context.waitTicks(5);
+		t.note("names: skipped: " + context.computeOnClient(mc -> Takes.testNames() + ", menu open " + SettingsPanelScreen.isOpen()));
 		click(context, "takes", null);
 		t.shot(context, "names_menu");
-		click(context, null, "wall dig & place  ");
+		click(context, null, "jump dig & place  ");
 		t.note("names: picked: " + context.computeOnClient(mc -> Takes.testNames()));
 		t.shot(context, "names_picked");
 		context.getInput().pressKey(GLFW.GLFW_KEY_Y);

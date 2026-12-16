@@ -409,6 +409,8 @@ final class TakeSteps {
 				+ context.computeOnClient(mc -> FilterSession.isActive()));
 		context.getInput().pressKey(GLFW.GLFW_KEY_J);
 		context.waitTicks(10);
+		context.runOnClient(mc -> Takes.testSkipNames());
+		context.waitTicks(3);
 		t.note("J: recording " + context.computeOnClient(mc -> Takes.recording()) + "; " + context.computeOnClient(mc -> Takes.describe()));
 		// memory full: saved and ended by itself
 		context.getInput().pressKey(GLFW.GLFW_KEY_J);

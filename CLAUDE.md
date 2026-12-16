@@ -763,7 +763,8 @@ fly in game".
   always uses the take's fraction. The takes themselves were right, so old takes swing too. LIMIT: the pack fades the swing
   in over time, so a paused moment jumped to (not played to) can show the arm at rest.
 - **After a recording** the timeline is on the live world (`stopRecording` -> `useTake(null)`); the take waits in `TakeNames`.
-  NAME THIS TAKE (text as Zelda's) opens on the Replay tab, once per new take ("1 of 3"); Enter saves, Esc keeps the date;
+  NAME THIS TAKE (text as Zelda's) opens in the game as soon as J stops the recording (James, same
+  day; `TakeNames.Ask`, pauses single player); only takes that ended by themselves (memory full, world left) are asked for on the Replay tab; Enter saves, Esc keeps the date;
   a used name gets " (2)". `Takes.rename` runs on SAVER after the file is written; `TakeFile.NEW_NAMES` maps old names
   for timelines / undo. The list of takes to name is lost when the game closes (they keep their dates).
 - **Take menu:** the button right of RECORD (LIVE WORLD / the take's name). All takes and saved timelines are listed
