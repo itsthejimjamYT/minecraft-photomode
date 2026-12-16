@@ -6,6 +6,14 @@ export JAVA_HOME="/e/Claude/shared-tools/jdk/jdk-25.0.5+8" GRADLE_USER_HOME="E:/
        TEMP="E:/Claude/Minecraft/_scratch" TMP="E:/Claude/Minecraft/_scratch"
 # "bash tools/bgtest.sh iris [pack.zip]" = the same run with Iris + Sodium and a shader pack (files from _scratch/pm_iris);
 # without "iris" they are taken out of the run folder again.
+LOG="${PM_LOG:-/e/Claude/Minecraft/_scratch/pm_gametest.log}"   # each work copy of the repo gives its own
+# One game at a time on this PC, whichever work copy starts it: the others wait here.
+LOCK=/e/Claude/Minecraft/_scratch/game.lock
+until mkdir $LOCK 2>/dev/null; do
+  [ -n "$(find $LOCK -maxdepth 0 -mmin +12 2>/dev/null)" ] && rmdir $LOCK 2>/dev/null   # left by a run that was killed
+  sleep 5
+done
+trap 'rmdir $LOCK 2>/dev/null' EXIT
 V="${PM_MC:-26.2-fabric}"   # PM_MC=26.1.2-fabric: that version (stonecutter.properties.toml)
 RUN=versions/$V/build/run/clientGameTest; SRC=/e/Claude/Minecraft/_scratch/pm_iris; [ "$V" = 26.2-fabric ] || SRC="$SRC/$V"
 mkdir -p $RUN/mods $RUN/shaderpacks $RUN/config
@@ -29,6 +37,6 @@ if [ -n "$PM_EMF" ]; then
 else
   [ -f $RUN/options.txt ] && sed -i 's|^resourcePacks:.*|resourcePacks:[]|' $RUN/options.txt
 fi
-timeout ${PM_TIMEOUT:-420} ./gradlew ":$V:runClientGameTest" --console=plain > /e/Claude/Minecraft/_scratch/pm_gametest.log 2>&1
+timeout ${PM_TIMEOUT:-420} ./gradlew ":$V:runClientGameTest" --console=plain > "$LOG" 2>&1
 rc=$?; echo "exit=$rc"; [ $rc = 124 ] && echo "TIMED OUT: check for a hung java.exe (the test client) and end it"
-grep -E "\[pmtest\]|\[Photomode\]|BUILD|ERROR" /e/Claude/Minecraft/_scratch/pm_gametest.log | cut -c1-260 | tail -60
+grep -E "\[pmtest\]|\[Photomode\]|BUILD|ERROR" "$LOG" | cut -c1-260 | tail -60

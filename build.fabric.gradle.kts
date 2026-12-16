@@ -73,6 +73,9 @@ fabricApi {
 	}
 }
 
+// A test run never opens a window: not the loader's error window either.
+loom.runs.configureEach { property("fabric.noGui", "true") }
+
 // PM_JAVA=<java folder>: the test client runs on that Java (what players of the version have), and
 // "-Pcheck21" compiles with its javac, to see that nothing newer is used.
 System.getenv("PM_JAVA")?.let { home ->
