@@ -5,7 +5,12 @@ import os, re, subprocess, sys, glob
 ver = sys.argv[1]; mc = ver.rsplit('-', 1)[0]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 javap = r'E:\Claude\shared-tools\jdk\jdk-25.0.5+8\bin\javap.exe'
-jars = sys.argv[2:] or [p for p in glob.glob('E:/Claude/Minecraft/.gradle-home/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged/' + mc + '-*/*.jar') if 'sources' not in p] \
+loader = ver.rsplit('-', 1)[1]
+# the game as that loader patches it: NeoForge's (ModDevGradle) and Forge's (ForgeGradle 7's Mavenizer) jars
+patched = {'neoforge': [p for p in glob.glob(f'{root}/versions/{ver}/build/moddev/artifacts/minecraft-patched-*.jar') if not re.search(r'-(merged|sources)\.jar$', p)],
+           'forge': [p for p in glob.glob(f'{root}/.gradle/mavenizer/repo/net/minecraftforge/forge/{mc}-*/forge-{mc}-*.jar') if 'sources' not in p]}.get(loader)
+if patched is not None and not sys.argv[2:] and not patched: sys.exit(f'{ver}: no patched game jar yet (build that version first)')
+jars = sys.argv[2:] or patched or [p for p in glob.glob('E:/Claude/Minecraft/.gradle-home/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged/' + mc + '-*/*.jar') if 'sources' not in p] \
     or glob.glob('E:/Claude/Minecraft/.gradle-home/caches/fabric-loom/' + mc + '/**/minecraft-merged*.jar', recursive=True)
 gen = f'{root}/versions/{ver}/build/generated/stonecutter/main/java'
 src = gen if os.path.isdir(gen) else root + '/src/main/java'
