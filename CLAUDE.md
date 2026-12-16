@@ -6,6 +6,22 @@ Editor / recipes / LUTs, lights, weather, photos, tiled photos, video, posing. *
 that). Two versions wanted: one **client side** that works on every server, and one with **everything built in** (server
 side, "unless we can get it working entirely as client side"). Wish: Fabric, Forge, NeoForge ... on all popular releases.
 
+## Multi-version work: handoff (2026-12-16 evening, stopped by the usage limit)
+- **Rule (James): push nothing until James has tested and calls it complete** (push address of origin is blocked on purpose).
+  Wanted: every popular Minecraft version, Fabric + NeoForge + Forge, with and without shaders, all compared with 26.2.
+- Work copies in `E:\Claude\Minecraft\_wt`, unfinished work committed there as "WIP": `old` (mv-old: Fabric 1.21.1, drawing half
+  missing, doesn't compile), `neoforge` (mv-neoforge: NeoForge + Forge builds), `harness` (mv-harness: our own copy of
+  the test API, needed by every loader / version without Fabric's), `tilt` (feature-tiltshift), `test` (test queues).
+  Shared agent instructions: `E:\Claude\Minecraft\_scratch\brief.md`.
+- Tests: `bash tools/suite.sh <v>-<loader> [iris] <parts>` (PM_GFX=vulkan for Vulkan), `tools/compare.py` (PM_BASE =
+  `_scratch/base_26.2`). `tools/window_guard.ps1` ends a test game that shows a window (exit=99). Queues `_scratch/night1.sh`
+  and `night2.sh` (all Fabric versions, then shader packs, then Vulkan) write `_scratch/cmp_*.txt`.
+- 26.4: draws with Vulkan by default. Crash fixed (PostPassFormatMixin: 16-bit photo format); FOCUS passes on OpenGL and
+  Vulkan, the rest not run yet. No sun right at sunset there = the game's own new horizon cover.
+- 1.21.11 MP failed in the test API's packet tracking; switched off for that part (build.fabric.gradle.kts), not rerun.
+- Open: photo brightness differs between runs of the same test (auto exposure suspected, not proven).
+- Next: read `_scratch/cmp_*.txt`, fix differences; finish the four branches; then 1.20.1 Fabric + Forge; versions between.
+
 ## CORRECTION (James, 2026-12-11, after first trying the jar in his profile)
 "this just seems like its my old screenshot mod? we should be using the same photomode stuff as my zelda mod. ui and
 all ... isnt put me in freecam mode, missing most options, no studio/posing". So:
