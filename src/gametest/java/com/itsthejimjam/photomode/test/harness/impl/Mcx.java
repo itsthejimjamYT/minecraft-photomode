@@ -113,6 +113,9 @@ public final class Mcx {
 	}
 
 	public static InputConstants.Key keysym(int code) {
+		//? if >=26.3 {
+		/*return InputConstants.Type.KEYBOARD.getOrCreate(code);
+		*///?} else
 		return InputConstants.Type.KEYSYM.getOrCreate(code);
 	}
 
@@ -125,7 +128,13 @@ public final class Mcx {
 		MouseAccess mouse = (MouseAccess) mc.mouseHandler;
 		long h = handle(mc);
 		switch (key.getType()) {
-			//? if >=1.21.9 {
+			//? if >=26.4 {
+			/*case KEYBOARD -> keys.pm$keyPress(h, action, new net.minecraft.client.input.KeyEvent(key.getValue(), 0, 0, false));
+			case MOUSE -> mouse.pm$onButton(h, new net.minecraft.client.input.MouseButtonInfo(key.getValue(), 0), action);
+			*///?} else if >=26.3 {
+			/*case KEYBOARD -> keys.pm$keyPress(h, action, new net.minecraft.client.input.KeyEvent(key.getValue(), 0, 0));
+			case MOUSE -> mouse.pm$onButton(h, new net.minecraft.client.input.MouseButtonInfo(key.getValue(), 0), action);
+			*///?} else if >=1.21.9 {
 			case KEYSYM -> keys.pm$keyPress(h, action, new net.minecraft.client.input.KeyEvent(key.getValue(), 0, 0));
 			case SCANCODE -> keys.pm$keyPress(h, action, new net.minecraft.client.input.KeyEvent(-1, key.getValue(), 0));
 			case MOUSE -> mouse.pm$onButton(h, new net.minecraft.client.input.MouseButtonInfo(key.getValue(), 0), action);
@@ -138,9 +147,11 @@ public final class Mcx {
 	}
 
 	public static void typeChar(Minecraft mc, int codePoint) {
-		//? if >=1.21.9 {
+		//? if >=26.1 {
 		((KeyboardAccess) mc.keyboardHandler).pm$charTyped(handle(mc), new net.minecraft.client.input.CharacterEvent(codePoint));
-		//?} else
+		//?} else if >=1.21.9 {
+		/*((KeyboardAccess) mc.keyboardHandler).pm$charTyped(handle(mc), new net.minecraft.client.input.CharacterEvent(codePoint, 0));
+		*///?} else
 		/*((KeyboardAccess) mc.keyboardHandler).pm$charTyped(handle(mc), codePoint, 0);*/
 	}
 
@@ -216,7 +227,6 @@ public final class Mcx {
 		/*mc.gameRenderer.update(delta, true);
 		mc.gameRenderer.extract(delta, true);
 		mc.gameRenderer.render(delta, true);
-		com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().submit();
 		net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget(), done);
 		*///?} else if >=1.21.9 {
 		/*mc.gameRenderer.render(delta, true);

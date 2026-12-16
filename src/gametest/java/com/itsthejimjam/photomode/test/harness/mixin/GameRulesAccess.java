@@ -11,7 +11,11 @@ public interface GameRulesAccess {
 	@Accessor("rules")
 	net.minecraft.world.level.gamerules.GameRuleMap pm$rules();
 }
-//?} else {
+//?} else if >=1.21.11 {
+/*@Mixin(net.minecraft.world.level.gamerules.GameRules.class)
+public interface GameRulesAccess {
+}
+*///?} else {
 /*@Mixin(net.minecraft.world.level.GameRules.class)
 public interface GameRulesAccess {
 }
