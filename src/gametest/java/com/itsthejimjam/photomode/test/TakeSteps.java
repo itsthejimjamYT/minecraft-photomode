@@ -94,16 +94,19 @@ final class TakeSteps {
 				context.<Double, RuntimeException>computeOnClient(mc -> Timeline.viewStart())));
 		context.waitTicks(2);
 		t.shot(context, "hour_close");
-		context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_SHIFT);
-		double[] row = context.computeOnClient(mc -> TimelineUi.testButton("speed"));
-		context.getInput().setCursorPos(ruler[0] * s, (ruler[1] + (ruler[1] - row[1])) * s);
+		double[] row = context.computeOnClient(mc -> TimelineUi.testLane(Timeline.of(0).get(0), Timeline.viewStart() + 1));
+		context.getInput().setCursorPos(row[0] * s, row[1] * s);
 		context.waitTicks(2);
 		context.getInput().scroll(-1);
 		context.waitTicks(2);
-		context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_SHIFT);
-		t.note(String.format(Locale.ROOT, "hour: Shift + wheel: from %.1f s", context.<Double, RuntimeException>computeOnClient(mc -> Timeline.viewStart())));
-		// a length typed: 20:00
-		double[] speed = context.computeOnClient(mc -> TimelineUi.testButton("speed"));
+		t.note(String.format(Locale.ROOT, "hour: wheel over the tracks: from %.1f s", context.<Double, RuntimeException>computeOnClient(mc -> Timeline.viewStart())));
+		// a speed key at 0 s with a length typed: 20:00
+		context.runOnClient(mc -> {
+			Timeline.head = 0;
+			Timeline.addTrack(Timeline.SPEED);
+		});
+		context.waitTicks(2);
+		double[] speed = context.computeOnClient(mc -> TimelineUi.testPlus(Timeline.of(Timeline.SPEED).get(0)));
 		context.getInput().setCursorPos(speed[0] * s, speed[1] * s);
 		context.waitTicks(2);
 		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
@@ -120,12 +123,12 @@ final class TakeSteps {
 		t.shot(context, "hour_typing");
 		context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 		context.waitTicks(2);
-		t.note("hour: typed 20:00: " + context.computeOnClient(mc -> Timeline.speedLabel() + ", " + Timeline.num2(Timeline.rate()) + "x"));
+		t.note("hour: typed 20:00: " + context.computeOnClient(mc -> Timeline.num2(Timeline.rate()) + "x, plays in " + Timeline.clock(Timeline.playSeconds())));
 		// the whole hour in 20 minutes, 1 minute, 10 seconds
 		world.getServer().runOnServer(sv -> sv.tickRateManager().setTickRate(100.0f));   // see "export in 3 s" below
 		for (double len : new double[] {1200, 60, 10}) {
 			context.runOnClient(mc -> {
-				Timeline.playLength = len;
+				Timeline.testSpeed(1, len);
 				Timeline.head = 0;
 				Timeline.play(false);
 			});
@@ -255,8 +258,7 @@ final class TakeSteps {
 		// ---- play it: 1x, 4x, in 3 s
 		for (double[] sp : new double[][] {{1, 0}, {4, 0}, {0.25, 0}, {1, 3}}) {
 			context.runOnClient(mc -> {
-				Timeline.speed = sp[0];
-				Timeline.playLength = sp[1];
+				Timeline.testSpeed(sp[0], sp[1]);
 				Timeline.head = 0;
 				Timeline.play(false);
 				Takes.testFrames = 0;
@@ -277,8 +279,7 @@ final class TakeSteps {
 		}
 		// the explosion while playing
 		context.runOnClient(mc -> {
-			Timeline.speed = 1;
-			Timeline.playLength = 0;
+			Timeline.testSpeed(1, 0);
 			Timeline.head = 2.4;
 			Timeline.play(false);
 		});
@@ -288,15 +289,8 @@ final class TakeSteps {
 		context.waitTicks(3);
 		t.photo(context, "take_photo");
 
-		// ---- the speed menu, then focus: the zombie, then you, then a point
+		// ---- focus: the zombie, then you, then a point, each on a track of its own
 		double s = context.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
-		double[] speed = context.computeOnClient(mc -> TimelineUi.testButton("speed"));
-		context.getInput().setCursorPos(speed[0] * s, speed[1] * s);
-		context.waitTicks(2);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
-		context.waitTicks(3);
-		t.shot(context, "take_speed_menu");
-		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 		context.runOnClient(mc -> {
 			FilterSession.setApertureIndex(1);
 			Timeline.head = 1.0;
@@ -317,7 +311,7 @@ final class TakeSteps {
 		context.runOnClient(mc -> Timeline.scrub(2.6, true));
 		context.waitTicks(4);
 		t.shot(context, "take_focus_you");
-		context.runOnClient(mc -> TimelineUi.testFocusMenu(1));
+		context.runOnClient(mc -> TimelineUi.testFocusMenu(0));
 		context.waitTicks(3);
 		t.shot(context, "take_focus_menu");
 		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
@@ -334,7 +328,7 @@ final class TakeSteps {
 		world.getServer().runOnServer(sv -> sv.tickRateManager().setTickRate(100.0f));
 		context.runOnClient(mc -> {
 			PhotoCapture.setSaveDir(t.outDir.toFile());
-			Timeline.playLength = 3;
+			Timeline.testSpeed(1, 3);
 			Timeline.export(30);
 		});
 		Takes.testFrames = 0;
@@ -386,7 +380,7 @@ final class TakeSteps {
 				Timeline.outPt = 100;
 				Timeline.head = 0;
 				Timeline.testCameraKey();
-				Timeline.speed = sp;
+				Timeline.testSpeed(sp, 0);
 				Timeline.play(false);
 			});
 			context.waitTicks(10);

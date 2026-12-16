@@ -211,10 +211,17 @@ public final class FilterSession {
 		focusU = Mth.clamp(cursorU, 0.0f, 1.0f);
 		focusV = Mth.clamp(cursorV, 0.0f, 1.0f);
 		focusPicking = false;
-		rackM = -1.0f;
+		newFocus();
+	}
+
+	/** A focus point set by hand always wins: over the timeline's keys, Focus Follows your character and a fixed
+	 *  distance (James 2026-12-16: focus could not be changed, a timeline key had left it on a character). */
+	private static void newFocus() {
+		Timeline.releaseFocus();
+		focusMode = 0;
 		AutoFocus.newPoint();
-		if (focusFollows == 2) {
-			pickTarget();   // a new focus point picks the target again
+		if (focusFollows != 2 || !pickTarget()) {   // Target: the new point picks the target again
+			focusFollows = 0;
 		}
 	}
 
@@ -226,39 +233,16 @@ public final class FilterSession {
 		focusV = Mth.clamp(v, 0.0f, 1.0f);
 	}
 
-	/** The Replay timeline's focus key: Point (0), the player (1) or a Target (2) given by the key, no toast. */
-	public static void followFromTimeline(int mode, Object actor, double[] spot, String name) {
-		focusFollows = Mth.clamp(mode, 0, 2);
-		rackM = -1.0f;
-		if (mode == 2) {
-			targetActor = actor;
-			targetSpot = spot;
-			targetName = name;
-		}
-	}
-
-	/** The Replay timeline's rack focus: between two targets focus is at this distance (blocks), -1 = not racking. */
-	private static float rackM = -1.0f;
-	private static double[] rackFrom;
-
-	static void setRack(float m) {
-		rackM = m;
-		rackFrom = new double[] {FreeCam.x(), FreeCam.y(), FreeCam.z()};
-	}
-
 	/** Test hook: where focus is now, in blocks; below 0 = the autofocus at the + mark has it. */
 	public static float testFocusDistance() {
-		return followDistance();
+		float d = Timeline.focusDistance();
+		return d > 0 ? d : followDistance();
 	}
 
 	public static void setFocus(float u, float v) {
-		rackM = -1.0f;
 		focusU = Mth.clamp(u, 0.0f, 1.0f);
 		focusV = Mth.clamp(v, 0.0f, 1.0f);
-		AutoFocus.newPoint();
-		if (focusFollows == 2) {
-			pickTarget();   // a new focus point picks the target again
-		}
+		newFocus();
 	}
 
 	/** Called from the turn-redirect mixin while picking: mouse delta moves the reticle. */
@@ -799,7 +783,7 @@ public final class FilterSession {
 	public static int focusFollowsIndex() { return focusFollows; }
 	public static void setFocusFollowsIndex(int i) {
 		int before = focusFollows;
-		rackM = -1.0f;
+		Timeline.releaseFocus();
 		focusFollows = Mth.clamp(i, 0, 2);
 		if (focusFollows == 2) {
 			if (!pickTarget()) {
@@ -840,13 +824,6 @@ public final class FilterSession {
 	 *  picture), or -1. */
 	private static float followDistance() {
 		var p = net.minecraft.client.Minecraft.getInstance().player;
-		if (rackM > 0) {
-			// paused in the middle of a rack the picture stays; flying off from there focuses as usual again
-			if (Timeline.busy() || rackFrom[0] == FreeCam.x() && rackFrom[1] == FreeCam.y() && rackFrom[2] == FreeCam.z()) {
-				return rackM;
-			}
-			rackM = -1.0f;
-		}
 		if (focusFollows == 2) {
 			double[] c = targetActor != null ? Focusable.placeOf(targetActor) : targetSpot;
 			if (c == null) {
@@ -879,9 +856,9 @@ public final class FilterSession {
 	public static void setLiveBlur(boolean on) { liveBlur = on; }
 
 	public static int focusModeIndex() { return focusMode; }
-	public static void setFocusModeIndex(int i) { focusMode = Mth.clamp(i, 0, FOCUS_M.length); }
+	public static void setFocusModeIndex(int i) { Timeline.releaseFocus(); focusMode = Mth.clamp(i, 0, FOCUS_M.length); }
 	public static void stepFocusMode(int dir) { setFocusModeIndex(focusMode == 0 && dir > 0 ? FOCUS_MANUAL_BASE : focusMode + dir); }
-	public static void resetFocusMode() { focusMode = 0; }
+	public static void resetFocusMode() { Timeline.releaseFocus(); focusMode = 0; }
 	public static boolean focusManual() { return focusMode > 0; }
 	/** Manual focus distance in blocks (one block = one metre); infinity is sent as 100 km. */
 	public static float focusManualDistance() {
@@ -1079,7 +1056,8 @@ public final class FilterSession {
 	/** Push every live setting into a loaded effect chain's uniform blocks. Both the
 	 *  vanilla and shader-pack render paths call this once per frame. */
 	public static void pushParams(PostChain chain) {
-		float follow = focusManual() ? -1.0f : followDistance();
+		float keyed = Timeline.focusDistance();   // the timeline's focus keys
+		float follow = keyed > 0 ? keyed : focusManual() ? -1.0f : followDistance();
 		AutoFocus.update();
 		float af = focusManual() || follow > 0 ? 0.0f : AutoFocus.held();
 		DofParams.apply(chain, getAperture(), getFocusU(), getFocusV(),

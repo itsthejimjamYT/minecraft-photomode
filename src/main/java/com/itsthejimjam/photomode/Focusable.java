@@ -1,8 +1,5 @@
 package com.itsthejimjam.photomode;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 import net.minecraft.client.Minecraft;
@@ -18,19 +15,16 @@ final class Focusable {
 	private Focusable() {
 	}
 
-	record Choice(String label, Object actor, String name) {
-	}
-
-	/** How far the "Focus on" list looks, in blocks, and how many it names (this mod's own limits). */
-	private static final double REACH = 64.0;
-	private static final int MOST = 14;
-
 	/** Where to focus for it now (world), or null when it is gone. */
 	static double[] placeOf(Object o) {
 		if (o instanceof Takes.Track t) {
 			return Takes.eyes(t);
 		}
 		if (o instanceof Entity e) {
+			var self = Minecraft.getInstance().player;
+			if (e != self && self != null && e.getUUID().equals(self.getUUID())) {
+				e = self;   // you, after a respawn
+			}
 			if (e.isRemoved() || Takes.hides(e) || e.level() != Minecraft.getInstance().level) {
 				return null;
 			}
@@ -73,7 +67,7 @@ final class Focusable {
 		Vec3 from = new Vec3(View.px, View.py, View.pz);
 		Vec3 to = from.add(d[0] / len * 250.0, d[1] / len * 250.0, d[2] / len * 250.0);
 		for (Entity e : mc.level.entitiesForRendering()) {
-			if (!(e instanceof LivingEntity) || Takes.hides(e) || e == mc.player) {
+			if (!(e instanceof LivingEntity) || Takes.hides(e)) {
 				continue;
 			}
 			var o = e.getBoundingBox().clip(from, to);
@@ -84,52 +78,22 @@ final class Focusable {
 		return null;
 	}
 
-	/** The characters the "Focus on" list names besides the point and you: the Studio's first, then the nearest. */
-	static List<Choice> choices() {
-		Minecraft mc = Minecraft.getInstance();
-		List<Choice> out = new ArrayList<>();
-		for (int i = 0; i < Studio.count() && out.size() < MOST; i++) {
-			Object a = Studio.byIndex(i);
-			if (!Studio.isOwn(a)) {
-				out.add(new Choice(Studio.nameOf(a) + " (Studio)", a, Studio.nameOf(a)));
-			}
-		}
-		List<Object> near = new ArrayList<>();
+	/** Test hook: the first character of that name, in the take shown or live. */
+	static Object testNamed(String name) {
 		if (Takes.shown()) {
 			for (Takes.Track t : Takes.living()) {
-				if (!t.self) {
-					near.add(t);
+				if (nameOf(t).equals(name)) {
+					return t;
 				}
 			}
-		} else if (mc.level != null) {
-			for (Entity e : mc.level.entitiesForRendering()) {
-				if (e instanceof LivingEntity && e != mc.player && e.getId() > 0 && !e.isSpectator() && !e.isInvisible()) {
-					near.add(e);
-				}
+			return null;
+		}
+		for (Entity e : Minecraft.getInstance().level.entitiesForRendering()) {
+			if (e instanceof LivingEntity && nameOf(e).equals(name)) {
+				return e;
 			}
 		}
-		record At(Object o, double d) {
-		}
-		List<At> l = new ArrayList<>();
-		for (Object o : near) {
-			double d = distance(placeOf(o));
-			if (d <= REACH) {
-				l.add(new At(o, d));
-			}
-		}
-		l.sort((a, b) -> Double.compare(a.d(), b.d()));
-		for (At a : l) {
-			if (out.size() >= MOST) {
-				break;
-			}
-			out.add(new Choice(String.format(Locale.ROOT, "%s (%.0f m)", nameOf(a.o()), a.d()), a.o(), nameOf(a.o())));
-		}
-		return out;
-	}
-
-	private static double distance(double[] p) {
-		var cam = Minecraft.getInstance().gameRenderer.mainCamera();
-		return p == null || cam == null ? Double.MAX_VALUE : cam.position().distanceTo(new Vec3(p[0], p[1], p[2]));
+		return null;
 	}
 
 	// ---- in a timeline's text: a kind and an id

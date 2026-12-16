@@ -31,7 +31,7 @@ public final class TimelineUi {
 	private static final List<Object> rows = new ArrayList<>();   // Integer kind = group header, Track = a row
 	private static final String GAMEPLAY = "GAMEPLAY";
 	private static int scroll, visibleRows;
-	private static final boolean[] folded = new boolean[3];
+	private static final boolean[] folded = new boolean[4];
 	private static final List<float[]> btns = new ArrayList<>();
 	private static final List<String> btnIds = new ArrayList<>();
 
@@ -41,7 +41,7 @@ public final class TimelineUi {
 	private static boolean dragHead, dragKey, keyMoved, dragBar;
 	private static float barGrab;
 	private static double lastHead = -1;
-	/** A speed (1) or play length (2) being typed in the SPEED menu. */
+	/** A speed (1) or a length (2) being typed in a speed key's menu. */
 	private static int typing;
 	private static String typed = "";
 	private static float pressX;
@@ -55,6 +55,7 @@ public final class TimelineUi {
 	}
 
 	private static List<Item> popup;
+	private static float[] opener;   // what was clicked to open the menu: a second click on it closes the menu
 	private static float popX, popY, popW;
 	private static int popRows, popOff;   // a long list shows as many rows as fit; the wheel scrolls it
 	private static String askKey;
@@ -89,9 +90,25 @@ public final class TimelineUi {
 		return new double[] {Ui.toGui((tx0 + tx1) / 2.0f), Ui.toGui(rulerY + RULER_H / 2.0f)};
 	}
 
+	/** Test hooks: the "+" of a row, and a place on its lane, in GUI units (the row is scrolled into sight). */
+	public static double[] testPlus(Track t) {
+		return new double[] {Ui.toGui(tx0 - 24), Ui.toGui(rowY(t))};
+	}
+
+	public static double[] testLane(Track t, double at) {
+		return new double[] {Ui.toGui(tx(at)), Ui.toGui(rowY(t))};
+	}
+
+	private static float rowY(Track t) {
+		buildRows();
+		int i = rows.indexOf(t);
+		scroll = Math.max(i - visibleRows + 1, Math.min(scroll, i));
+		return rowsY + (i - scroll) * ROW_H + ROW_H / 2;
+	}
+
 	/** Test hook: the menu of the focus row's key i. */
 	public static void testFocusMenu(int i) {
-		Track t = Timeline.of(Timeline.FOCUS).get(0);
+		Track t = Timeline.of(Timeline.FOCUS).get(Timeline.of(Timeline.FOCUS).size() - 1);
 		keyMenu(t, t.keys.get(i), tx(t.keys.get(i).t), rowsY);
 	}
 
@@ -199,7 +216,7 @@ public final class TimelineUi {
 	private static void buildRows() {
 		rows.clear();
 		rows.add(GAMEPLAY);
-		for (int kind = 0; kind < 3; kind++) {
+		for (int kind = 0; kind < 4; kind++) {
 			List<Track> l = Timeline.of(kind);
 			if (l.size() >= 2) {
 				rows.add(kind);
@@ -214,8 +231,7 @@ public final class TimelineUi {
 	public static void draw(GuiGraphicsExtractor gr, float mx, float my, float panelTop) {
 		float w = Ui.w(), h = Ui.h(), px = Ui.px();
 		buildRows();
-		int maxRows = Math.max(3, (int) ((h * 0.45f - 20 - 13 - 11) / 17) - 1);
-		visibleRows = Math.min(rows.size(), maxRows);
+		visibleRows = Math.min(rows.size(), maxRows());
 		scroll = Math.max(0, Math.min(scroll, rows.size() - visibleRows));
 		x0 = 8;
 		x1 = w - 8;
@@ -244,15 +260,15 @@ public final class TimelineUi {
 		}
 		Track cam = Timeline.shownCamera(Timeline.head);
 		String read = Timeline.clock(Timeline.head)
-				+ (cam != null ? "   CAMERA " + Timeline.indexIn(cam) : "");
+				+ (cam != null ? "   CAMERA " + Timeline.indexIn(cam) : "")
+				+ (Timeline.rate() != 1 ? "   " + Timeline.num2(Timeline.rate()) + "x" : "");
 		Ui.text(gr, read, bx + 4, y0 + 4 + (BTN_H - fb) / 2 - 1, fb, VALUE, false);
 		bx += Ui.textW(read, fb) + 14;
-		bx = button(gr, "SPEED " + Timeline.speedLabel(), "speed", bx, mx, my, !play, Timeline.speed != 1 || Timeline.playLength > 0) + 3;
 		bx = button(gr, "+ TRACK", "track", bx, mx, my, !play, false) + 3;
 		bx = button(gr, "EXPORT VIDEO", "export", bx, mx, my, !play && VideoRecorder.supported(), false) + 3;
 		bx = button(gr, "...", "more", bx, mx, my, !play, false) + 3;
 		String hint = dragHead && !ctrlDown() ? "hold Ctrl to see the keyed camera, Shift snaps to keys"
-				: "WASD: move   right mouse: look   " + Photomode.keyName("play") + ": play   I / O: range   Ctrl+wheel: zoom   Shift+wheel: scroll   Ctrl+Z: undo";
+				: "WASD: move   right mouse: look   " + Photomode.keyName("play") + ": play   I / O: range   wheel on the time: zoom   wheel on the tracks: scroll   Ctrl+Z: undo";
 		float hf = Ui.FONT * 0.9f, hw = Ui.textW(hint, hf);
 		while (x1 - 8 - hw <= bx + 6 && hint.contains("   ")) {   // too narrow: the last ones are left out
 			hint = hint.substring(0, hint.lastIndexOf("   "));
@@ -291,7 +307,7 @@ public final class TimelineUi {
 			boolean hovLabel = mx >= x0 && mx < tx0 - 40 && my >= ry && my < ry + ROW_H;
 			if (o instanceof Integer kind) {
 				Ui.fill(gr, x0, ry + px, x1, ry + ROW_H, 0x12FFFFFF);
-				String name = kind == 0 ? "CAMERAS" : kind == 1 ? "ZOOM" : "FOCUS";
+				String name = kind == 0 ? "CAMERAS" : kind == 1 ? "ZOOM" : kind == 2 ? "FOCUS" : "SPEED";
 				Ui.text(gr, (folded[kind] ? "> " : "v ") + name + " (" + Timeline.of(kind).size() + ")", x0 + 6,
 						cy - lf / 2 - 1, lf, hovLabel ? ACCENT : LABEL, false);
 				if (folded[kind]) {
@@ -345,7 +361,10 @@ public final class TimelineUi {
 				String empty = t.kind == Timeline.CAM ? (Timeline.indexIn(t) == 1
 						? "click + to keep the camera as it is now, at the playhead" : "(no keys)")
 						: t.kind == Timeline.ZOOM ? "(no keys: the zoom stays as you set it)"
-						: "(no keys: + picks what to focus on)";
+						: t.kind == Timeline.SPEED ? "(no keys: normal speed)"
+						: t.focusMode == Timeline.F_LINK ? "(no keys: + focuses on your character from the playhead)"
+						: t.focusMode == Timeline.F_POINT ? "(no keys: click what to focus on, then +)"
+						: "(no keys: click a mob, object or spot, then +)";
 				Ui.text(gr, empty, tx0 + 4, cy - hf / 2 - 1, hf, HINT, false);
 			}
 			for (Key k : t.keys) {
@@ -368,10 +387,12 @@ public final class TimelineUi {
 					Ui.text(gr, String.format(Locale.ROOT, "%.0fmm", k.zoomMm), kx + 6, cy - hf / 2 - 1, hf, LABEL, false);
 				} else if (t.kind == Timeline.FOCUS) {
 					String s = k.mode == Timeline.F_POINT ? "Point" : k.mode == Timeline.F_LINK ? playerName() : k.name;
-					if (k != t.keys.get(0) && k.rack > 0) {   // how long focus takes to get there
-						span(gr, kx, cy + 4, tx(k.t + k.rack), cy + 4 + Math.max(px, 1), ACCENT);
+					if (t.on && Timeline.rackStart(k) < k.t) {   // how long focus takes to get there
+						span(gr, tx(Timeline.rackStart(k)), cy + 4, kx, cy + 4 + Math.max(px, 1), ACCENT);
 					}
 					Ui.text(gr, s, kx + 6, cy - hf / 2 - 1, hf, LABEL, false);
+				} else if (t.kind == Timeline.SPEED) {
+					Ui.text(gr, Timeline.num2(k.speed) + "x", kx + 6, cy - hf / 2 - 1, hf, LABEL, false);
 				}
 			}
 		}
@@ -539,6 +560,25 @@ public final class TimelineUi {
 
 	/** Mouse press; true = used. button 0 left, 1 right, 2 middle. */
 	public static boolean mouseClicked(float mx, float my, int button, boolean dbl) {
+		List<Item> was = popup;
+		if (was != null && !inPopup(mx, my) && opener != null && mx >= opener[0] && mx < opener[2] && my >= opener[1] && my < opener[3]) {
+			popup = null;
+			typing = 0;
+			return true;
+		}
+		boolean inside = was != null && inPopup(mx, my), used = clicked(mx, my, button);
+		if (popup != null && popup != was && !inside) {
+			opener = new float[] {mx - 6, my - 6, mx + 6, my + 6};
+			for (float[] b : btns) {
+				if (mx >= b[0] && mx < b[2] && my >= b[1] && my < b[3]) {
+					opener = b;
+				}
+			}
+		}
+		return used;
+	}
+
+	private static boolean clicked(float mx, float my, int button) {
 		if (popup != null) {
 			if (inPopup(mx, my)) {
 				int i = Math.min(popup.size() - 1, popOff + (int) ((my - popY) / 15));
@@ -756,11 +796,12 @@ public final class TimelineUi {
 			delAsk = -1;
 			return true;
 		}
-		if (mx >= tx0 && mx < x1 && my >= y0 && my < y1 && (ctrlDown() || my >= rulerY && my < rulerY + RULER_H)) {
+		if (mx >= tx0 && mx < x1 && my >= rulerY && my < rulerY + RULER_H) {
 			Timeline.zoomView(dy > 0 ? -1 : 1, tAt(mx));   // wheel up = closer, down = more seconds
 			return true;
 		}
-		if (mx >= tx0 && mx < x1 && my >= y0 && my < y1 && shiftDown()) {
+		// over the tracks: along in time (all of it shown: through the rows, as over their names)
+		if (mx >= tx0 && mx < x1 && my >= rowsY && my < y1 && zoomedIn()) {
 			Timeline.scrollView(Timeline.viewStart() + (dy > 0 ? -0.15 : 0.15) * Timeline.viewSpan());
 			return true;
 		}
@@ -789,22 +830,16 @@ public final class TimelineUi {
 			}
 			case "play" -> Timeline.togglePlay();
 			case "record" -> Takes.toggleRecording();
-			case "speed" -> {
-				typing = 0;
-				speedMenu(b[0], b[1]);
-			}
 			case "track" -> {
 				rebuild = null;
 				List<Item> l = new ArrayList<>();
 				l.add(hdr("Add a track:"));
-				int nc = Timeline.of(Timeline.CAM).size() + 1, nz = Timeline.of(Timeline.ZOOM).size(),
-						nf = Timeline.of(Timeline.FOCUS).size();
-				l.add(it("Camera " + nc + " (another angle: its keys cut to it)", () -> Timeline.addTrack(Timeline.CAM)));
-				l.add(it(nz == 0 ? "Zoom (focal length keys)" : "Zoom " + (nz + 1) + " (another zoom row: its keys take over from there)",
-						() -> Timeline.addTrack(Timeline.ZOOM)));
-				if (nf == 0) {
-					l.add(it("Focus (keys pull focus from one thing to the next)", () -> Timeline.addTrack(Timeline.FOCUS)));
-				}
+				l.add(it("Camera", () -> addTrack(Timeline.CAM, 0)));
+				l.add(it("Zoom", () -> addTrack(Timeline.ZOOM, 0)));
+				l.add(it("Speed", () -> addTrack(Timeline.SPEED, 0)));
+				l.add(it("Focus: my character", () -> addTrack(Timeline.FOCUS, Timeline.F_LINK)));
+				l.add(it("Focus: focus point", () -> addTrack(Timeline.FOCUS, Timeline.F_POINT)));
+				l.add(it("Focus: selected mob, object or spot", () -> addTrack(Timeline.FOCUS, Timeline.F_TARGET)));
 				openPopup(l, b[0], b[1]);
 			}
 			case "export" -> {
@@ -855,31 +890,6 @@ public final class TimelineUi {
 		}
 	}
 
-	/** Quick choices, and a row each to type any other speed or length. */
-	private static void speedMenu(float x, float y) {
-		rebuild = () -> speedMenu(x, y);
-		List<Item> l = new ArrayList<>();
-		boolean own = Timeline.playLength <= 0;
-		l.add(hdr("Speed (camera and game):"));
-		for (double s : Timeline.SPEEDS) {
-			boolean now = Timeline.playLength <= 0 && Timeline.speed == s;
-			own &= !now;
-			l.add(new Item(Timeline.num(s) + "x", now ? 2 : 0, () -> setSpeed(s, 0), null));
-		}
-		l.add(opt(typing == 1 ? "Speed: " + typed + "_" : "Type a speed" + (own ? " (" + Timeline.speedLabel() + ")" : ""), typing == 1 || own,
-				() -> startTyping(1)));
-		own = Timeline.playLength > 0;
-		l.add(hdr("Or play it all in:"));
-		for (double s : Timeline.LENGTHS) {
-			boolean now = Timeline.playLength == s;
-			own &= !now;
-			l.add(new Item(s < 60 ? Timeline.num(s) + " s" : Timeline.num(s / 60) + " min", now ? 2 : 0, () -> setSpeed(Timeline.speed, s), null));
-		}
-		l.add(opt(typing == 2 ? "Length (m:ss): " + typed + "_" : "Type a length" + (own ? " (" + Timeline.speedLabel() + ")" : ""), typing == 2 || own,
-				() -> startTyping(2)));
-		openPopup(l, x, y);
-	}
-
 	/** A speed or length is being typed: the keys are its. */
 	static boolean typing() {
 		return typing > 0 && popup != null;
@@ -911,53 +921,71 @@ public final class TimelineUi {
 		} else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
 			double v = Timeline.seconds(typed);
 			if (v > 0) {
-				setSpeed(typing == 1 ? v : Timeline.speed, typing == 1 ? 0 : v);
+				int what = typing;
+				typing = 0;
 				popup = null;
+				speedPick.accept(what == 1 ? v : speedStretch / v);
 				return;
 			}
 			Toast.show(typing == 1 ? "Enter a speed, e.g. 3 or 0.4" : "Enter a length, e.g. 45, 20:00 or 1:00:00");
 		}
-		speedMenu(popX, popY + popup.size() * 15);
+		rebuild.run();
 	}
 
-	private static void setSpeed(double speed, double length) {
-		typing = 0;
-		Timeline.snapshot();
-		Timeline.speed = speed;
-		Timeline.playLength = length;
-		Toast.show(length > 0 ? String.format(Locale.ROOT, "Plays in %s (%sx)", Timeline.speedLabel(), Timeline.num(Timeline.rate()))
-				: "Speed " + Timeline.num(speed) + "x");
-	}
-
-	/** "+": a focus row asks what to focus on; the others keep what is in the picture now. */
+	/** "+": a speed row asks how fast; the others keep what is in the picture now. */
 	private static void addKey(Track t, float x, float y) {
-		if (t.kind != Timeline.FOCUS) {
+		if (t.kind == Timeline.SPEED) {
+			typing = 0;
+			addSpeedMenu(t, Timeline.head, x, y);
+		} else {
 			Timeline.addKey(t);
-			return;
 		}
-		rebuild = null;
+	}
+
+	private static void addSpeedMenu(Track t, double at, float x, float y) {
+		rebuild = () -> addSpeedMenu(t, at, x, y);
 		List<Item> l = new ArrayList<>();
-		l.add(hdr(String.format(Locale.ROOT, "Focus on, from %s:", Timeline.clock(Timeline.head))));
-		focusOn(l, null, k -> Timeline.addFocus(t, k));
+		l.add(hdr("Speed from " + Timeline.clock(at) + ":"));
+		speeds(l, -1, Timeline.speedEnd(at) - at, s -> {
+			Timeline.head = at;
+			Timeline.addSpeed(t, s);
+		});
 		openPopup(l, x, y - 8);
 	}
 
-	/** The "Focus on" list: the + mark's point, you, then the characters. {@code now} = the key's own, marked. */
-	private static void focusOn(List<Item> l, Key now, java.util.function.Consumer<Key> pick) {
-		l.add(new Item("Point (the + mark)", now != null && now.mode == Timeline.F_POINT ? 2 : 0,
-				() -> pick.accept(Timeline.focusKey(Timeline.F_POINT, null, "")), null));
-		l.add(new Item(playerName(), now != null && now.mode == Timeline.F_LINK ? 2 : 0,
-				() -> pick.accept(Timeline.focusKey(Timeline.F_LINK, null, playerName())), null));
-		boolean listed = false;
-		for (Focusable.Choice c : Focusable.choices()) {
-			boolean cur = now != null && now.mode == Timeline.F_TARGET && now.actor == c.actor();
-			listed |= cur;
-			l.add(new Item(c.label(), cur ? 2 : 0, () -> pick.accept(Timeline.focusKey(Timeline.F_TARGET, c.actor(), c.name())), null));
+	/** What a typed speed goes to, and the timeline seconds a typed length is for. */
+	private static java.util.function.DoubleConsumer speedPick;
+	private static double speedStretch;
+
+	/** Quick choices and a row to type any other; {@code now} = the key's own (-1: a new key). */
+	private static void speeds(List<Item> l, double now, double stretch, java.util.function.DoubleConsumer pick) {
+		speedPick = pick;
+		speedStretch = stretch;
+		boolean own = now > 0;
+		for (double s : Timeline.SPEEDS) {
+			own &= now != s;
+			l.add(new Item(Timeline.num(s) + "x", now == s ? 2 : 0, () -> pick.accept(s), null));
 		}
-		if (now != null && now.mode == Timeline.F_TARGET && !listed) {
-			l.add(new Item(now.name, 2, () -> {
-			}, null));   // not near now: still this key's
+		l.add(opt(typing == 1 ? "Speed: " + typed + "_" : "Type a speed" + (own ? " (" + Timeline.num(now) + "x)" : ""), typing == 1 || own,
+				() -> startTyping(1)));
+		if (stretch > 0.05) {
+			l.add(opt(typing == 2 ? "Length (m:ss): " + typed + "_" : "Type a length", typing == 2, () -> startTyping(2)));
 		}
+	}
+
+	/** A new row, selected and in sight. */
+	private static void addTrack(int kind, int focusMode) {
+		Track t = Timeline.addTrack(kind, focusMode);
+		folded[kind] = false;
+		selRow = t;
+		buildRows();
+		int at = rows.indexOf(t);
+		int shown = Math.min(rows.size(), maxRows());
+		scroll = Math.max(at - shown + 1, Math.min(scroll, at));
+	}
+
+	private static int maxRows() {
+		return Math.max(3, (int) ((Ui.h() * 0.45f - 20 - 13 - 11) / 17) - 1);
 	}
 
 	private static String rackLabel(double r) {
@@ -965,13 +993,20 @@ public final class TimelineUi {
 	}
 
 	private static String kindName(Track t) {
-		return t.kind == Timeline.CAM ? "Camera " + Timeline.indexIn(t) : t.kind == Timeline.ZOOM ? "Zoom" : "Focus";
+		return t.kind == Timeline.CAM ? "Camera " + Timeline.indexIn(t) : t.kind == Timeline.ZOOM ? "Zoom" : t.kind == Timeline.SPEED ? "Speed" : "Focus";
 	}
 
 	private static void keyMenu(Track t, Key k, float x, float y) {
 		rebuild = () -> keyMenu(t, k, x, y);
 		List<Item> l = new ArrayList<>();
 		if (t.kind != Timeline.FOCUS) {
+			if (t.kind == Timeline.SPEED) {
+				l.add(hdr("Speed from " + Timeline.clock(k.t) + ":"));
+				speeds(l, k.speed, Timeline.speedEnd(k.t) - k.t, s -> {
+					Timeline.snapshot();
+					k.speed = s;
+				});
+			}
 			l.add(hdr(String.format(Locale.ROOT, "%s key at %s: move to the next key", kindName(t), Timeline.clock(k.t))));
 		}
 		for (int i = 0; i < 6 && t.kind != Timeline.FOCUS; i++) {
@@ -982,12 +1017,11 @@ public final class TimelineUi {
 			}));
 		}
 		if (t.kind == Timeline.FOCUS) {
-			l.add(hdr(String.format(Locale.ROOT, "Focus on, from %s:", Timeline.clock(k.t))));
-			focusOn(l, k, n -> setKeyFocus(t, k, n));
-			if (t.keys.indexOf(k) > 0) {
+			l.add(hdr(String.format(Locale.ROOT, "Focus on %s at %s", Timeline.focusLabel(k), Timeline.clock(k.t))));
+			if (Timeline.merged(Timeline.FOCUS).indexOf(k) > 0) {
 				l.add(hdr("Pull focus over:"));
 				for (double r : Timeline.RACKS) {
-					l.add(opt(rackLabel(r), k.rack == r, () -> {
+					l.add(opt(rackLabel(r), Timeline.rackOf(k) == r, () -> {
 						Timeline.snapshot();
 						k.rack = r;
 					}));
@@ -996,8 +1030,9 @@ public final class TimelineUi {
 			l.add(hdr("Key:"));
 		}
 		l.add(it("Go to this key", () -> Timeline.goToKey(t, k)));
-		if (t.kind != Timeline.FOCUS) {
-			l.add(it(t.kind == Timeline.CAM ? "Set to the camera as it is now" : "Set to the zoom as it is now", () -> Timeline.setToNow(t, k)));
+		if (t.kind != Timeline.SPEED && t.focusMode != Timeline.F_LINK) {
+			l.add(it(t.kind == Timeline.CAM ? "Set to the camera as it is now" : t.kind == Timeline.ZOOM ? "Set to the zoom as it is now"
+					: "Set to the focus as it is now", () -> Timeline.setToNow(t, k)));
 		}
 		l.add(it("Delete key", () -> {
 			Timeline.deleteKey(t, k);
@@ -1008,25 +1043,13 @@ public final class TimelineUi {
 		openPopup(l, x, y - 8);
 	}
 
-	private static void setKeyFocus(Track t, Key k, Key n) {
-		Timeline.snapshot();
-		n.t = k.t;
-		n.ease = k.ease;
-		n.rack = k.rack;
-		t.keys.set(t.keys.indexOf(k), n);
-		if (selKey == k) {
-			selKey = n;
-		}
-	}
-
 	private static void spotMenu(Track t, double at, float x, float y) {
 		rebuild = null;
 		List<Item> l = new ArrayList<>();
 		l.add(hdr(String.format(Locale.ROOT, "At %s:", Timeline.clock(at))));
 		l.add(it("Add a " + kindName(t) + " key here", () -> {
-			if (t.kind == Timeline.FOCUS) {
-				Timeline.head = at;
-				addKey(t, x, y);
+			if (t.kind == Timeline.SPEED) {
+				addSpeedMenu(t, at, x, y);
 				return;
 			}
 			double h = Timeline.head;

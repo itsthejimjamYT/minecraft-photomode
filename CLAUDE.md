@@ -771,3 +771,21 @@ fly in game".
   (12 before); long menus scroll with the wheel.
 - `PM_SWING=1` (add `PM_EMF=1`): live and replayed arm side by side, naming, menu, Y. Also run with his own mods.
 - Next: James tries it; open from before: his word on the photo frame fix, creeper shake, feel of the controls.
+
+## Focus tracks, speed track, timeline wheel (2026-12-16, James's 5th list) - checked by `PM_FOCUS=1 bash tools/bgtest.sh` (also with Iris), NOT yet tried by James
+Replaces what the sections above say about the SPEED button, "Play it all in", the "Focus on" list and one focus row.
+- **Focus could not be changed, cause (from the code):** a focus key of the timeline set the Camera page's own Focus Follows to
+  your character / a target and left it there; a click then said "Focus <distance>" but focus stayed. Not caused by dying
+  (tested: killed and respawned in camera mode, clicks focus). Now the timeline keeps its focus apart (`Timeline.focusM`,
+  read in `FilterSession.pushParams`); it lets go when the camera moves or focus is set by hand. A click on the picture always wins:
+  also over Focus Follows your character (back to Point) and over a fixed distance (`FilterSession.newFocus`).
+- **+ TRACK:** Camera, Zoom, Speed, Focus: my character / focus point / selected mob, object or spot; as many of each as wanted.
+  "+" adds the key at once. Keys of all enabled focus rows are merged by time (`merged`): the newest has the focus until the next.
+  Point keys are a place in the world (so a moving camera keeps them), and focus racks over all the time from one point key to
+  the next. To / from a character or selected thing: held, then a 0.5 s pull (ESTIMATE) that ENDS on the next key; "Pull focus
+  over" in the key menu changes it. A selected thing that is gone: focus stays where it was last.
+- **Speed keys:** hold until the next key (key menu: ramps), 1x before the first; "Type a length" = that stretch played in m:ss.
+  Camera, take and live world follow (`rate()` = speed at the playhead, `advance` never jumps over a key).
+- **Menus:** a second click on what opened a menu closes it. **Wheel:** over the time = zoom, over the tracks = along in time (all
+  shown: through the rows), over the names = through the rows. No Ctrl / Shift wheel.
+- Files: `tl_format 2`, `tl_speedtrack`, `tl_speedkey t speed ease`; older files load (one speed -> a speed key at 0).

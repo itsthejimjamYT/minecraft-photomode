@@ -824,6 +824,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				LongSteps.busy(context, server, this, Integer.parseInt(System.getenv("PM_LONG")));
 				return;
 			}
+			// PM_FOCUS=1: focus and speed tracks, the timeline's menus and wheel
+			if (System.getenv("PM_FOCUS") != null) {
+				FocusSteps.run(context, server, this);
+				return;
+			}
 			// PM_SWING=1: your arm in a take while mining and placing
 			if (System.getenv("PM_SWING") != null) {
 				SwingSteps.run(context, server, this);

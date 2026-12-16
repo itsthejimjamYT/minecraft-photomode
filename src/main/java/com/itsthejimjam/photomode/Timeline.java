@@ -30,14 +30,13 @@ public final class Timeline {
 	public static final int[] WAITS = {0, 1, 2, 3, 5};
 	/** Quick choices only: any other speed or length can be typed (James 2026-12-16: no limits). */
 	public static final double[] SPEEDS = {0.1, 0.25, 0.5, 1, 2, 4, 10, 20, 60};
-	/** "Play it all in" choices, seconds. */
-	public static final double[] LENGTHS = {5, 10, 30, 60, 300, 600, 1200};
 	public static final double[] RACKS = {0, 0.25, 0.5, 1, 2, 3, -1};
 	/** ESTIMATE: a quick, clearly visible pull. */
 	static final double RACK_DEFAULT = 0.5;
-	/** How fast the timeline and the game run; a play length above 0 sets it from the range instead. */
-	public static double speed = 1.0, playLength;
+	/** Not chosen: a point racks over all the time from the point before it; anything else takes RACK_DEFAULT. */
+	static final double RACK_AUTO = -2;
 	private static Takes.Take take;
+	public static final int SPEED = 3;
 	/** Focus key modes, Zelda's numbers: 0 Point (+), 2 Link (here the player), 3 Target. */
 	public static final int F_POINT = 0, F_LINK = 2, F_TARGET = 3;
 
@@ -55,14 +54,18 @@ public final class Timeline {
 		public Object actor;
 		public double[] spot;
 		public String name = "";
+		/** Where it was last seen: focus stays there when it is gone. */
+		private double[] last;
 		/** Seconds focus takes to come over from the key before; 0 = at once, -1 = all the way from that key. */
-		public double rack = RACK_DEFAULT;
+		public double rack = RACK_AUTO;
+		// speed
+		public double speed = 1;
 
 		Key copy() {
 			Key k = new Key();
 			k.t = t; k.ease = ease; k.x = x; k.y = y; k.z = z; k.pitch = pitch; k.yaw = yaw; k.roll = roll; k.mm = mm;
 			k.zoomMm = zoomMm; k.mode = mode; k.u = u; k.v = v; k.actor = actor;
-			k.spot = spot == null ? null : spot.clone(); k.name = name; k.rack = rack;
+			k.spot = spot == null ? null : spot.clone(); k.name = name; k.rack = rack; k.speed = speed;
 			return k;
 		}
 	}
@@ -71,7 +74,7 @@ public final class Timeline {
 		public final int kind;
 		public boolean on = true;
 		public final List<Key> keys = new ArrayList<>();
-		/** A focus row's mode for new keys (Zelda: "Focus follows (keys remember it)"). */
+		/** What a focus row keeps focus on: your character, the focus point or what was selected. */
 		public int focusMode = F_POINT;
 
 		Track(int kind) {
@@ -97,7 +100,8 @@ public final class Timeline {
 	private static int dir = 1;
 	private static long lastNs;
 	private static double waitLeft;
-	private static final boolean[] armed = new boolean[3];
+	private static double worldRate = -1;
+	private static final boolean[] armed = new boolean[4];
 	private static double playFrom;
 	private static boolean exporting;
 	private static double stopHold = -1;
@@ -123,7 +127,13 @@ public final class Timeline {
 
 	public static String rowName(Track t) {
 		int n = of(t.kind).size();
-		String base = t.kind == CAM ? "CAMERA" : t.kind == ZOOM ? "ZOOM" : "FOCUS";
+		if (t.kind == FOCUS) {
+			List<Track> same = of(FOCUS);
+			same.removeIf(o -> o.focusMode != t.focusMode);
+			return "FOCUS: " + (t.focusMode == F_LINK ? "CHARACTER" : t.focusMode == F_TARGET ? "SELECTED" : "POINT")
+					+ (same.size() > 1 ? " " + (same.indexOf(t) + 1) : "");
+		}
+		String base = t.kind == CAM ? "CAMERA" : t.kind == ZOOM ? "ZOOM" : "SPEED";
 		return t.kind == CAM || n > 1 ? base + " " + indexIn(t) : base;
 	}
 
@@ -249,17 +259,105 @@ public final class Timeline {
 
 	/** Timeline seconds (and game seconds) to one real second. */
 	public static double rate() {
-		double r = playLength > 0 ? (rangeEnd() - rangeStart()) / playLength : speed;
-		return Math.max(1e-4, r);
+		return speedAt(head);
+	}
+
+	/** All keys of the enabled rows of a kind by time; at the same time the lower row's comes last (and wins). */
+	static List<Key> merged(int kind) {
+		List<Key> l = new ArrayList<>();
+		for (Track t : tracks) {
+			if (t.kind == kind && t.on) {
+				l.addAll(t.keys);
+			}
+		}
+		l.sort((a, b) -> Double.compare(a.t, b.t));
+		return l;
+	}
+
+	/** The speed at t: 1x before the first speed key, then each key's until the next one. */
+	public static double speedAt(double t) {
+		return speedAt(merged(SPEED), t);
+	}
+
+	private static double speedAt(List<Key> ks, double t) {
+		int i = segment(ks, t);
+		if (i < 0) {
+			return 1.0;
+		}
+		Key a = ks.get(i);
+		if (a.ease == 2 || i == ks.size() - 1) {
+			return a.speed;
+		}
+		Key b = ks.get(i + 1);
+		double f = ease(a.ease, (t - a.t) / Math.max(1e-6, b.t - a.t), true, true);
+		return Math.exp(Math.log(a.speed) + (Math.log(b.speed) - Math.log(a.speed)) * f);
+	}
+
+	/** Where the playhead is {@code dt} real seconds on from t: speed keys on the way are not jumped over. */
+	static double advance(double t, double dt, int dir) {
+		List<Key> ks = merged(SPEED);
+		for (int n = 0; n < 1000 && dt > 1e-9; n++) {
+			double at = t + dir * 1e-7, next = dir > 0 ? Double.POSITIVE_INFINITY : Double.NEGATIVE_INFINITY;
+			for (Key k : ks) {
+				if (dir > 0 ? k.t > at && k.t < next : k.t < at && k.t > next) {
+					next = k.t;
+				}
+			}
+			int i = segment(ks, at);
+			boolean ramp = i >= 0 && i < ks.size() - 1 && ks.get(i).ease != 2;
+			double r = speedAt(ks, at), step = ramp ? Math.min(dt, 0.002) : dt;
+			if (r * step >= Math.abs(next - t)) {
+				dt -= Math.abs(next - t) / r;
+				t = next;
+			} else {
+				t += dir * r * step;
+				dt -= step;
+			}
+		}
+		return t;
+	}
+
+	/** How long a and b lie apart when played. */
+	static double playSeconds(double a, double b) {
+		List<Key> ks = merged(SPEED);
+		double all = 0;
+		while (b - a > 1e-9) {
+			int i = segment(ks, a + 1e-9);
+			double end = i + 1 < ks.size() ? Math.min(b, ks.get(i + 1).t) : b;
+			boolean ramp = i >= 0 && i < ks.size() - 1 && ks.get(i).ease != 2;
+			int n = ramp ? 200 : 1;
+			for (int j = 0; j < n; j++) {
+				all += (end - a) / n / speedAt(ks, a + (end - a) * (j + 0.5) / n);
+			}
+			a = end;
+		}
+		return all;
 	}
 
 	/** How long the range takes to play. */
 	public static double playSeconds() {
-		return (rangeEnd() - rangeStart()) / rate();
+		return playSeconds(rangeStart(), rangeEnd());
 	}
 
-	public static String speedLabel() {
-		return playLength >= 60 ? clock(playLength) : playLength > 0 ? num(playLength) + " s" : num(speed) + "x";
+	/** Where a speed key's stretch ends: the next speed key, else the end of the range. */
+	static double speedEnd(double t) {
+		for (Key o : merged(SPEED)) {
+			if (o.t > t + SAME) {
+				return o.t;
+			}
+		}
+		return rangeEnd();
+	}
+
+	/** Test hook: one speed for everything, or (length above 0) the range played in that many seconds. */
+	public static void testSpeed(double speed, double length) {
+		tracks.removeIf(t -> t.kind == SPEED);
+		Track t = new Track(SPEED);
+		Key k = new Key();
+		k.ease = 2;
+		k.speed = length > 0 ? (rangeEnd() - rangeStart()) / length : speed;
+		t.keys.add(k);
+		tracks.add(t);
 	}
 
 	public static String num2(double v) {
@@ -288,6 +386,7 @@ public final class Timeline {
 
 	/** Photo mode closes: nothing plays on, and the live world comes back. */
 	static void leave() {
+		releaseFocus();
 		exportSettle = -1;
 		if (hidMenus) {
 			hidMenus = false;
@@ -342,10 +441,20 @@ public final class Timeline {
 			FreeCam.start();
 		}
 		Key k = keyNow(t);
-		if (k == null) {
-			Toast.show("The camera's place is not known");
-			return;
+		if (k != null) {
+			addKey(t, k);
 		}
+	}
+
+	/** A speed key at the playhead. */
+	public static void addSpeed(Track t, double speed) {
+		Key k = new Key();
+		k.ease = 2;   // holds until the next key
+		k.speed = speed;
+		addKey(t, k);
+	}
+
+	private static void addKey(Track t, Key k) {
 		snapshot();
 		k.t = head;
 		Key old = null;
@@ -357,6 +466,7 @@ public final class Timeline {
 		if (old != null) {
 			k.ease = old.ease;
 			k.t = old.t;
+			k.rack = old.rack;
 			t.keys.set(t.keys.indexOf(old), k);
 		} else {
 			t.keys.add(k);
@@ -368,18 +478,23 @@ public final class Timeline {
 		} else if (t.kind == ZOOM) {
 			Toast.show(old != null ? "Zoom key at " + at + " replaced"
 					: String.format(Locale.ROOT, "Zoom key %.0f mm at %s", k.zoomMm, at));
+		} else if (t.kind == SPEED) {
+			Toast.show("Speed " + num(k.speed) + "x from " + at);
 		} else {
-			Toast.show("Focus key (" + focusLabel(k) + ") at " + at);
+			double[] p = placeOf(k);
+			Toast.show("Focus " + (k.mode == F_POINT ? p == null ? "point" : AutoFocus.label(depth(p)) : focusLabel(k)) + " at " + at);
 		}
 	}
 
-	/** A key holding what is in the picture now (camera pose, focal length, focus mode). */
+	/** A key holding what is in the picture now (camera pose, focal length, focus); null = there is nothing to keep
+	 *  (said to the user). */
 	static Key keyNow(Track t) {
 		Key k = new Key();
 		if (t.kind == CAM) {
 			if (!FreeCam.floating()) {
 				var cam = Minecraft.getInstance().gameRenderer.mainCamera();
 				if (cam == null) {
+					Toast.show("The camera's place is not known");
 					return null;
 				}
 				var p = cam.position();
@@ -399,8 +514,18 @@ public final class Timeline {
 			k.v = FilterSession.getFocusV();
 			if (k.mode == F_TARGET) {
 				k.actor = Focusable.atMark();
-				k.spot = k.actor == null ? Studio.focusPoint() : null;
-				k.name = k.actor != null ? Focusable.nameOf(k.actor) : "the spot";
+				k.spot = Studio.focusHit();
+				if (k.actor == null && k.spot == null) {
+					Toast.error("Aim the + at something first");
+					return null;
+				}
+				k.name = k.actor != null ? Focusable.nameOf(k.actor) : "Spot";
+			} else if (k.mode == F_POINT) {
+				k.spot = pointNow();
+				if (k.spot == null) {
+					Toast.show("The camera's place is not known");
+					return null;
+				}
 			} else if (k.mode == F_LINK) {
 				var p = Minecraft.getInstance().player;
 				k.name = p == null ? "Player" : p.getName().getString();
@@ -409,45 +534,37 @@ public final class Timeline {
 		return k;
 	}
 
-	/** What a focus key stays on, chosen from the "Focus on" list: the + mark's point, the player or a character. */
-	static Key focusKey(int mode, Object actor, String name) {
-		Track t = new Track(FOCUS);
-		t.focusMode = mode == F_TARGET ? F_POINT : mode;
-		Key k = keyNow(t);
-		k.mode = mode;
-		if (mode == F_TARGET) {
-			k.actor = actor;
-			k.name = name;
+	/** Where the + mark is in the world: at the measured distance (else the first thing on the way), the sky far off. */
+	private static double[] pointNow() {
+		View.update();
+		Ui.measure();
+		if (!View.ok) {
+			return null;
 		}
-		return k;
+		float sx = FilterSession.getFocusU() * Ui.w(), sy = (1.0f - FilterSession.getFocusV()) * Ui.h();
+		double z = focusM > 0 ? focusM : FilterSession.focusManual() ? FilterSession.focusManualDistance() : AutoFocus.held();
+		if (z <= 0) {
+			double[] h = View.hit(sx, sy, 250.0);
+			z = h == null ? SKY : FreeCam.depthOf(h[0], h[1], h[2]);
+		}
+		z = Math.min(z, SKY);
+		double[] d = View.ray(sx, sy);
+		return new double[] {View.px + d[0] * z, View.py + d[1] * z, View.pz + d[2] * z};
 	}
 
-	/** A focus key at the playhead (or in place of the one there). */
-	public static void addFocus(Track t, Key k) {
-		snapshot();
-		k.t = head;
-		for (Key e : t.keys) {
-			if (Math.abs(e.t - head) < SAME) {
-				k.t = e.t;
-				k.rack = e.rack;
-			}
-		}
-		t.keys.removeIf(e -> Math.abs(e.t - head) < SAME);
-		t.keys.add(k);
-		t.sort();
-		Toast.show(String.format(Locale.ROOT, "Focus on %s at %.1f s", focusLabel(k), k.t));
-	}
+	/** Blocks: so far off it is infinity for any lens here. */
+	private static final double SKY = 5000;
 
 	/** "Set to the camera / zoom / focus as it is now" on a key. */
 	public static void setToNow(Track t, Key k) {
 		Key n = keyNow(t);
 		if (n == null) {
-			Toast.show("The camera's place is not known");
 			return;
 		}
 		snapshot();
 		n.t = k.t;
 		n.ease = k.ease;
+		n.rack = k.rack;
 		t.keys.set(t.keys.indexOf(k), n);
 	}
 
@@ -458,8 +575,14 @@ public final class Timeline {
 	}
 
 	public static Track addTrack(int kind) {
+		return addTrack(kind, F_POINT);
+	}
+
+	/** A new row, as many of a kind as wanted; {@code focusMode} = what a focus row keeps focus on. */
+	public static Track addTrack(int kind, int focusMode) {
 		snapshot();
 		Track t = new Track(kind);
+		t.focusMode = focusMode;
 		int at = 0;
 		for (int i = 0; i < tracks.size(); i++) {
 			if (tracks.get(i).kind <= kind) {
@@ -474,6 +597,12 @@ public final class Timeline {
 				t.keys.add(k);
 				Toast.show(String.format(Locale.ROOT, "Camera %d key at %.1f s", indexIn(t), head));
 			}
+		}
+		if (kind == FOCUS && focusMode == F_LINK) {   // nothing to aim: on your character from here
+			Key k = keyNow(t);
+			k.t = head;
+			t.keys.add(k);
+			Toast.show("Focus " + focusLabel(k) + " at " + clock(head));
 		}
 		return t;
 	}
@@ -500,8 +629,7 @@ public final class Timeline {
 		tracks.clear();
 		tracks.add(new Track(CAM));
 		inPt = outPt = -1;
-		speed = 1.0;
-		playLength = 0;
+		releaseFocus();
 		useTake(null);
 		head = 0;
 		Toast.show("Timeline cleared (Ctrl+Z brings it back)");
@@ -524,23 +652,34 @@ public final class Timeline {
 	}
 
 	public static String focusLabel(Key k) {
-		return k.mode == F_LINK ? FilterSession.focusFollowsOptions()[1] : k.mode == F_TARGET ? k.name : "the point";
+		return k.mode == F_LINK ? FilterSession.focusFollowsOptions()[1] : k.mode == F_TARGET ? k.name : "point";
 	}
 
-	/** Test hooks: a focus key at the playhead on "point", "you" or the first character of that name; a camera key. */
+	/** Test hooks: a focus key at the playhead on "point", "you" or the first character of that name, each on the
+	 *  first row of its kind; a camera key. */
 	public static void testFocus(String on) {
-		Track t = of(FOCUS).isEmpty() ? addTrack(FOCUS) : of(FOCUS).get(0);
-		if (on.equals("point") || on.equals("you")) {
-			addFocus(t, focusKey(on.equals("you") ? F_LINK : F_POINT, null, ""));
+		int mode = on.equals("point") ? F_POINT : on.equals("you") ? F_LINK : F_TARGET;
+		Track t = null;
+		for (Track o : of(FOCUS)) {
+			t = t == null && o.focusMode == mode ? o : t;
+		}
+		if (t == null) {
+			t = addTrack(FOCUS, mode);
+		}
+		if (mode != F_TARGET) {
+			addKey(t);
 			return;
 		}
-		for (Focusable.Choice c : Focusable.choices()) {
-			if (c.name().equals(on)) {
-				addFocus(t, focusKey(F_TARGET, c.actor(), c.name()));
-				return;
-			}
+		Key k = new Key();
+		k.mode = mode;
+		k.actor = Focusable.testNamed(on);
+		k.name = on;
+		if (k.actor == null) {
+			Photomode.LOGGER.warn("[Photomode] test: nothing called {} to focus on", on);
+			return;
 		}
-		Photomode.LOGGER.warn("[Photomode] test: nothing called {} to focus on: {}", on, Focusable.choices());
+		k.spot = Focusable.placeOf(k.actor);
+		addKey(t, k);
 	}
 
 	public static void testCameraKey() {
@@ -704,66 +843,126 @@ public final class Timeline {
 		return (float) Math.exp(Math.log(a.zoomMm) + (Math.log(b.zoomMm) - Math.log(a.zoomMm)) * f);
 	}
 
-	/** How far a key's focus is from the camera now; 250 blocks when there is nothing (the sky). */
-	private static double distanceOf(Key k) {
-		double[] p = k.mode == F_LINK ? Focusable.ownHead() : k.mode == F_TARGET ? k.actor != null ? Focusable.placeOf(k.actor) : k.spot : null;
+	/** Where a key's focus is in the world now; null = not known (an older file's point, see {@link #depthNow}). */
+	private static double[] placeOf(Key k) {
+		double[] p = k.mode == F_LINK ? Focusable.ownHead() : k.mode == F_TARGET && k.actor != null ? Focusable.placeOf(k.actor) : null;
 		if (p != null) {
-			double d = FreeCam.depthOf(p[0], p[1], p[2]);
-			return d > 0.05 ? d : 0.05;
+			k.last = p;
 		}
+		return p != null ? p : k.last != null ? k.last : k.spot;
+	}
+
+	/** Distance to focus at for a place; one behind the camera counts by how far off it is. */
+	private static double depth(double[] p) {
+		double d = FreeCam.depthOf(p[0], p[1], p[2]);
+		if (d < 0.15) {
+			double dx = p[0] - FreeCam.x(), dy = p[1] - FreeCam.y(), dz = p[2] - FreeCam.z();
+			d = Math.max(0.15, Math.sqrt(dx * dx + dy * dy + dz * dz));
+		}
+		return d;
+	}
+
+	private static double depthNow(Key k) {
+		double[] p = placeOf(k);
+		if (p == null) {   // an older file: the place in the picture
+			View.update();
+			Ui.measure();
+			p = View.ok ? View.hit(k.u * Ui.w(), (1.0f - k.v) * Ui.h(), 250.0) : null;
+			if (p == null) {
+				return SKY;
+			}
+		}
+		return depth(p);
+	}
+
+	/** Focus pulled from one distance to another: even in 1 / distance, as a lens ring moves; f 0..1. */
+	private static double rack(double a, double b, double f) {
+		f = Math.max(0, Math.min(1, f));
+		f = f * f * (3.0 - 2.0 * f);
+		return 1.0 / ((1.0 - f) / a + f / b);
+	}
+
+	/** Seconds the pull to key k takes, ending on it (from the focus key before it, on any row); -1 = all the way from that key. */
+	static double rackOf(Key k) {
+		if (k.rack != RACK_AUTO) {
+			return k.rack;
+		}
+		List<Key> ks = merged(FOCUS);
+		int i = ks.indexOf(k);
+		return i > 0 && k.mode == F_POINT && ks.get(i - 1).mode == F_POINT ? -1 : RACK_DEFAULT;
+	}
+
+	/** Seconds the pull from a key to the next one really takes: never from before that key. */
+	private static double rackSeconds(Key a, Key b) {
+		double r = rackOf(b), gap = b.t - a.t;
+		return r < 0 ? gap : Math.min(r, gap);
+	}
+
+	/** When the pull to key k starts; its own time = none. */
+	static double rackStart(Key k) {
+		List<Key> ks = merged(FOCUS);
+		int i = ks.indexOf(k);
+		return i <= 0 ? k.t : k.t - rackSeconds(ks.get(i - 1), k);
+	}
+
+	/** The focus keys have the focus: while playing, and paused where they put it until the camera is moved or a focus
+	 *  point is set by hand. Focus Follows and the fixed distance stay as they were set. */
+	private static float focusM = -1;
+	private static double focusAt;
+	private static double[] focusPose;
+
+	/** Where the timeline has the focus, in blocks; -1 = it hasn't. */
+	static float focusDistance() {
+		return focusM;
+	}
+
+	static void releaseFocus() {
+		focusM = -1;
+	}
+
+	private static double[] poseNow() {
+		return new double[] {FreeCam.x(), FreeCam.y(), FreeCam.z(), FreeCam.yaw(), FreeCam.pitch()};
+	}
+
+	/** Not playing: focus stays with what it is on, also when that moves. */
+	private static void keepFocus() {
+		if (focusM > 0) {
+			if (Arrays.equals(focusPose, poseNow())) {
+				applyFocus(focusAt);
+			} else {
+				releaseFocus();
+			}
+		}
+	}
+
+	/** The focus at t, from the keys of all focus rows: the newest key has it, until the next one takes over. */
+	static void applyFocus(double t) {
+		List<Key> ks = merged(FOCUS);
+		if (ks.isEmpty()) {
+			releaseFocus();
+			return;
+		}
+		int i = Math.max(0, segment(ks, t));
+		Key a = ks.get(i), next = i < ks.size() - 1 ? ks.get(i + 1) : null;
+		double m = depthNow(a);
+		Key mark = a;
+		if (next != null && t > a.t) {   // the pull ends on the key: there it is in focus
+			double len = rackSeconds(a, next), f = len <= 0 ? 0 : (t - (next.t - len)) / len;
+			if (f > 0) {
+				m = rack(m, depthNow(next), f);
+				mark = f < 0.5 ? a : next;
+			}
+		}
+		focusM = (float) m;
+		focusAt = t;
+		focusPose = poseNow();
+		// the + mark goes where the focus is
 		View.update();
 		Ui.measure();
-		double[] h = View.ok ? View.hit(k.u * Ui.w(), (1.0f - k.v) * Ui.h(), 250.0) : null;
-		return h == null ? 250.0 : Math.max(0.05, FreeCam.depthOf(h[0], h[1], h[2]));
-	}
-
-	/** Focus pulled from key a to key b: even in 1 / distance, as a lens ring moves; f 0..1. */
-	private static void rack(Key a, Key b, double f) {
-		f = f * f * (3.0 - 2.0 * f);
-		double m = 1.0 / ((1.0 - f) / distanceOf(a) + f / distanceOf(b));
-		Key at = f < 0.5 ? a : b;
-		if (at.mode == F_POINT) {
-			FilterSession.followFromTimeline(0, null, null, null);
-			FilterSession.setFocusQuiet(at.u, at.v);
-		}
-		FilterSession.setRack((float) m);
-	}
-
-	/** Applies the focus row at t: a point, the player or a character, and the pull from the one before. */
-	static void applyFocus(double t) {
-		Track tr = activeRow(FOCUS, t);
-		if (tr == null) {
-			return;
-		}
-		List<Key> ks = tr.keys;
-		int i = Math.max(0, segment(ks, t));
-		Key a = ks.get(i);
-		Key before = i > 0 ? ks.get(i - 1) : null, next = i < ks.size() - 1 ? ks.get(i + 1) : null;
-		if (before != null && a.rack > 0) {
-			double len = next == null ? a.rack : Math.min(a.rack, next.t - a.t);
-			if (t - a.t < len) {
-				rack(before, a, (t - a.t) / len);
-				return;
-			}
-		}
-		if (next != null && next.rack < 0 && t >= a.t && !(a.mode == F_POINT && next.mode == F_POINT)) {
-			rack(a, next, (t - a.t) / Math.max(1e-6, next.t - a.t));
-			return;
-		}
-		if (a.mode == F_POINT) {
-			float u = a.u, v = a.v;
-			if (next != null && next.mode == F_POINT && next.rack < 0 && t >= a.t) {   // two points: the mark slides over
-				Key b = next;
-				double f = ease(a.ease, (t - a.t) / Math.max(1e-6, b.t - a.t), i == 0, i + 1 == ks.size() - 1);
-				u += (float) ((b.u - a.u) * f);
-				v += (float) ((b.v - a.v) * f);
-			}
-			FilterSession.followFromTimeline(0, null, null, null);
-			FilterSession.setFocusQuiet(u, v);
-		} else if (a.mode == F_LINK) {
-			FilterSession.followFromTimeline(1, null, null, null);
-		} else {
-			FilterSession.followFromTimeline(2, a.actor, a.spot, a.name);
+		double[] p = placeOf(mark);
+		float[] s = p == null ? null : View.project(p[0], p[1], p[2]);
+		if (s != null && s[0] >= 0 && s[1] >= 0 && s[0] <= Ui.w() && s[1] <= Ui.h()) {
+			FilterSession.setFocusQuiet(s[0] / Ui.w(), 1.0f - s[1] / Ui.h());
 		}
 	}
 
@@ -801,9 +1000,7 @@ public final class Timeline {
 		stopHold = -1;
 		exporting = export;
 		playing = true;
-		if (!Takes.shown()) {
-			TimeWeather.setReplayRate(rate());
-		}
+		worldRate = -1;
 		if (!FreeCam.floating()) {
 			FreeCam.start();
 		}
@@ -903,6 +1100,7 @@ public final class Timeline {
 			return;
 		}
 		if (!playing) {
+			keepFocus();
 			return;
 		}
 		if (!FilterSession.isActive()) {
@@ -924,7 +1122,14 @@ public final class Timeline {
 			return;
 		}
 		double s = rangeStart(), e = rangeEnd();
-		head += dt * dir * rate();
+		if (!Takes.shown()) {   // the live world runs at the keyed speed too
+			double r = rate();
+			if (worldRate < 0 || Math.abs(r - worldRate) > worldRate * 0.02) {
+				worldRate = r;
+				TimeWeather.setReplayRate(r);
+			}
+		}
+		head = advance(head, dt, dir);
 		if (dir > 0 && head >= e || dir < 0 && head <= s) {
 			int mode = exporting ? 0 : endMode;
 			if (mode == 1) {
@@ -950,6 +1155,10 @@ public final class Timeline {
 				continue;
 			}
 			for (Key k : tr.keys) {
+				if (tr.kind == FOCUS && k.t <= head) {   // started after a focus key: it already counts
+					armed[FOCUS] = true;
+					break;
+				}
 				if (k.t >= Math.min(playFrom, head) - 1e-6 && k.t <= Math.max(playFrom, head) + 1e-6) {
 					armed[tr.kind] = true;
 					break;
@@ -988,8 +1197,7 @@ public final class Timeline {
 			FreeCam.setPose(k.x, k.y, k.z, k.yaw, k.pitch, k.roll);
 		} else if (t.kind == ZOOM) {
 			FilterSession.setFocalOverride(k.zoomMm);
-		} else {
-			place(k.t, false);
+		} else if (t.kind == FOCUS) {
 			applyFocus(k.t);
 		}
 	}
@@ -1023,7 +1231,7 @@ public final class Timeline {
 	public static String serialize() {
 		StringBuilder b = new StringBuilder("photomode_timeline 1\n");
 		b.append(String.format(Locale.ROOT, "tl_len %.3f\ntl_range %.3f %.3f\n", length(), inPt, outPt));
-		b.append(String.format(Locale.ROOT, "tl_speed %.4f %.3f\n", speed, playLength));
+		b.append("tl_format 2\n");
 		if (take != null) {
 			b.append("tl_take ").append(take.name).append('\n');
 		}
@@ -1039,6 +1247,11 @@ public final class Timeline {
 				b.append("tl_zoomtrack ").append(t.on ? 1 : 0).append('\n');
 				for (Key k : t.keys) {
 					b.append(String.format(Locale.ROOT, "tl_zoom %.4f %.2f %d\n", k.t, k.zoomMm, k.ease));
+				}
+			} else if (t.kind == SPEED) {
+				b.append("tl_speedtrack ").append(t.on ? 1 : 0).append('\n');
+				for (Key k : t.keys) {
+					b.append(String.format(Locale.ROOT, "tl_speedkey %.4f %.6f %d\n", k.t, k.speed, k.ease));
 				}
 			} else {
 				b.append("tl_focustrack ").append(t.on ? 1 : 0).append(' ').append(t.focusMode).append('\n');
@@ -1074,7 +1287,7 @@ public final class Timeline {
 		}
 		useTake(tk);
 		Track cur = null;
-		boolean hasRack = text.contains("tl_speed ");
+		boolean now = text.contains("tl_format 2"), hasRack = now || text.contains("tl_speed ");
 		for (String line : text.split("\n")) {
 			String[] w = line.trim().split(" ", -1);
 			try {
@@ -1117,6 +1330,20 @@ public final class Timeline {
 							cur.keys.add(k);
 						}
 					}
+					case "tl_speedtrack" -> {
+						cur = new Track(SPEED);
+						cur.on = !w[1].equals("0");
+						out.add(cur);
+					}
+					case "tl_speedkey" -> {
+						Key k = new Key();
+						k.t = Double.parseDouble(w[1]);
+						k.speed = Double.parseDouble(w[2]);
+						k.ease = Integer.parseInt(w[3]);
+						if (cur != null && cur.kind == SPEED && k.speed > 0) {
+							cur.keys.add(k);
+						}
+					}
 					case "tl_focustrack" -> {
 						cur = new Track(FOCUS);
 						cur.on = !w[1].equals("0");
@@ -1132,10 +1359,13 @@ public final class Timeline {
 						k.v = Float.parseFloat(w[6]);
 						k.spot = new double[] {Double.parseDouble(w[8]), Double.parseDouble(w[9]), Double.parseDouble(w[10])};
 						k.actor = w[12].contains(":") ? Focusable.byToken(w[12]) : Studio.byIndex(Integer.parseInt(w[11]));
-						if (k.actor != null) {
-							k.spot = null;
+						if (k.mode == F_LINK || !now && (k.mode == F_POINT || k.actor != null)) {
+							k.spot = null;   // older files: a point is a place in the picture
 						}
 						k.rack = hasRack ? Double.parseDouble(w[13]) : -1;   // older files: two points slide, as they did
+						if (!now && k.mode == F_POINT && k.rack == RACK_DEFAULT) {
+							k.rack = RACK_AUTO;
+						}
 						k.name = String.join(" ", Arrays.copyOfRange(w, 16, w.length));
 						if (k.mode < 0) {
 							k.mode = F_POINT;   // old fixed-distance keys
@@ -1162,8 +1392,9 @@ public final class Timeline {
 		tracks.addAll(out);
 		inPt = in;
 		outPt = outP;
-		speed = sp;
-		playLength = pl;
+		if (!now && (sp != 1.0 || pl > 0)) {   // older files: one speed for all of it
+			testSpeed(sp, pl);
+		}
 		return true;
 	}
 

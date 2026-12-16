@@ -437,8 +437,7 @@ final class LongSteps {
 		server.runOnServer(sv -> sv.tickRateManager().setTickRate(100.0f));
 		for (double len : new double[] {0, 60, 10}) {
 			context.runOnClient(mc -> {
-				Timeline.speed = 1;
-				Timeline.playLength = len;
+				Timeline.testSpeed(1, len);
 				Timeline.head = 0;
 				Timeline.play(false);
 			});
