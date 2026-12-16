@@ -17,6 +17,9 @@ public final class GpuMemory {
 
 	/** The longest side a texture can have on this card (16384 where the driver can't be asked). */
 	public static int maxTextureSize() {
+		if (VulkanInfo.active()) {
+			return VulkanInfo.maxTextureSize();   // an OpenGL call would end the game here
+		}
 		try {
 			int v = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
 			return v > 0 ? v : 16384;
@@ -27,6 +30,9 @@ public final class GpuMemory {
 
 	/** Every figure the driver gives, for the log. */
 	public static String describe() {
+		if (VulkanInfo.active()) {
+			return "Vulkan, free " + freeMb() + " MB";
+		}
 		try {
 			GLCapabilities caps = GL.getCapabilities();
 			if (caps.GL_NVX_gpu_memory_info) {
@@ -42,6 +48,9 @@ public final class GpuMemory {
 
 	/** Free graphics memory in MB, or -1 when the driver can't say. */
 	public static int freeMb() {
+		if (VulkanInfo.active()) {
+			return VulkanInfo.freeMb();
+		}
 		try {
 			GLCapabilities caps = GL.getCapabilities();
 			if (caps.GL_NVX_gpu_memory_info) {

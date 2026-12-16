@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 
 import org.lwjgl.opengl.GL11;
@@ -8,7 +9,7 @@ import org.lwjgl.opengl.GL30;
 /**
  * Copies a rectangle of one texture to a place in another. The game's own copyTextureToTexture hands the width and
  * height to the driver as the far corner (read from its code, 26.2), so it is only right for copies from 0,0 to 0,0.
- * OpenGL only; {@link #usable} says no on another backend, and tiled photos are then not offered.
+ * On Vulkan the game's own copy is right and is used.
  */
 public final class TileBlit {
 
@@ -18,7 +19,7 @@ public final class TileBlit {
 	}
 
 	public static boolean usable(GpuTexture t) {
-		return id(t) >= 0;
+		return t != null && (VulkanInfo.active() || id(t) >= 0);
 	}
 
 	/** OpenGL's number of a texture, -1 on another backend. */
@@ -30,6 +31,10 @@ public final class TileBlit {
 	}
 
 	public static void copy(GpuTexture src, GpuTexture dst, int srcX, int srcY, int dstX, int dstY, int w, int h) {
+		if (VulkanInfo.active()) {
+			RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(src, dst, 0, dstX, dstY, srcX, srcY, w, h);
+			return;
+		}
 		boolean depth = src.getFormat().hasDepthAspect();
 		int s = id(src), d = id(dst);
 		if (readFbo == 0) {

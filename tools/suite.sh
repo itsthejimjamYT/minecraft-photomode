@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # bash tools/suite.sh <version-loader> [iris] <X ...>: test parts one after another ("full" = the main run, TAKE = PM_TAKE=1 ...).
-# Results in versions/<version-loader>/build/suite[_iris]/: sum.txt, r_X.txt (the test's lines), l_X.log, p_X/ (pictures).
+# Results in versions/<version-loader>/build/suite[_iris][_vulkan with PM_GFX=vulkan]/: sum.txt, r_X.txt (the test's lines), l_X.log, p_X/ (pictures).
 cd "$(dirname "$0")/.."
 V=$1; shift; IRIS=; [ "$1" = iris ] && { IRIS=iris; shift; }
-O=versions/$V/build/suite${IRIS:+_iris}; mkdir -p "$O"; P=versions/$V/build/run/clientGameTest/pmtest
+O=versions/$V/build/suite${IRIS:+_iris}${PM_GFX:+_$PM_GFX}; mkdir -p "$O"; P=versions/$V/build/run/clientGameTest/pmtest
 for x in "$@"; do
   T=240; [ $x = full ] && T=450
   for try in 1 2; do

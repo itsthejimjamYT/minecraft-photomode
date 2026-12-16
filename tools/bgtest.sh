@@ -13,7 +13,10 @@ until mkdir $LOCK 2>/dev/null; do
   [ -n "$(find $LOCK -maxdepth 0 -mmin +12 2>/dev/null)" ] && rmdir $LOCK 2>/dev/null   # left by a run that was killed
   sleep 5
 done
-trap 'rmdir $LOCK 2>/dev/null' EXIT
+GUARD=/e/Claude/Minecraft/_scratch/guard_$$; touch $GUARD; rm -f $GUARD.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/window_guard.ps1 "$(cygpath -w $GUARD)" "$(cygpath -w $GUARD.txt)" > /dev/null 2>&1 &
+trap 'rm -f $GUARD; rmdir $LOCK 2>/dev/null' EXIT
+sleep 3   # the guard must be up before the game
 V="${PM_MC:-26.2-fabric}"   # PM_MC=26.1.2-fabric: that version (stonecutter.properties.toml)
 RUN=versions/$V/build/run/clientGameTest; SRC=/e/Claude/Minecraft/_scratch/pm_iris; [ "$V" = 26.2-fabric ] || SRC="$SRC/$V"
 mkdir -p $RUN/mods $RUN/shaderpacks $RUN/config
@@ -37,6 +40,12 @@ if [ -n "$PM_EMF" ]; then
 else
   [ -f $RUN/options.txt ] && sed -i 's|^resourcePacks:.*|resourcePacks:[]|' $RUN/options.txt
 fi
+# Which renderer the game uses (26.2 and later can choose; 26.4 takes Vulkan by itself): PM_GFX=vulkan or opengl (default).
+case $V in 1.*|26.1*) ;; *)
+  [ -f $RUN/options.txt ] || echo 'preferredGraphicsBackend:"default"' > $RUN/options.txt
+  grep -q '^preferredGraphicsBackend:' $RUN/options.txt || echo 'preferredGraphicsBackend:"default"' >> $RUN/options.txt
+  sed -i "s|^preferredGraphicsBackend:.*|preferredGraphicsBackend:\"${PM_GFX:-opengl}\"|" $RUN/options.txt ;;
+esac
 timeout ${PM_TIMEOUT:-420} ./gradlew ":$V:runClientGameTest" --console=plain > "$LOG" 2>&1
-rc=$?; echo "exit=$rc"; [ $rc = 124 ] && echo "TIMED OUT: check for a hung java.exe (the test client) and end it"
+rc=$?; [ -f $GUARD.txt ] && { cat $GUARD.txt; rm -f $GUARD.txt; rc=99; }; echo "exit=$rc"; [ $rc = 124 ] && echo "TIMED OUT: check for a hung java.exe (the test client) and end it"
 grep -E "\[pmtest\]|\[Photomode\]|BUILD|ERROR" "$LOG" | cut -c1-260 | tail -60
