@@ -27,11 +27,12 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * PM_TILT=1: the tilt-shift lens (James 2026-12-16: "lets add a way to do tilt shift"), measured in the saved photos.
- * A flat cobblestone floor and a cobblestone wall on the left run straight away from a level camera 0.5 m above the
- * floor and 0.5 m from the wall. On such a surface the picture's rows (floor) / columns (wall) are linear in 1 / the
- * distance, as the lens's blur is, so the sharp band's middle is where the tilted sharp plane cuts the surface:
- * 1/z = 1/Df - t k with t = -h / z (k = sin T / f): z = Df (1 - h k). The band is found as the middle of the rows where
- * the photo keeps at least half of the detail it has with Depth of Field off.
+ * A flat cobblestone floor and a cobblestone wall on the left run straight away from the camera, 0.5 m above the floor
+ * (turned 5 deg down to it) / 0.5 m beside the wall (turned 5 deg to it). On a plane 1 / distance is linear in the
+ * picture, and so is the tilted lens's focus dioptre 1/Df - k t (k = sin T / f, t = the ray's tangent along the tilt):
+ * the blur, |1/z - focus dioptre|, is a V across the rows (floor) / columns (wall), and the middle of the sharp band is
+ * where the two lines meet: with 1/z = (sin a - t cos a) / h that is t = (1/Df - sin a / h) / (k - cos a / h).
+ * The band = the rows / columns where the photo keeps at least half of the detail it has with Depth of Field off.
  */
 final class TiltSteps {
 	private TiltSteps() {
@@ -52,7 +53,10 @@ final class TiltSteps {
 				"fill -30 299 0 1 299 90 minecraft:cobblestone", "fill 1 300 1 1 308 90 minecraft:cobblestone"}) {
 			server.runCommand(s);
 		}
-		c.runOnClient(mc -> mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF));
+		c.runOnClient(mc -> {
+			mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+			com.itsthejimjam.photomode.Photo16.set(0);   // 8-bit photos: read quickly here
+		});
 		//? if >=26.2 {
 		world.getConnection().waitForChunksRender();
 		//?} else
@@ -172,8 +176,41 @@ final class TiltSteps {
 
 	// ------------------------------------------------------------------ tilt
 
-	/** The lens for the measurements: f/1.4, focus fixed at the picture's centre, the given focal length (stop index). */
-	private static void lens(int focalIndex, int focusMode) {
+	private static final double A = 5.0;   // degrees the camera is turned to the floor / wall
+
+	private static void tilt() {
+		// {focal stop, focus mode (FOCUS_M index + 1), focus metres, direction, tilts}
+		run(8, 7, 3.0, 0, new float[] {0.0f, 2.0f, 3.0f, -2.0f, -4.0f});     // 50 mm, floor
+		run(12, 8, 4.0, 0, new float[] {0.0f, 4.0f, -4.0f});                // 100 mm, floor
+		run(8, 7, 3.0, 90, new float[] {0.0f, 2.0f, -3.0f});                // 50 mm, wall (swing)
+		// autofocus on a floor point: the plane turns about it, so that point stays sharp at any tilt
+		lens(8, 0, 0);
+		c.runOnClient(mc -> {
+			FilterSession.setFocus(0.75f, 0.30f);
+			FilterSession.setDofIndex(0);
+		});
+		c.waitTicks(40);
+		String ref = photo("tilt_af_ref");
+		c.runOnClient(mc -> FilterSession.setDofIndex(1));
+		for (float tl : new float[] {0.0f, 3.0f, -3.0f}) {
+			c.runOnClient(mc -> Lens.set(tl, 0.0f, 0.0f, 0.0f));
+			String n = photo(String.format(Locale.ROOT, "tilt_af_%+.0f", tl));
+			float[][] a = luma(n), r = luma(ref);
+			if (a == null || r == null) {
+				verdict("af " + n + ": picture not read", false);
+				continue;
+			}
+			int h = a.length;
+			double want = (1.0 - 0.30) * h - 0.5;
+			double got = band(a, r, true, 0.60, 0.92, rowAt(0.15, h, tanY(0)), h - 3);
+			verdict(String.format(Locale.ROOT, "AF point on the floor (0.75, 0.30), tilt %+.1f: sharp row %.1f, the AF point's row %.1f",
+					tl, got, want), Math.abs(got - want) <= 4.0);
+		}
+		c.runOnClient(mc -> Lens.reset());
+	}
+
+	/** The lens for the measurements: f/1.4, focus fixed, the given focal length (stop index); dir 0 = the floor view. */
+	private static void lens(int focalIndex, int focusMode, int dir) {
 		c.runOnClient(mc -> {
 			FilterSession.resetAll();
 			FilterSession.setShootModeIndex(1);
@@ -183,9 +220,28 @@ final class TiltSteps {
 			FilterSession.setFocus(0.5f, 0.5f);
 			Framing.setSizeIndex(0);
 			Framing.setAspect("16:9");
-			FreeCam.goTo(0.5, Y0 + H, 0.5, 0.0f, 0.0f, 0.0f);
+			if (dir == 0) {
+				FreeCam.goTo(0.5, Y0 + H, 0.5, 0.0f, (float) A, 0.0f);
+			} else {
+				// the wall is at x = 1, on the left; Minecraft's yaw turns to +x when negative
+				FreeCam.goTo(0.5, Y0 + 1.5, 0.5, (float) -A, 0.0f, 0.0f);
+			}
 		});
 		c.waitTicks(30);
+	}
+
+	private static double tanY(int unused) {
+		return c.computeOnClient(mc -> {
+			View.update();
+			return (double) View.tanY;
+		});
+	}
+
+	/** The floor row (from the top) where 1 / distance = d, for the floor view. */
+	private static int rowAt(double d, int h, double tanY) {
+		double s = Math.sin(Math.toRadians(A)), co = Math.cos(Math.toRadians(A));
+		double ty = (s - d * H) / co;
+		return (int) Math.round((0.5 - ty / (2.0 * tanY)) * h);
 	}
 
 	private static String photo(String name) {
@@ -198,72 +254,44 @@ final class TiltSteps {
 		return t.outDir.resolve(name + ".png").toFile();
 	}
 
-	private static void tilt() {
-		// {focal stop, focus mode (FOCUS_M index + 1), focus metres, tilts...}
-		run(8, 11, 10.0, 0, new float[] {0.0f, 2.0f, 3.0f, -2.0f, -4.0f});    // 50 mm, floor
-		run(12, 12, 15.0, 0, new float[] {0.0f, 4.0f, -4.0f});               // 100 mm, floor
-		run(8, 11, 10.0, 90, new float[] {0.0f, 2.0f, -2.0f});               // 50 mm, wall (swing)
-		// autofocus on a floor point: the plane turns about it, so that point stays sharp at any tilt
-		lens(8, 0);
-		c.runOnClient(mc -> {
-			FilterSession.setFocus(0.75f, 0.30f);
-			FilterSession.setDofIndex(0);
-		});
-		c.waitTicks(40);
-		String ref = photo("tilt_af_ref");
-		c.runOnClient(mc -> FilterSession.setDofIndex(1));
-		for (float tl : new float[] {0.0f, 3.0f, -3.0f}) {
-			c.runOnClient(mc -> Lens.set(tl, 0.0f, 0.0f, 0.0f));
-			String n = photo(String.format(Locale.ROOT, "tilt_af_%+.0f", tl));
-			BufferedImage a = load(n), r = load(ref);
-			if (a == null || r == null) {
-				verdict("af " + n + ": picture not read", false);
-				continue;
-			}
-			double want = (1.0 - 0.30) * a.getHeight() - 0.5;
-			double got = band(a, r, true, 0.60, 0.92);
-			verdict(String.format(Locale.ROOT, "AF point on the floor (0.75, 0.30), tilt %+.1f: sharp row %.1f, the AF point's row %.1f",
-					tl, got, want), Math.abs(got - want) <= 4.0);
-		}
-		c.runOnClient(mc -> Lens.reset());
-	}
-
 	/** One focal length and direction: a Depth of Field off reference, then the tilts. */
 	private static void run(int focal, int focusMode, double df, int dir, float[] tilts) {
-		lens(focal, focusMode);
+		lens(focal, focusMode, dir);
 		c.runOnClient(mc -> FilterSession.setDofIndex(0));
 		String tag = (dir == 0 ? "floor" : "wall") + "_" + c.computeOnClient(mc -> FilterSession.focalLengthMm()) + "mm";
 		String ref = photo("tilt_" + tag + "_ref");
 		c.runOnClient(mc -> FilterSession.setDofIndex(1));
-		double tanY = c.computeOnClient(mc -> {
-			View.update();
-			return (double) View.tanY;
-		});
+		double tanY = tanY(0);
 		double f = c.computeOnClient(mc -> FilterSession.currentFocalMm()) / 1000.0;
+		double sa = Math.sin(Math.toRadians(A)), ca = Math.cos(Math.toRadians(A));
 		for (float tl : tilts) {
 			c.runOnClient(mc -> Lens.set(tl, dir, 0.0f, 0.0f));
 			String n = photo(String.format(Locale.ROOT, "tilt_%s_%+.0f", tag, tl));
-			BufferedImage a = load(n), r = load(ref);
+			float[][] a = luma(n), r = luma(ref);
 			if (a == null || r == null) {
 				verdict(n + ": picture not read", false);
 				continue;
 			}
+			int w = a[0].length, h = a.length;
 			double k = Math.sin(Math.toRadians(tl)) / f;
-			double z = df * (1.0 - H * k);   // where the tilted plane cuts the floor / wall
+			// the surface: 1/z = (sin A - t cos A) / H, t = the ray's tangent up (floor) / right (wall); the lens:
+			// 1/z = 1/Df - k t (t along the tilt: up for 0, right for 90): they meet at t = (1/Df - sin A / H) / (k - cos A / H)
+			double tm = (1.0 / df - sa / H) / (k - ca / H);
+			double z = H / (sa - tm * ca);
 			double want;
 			double got;
 			if (dir == 0) {
-				double ty = -H / z;
-				want = (0.5 - ty / (2.0 * tanY)) * a.getHeight() - 0.5;
-				got = band(a, r, true, 0.55, 0.95);
+				want = (0.5 - tm / (2.0 * tanY)) * h - 0.5;
+				got = band(a, r, true, 0.55, 0.95, rowAt(0.15, h, tanY), h - 3);
 			} else {
-				double tanX = tanY * a.getWidth() / a.getHeight();
-				double tx = -H / z;
-				want = (0.5 + tx / (2.0 * tanX)) * a.getWidth() - 0.5;
-				got = band(a, r, false, 0.515, 0.60);
+				double tanX = tanY * w / h;
+				want = (0.5 + tm / (2.0 * tanX)) * w - 0.5;
+				// columns from the left edge to where the wall is 1 / 0.15 m away
+				int hi = (int) Math.round((0.5 + ((sa - 0.15 * H) / ca) / (2.0 * tanX)) * w);
+				got = band(a, r, false, 0.53, 0.62, 2, hi);
 			}
-			verdict(String.format(Locale.ROOT, "%s tilt %+.1f: plane meets the %s at %.2f m (hinge %.2f m below / beside): "
-					+ "sharp %s at %.1f px, predicted %.1f px", tag, tl, dir == 0 ? "floor" : "wall", z,
+			verdict(String.format(Locale.ROOT, "%s tilt %+.1f: plane meets the %s %.2f m away (hinge %.2f m): sharp %s at %.1f px, "
+					+ "predicted %.1f px", tag, tl, dir == 0 ? "floor" : "wall", z,
 					tl == 0 ? Double.POSITIVE_INFINITY : f / Math.sin(Math.toRadians(Math.abs(tl))), dir == 0 ? "row" : "column", got, want),
 					Math.abs(got - want) <= 4.0);
 		}
@@ -271,6 +299,16 @@ final class TiltSteps {
 	}
 
 	// ------------------------------------------------------------------ pictures
+
+	private static final java.util.Map<String, float[][]> LUMA = new java.util.HashMap<>();
+
+	private static float[][] luma(String name) {
+		if (!LUMA.containsKey(name)) {
+			BufferedImage im = load(name);
+			LUMA.put(name, im == null ? null : luma(im));
+		}
+		return LUMA.get(name);
+	}
 
 	private static BufferedImage load(String name) {
 		try {
@@ -301,9 +339,8 @@ final class TiltSteps {
 	 * (across rows from / to as shares of the height, counted from the BOTTOM), the photo's detail over the
 	 * reference's; the band is where it is above half its peak; returns its middle in pixels (rows from the top).
 	 */
-	private static double band(BufferedImage a, BufferedImage r, boolean rows, double from, double to) {
-		float[][] la = luma(a), lr = luma(r);
-		int w = a.getWidth(), h = a.getHeight();
+	private static double band(float[][] la, float[][] lr, boolean rows, double from, double to, int lo, int hi) {
+		int w = la[0].length, h = la.length;
 		int n = rows ? h : w;
 		double[] ratio = new double[n];
 		for (int i = 1; i < n - 1; i++) {
@@ -322,14 +359,9 @@ final class TiltSteps {
 			}
 			ratio[i] = sr > 1.0 ? sa / sr : 0.0;
 		}
-		// rows near the horizon (floor) / the picture's middle column (wall) see the surface so far off that the
-		// reference has no detail to compare with: only the side away from it counts
-		int lo = 2, hi = n - 3;
-		if (rows) {
-			lo = (int) (0.53 * h);
-		} else {
-			hi = (int) (0.47 * w);
-		}
+		// lo..hi: where the surface is nearer than about 7 m (further on, its texture is too fine for a difference)
+		lo = Math.max(2, lo);
+		hi = Math.min(n - 3, hi);
 		double[] s = new double[n];
 		for (int i = lo; i <= hi; i++) {
 			double sum = 0.0;
@@ -396,14 +428,33 @@ final class TiltSteps {
 		return n < 1000 ? 1e9 : sum / n;
 	}
 
+	private static double madCoarse(float[][] a, float[][] b, int dx, int dy) {
+		int h = a.length, w = a[0].length;
+		double sum = 0.0;
+		long n = 0;
+		for (int y = 8; y < h - 8; y += 6) {
+			int ya = y + dy;
+			if (ya < 8 || ya >= h - 8) {
+				continue;
+			}
+			for (int x = 8; x < w - 8; x += 6) {
+				int xa = x + dx;
+				if (xa >= 8 && xa < w - 8) {
+					sum += Math.abs(b[y][x] - a[ya][xa]);
+					n++;
+				}
+			}
+		}
+		return n < 300 ? 1e9 : sum / n;
+	}
+
 	/** The move that lines b up with a: {dx, dy, mean difference there}. */
-	private static double[] align(BufferedImage ia, BufferedImage ib, int range) {
-		float[][] a = luma(ia), b = luma(ib);
+	private static double[] align(float[][] a, float[][] b, int range) {
 		double best = 1e18;
 		int bx = 0, by = 0;
-		for (int dy = -range; dy <= range; dy += 2) {
-			for (int dx = -range; dx <= range; dx += 2) {
-				double m = mad(a, b, dx, dy, 8);
+		for (int dy = -range; dy <= range; dy += 4) {
+			for (int dx = -range; dx <= range; dx += 4) {
+				double m = madCoarse(a, b, dx, dy);
 				if (m < best) {
 					best = m;
 					bx = dx;
@@ -412,8 +463,9 @@ final class TiltSteps {
 			}
 		}
 		int cx = bx, cy = by;
-		for (int dy = cy - 2; dy <= cy + 2; dy++) {
-			for (int dx = cx - 2; dx <= cx + 2; dx++) {
+		best = 1e18;
+		for (int dy = cy - 4; dy <= cy + 4; dy++) {
+			for (int dx = cx - 4; dx <= cx + 4; dx++) {
 				double m = mad(a, b, dx, dy, 8);
 				if (m < best) {
 					best = m;
@@ -444,10 +496,10 @@ final class TiltSteps {
 
 	private static void shift(TestServerContext server) {
 		// 1. the picture slides by the predicted number of pixels (Depth of Field off: only the projection differs)
-		lens(8, 11);
+		lens(8, 11, 0);
 		c.runOnClient(mc -> {
 			FilterSession.setDofIndex(0);
-			FreeCam.goTo(0.5, Y0 + 2.5, 0.5, -20.0f, 8.0f, 0.0f);
+			FreeCam.goTo(-6.0, Y0 + 2.5, 0.5, -20.0f, 8.0f, 0.0f);
 		});
 		c.waitTicks(10);
 		String a0 = photo("shift_0");
@@ -458,14 +510,15 @@ final class TiltSteps {
 		for (float[] s : new float[][] {{3.0f, 0.0f}, {0.0f, 3.0f}, {-2.5f, -1.5f}}) {
 			c.runOnClient(mc -> Lens.set(0.0f, 0.0f, s[0], s[1]));
 			String n = photo(String.format(Locale.ROOT, "shift_x%+.1f_y%+.1f", s[0], s[1]));
-			BufferedImage ia = load(a0), ib = load(n);
+			float[][] ia = luma(a0), ib = luma(n);
 			if (ia == null || ib == null) {
 				verdict(n + ": not read", false);
 				continue;
 			}
-			double tanX = tanY * ia.getWidth() / ia.getHeight();
-			double px = s[0] / 50.0 / tanX * ia.getWidth() / 2.0;
-			double py = -s[1] / 50.0 / tanY * ia.getHeight() / 2.0;
+			int iw = ia[0].length, ih = ia.length;
+			double tanX = tanY * iw / ih;
+			double px = s[0] / 50.0 / tanX * iw / 2.0;
+			double py = -s[1] / 50.0 / tanY * ih / 2.0;
 			double[] m = align(ia, ib, 120);
 			verdict(String.format(Locale.ROOT, "shift X %+.1f Y %+.1f mm at 50 mm: picture moved %.0f, %.0f px (predicted %.1f, %.1f), "
 					+ "mean difference where they overlap %.2f of 255", s[0], s[1], m[0], m[1], px, py, m[2]),
@@ -601,7 +654,7 @@ final class TiltSteps {
 		}
 		double[] mads = new double[2];
 		for (int k = 0; k < 2; k++) {
-			lens(8, 11);
+			lens(8, 7, 0);
 			boolean withLens = k == 1;
 			c.runOnClient(mc -> {
 				Framing.setSizeIndex(1);
@@ -625,7 +678,7 @@ final class TiltSteps {
 				verdict("tiles: pictures not comparable", false);
 				return;
 			}
-			float[][] a = luma(one), b = luma(tl);
+			float[][] a = luma(n[0]), b = luma(n[1]);
 			mads[k] = mad(a, b, 0, 0, 4);
 			if (withLens) {
 				double rOne = bandSimple(one), rTl = bandSimple(tl);

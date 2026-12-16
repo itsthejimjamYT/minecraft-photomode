@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 V=$1; shift; IRIS=; [ "$1" = iris ] && { IRIS=iris; shift; }
 O=versions/$V/build/suite${IRIS:+_iris}${PM_GFX:+_$PM_GFX}; mkdir -p "$O"; P=versions/$V/build/run/clientGameTest/pmtest
 for x in "$@"; do
-  T=240; [ $x = full ] && T=450
+  T=240; [ $x = full ] && T=450; [ $x = TILT ] && T=480
   for try in 1 2; do
     rm -f "$O/l_$x.log"
     [ -d "$P" ] && find "$P" -maxdepth 1 -type f -delete
