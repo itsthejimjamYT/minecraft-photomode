@@ -5,8 +5,8 @@ import os, re, subprocess, sys, glob
 ver = sys.argv[1]; mc = ver.rsplit('-', 1)[0]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 javap = r'E:\Claude\shared-tools\jdk\jdk-25.0.5+8\bin\javap.exe'
-jars = sys.argv[2:] or [p for p in glob.glob(root + '/../.gradle-home/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged/' + mc + '-*/*.jar') if 'sources' not in p] \
-    or glob.glob(root + '/../.gradle-home/caches/fabric-loom/' + mc + '/**/minecraft-merged*.jar', recursive=True)
+jars = sys.argv[2:] or [p for p in glob.glob('E:/Claude/Minecraft/.gradle-home/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged/' + mc + '-*/*.jar') if 'sources' not in p] \
+    or glob.glob('E:/Claude/Minecraft/.gradle-home/caches/fabric-loom/' + mc + '/**/minecraft-merged*.jar', recursive=True)
 gen = f'{root}/versions/{ver}/build/generated/stonecutter/main/java'
 src = gen if os.path.isdir(gen) else root + '/src/main/java'
 skip = open(root + '/versions/' + ver + '/build/resources/main/photomode.mixins.json', encoding='utf-8').read()
