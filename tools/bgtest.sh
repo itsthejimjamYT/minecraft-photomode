@@ -37,6 +37,12 @@ if [ -n "$PM_EMF" ]; then
 else
   [ -f $RUN/options.txt ] && sed -i 's|^resourcePacks:.*|resourcePacks:[]|' $RUN/options.txt
 fi
+# Which renderer the game uses (26.2 and later can choose; 26.4 takes Vulkan by itself): PM_GFX=vulkan or opengl (default).
+case $V in 1.*|26.1*) ;; *)
+  [ -f $RUN/options.txt ] || echo 'preferredGraphicsBackend:"default"' > $RUN/options.txt
+  grep -q '^preferredGraphicsBackend:' $RUN/options.txt || echo 'preferredGraphicsBackend:"default"' >> $RUN/options.txt
+  sed -i "s|^preferredGraphicsBackend:.*|preferredGraphicsBackend:\"${PM_GFX:-opengl}\"|" $RUN/options.txt ;;
+esac
 timeout ${PM_TIMEOUT:-420} ./gradlew ":$V:runClientGameTest" --console=plain > "$LOG" 2>&1
 rc=$?; echo "exit=$rc"; [ $rc = 124 ] && echo "TIMED OUT: check for a hung java.exe (the test client) and end it"
 grep -E "\[pmtest\]|\[Photomode\]|BUILD|ERROR" "$LOG" | cut -c1-260 | tail -60
