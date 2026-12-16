@@ -89,8 +89,8 @@ final class SwingSteps {
 		context.getInput().typeChars("jump: dig & place. ");
 		context.waitTicks(3);
 		t.shot(context, "names_ask");
-		context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 		t.note("names: player and time stood still " + p0.equals(context.computeOnClient(mc -> mc.player.position() + " " + mc.level.getGameTime())));
+		context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 		context.waitTicks(10);
 		t.note("names: Enter: screen " + context.computeOnClient(mc -> Mc.screen()) + "; " + context.computeOnClient(mc -> Takes.testNames()));
 		for (int i = 0; i < 3; i++) {   // more takes in the same run: named the same, skipped, ended by itself
