@@ -46,7 +46,11 @@ case $V in 1.*|26.1*) ;; *)
   [ -f $RUN/options.txt ] || { W=$(unzip -p $GRADLE_USER_HOME/caches/fabric-loom/${V%-*}/minecraft-merged.jar version.json | grep -oE '"world_version": *[0-9]+' | grep -oE '[0-9]+$')
     printf 'version:%s\npreferredGraphicsBackend:"default"\n' "$W" > $RUN/options.txt; }
   grep -q '^preferredGraphicsBackend:' $RUN/options.txt || echo 'preferredGraphicsBackend:"default"' >> $RUN/options.txt
-  sed -i "s|^preferredGraphicsBackend:.*|preferredGraphicsBackend:\"${PM_GFX:-opengl}\"|" $RUN/options.txt ;;
+  sed -i "s|^preferredGraphicsBackend:.*|preferredGraphicsBackend:\"${PM_GFX:-opengl}\"|" $RUN/options.txt
+  # (Vulkan waits for the screen, and a hidden window gets there only a few times a second)
+  grep -q '^enableVsync:' $RUN/options.txt || echo 'enableVsync:true' >> $RUN/options.txt
+  VS=true; [ "$PM_GFX" = vulkan ] && VS=false
+  sed -i "s|^enableVsync:.*|enableVsync:$VS|" $RUN/options.txt ;;
 esac
 timeout ${PM_TIMEOUT:-420} ./gradlew ":$V:runClientGameTest" --console=plain > "$LOG" 2>&1
 rc=$?; [ -f $GUARD.txt ] && { cat $GUARD.txt; rm -f $GUARD.txt; rc=99; }; echo "exit=$rc"; [ $rc = 124 ] && echo "TIMED OUT: check for a hung java.exe (the test client) and end it"
