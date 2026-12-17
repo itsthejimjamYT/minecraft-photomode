@@ -29,8 +29,14 @@ public abstract class TakeLevelMixin {
 		}
 	}
 
+	//? if >=1.19 {
 	@Inject(method = "setServerVerifiedBlockState", at = @At("HEAD"), cancellable = true)
 	private void photomode$liveBlock(BlockPos pos, BlockState state, int flags, CallbackInfo ci) {
+	//?} else {
+	/*// before 1.19 the server's block changes come in here
+	@Inject(method = "setKnownState", at = @At("HEAD"), cancellable = true)
+	private void photomode$liveBlock(BlockPos pos, BlockState state, CallbackInfo ci) {
+	*///?}
 		if (Takes.liveBlock((ClientLevel) (Object) this, pos, state)) {
 			ci.cancel();
 		}
@@ -46,10 +52,18 @@ public abstract class TakeLevelMixin {
 	}
 	//?}
 
+	//? if >=1.19 {
 	@Inject(method = "playSound(DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZJ)V", at = @At("HEAD"),
 			cancellable = true)
 	private void photomode$sound(double x, double y, double z, SoundEvent sound, SoundSource source, float volume, float pitch,
 			boolean distanceDelay, long seed, CallbackInfo ci) {
+	//?} else {
+	/*// before 1.19 every sound at a place comes through here (no seed)
+	@Inject(method = "playLocalSound(DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZ)V", at = @At("HEAD"),
+			cancellable = true)
+	private void photomode$sound(double x, double y, double z, SoundEvent sound, SoundSource source, float volume, float pitch,
+			boolean distanceDelay, CallbackInfo ci) {
+	*///?}
 		if (Takes.sound(x, y, z, sound, source, volume, pitch)) {
 			ci.cancel();
 		}
