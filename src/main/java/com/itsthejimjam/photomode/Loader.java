@@ -15,7 +15,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-//? if >=1.21.2 {
+//? if >=1.21.6 {
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 //?} else
 /*import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;*/
@@ -32,12 +32,25 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 ^///?} else
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+//? if >=1.21.11 {
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent;
+//?}
 import net.neoforged.neoforge.common.NeoForge;
 *///?} else {
-/*import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+/*import java.util.function.BooleanSupplier;
+
+//? if >=1.20.2 {
+import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+import net.minecraftforge.client.gui.overlay.ForgeLayeredDraw;
+//?} else {
+/^import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+^///?}
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -65,12 +78,23 @@ public final class Loader implements ClientModInitializer {
 	static void hud(Identifier id, Consumer<GuiGraphicsExtractor> draw) {
 		//? if >=26.4 {
 		/*HudElementRegistry.addLast(id, draw::accept);
-		*///?} else if >=1.21.2 {
+		*///?} else if >=1.21.6 {
 		HudElementRegistry.addLast(id, (gr, delta) -> draw.accept(gr));
 		//?} else if >=1.20 {
-		/*HudRenderCallback.EVENT.register((gr, delta) -> draw.accept(gr));
-		*///?} else
-		/*HudRenderCallback.EVENT.register((pose, delta) -> draw.accept(new GuiGraphicsExtractor(pose)));*/
+		/*/^ the callback runs inside Gui.render, which before 1.21.6 runs even with the HUD hidden (F1, the test's
+		   screenshots): hideGui is checked in each of the game's layers, so it is checked here too (1.21.4 read) ^/
+		HudRenderCallback.EVENT.register((gr, delta) -> {
+			if (!Minecraft.getInstance().options.hideGui) {
+				draw.accept(gr);
+			}
+		});
+		*///?} else {
+		/*HudRenderCallback.EVENT.register((pose, delta) -> {
+			if (!Minecraft.getInstance().options.hideGui) {
+				draw.accept(new GuiGraphicsExtractor(pose));
+			}
+		});
+		*///?}
 	}
 
 	/** At the start of every client tick. */
@@ -108,7 +132,9 @@ public final class Loader {
 	public Loader(IEventBus modBus) {
 		modBus.addListener(RegisterKeyMappingsEvent.class, e -> {
 			Photomode.init();
-			e.registerCategory(Photomode.CATEGORY);
+			//? if >=1.21.9 {
+			e.registerCategory(Photomode.CATEGORY);   // before 1.21.9 the category is a name inside each key mapping
+			//?}
 			KEYS.forEach(e::register);
 		});
 		//? if >=26.4 {
@@ -143,8 +169,18 @@ public final class Loader {
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, e -> run.accept(Minecraft.getInstance()));
 	}
 
+	private static final List<Runnable> STOPPING = new ArrayList<>();
+
+	// NeoForge 21.1 (Minecraft 1.21.1) has no client-stopping event (21.11 has): ForgeStopMixin calls stoppingNow().
 	static void stopping(Runnable run) {
+		//? if >=1.21.11 {
 		NeoForge.EVENT_BUS.addListener(ClientStoppingEvent.class, e -> run.run());
+		//?} else
+		/^STOPPING.add(run);^/
+	}
+
+	public static void stoppingNow() {
+		STOPPING.forEach(Runnable::run);
 	}
 
 	public static Path configDir() {
@@ -159,25 +195,59 @@ public final class Loader {
 /*@Mod(Photomode.MOD_ID)
 public final class Loader {
 	private static final List<KeyMapping> KEYS = new ArrayList<>();
-	private static final List<Identifier> HUD_IDS = new ArrayList<>();
 	private static final List<Consumer<GuiGraphicsExtractor>> HUDS = new ArrayList<>();
 	private static final List<Runnable> STOPPING = new ArrayList<>();
+	private static final List<Consumer<Minecraft>> TICK_START = new ArrayList<>();
+	private static final List<Consumer<Minecraft>> TICK_END = new ArrayList<>();
 
 	// As on NeoForge the start waits for the game's key mappings (Forge makes the mods on worker threads); the game's
 	// constructor fires that event on its own thread, as Fabric's start runs. Forge 26.2 has no client-stopping
 	// event: ForgeStopMixin calls stoppingNow() where Fabric and NeoForge fire theirs (Minecraft.exitWorldAndClose).
 	public Loader() {
+		//? if >=1.20.2 {
 		RegisterKeyMappingsEvent.BUS.addListener(e -> {
 			Photomode.init();
 			KeyMapping.Category.register(Photomode.CATEGORY.id());   // the game sorts the Controls screen by these
 			KEYS.forEach(e::register);
 		});
+		// The game posts this from the Hud's constructor, before the key mappings event where Photomode.init() adds its
+		// HUDs: so one layer, last as on Fabric, draws whatever the list holds by then.
 		AddGuiOverlayLayersEvent.BUS.addListener(e -> {
-			for (int i = 0; i < HUDS.size(); i++) {
-				Consumer<GuiGraphicsExtractor> draw = HUDS.get(i);
-				e.getLayeredDraw().add(HUD_IDS.get(i), (gr, delta) -> draw.accept(gr));
+			e.getLayeredDraw().add(Photomode.id("hud"), (gr, delta) -> HUDS.forEach(h -> h.accept(gr)));
+			// Forge draws the hotbar and its decorations as layers of their own, not through the Hud method
+			// HudSuppressMixin cancels on Fabric (the crosshair and effects layers do call the methods it cancels)
+			BooleanSupplier shown = () -> !(FilterSession.isActive() && (!FilterSession.gameHudShown() || PhotoCapture.wantsBigFrame()));
+			for (Identifier layer : List.of(ForgeLayeredDraw.SPECTATOR_HOTBAR, ForgeLayeredDraw.ITEM_HOTBAR, ForgeLayeredDraw.HEALTH_BAR,
+					ForgeLayeredDraw.VEHICLE_HEALTH, ForgeLayeredDraw.BACKGROUND, ForgeLayeredDraw.EXPERIENCE_LEVEL,
+					ForgeLayeredDraw.CONTEXTUAL_INFO, ForgeLayeredDraw.SELECTED_ITEM_NAME, ForgeLayeredDraw.SPECTATOR_ACTION))
+				e.getLayeredDraw().addConditionTo(ForgeLayeredDraw.HOTBAR_AND_DECOS, layer, shown);
+		});
+		//?} else {
+		/^// Forge 47: the mod-loading events come on the mod's own event bus; the key category is a name in each mapping
+		var modBus = FMLJavaModLoadingContext.get().getModEventBus();
+		modBus.addListener((RegisterKeyMappingsEvent e) -> {
+			Photomode.init();
+			KEYS.forEach(e::register);
+		});
+		modBus.addListener((RegisterGuiOverlaysEvent e) -> e.registerAboveAll("hud", (gui, gr, delta, w, h) -> HUDS.forEach(d -> d.accept(gr))));
+		// Forge 47 draws the HUD through its ForgeGui (Gui.render, where HudSuppressMixin hides it on Fabric, is not
+		// called), one overlay at a time: the whole HUD during a big photo, and the parts Fabric's list hides
+		MinecraftForge.EVENT_BUS.addListener((RenderGuiEvent.Pre e) -> {
+			if (FilterSession.isActive() && PhotoCapture.wantsBigFrame() && !PhotoCapture.showProgressThisFrame()) {
+				e.setCanceled(true);
 			}
 		});
+		List<Identifier> parts = List.of(VanillaGuiOverlay.CROSSHAIR.id(), VanillaGuiOverlay.HOTBAR.id(), VanillaGuiOverlay.JUMP_BAR.id(),
+				VanillaGuiOverlay.EXPERIENCE_BAR.id(), VanillaGuiOverlay.PLAYER_HEALTH.id(), VanillaGuiOverlay.ARMOR_LEVEL.id(),
+				VanillaGuiOverlay.FOOD_LEVEL.id(), VanillaGuiOverlay.AIR_LEVEL.id(), VanillaGuiOverlay.MOUNT_HEALTH.id(),
+				VanillaGuiOverlay.ITEM_NAME.id(), VanillaGuiOverlay.POTION_ICONS.id());
+		MinecraftForge.EVENT_BUS.addListener((RenderGuiOverlayEvent.Pre e) -> {
+			if (parts.contains(e.getOverlay().id()) && FilterSession.isActive()
+					&& (!FilterSession.gameHudShown() || PhotoCapture.wantsBigFrame())) {
+				e.setCanceled(true);
+			}
+		});
+		^///?}
 	}
 
 	static KeyMapping key(KeyMapping mapping) {
@@ -186,16 +256,24 @@ public final class Loader {
 	}
 
 	static void hud(Identifier id, Consumer<GuiGraphicsExtractor> draw) {
-		HUD_IDS.add(id);
 		HUDS.add(draw);
 	}
 
 	static void tickStart(Consumer<Minecraft> run) {
-		TickEvent.ClientTickEvent.Pre.BUS.addListener(e -> run.accept(Minecraft.getInstance()));
+		TICK_START.add(run);
 	}
 
 	static void tickEnd(Consumer<Minecraft> run) {
-		TickEvent.ClientTickEvent.Post.BUS.addListener(e -> run.accept(Minecraft.getInstance()));
+		TICK_END.add(run);
+	}
+
+	// ForgeTickMixin: the start and end of Minecraft.tick, as Fabric's API
+	public static void tickStartNow() {
+		TICK_START.forEach(r -> r.accept(Minecraft.getInstance()));
+	}
+
+	public static void tickEndNow() {
+		TICK_END.forEach(r -> r.accept(Minecraft.getInstance()));
 	}
 
 	static void stopping(Runnable run) {

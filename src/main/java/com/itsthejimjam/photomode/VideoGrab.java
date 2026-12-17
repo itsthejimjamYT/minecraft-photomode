@@ -194,7 +194,7 @@ public final class VideoGrab {
 			return;
 		}
 		int fullW = main.width, cutX = x0, cutY = y0, cutW = w, cutH = h;
-		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "photomode video read",
+		GpuBuffer buffer = Mc.buffer(() -> "photomode video read",
 				GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, (long) fullW * main.height * 4);
 		reading++;
 		Mc.copyToBuffer(color, buffer, () -> {

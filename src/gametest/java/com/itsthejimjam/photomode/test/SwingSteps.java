@@ -29,7 +29,7 @@ final class SwingSteps {
 		}
 		// before 1.21.2 (no render state) the renderer gives the model getAttackAnim itself (a take's moment: TakeSwingMixin)
 		//? if >=1.21.2 {
-		var s = (HumanoidRenderState) Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(p, 0.5f);
+		var s = (HumanoidRenderState) LookSteps.extract(Minecraft.getInstance(), p, 0.5f);
 		//? if >=26.3 {
 		/*float a = s.swingAnimation;
 		*///?} else

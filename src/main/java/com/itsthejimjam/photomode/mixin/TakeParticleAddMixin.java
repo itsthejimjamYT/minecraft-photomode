@@ -1,4 +1,4 @@
-//? if <1.21.2 {
+//? if <1.21.9 {
 /*package com.itsthejimjam.photomode.mixin;
 
 import com.itsthejimjam.photomode.Takes;
@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/^* Gameplay takes, before 1.21.2: every particle of the level comes through here (from 1.21.2 on: ClientLevel's
+/^* Gameplay takes, before 1.21.9: every particle of the level comes through here (from 1.21.9 on: ClientLevel's
  *  doAddParticle, see TakeLevelMixin). ^/
 @Mixin(LevelRenderer.class)
 public abstract class TakeParticleAddMixin {

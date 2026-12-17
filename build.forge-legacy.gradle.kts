@@ -41,6 +41,9 @@ dependencies {
 tasks.withType<JavaCompile>().configureEach {
 	sourceCompatibility = "$javaVersion"
 	targetCompatibility = "$javaVersion"
+	// The plugin compiles with Java 17, which has no java.lang.foreign (video recording; on a Java 17 game it is left
+	// unused by a runtime check). Compile with the build's own Java (25) and Java 17 bytecode, as the other loaders do.
+	javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
 	options.encoding = "UTF-8"
 	options.compilerArgs.addAll(listOf("-Xmaxerrs", "3000"))
 }
@@ -54,12 +57,18 @@ extra["pm.props"] = mapOf("version" to "${sc.properties["mod.version"]}", "minec
 	"java" to "$javaVersion", "loader" to "${sc.properties["deps.forge"]}".substringBefore('.'))
 extra["pm.meta"] = listOf("META-INF/mods.toml")
 extra["pm.drop"] = listOf("fabric.mod.json", "META-INF/neoforge.mods.toml")
-extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() }
+// HudSuppressMixin: Forge 47 draws the HUD through ForgeGui's overlays (Gui.render is not called); Loader hides
+// them with Forge's own RenderGuiEvent / RenderGuiOverlayEvent instead.
+val skipped = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "HudSuppressMixin"
+extra["pm.skip"] = skipped
+// Mixin's annotation processor (needed here for the SRG refmap) reads every @Mixin class it is given, so the mixins
+// this version leaves out are not compiled at all.
+sourceSets.main { skipped.forEach { java.exclude("com/itsthejimjam/photomode/mixin/$it.java") } }
 extra["pm.oldDepth"] = true
 extra["pm.triangle"] = false
 extra["pm.spirv"] = false
 // The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.2): not part of newer versions.
-if (sc.current.parsed >= "1.21.2") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }
+if (sc.current.parsed >= "1.21.5") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }   // the GPU stand-ins serve up to 1.21.4
 
 apply(from = rootProject.file("gradle/resources.gradle.kts"))
 // the refmap is named in the mixin list (Mixin finds it only that way)
@@ -85,6 +94,9 @@ val gametest = sourceSets.create("gametest") {
 	compileClasspath += sourceSets.main.get().output
 	runtimeClasspath += sourceSets.main.get().output
 }
+dependencies {   // the test mixins use MixinExtras too (the main jar carries it only inside, jar-in-jar)
+	"gametestCompileOnly"("io.github.llamalad7:mixinextras-common:$mixinExtras")
+}
 legacyForge {
 	addModdingDependenciesTo(gametest)
 	mods {
@@ -104,7 +116,8 @@ legacyForge {
 	}
 }
 // Forge's early loading window stays off: config/fml.toml in the run folder (earlyWindowControl), as on newer Forge.
-// NOT checked yet against Forge 47's FMLConfig: look before the first run.
+// Checked in Forge 47.4.29's fmlloader: earlyWindowControl = false makes ImmediateWindowHandler log "splash screen is
+// disabled" and use its DummyProvider; its only message box (tinyfd) is in fmlearlydisplay's DisplayWindow, not loaded then.
 tasks.named("runClientGameTest") {
 	doFirst {
 		val f = file("build/run/clientGameTest/config/fml.toml")

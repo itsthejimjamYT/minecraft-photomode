@@ -167,7 +167,7 @@ public final class Photo16 {
 		RenderTarget t = target;
 		GpuTexture tex = Mc.colorTexture(t);
 		int w = t.width, h = t.height;
-		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "photomode 16-bit readback", GpuBuffer.USAGE_MAP_READ
+		GpuBuffer buffer = Mc.buffer(() -> "photomode 16-bit readback", GpuBuffer.USAGE_MAP_READ
 				| GpuBuffer.USAGE_COPY_DST, (long) w * h * 8);
 		Mc.copyToBuffer(tex, buffer, () -> {
 			byte[][] out = new byte[1][];

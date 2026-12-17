@@ -605,7 +605,7 @@ public final class Editor {
 					return true;
 				}
 				if (buffer == null) {
-					buffer = RenderSystem.getDevice().createBuffer(() -> "photomode EditConfig",
+					buffer = Mc.buffer(() -> "photomode EditConfig",
 							GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, (long) SIZE);
 				}
 				uniforms.put(BLOCK, buffer);

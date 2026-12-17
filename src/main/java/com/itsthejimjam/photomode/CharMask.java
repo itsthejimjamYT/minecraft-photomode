@@ -6,7 +6,7 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 
 import net.minecraft.client.Minecraft;
-//? if >=1.21.2
+//? if >=1.21.9
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,6 +25,8 @@ public final class CharMask {
 	public static final String[] OPTIONS = {"Characters + Scene", "Characters Only", "Scene Only"};
 
 	private static boolean realGlow;
+	/** 1.21.2 .. 1.21.4: the game's next post chain (its outline chain) adds nothing (CharMaskChainMixin). */
+	public static boolean skipChain;
 	private static boolean forcedThisFrame;
 	/** Tiled photo: the mask of the whole photo, put together tile by tile like its depth. */
 	private static GpuTextureView bigView;
@@ -48,7 +50,7 @@ public final class CharMask {
 		return !ShaderPackCompat.shaderPackActive();
 	}
 
-	//? if >=1.21.2 {
+	//? if >=1.21.9 {
 	/** From the render-state extraction of every entity. */
 	public static void tag(Entity entity, EntityRenderState state) {
 		if (state.outlineColor != 0) {

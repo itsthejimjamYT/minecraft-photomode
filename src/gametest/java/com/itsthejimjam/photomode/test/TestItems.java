@@ -83,6 +83,7 @@ public class TestItems {
 	}
 	*///?} else {
 	/*// the game's registries take new entries only in their RegisterEvent here
+	//? if >=1.21.6 {
 	public TestItems(FMLJavaModLoadingContext context) {
 		RegisterEvent.getBus(context.getModBusGroup()).addListener(e -> {
 			if (e.getRegistryKey().equals(Registries.ITEM)) {
@@ -90,5 +91,14 @@ public class TestItems {
 			}
 		});
 	}
+	//?} else {
+	/^public TestItems() {   // Forge 47: no-argument constructor, the mod's own event bus from the loading context
+		FMLJavaModLoadingContext.get().getModEventBus().addListener((RegisterEvent e) -> {
+			if (e.getRegistryKey().equals(Registries.ITEM)) {
+				addAll((id, item) -> e.register(Registries.ITEM, id, item));
+			}
+		});
+	}
+	^///?}
 	*///?}
 }

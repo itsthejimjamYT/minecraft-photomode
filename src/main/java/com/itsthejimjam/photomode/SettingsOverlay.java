@@ -28,7 +28,7 @@ public final class SettingsOverlay {
 		if (!FilterSession.isActive()) {
 			return;
 		}
-		//? if >=1.21.2
+		//? if >=1.21.6
 		graphics.nextStratum();
 		Ui.begin(graphics);
 		try {

@@ -66,10 +66,11 @@ final class GearSteps {
 			set(context, who, "head", "minecraft:diamond_helmet", "chest", "minecraft:golden_chestplate", "legs", "minecraft:iron_leggings",
 					"feet", "minecraft:netherite_boots", "mainhand", "minecraft:diamond_sword", "offhand", "minecraft:shield");
 		}
-		// before 1.21.2 a horse's saddle is in its own inventory (no saddle slot to dress); before 1.21 its armor is the chest slot
-		//? if >=1.21.2 {
+		// before 1.21.5 a horse's saddle is in its own inventory (no saddle slot to dress; 1.21.4 read); before 1.20.5 its
+		// armor is the chest slot (no body slot; 1.20.4 / 1.20.6 read)
+		//? if >=1.21.5 {
 		set(context, 3, "body", "minecraft:diamond_horse_armor", "saddle", "minecraft:saddle");
-		//?} else if >=1.21 {
+		//?} else if >=1.20.5 {
 		/*set(context, 3, "body", "minecraft:diamond_horse_armor");
 		*///?} else
 		/*set(context, 3, "chest", "minecraft:diamond_horse_armor");*/

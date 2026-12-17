@@ -63,7 +63,7 @@ public final class Input {
 
 	/** The game window's GLFW handle. */
 	public static long window() {
-		//? if >=1.21.2 {
+		//? if >=1.21.9 {
 		return net.minecraft.client.Minecraft.getInstance().getWindow().handle();
 		//?} else
 		/*return net.minecraft.client.Minecraft.getInstance().getWindow().getWindow();*/

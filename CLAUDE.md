@@ -6,21 +6,35 @@ Editor / recipes / LUTs, lights, weather, photos, tiled photos, video, posing. *
 that). Two versions wanted: one **client side** that works on every server, and one with **everything built in** (server
 side, "unless we can get it working entirely as client side"). Wish: Fabric, Forge, NeoForge ... on all popular releases.
 
-## Multi-version work: handoff (2026-12-16 evening, stopped by the usage limit)
+## Multi-version work: handoff (2026-12-17, 03:40, work going on)
 - **Rule (James): push nothing until James has tested and calls it complete** (push address of origin is blocked on purpose).
   Wanted: every popular Minecraft version, Fabric + NeoForge + Forge, with and without shaders, all compared with 26.2.
-- Work copies in `E:\Claude\Minecraft\_wt`, unfinished work committed there as "WIP": `old` (mv-old: Fabric 1.21.1, drawing half
-  missing, doesn't compile), `neoforge` (mv-neoforge: NeoForge + Forge builds), `harness` (mv-harness: our own copy of
-  the test API, needed by every loader / version without Fabric's), `tilt` (feature-tiltshift), `test` (test queues).
-  Shared agent instructions: `E:\Claude\Minecraft\_scratch\brief.md`.
-- Tests: `bash tools/suite.sh <v>-<loader> [iris] <parts>` (PM_GFX=vulkan for Vulkan), `tools/compare.py` (PM_BASE =
-  `_scratch/base_26.2`). `tools/window_guard.ps1` ends a test game that shows a window (exit=99). Queues `_scratch/night1.sh`
-  and `night2.sh` (all Fabric versions, then shader packs, then Vulkan) write `_scratch/cmp_*.txt`.
-- 26.4: draws with Vulkan by default. Crash fixed (PostPassFormatMixin: 16-bit photo format); FOCUS passes on OpenGL and
-  Vulkan, the rest not run yet. No sun right at sunset there = the game's own new horizon cover.
-- 1.21.11 MP failed in the test API's packet tracking; switched off for that part (build.fabric.gradle.kts), not rerun.
-- Open: photo brightness differs between runs of the same test (auto exposure suspected, not proven).
-- Next: read `_scratch/cmp_*.txt`, fix differences; finish the four branches; then 1.20.1 Fabric + Forge; versions between.
+- **exit=0 is not a pass:** compare lines and pictures (`tools/compare.py`, `PM_BASE=E:/Claude/Minecraft/_scratch/` +
+  `base_26.2_steady` without shaders, `base_26.2_iris_steady` with). Focus must read 4.17 (near) / 25.80 (wall).
+- Tests: `bash tools/suite.sh <v>-<loader> [iris] <parts>`; parts FOCUS TAKE FB REPLAY TIME SCENE LOOK GEAR MP SWING TILT
+  full; `PM_GFX=vulkan`; `PM_HARNESS=1` = our own test client (always on NeoForge, Forge, Fabric before 1.21.4);
+  `PM_IRISDIR` = another set of shader mods. One game at a time (`_scratch/game.lock`), a game silent for 75 s is ended.
+- **Passed and compared on Fabric (this branch):** 26.2, 26.3, 26.4, 26.1.2, 1.21.11 without shaders (before tilt-shift and
+  the exposure fix; final rerun due); Iris FOCUS SCENE LOOK full on 26.4, 26.3, 26.2, 26.1.2 (1.21.11 before the depth fix);
+  26.2 also with the newer Iris 1.11.4 (FOCUS SCENE); Vulkan on 26.4, 26.3, 26.2 (full FB TAKE SCENE LOOK; TILT on 26.3 /
+  26.4; FOCUS on 26.4 / 26.2); TILT on all five, with Iris on 26.2 and 26.3.
+- **Bugs found on the way, all also in James's installed build (9c8a782):** auto exposure swung between two shutters
+  (229519b); newer Iris (1.11.4+ on 26.2, 1.12) keeps the game's reversed depth, so focus / blur / backdrop break when Iris is
+  updated (2e7e641); with Realistic Exposure off auto exposure ran to a 30 s shutter (afdc968); before 26.1 a shifted
+  time of day leaked into the clock (ClockTickMixin, on mv-old).
+- Sodium 0.9.4 refuses Iris <= 1.11.4 (its own "breaks" entry): use Sodium 0.9.2 with those.
+- 26.2 on Vulkan: the device was lost at a window jump to 4K, also with photo mode never opened; Fabric's test API only
+  pretends the new size. With `PM_HARNESS=1` (real resize) 120 jumps and the full part pass.
+- 26.4: Vulkan by default; no sun right at sunset = the game's own new horizon cover.
+- Work copies in `E:\Claude\Minecraft\_wt` (agents, brief `_scratch/brief.md`): `old` mv-old (Fabric 1.21.1 done without
+  shaders; its TILT rerun and Iris, then 1.20.1 Fabric + Forge), `neoforge` mv-neoforge (NeoForge 26.2 done but MP; Forge
+  26.2 starts; then 26.1.2, 1.21.11, 26.3, 26.4), `between` mv-between (Fabric 1.21.10 nearly done, 1.21.8, 1.21.4, 1.20.6,
+  1.20.4), `legacy` mv-legacy (Fabric 1.19.2, 1.18.2, just begun), `test` (queues, detached), `tilt` (merged, free).
+- **Installed in James's profile 2026-12-17:** cd5a96e (tilt-shift, exposure, shader depth and blur distance fixes); the one before: `_scratch/installed-backup/photomode-0.1.0_9c8a782.jar`.
+- Blur distance (cd5a96e): TILT 30/30 on 26.2 and 1.21.11, 29/29 on 26.2 with Iris. mv-neoforge merged (e.g. Loader.java), not yet rerun in the game on Fabric.
+- **James wants a public release** (2026-12-17), "widely available".
+- Next: review + merge those branches here, rerun every version x loader x shaders on the merged code, NeoForge / Forge for
+  the versions before 1.21.11, `collect` the jars, then James tests.
 
 ## CORRECTION (James, 2026-12-11, after first trying the jar in his profile)
 "this just seems like its my old screenshot mod? we should be using the same photomode stuff as my zelda mod. ui and

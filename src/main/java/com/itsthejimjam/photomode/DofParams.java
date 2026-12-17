@@ -27,8 +27,8 @@ import org.lwjgl.system.MemoryUtil;
  */
 public final class DofParams {
 	private static final String BLOCK = "DofConfig";
-	/** std140: float + float + vec2 + 7 float = 44 bytes, padded to 48, then the tilt lens's vec4 = 64. */
-	private static final int SIZE = 64;
+	/** std140: float + float + vec2 + 7 float = 44 bytes, padded to 48, then the tilt lens's vec4 and the depth mapping's = 80. */
+	private static final int SIZE = 80;
 	private static final ByteBuffer SCRATCH = MemoryUtil.memAlloc(SIZE);
 
 	/** focalFactor of the 35mm reference: 1 / tan(35 deg) — arbitrary but tuned scale. */
@@ -121,6 +121,7 @@ public final class DofParams {
 			focusRemapLogged = false;
 		}
 
+		float[] depth = AutoFocus.depthMapping(false);   // A and B, the same for both kinds of depth
 		float[] tilt = Lens.dofTilt(Mc.projection(), fu, fv);
 		SCRATCH.clear();
 		Std140Builder.intoBuffer(SCRATCH)
@@ -135,7 +136,8 @@ public final class DofParams {
 				.putFloat(lockedDistance)
 				.putFloat(locked ? 1.0f : 0.0f)
 				.putFloat(liveQuality())
-				.putVec4(tilt[0], tilt[1], tilt[2], tilt[3]);
+				.putVec4(tilt[0], tilt[1], tilt[2], tilt[3])
+				.putVec4(depth[0], depth[1], 0.0f, 0.0f);
 		SCRATCH.rewind();
 
 		RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(), SCRATCH);
@@ -156,7 +158,7 @@ public final class DofParams {
 					continue;
 				}
 				if (buffer == null) {
-					buffer = RenderSystem.getDevice().createBuffer(
+					buffer = Mc.buffer(
 							() -> "photomode DofConfig",
 							GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
 							(long) SIZE);

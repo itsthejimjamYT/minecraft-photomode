@@ -64,7 +64,10 @@ public final class Swings {
 		s.currentSwing = new LivingEntity.SwingDescription(s.mainArm == HumanoidArm.RIGHT ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND,
 				SwingAnimation.DEFAULT, SwingAnimation.DEFAULT.duration());
 		*///?} else {
+		//? if >=1.21.11 {
 		s.attackTime = 0.25f;
+		//?} else
+		/*if (s instanceof net.minecraft.client.renderer.entity.state.HumanoidRenderState h) h.attackTime = 0.25f;*/
 		//? if >=26.1 {
 		s.attackArm = HumanoidArm.RIGHT;
 		//?} else {

@@ -149,7 +149,7 @@ public final class AutoFocus {
 				continue;
 			}
 			if (uniform == null) {
-				uniform = RenderSystem.getDevice().createBuffer(() -> "photomode AfProbe",
+				uniform = Mc.buffer(() -> "photomode AfProbe",
 						GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 16L);
 			}
 			if (current != uniform) {
@@ -218,7 +218,7 @@ public final class AutoFocus {
 	}
 
 	/** A, B and the kind of depth: distance = B / (t + A), t = depth (1 near) or 1 - depth (0 near: older games, most shader packs). */
-	private static float[] depthMapping(boolean pack) {
+	static float[] depthMapping(boolean pack) {
 		Matrix4f proj = Mc.projection();
 		boolean glKind = proj.m32() < 0.0f;
 		float a = glKind ? (-proj.m22() - 1.0f) * 0.5f : proj.m22();
@@ -228,7 +228,7 @@ public final class AutoFocus {
 
 	private static void readBack(float[] map) {
 		RenderTarget t = target;
-		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "photomode autofocus read",
+		GpuBuffer buffer = Mc.buffer(() -> "photomode autofocus read",
 				GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, 4L);
 		Mc.copyToBuffer(Mc.colorTexture(t), buffer, () -> {
 			float[] raw = new float[1];

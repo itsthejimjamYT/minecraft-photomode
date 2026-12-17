@@ -23,8 +23,8 @@ java {
 	withSourcesJar()
 }
 
-// The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.2): not part of newer versions.
-if (sc.current.parsed >= "1.21.2") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }
+// The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.5): not part of newer versions.
+if (sc.current.parsed >= "1.21.5") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }
 // Stand-ins for still older versions (see docs/porting-notes.md): GuiGraphics before 1.20, the registries before 1.19.3.
 if (sc.current.parsed >= "1.20") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/GuiGraphics.java") }
 if (sc.current.parsed >= "1.19.3") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/BuiltInRegistries.java", "com/itsthejimjam/photomode/legacy/Registries.java", "com/itsthejimjam/photomode/legacy/Joml.java", "com/itsthejimjam/photomode/legacy/DataValue.java") }
@@ -42,9 +42,10 @@ tasks.withType<JavaCompile>().configureEach {
 extra["pm.props"] = mapOf("version" to "${sc.properties["mod.version"]}", "minecraft" to "${sc.properties["mod.mc_compat"]}", "java" to "$javaVersion")
 extra["pm.meta"] = listOf("fabric.mod.json")
 extra["pm.drop"] = listOf("META-INF/neoforge.mods.toml", "META-INF/mods.toml")
-extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "ForgeStopMixin"   // Forge only
+extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "ForgeStopMixin" + "ForgeTickMixin"   // Forge only
 extra["pm.oldDepth"] = sc.current.parsed < "26.2"
 extra["pm.triangle"] = sc.current.parsed >= "26.4"
+extra["pm.postQuad"] = sc.current.parsed >= "1.21.5" && sc.current.parsed < "1.21.10"
 extra["pm.spirv"] = sc.current.parsed >= "26.3"
 apply(from = rootProject.file("gradle/resources.gradle.kts"))
 

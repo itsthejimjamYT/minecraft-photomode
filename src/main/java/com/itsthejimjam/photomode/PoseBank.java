@@ -72,7 +72,7 @@ public final class PoseBank {
 		Minecraft mc = Minecraft.getInstance();
 		List<Entry> out = new ArrayList<>();
 		if (mc.player != null) {
-			//? if <26.3 {
+			//? if <26.3 && >=1.21.9 {
 			EntityRenderer pr = mc.getEntityRenderDispatcher().getPlayerRenderer(mc.player);
 			//?} else
 			/*EntityRenderer pr = mc.getEntityRenderDispatcher().getRenderer(mc.player);*/
@@ -90,12 +90,16 @@ public final class PoseBank {
 			arm(out, src, pr, "Hold Item", HumanoidModel.ArmPose.ITEM, 0);
 			arm(out, src, pr, "Block", HumanoidModel.ArmPose.BLOCK, 0);
 			arm(out, src, pr, "Aim Bow", HumanoidModel.ArmPose.BOW_AND_ARROW, 0);
+			//? if >=1.21.11 {
 			arm(out, src, pr, "Throw Trident", HumanoidModel.ArmPose.THROW_TRIDENT, 0);
+			//?} else
+			/*arm(out, src, pr, "Throw Trident", HumanoidModel.ArmPose.THROW_SPEAR, 0);*/
 			arm(out, src, pr, "Crossbow Charge", HumanoidModel.ArmPose.CROSSBOW_CHARGE, 12);
 			arm(out, src, pr, "Crossbow Aim", HumanoidModel.ArmPose.CROSSBOW_HOLD, 0);
 			arm(out, src, pr, "Spyglass", HumanoidModel.ArmPose.SPYGLASS, 0);
 			arm(out, src, pr, "Horn", HumanoidModel.ArmPose.TOOT_HORN, 0);
 			arm(out, src, pr, "Brush", HumanoidModel.ArmPose.BRUSH, 10);
+			//? if >=1.21.11
 			arm(out, src, pr, "Spear", HumanoidModel.ArmPose.SPEAR, 10);
 		}
 		Map<EntityType<?>, EntityRenderer<?, ?>> renderers = ((EntityRenderDispatcherAccessor) mc.getEntityRenderDispatcher())
@@ -127,7 +131,7 @@ public final class PoseBank {
 			add(out, src, pg, "Crossbow Charge", s -> {
 				((PiglinRenderState) s).armPose = PiglinArmPose.CROSSBOW_CHARGE;
 				((PiglinRenderState) s).maxCrossbowChageDuration = 25.0f;
-				((HumanoidRenderState) s).ticksUsingItem = 12.0f;
+				((HumanoidRenderState) s).ticksUsingItem = 12;   // (a float from 1.21.11, an int before)
 			});
 			add(out, src, pg, "Crossbow Aim", s -> ((PiglinRenderState) s).armPose = PiglinArmPose.CROSSBOW_HOLD);
 			add(out, src, pg, "Attack", s -> {
@@ -148,7 +152,7 @@ public final class PoseBank {
 	}
 
 	private static void arm(List<Entry> out, String src, EntityRenderer<?, ?> r, String label, HumanoidModel.ArmPose pose,
-			float ticks) {
+			int ticks) {
 		add(out, src, r, label, s -> {
 			ArmedEntityRenderState a = (ArmedEntityRenderState) s;
 			a.rightArmPose = pose;

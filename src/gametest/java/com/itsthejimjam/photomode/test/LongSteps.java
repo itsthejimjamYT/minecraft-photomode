@@ -90,11 +90,15 @@ final class LongSteps {
 				var profile = new GameProfile(UUID.nameUUIDFromBytes("PMTest2".getBytes()), "PMTest2");
 				Connection con = new Connection(PacketFlow.SERVERBOUND);
 				new EmbeddedChannel(con);
-				//? if >=1.20.2 {
+				//? if >=1.20.5 {
 				sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile,
 						net.minecraft.server.level.ClientInformation.createDefault()),
 						net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
-				//?} else if >=1.19.3 || <1.19 {
+				//?} else if >=1.20.2 {
+				/*sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile,
+						net.minecraft.server.level.ClientInformation.createDefault()),
+						net.minecraft.server.network.CommonListenerCookie.createInitial(profile));
+				*///?} else if >=1.19.3 || <1.19 {
 				/*sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile));
 				*///?} else
 				/*sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile, null));*/

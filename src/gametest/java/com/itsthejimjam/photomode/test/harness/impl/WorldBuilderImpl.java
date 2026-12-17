@@ -107,7 +107,13 @@ public final class WorldBuilderImpl implements TestWorldBuilder {
 			LOG.error("Failed to write server properties", e);
 		}
 		serverFuture = new CompletableFuture<>();
-		new Thread(() -> net.minecraft.server.Main.main(new String[0])).start();
+		new Thread(() -> {
+			try {
+				net.minecraft.server.Main.main(new String[0]);
+			} catch (Exception e) {   // NeoForge 21.1's Main.main is declared to throw
+				throw new RuntimeException(e);
+			}
+		}).start();
 		DedicatedServer server;
 		try {
 			server = serverFuture.get(10, TimeUnit.SECONDS);

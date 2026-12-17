@@ -10,13 +10,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Fabric before 1.21.2: the game keeps ONE key mapping per key (KeyMapping.MAP), so a photo mode hotkey on a key the
- * game also uses (P = Social Interactions in 1.21.1) would never fire. Newer versions press every mapping on the key;
+ * Fabric before 1.21.10 (1.21.8 checked; 1.21.9 not read): the game keeps ONE key mapping per key (KeyMapping.MAP), so a
+ * photo mode hotkey on a key the game also uses (P = Social Interactions) would never fire. Newer versions press every
+ * mapping on the key;
  * this does the same for the photo mode mappings that share a key with the one the game picked.
  */
 @Mixin(KeyMapping.class)
 public abstract class KeyShareMixin {
-	//? if fabric && <1.21.2 {
+	//? if fabric && <1.21.10 {
 	/*@org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final private static java.util.Map<String, KeyMapping> ALL;
 	@org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final private static java.util.Map<InputConstants.Key, KeyMapping> MAP;
 	@org.spongepowered.asm.mixin.Shadow private InputConstants.Key key;

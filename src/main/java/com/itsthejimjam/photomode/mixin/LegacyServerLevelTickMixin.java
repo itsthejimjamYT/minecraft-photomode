@@ -11,16 +11,15 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(ServerLevel.class)
 public abstract class LegacyServerLevelTickMixin {
 	//? if <1.20.3 {
-	/*// (one handler per receiver type: Mixin wants the exact type, Object is refused)
-	@com.llamalad7.mixinextras.injector.WrapWithCondition(method = "tick", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE",
+	/*@com.llamalad7.mixinextras.injector.WrapWithCondition(method = "tick", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE",
 			target = "Lnet/minecraft/world/level/border/WorldBorder;tick()V"))
-	private boolean photomode$runs(net.minecraft.world.level.border.WorldBorder o) {
+	private boolean photomode$border(net.minecraft.world.level.border.WorldBorder border) {
 		return PmTickRate.SERVER.runsNormally();
 	}
 
 	@com.llamalad7.mixinextras.injector.WrapWithCondition(method = "tick", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE",
 			target = "Lnet/minecraft/world/entity/raid/Raids;tick()V"))
-	private boolean photomode$raidsRun(net.minecraft.world.entity.raid.Raids o) {
+	private boolean photomode$raids(net.minecraft.world.entity.raid.Raids raids) {
 		return PmTickRate.SERVER.runsNormally();
 	}
 
