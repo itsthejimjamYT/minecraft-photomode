@@ -105,7 +105,7 @@ public final class Studio {
 		//? if >=1.19.4 {
 		Display.ItemDisplay prop;
 		//?} else
-		/*com.itsthejimjam.photomode.legacy.PropItem prop;   /^ no display entities before 1.19.4: our stand-in ^/*/
+		/*PmPropItem prop;   /^ no display entities before 1.19.4: our stand-in ^/*/
 		String propSig = "";
 		float pitch, roll, size = 1.0f;   // items only
 		Actor holder;                     // items: the character that holds it
@@ -836,7 +836,7 @@ public final class Studio {
 			}
 			((ItemDisplayInvoker) d).photomode$setItemStack(stack(a.item));
 			//?} else
-			/*var d = new com.itsthejimjam.photomode.legacy.PropItem(mc.level, stack(a.item));   /^ before 1.19.4: no display entities ^/*/
+			/*var d = new PmPropItem(mc.level, stack(a.item));   /^ before 1.19.4: no display entities ^/*/
 			d.setId(nextId--);
 			a.prop = d;
 			a.propSig = "";

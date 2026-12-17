@@ -1,7 +1,7 @@
 //? if <1.19.4 {
 /*package com.itsthejimjam.photomode.mixin;
 
-import com.itsthejimjam.photomode.legacy.PropItem;
+import PmPropItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.renderer.MultiBufferSource;

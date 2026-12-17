@@ -143,6 +143,8 @@ stonecutter parameters {
 			replace("SynchedEntityData.DataValue", "com.itsthejimjam.photomode.legacy.DataValue")
 			replace("PmJoml.", "com.itsthejimjam.photomode.legacy.Joml.")   // (as PmTickRate: the package name never stands in the sources)
 		}
+		// Before 1.19.4 there are no display entities: legacy/PropItem.java (as PmJoml: the full name never stands in the sources).
+		string(current.parsed < "1.19.4") { replace("PmPropItem", "com.itsthejimjam.photomode.legacy.PropItem") }
 		// Before 1.19 text is made with constructors.
 		string(current.parsed < "1.19") {
 			replace("Component.literal(", "new net.minecraft.network.chat.TextComponent(")
