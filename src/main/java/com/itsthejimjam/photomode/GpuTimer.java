@@ -4,7 +4,7 @@ import java.util.OptionalLong;
 
 //? if >=26.2 {
 import com.mojang.blaze3d.systems.GpuQueryPool;
-//?} else if >=1.21.11 || <1.21.2 {
+//?} else if >=1.21.11 || <1.21.5 {
 /*import com.mojang.blaze3d.systems.GpuQuery;
 *///?}
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -20,7 +20,7 @@ public final class GpuTimer {
 	private static final int SLOTS = 4;
 	//? if >=26.2 {
 	private static GpuQueryPool pool;
-	//?} else if >=1.21.11 || <1.21.2 {
+	//?} else if >=1.21.11 || <1.21.5 {
 	/*private static final GpuQuery[] query = new GpuQuery[SLOTS];
 	*///?} else
 	/*private static final GlQuery[] query = new GlQuery[SLOTS];*/
@@ -45,7 +45,7 @@ public final class GpuTimer {
 			}
 			//? if >=26.2 {
 			RenderSystem.getDevice().createCommandEncoder().writeTimestamp(pool, slot * 2);
-			//?} else if >=1.21.11 || <1.21.2 {
+			//?} else if >=1.21.11 || <1.21.5 {
 			/*query[slot] = RenderSystem.getDevice().createCommandEncoder().timerQueryBegin();
 			*///?} else
 			/*query[slot] = GlQuery.begin();*/
@@ -64,7 +64,7 @@ public final class GpuTimer {
 		try {
 			//? if >=26.2 {
 			RenderSystem.getDevice().createCommandEncoder().writeTimestamp(pool, slot * 2 + 1);
-			//?} else if >=1.21.11 || <1.21.2 {
+			//?} else if >=1.21.11 || <1.21.5 {
 			/*RenderSystem.getDevice().createCommandEncoder().timerQueryEnd(query[slot]);
 			*///?} else
 			/*query[slot].end();*/
@@ -100,8 +100,8 @@ public final class GpuTimer {
 		}
 	}
 
-	//? if >=1.21.2 && <1.21.11 {
-	/*// 1.21.2 .. 1.21.10 have no timer queries of their own (OpenGL only): a GL_TIME_ELAPSED query.
+	//? if >=1.21.5 && <1.21.11 {
+	/*// 1.21.5 .. 1.21.10 have no timer queries of their own (OpenGL only): a GL_TIME_ELAPSED query.
 	static final class GlQuery {
 		private final int id;
 		private boolean closed;

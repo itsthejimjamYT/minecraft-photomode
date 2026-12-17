@@ -5,7 +5,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-//? if >=1.21.2 {
+//? if >=1.21.6 {
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 //?} else
 /*import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;*/
@@ -107,7 +107,7 @@ public final class Photomode implements ClientModInitializer {
 		//? if >=26.4 {
 		/*HudElementRegistry.addLast(id("overlay"), new SettingsOverlay());
 		HudElementRegistry.addLast(id("recording"), gr -> Takes.drawHud(gr));
-		*///?} else if >=1.21.2 {
+		*///?} else if >=1.21.6 {
 		HudElementRegistry.addLast(id("overlay"), new SettingsOverlay());
 		HudElementRegistry.addLast(id("recording"), (gr, delta) -> Takes.drawHud(gr));
 		//?} else {

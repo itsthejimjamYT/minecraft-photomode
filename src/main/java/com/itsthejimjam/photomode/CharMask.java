@@ -25,6 +25,8 @@ public final class CharMask {
 	public static final String[] OPTIONS = {"Characters + Scene", "Characters Only", "Scene Only"};
 
 	private static boolean realGlow;
+	/** 1.21.2 .. 1.21.4: the game's next post chain (its outline chain) adds nothing (CharMaskChainMixin). */
+	public static boolean skipChain;
 	private static boolean forcedThisFrame;
 	/** Tiled photo: the mask of the whole photo, put together tile by tile like its depth. */
 	private static GpuTextureView bigView;

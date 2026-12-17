@@ -68,8 +68,10 @@ public final class Mc {
 		/*return new TextureTarget(name, w, h, GpuFormat.RGBA8_UNORM, depth ? GpuFormat.D32_FLOAT : null);
 		*///?} else if >=26.2 {
 		return new TextureTarget(name, w, h, depth, GpuFormat.RGBA8_UNORM);
-		//?} else if >=1.21.2 {
+		//?} else if >=1.21.5 {
 		/*return new TextureTarget(name, w, h, depth);
+		*///?} else if >=1.21.2 {
+		/*return new TextureTarget(w, h, depth);
 		*///?} else
 		/*return new TextureTarget(w, h, depth, Minecraft.ON_OSX);*/
 	}
@@ -186,7 +188,7 @@ public final class Mc {
 
 	/** The colour texture of one of the game's pictures. */
 	public static GpuTexture colorTexture(RenderTarget t) {
-		//? if >=1.21.2 {
+		//? if >=1.21.5 {
 		return t.getColorTexture();
 		//?} else
 		/*return com.mojang.blaze3d.opengl.GlTexture.of(t.getColorTextureId(), "color");*/
@@ -194,14 +196,14 @@ public final class Mc {
 
 	/** The depth texture of one of the game's pictures (null if it has none). */
 	public static GpuTexture depthTexture(RenderTarget t) {
-		//? if >=1.21.2 {
+		//? if >=1.21.5 {
 		return t.getDepthTexture();
 		//?} else
 		/*return t.useDepth ? com.mojang.blaze3d.opengl.GlTexture.of(t.getDepthTextureId(), "depth") : null;*/
 	}
 
 	public static com.mojang.blaze3d.textures.GpuTextureView depthView(RenderTarget t) {
-		//? if >=1.21.2 {
+		//? if >=1.21.5 {
 		return t.getDepthTextureView();
 		//?} else
 		/*return t.useDepth ? RenderSystem.getDevice().createTextureView(depthTexture(t)) : null;*/
@@ -209,7 +211,7 @@ public final class Mc {
 
 	/** One of the mod's effect chains (assets/photomode/post_effect). */
 	public static PostChain postChain(Identifier id, java.util.Set<Identifier> targets) throws Exception {
-		//? if >=1.21.2 {
+		//? if >=1.21.5 {
 		return Minecraft.getInstance().getShaderManager().getPostChain(id, targets);
 		//?} else
 		/*return PostChain.get(id);*/
@@ -217,7 +219,7 @@ public final class Mc {
 
 	/** A picture of a target, made smaller by a whole factor (the mean of each block of pixels), handed over on the render thread. */
 	public static void screenshot(RenderTarget target, int downscale, Consumer<NativeImage> done) {
-		//? if >=1.21.2 {
+		//? if >=1.21.5 {
 		net.minecraft.client.Screenshot.takeScreenshot(target, downscale, done);
 		//?} else {
 		/*// as the newer game's Screenshot.takeScreenshot(target, factor, consumer) does it
@@ -238,7 +240,7 @@ public final class Mc {
 					for (int y = 0; y < oh; y++) {
 						for (int x = 0; x < ow; x++) {
 							if (downscale == 1) {
-								img.setPixelRGBA(x, oh - y - 1, data.getInt((x + y * w) * bs) | 0xFF000000);
+								setPixel(img, x, oh - y - 1, abgr(data.getInt((x + y * w) * bs) | 0xFF000000));   // (the bytes as read are ABGR)
 								continue;
 							}
 							int r = 0, g = 0, b = 0;
@@ -251,7 +253,7 @@ public final class Mc {
 								}
 							}
 							int n = downscale * downscale;
-							img.setPixelRGBA(x, oh - y - 1, 0xFF000000 | (r / n) << 16 | (g / n) << 8 | b / n);
+							setPixel(img, x, oh - y - 1, abgr(0xFF000000 | (r / n) << 16 | (g / n) << 8 | b / n));
 						}
 					}
 					done.accept(img);
@@ -287,7 +289,7 @@ public final class Mc {
 
 	/** A GPU buffer (its size is an int before 1.21.11). */
 	public static com.mojang.blaze3d.buffers.GpuBuffer buffer(java.util.function.Supplier<String> name, int usage, long size) {
-		//? if >=1.21.11 || <1.21.2 {
+		//? if >=1.21.11 || <1.21.5 {
 		return RenderSystem.getDevice().createBuffer(name, usage, size);
 		//?} else
 		/*return RenderSystem.getDevice().createBuffer(name, usage, Math.toIntExact(size));*/
@@ -298,7 +300,7 @@ public final class Mc {
 		//? if >=26.4 {
 		/*RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t, buffer, 0L, 0);
 		RenderSystem.queueFencedTask(done);
-		*///?} else if >=1.21.11 || <1.21.2 {
+		*///?} else if >=1.21.11 || <1.21.5 {
 		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t, buffer, 0L, done, 0);
 		//?} else
 		/*RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t, buffer, 0, done, 0);*/
@@ -316,7 +318,7 @@ public final class Mc {
 		//? if >=26.4 {
 		/*var t = Minecraft.getInstance().getTextureManager().getTexture(id);
 		return t == null || t.textureView() == null ? null : t.textureView().texture();
-		*///?} else if >=1.21.2 {
+		*///?} else if >=1.21.5 {
 		var t = Minecraft.getInstance().getTextureManager().getTexture(id);
 		return t == null ? null : t.getTexture();
 		//?} else {
@@ -357,7 +359,7 @@ public final class Mc {
 	*///?} else {
 	private static final class OwnTexture extends net.minecraft.client.renderer.texture.DynamicTexture {
 		OwnTexture(String name, NativeImage img, boolean smooth) {
-			//? if >=1.21.2 {
+			//? if >=1.21.5 {
 			super(() -> name, img);
 			if (smooth) {
 				//? if >=1.21.11 {

@@ -16,7 +16,7 @@ mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor Sw
 [fabric."1.21.4"]
 mod.mc_compat = "1.21.4"
 deps.fabric_api = "0.119.4+1.21.4"
-mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker ModelBakeMixin StudioCopyMixin PostPassFormatMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker ModelBakeMixin StudioCopyMixin PostPassFormatMixin PostPassInputMixin PostPassAccessor PostChainAccessor KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
 
 [fabric."1.21.8"]
 mod.mc_compat = "1.21.8"

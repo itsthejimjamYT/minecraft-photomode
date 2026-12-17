@@ -1374,7 +1374,7 @@ public final class Takes {
 		if (rec == null && !say || Photomode.cleanView() || PhotoCapture.wantsBigFrame()) {
 			return;
 		}
-		//? if >=1.21.2
+		//? if >=1.21.6
 		gr.nextStratum();
 		Ui.begin(gr);
 		try {

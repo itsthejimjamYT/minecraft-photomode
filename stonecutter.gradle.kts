@@ -39,9 +39,9 @@ stonecutter parameters {
 			replace("net.minecraft.util.Util.", "net.minecraft.Util.")
 			replace("net.minecraft.util.Util;", "net.minecraft.Util;")
 		}
-		// Before 1.21.2 there is no GPU layer, frame graph or new post chain: the mod's own OpenGL stand-ins
-		// (src/main/java/.../legacy, compiled only for those versions) take the same names. See docs/porting-notes.md.
-		string(current.parsed < "1.21.2") {
+		// Before 1.21.5 there is no GPU layer (before 1.21.2 no frame graph or new post chain either): the mod's own OpenGL stand-ins
+		// (src/main/java/.../legacy, compiled only for those versions) take the same names, frame graph included. See docs/porting-notes.md.
+		string(current.parsed < "1.21.5") {
 			replace("com.mojang.blaze3d.textures.", "com.itsthejimjam.photomode.legacy.")
 			replace("com.mojang.blaze3d.buffers.Std140Builder", "com.itsthejimjam.photomode.legacy.Std140Builder")
 			replace("com.mojang.blaze3d.buffers.Gpu", "com.itsthejimjam.photomode.legacy.Gpu")   // (26.3's key too: the longest key wins)
@@ -93,7 +93,7 @@ stonecutter parameters {
 			replace("gamerule advance_weather", "gamerule doWeatherCycle")
 			replace("gamerule natural_health_regeneration", "gamerule naturalRegeneration")
 		}
-		string(current.parsed >= "1.20.5" && current.parsed < "1.21.2") {
+		string(current.parsed >= "1.20.5" && current.parsed < "1.21.5") {
 			replace("""{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}""", """{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}""")
 			replace("""equipment:{saddle:{id:\"minecraft:saddle\",count:1}}""", """SaddleItem:{id:\"minecraft:saddle\",count:1}""")
 		}

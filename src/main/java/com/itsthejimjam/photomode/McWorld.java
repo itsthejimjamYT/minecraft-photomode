@@ -217,7 +217,7 @@ public final class McWorld {
 	}
 
 	public static void snapTo(Entity e, double x, double y, double z, float yaw, float pitch) {
-		//? if >=1.21.2 {
+		//? if >=1.21.5 {
 		e.snapTo(x, y, z, yaw, pitch);
 		//?} else
 		/*e.moveTo(x, y, z, yaw, pitch);*/
@@ -335,7 +335,7 @@ public final class McWorld {
 
 	/** The slots of animal gear (armor, saddle) the game has in this version. */
 	public static EquipmentSlot[] animalSlots() {
-		//? if >=1.21.2 {
+		//? if >=1.21.5 {
 		return new EquipmentSlot[] {EquipmentSlot.BODY, EquipmentSlot.SADDLE};
 		//?} else if >=1.21 {
 		/*return new EquipmentSlot[] {EquipmentSlot.BODY};
@@ -346,7 +346,7 @@ public final class McWorld {
 	// ------------------------------------------------------------------ the camera and screens
 
 	public static Vec3 camPos(Camera c) {
-		//? if >=1.21.2 {
+		//? if >=1.21.5 {
 		return c.position();
 		//?} else
 		/*return c.getPosition();*/

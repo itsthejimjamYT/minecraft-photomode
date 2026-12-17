@@ -30,7 +30,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LevelRenderer.class)
 public class LevelPostMixin {
 
-	//? if >=1.21.2 {
+	//? if >=1.21.5 {
 	@Shadow
 	@Final
 	private LevelTargetBundle targets;

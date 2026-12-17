@@ -39,6 +39,7 @@
 		"PostChainAccessor",
 		"PostPassAccessor",
 		"CharMaskMixin",
+		"CharMaskChainMixin",
 		"CharMaskGlowMixin",
 		"OutlineDepthMixin",
 		"PostChainFormatMixin",

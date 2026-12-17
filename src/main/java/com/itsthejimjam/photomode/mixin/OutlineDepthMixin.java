@@ -4,12 +4,12 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 //? if >=26.1
 import com.mojang.blaze3d.pipeline.DepthStencilState;
-//? if >=1.21.2
+//? if >=1.21.5
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 
 //? if >=26.4 {
 /*import net.minecraft.client.renderer.pipeline.RenderPipelines;
-*///?} else if >=1.21.2
+*///?} else if >=1.21.5
 import net.minecraft.client.renderer.RenderPipelines;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,7 +31,7 @@ public abstract class OutlineDepthMixin {
 		return "core/rendertype_outline".equals(shader) ? b.withDepthStencilState(DepthStencilState.DEFAULT) : b;
 	}
 }
-//?} else if >=1.21.2 {
+//?} else if >=1.21.5 {
 /*@Mixin(RenderPipeline.Builder.class)
 public abstract class OutlineDepthMixin {
 	@org.spongepowered.asm.mixin.Shadow

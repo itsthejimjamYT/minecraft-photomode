@@ -19,16 +19,24 @@ public class HeldFrameMixin {
 	@ModifyArg(method = "renderFrame(Z)V", at = @At(value = "INVOKE",
 			target = "Lcom/mojang/blaze3d/systems/GpuSurface;blitFromTexture(Lcom/mojang/blaze3d/systems/CommandEncoder;Lcom/mojang/blaze3d/textures/GpuTextureView;)V"),
 			index = 1)
-	//?} else if >=1.21.2 {
+	//?} else if >=1.21.5 {
 	/*@ModifyArg(method = "blitToScreen", at = @At(value = "INVOKE",
 			target = "Lcom/mojang/blaze3d/systems/CommandEncoder;presentTexture(Lcom/mojang/blaze3d/textures/GpuTextureView;)V"))
 	*///?}
-	//? if >=1.21.2 {
+	//? if >=1.21.5 {
 	private GpuTextureView photomode$heldFrame(GpuTextureView shown) {
 		GpuTextureView held = HeldFrame.shown();
 		return held != null ? held : shown;
 	}
-	//?} else {
+	//?} else if >=1.21.2 {
+	/*/^ 1.21.2 .. 1.21.4: the main picture is copied to the window with glBlitFramebuffer: the kept frame is copied instead ^/
+	@org.spongepowered.asm.mixin.injection.Inject(method = "blitToScreen", at = @At("HEAD"), cancellable = true)
+	private void photomode$heldFrame(int w, int h, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		if ((Object) this == Minecraft.getInstance().getMainRenderTarget() && HeldFrame.blitShown(w, h)) {
+			ci.cancel();
+		}
+	}
+	*///?} else {
 	/*/^ 1.21.1: the main picture reaches the window through the blit shader's DiffuseSampler (other pictures, such as the
 	   entity outlines, use the same function and are left alone) ^/
 	@ModifyArg(method = "_blitToScreen", at = @At(value = "INVOKE",

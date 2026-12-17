@@ -23,13 +23,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Runs the filter's effect chain for the shader-pack path, injected at the end of
- * {@code GameRenderer.render} just before the GUI is drawn (1.21.1: at the depth clear that starts the GUI) — so the DoF / grade / grain
+ * {@code GameRenderer.render} just before the GUI is drawn (before 1.21.6: at the depth clear that starts the GUI) — so the DoF / grade / grain
  * land on the composited level but never on the HUD.
  */
 @Mixin(GameRenderer.class)
 public class ShaderPackEffectMixin {
 
-	//? if >=1.21.2 {
+	//? if >=1.21.5 {
 	@Shadow
 	@Final
 	private CrossFrameResourcePool resourcePool;
@@ -56,8 +56,10 @@ public class ShaderPackEffectMixin {
 					value = "INVOKE",
 					//? if >=26.2 {
 					target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
-					//?} else if >=1.21.2 {
+					//?} else if >=1.21.6 {
 					/*target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+					*///?} else if >=1.21.2 {
+					/*target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(I)V", ordinal = 0))
 					*///?} else
 					/*target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(IZ)V", ordinal = 0))*/
 	private void photomode$afterLevel(CallbackInfo ci) {
@@ -155,8 +157,10 @@ public class ShaderPackEffectMixin {
 					value = "INVOKE",
 					//? if >=26.2 {
 					target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
-					//?} else if >=1.21.2 {
+					//?} else if >=1.21.6 {
 					/*target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+					*///?} else if >=1.21.2 {
+					/*target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(I)V", ordinal = 0))
 					*///?} else
 					/*target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(IZ)V", ordinal = 0))*/
 	private void photomode$videoFrame(CallbackInfo ci) {
