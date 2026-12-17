@@ -44,6 +44,11 @@ public class HudSuppressMixin {
 			method = {"extractCrosshair", "extractEffects", "extractHotbar", "extractHealthLevel", "extractArmorLevel",
 					"extractFoodLevel", "extractVehicleHealth", "extractAirLevel", "extractContextualInfoBarBackground",
 					"extractExperienceLevel", "extractContextualInfoBar", "maybeExtractSelectedItemName", "maybeExtractSpectatorTooltip"},
+			*///?} else if neoforge && <1.21.11 {
+			/*// NeoForge 21.1: the layers before the contextual info bar (VanillaGuiLayers in Gui's constructor)
+			method = {"renderCrosshair", "renderEffects", "renderHotbar", "renderHealthLevel", "renderArmorLevel",
+					"renderFoodLevel", "maybeRenderVehicleHealth", "renderAirLevel", "maybeRenderJumpMeter",
+					"maybeRenderExperienceBar", "renderExperienceLevel", "maybeRenderSelectedItemName", "maybeRenderSpectatorTooltip"},
 			*///?} else if neoforge {
 			/*method = {"renderCrosshair", "renderEffects", "renderHotbar", "renderHealthLevel", "renderArmorLevel",
 					"renderFoodLevel", "renderVehicleHealth", "renderAirLevel", "renderContextualInfoBarBackground",
