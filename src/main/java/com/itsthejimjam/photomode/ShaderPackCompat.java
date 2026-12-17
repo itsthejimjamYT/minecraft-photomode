@@ -157,8 +157,8 @@ public final class ShaderPackCompat {
 				if (ownDepth != null && !ownDepth.isClosed()) {
 					ownDepth.close();
 				}
-				ownDepth = RenderSystem.getDevice().createTexture("photomode scene depth",
-						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, depth.getFormat(), w, h, 1, 1);
+				ownDepth = Mc.edges(RenderSystem.getDevice().createTexture("photomode scene depth",
+						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, depth.getFormat(), w, h, 1, 1));
 			}
 			TileBlit.copy(depth, ownDepth, 0, 0, 0, 0, w, h);
 			ownDepthFrame = frameNow;
