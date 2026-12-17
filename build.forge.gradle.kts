@@ -89,7 +89,10 @@ tasks.named<ProcessResources>("processGametestResources") {
 }
 minecraft {
 	runs {
-		register("clientGameTest") {
+		// The run takes main class and arguments from Forge's launcher metadata (runs.json) by its NAME, so it is
+		// "client"; runClientGameTest (the name tools/bgtest.sh runs on every loader) starts it.
+		register("client") {
+			classpath(gametest.runtimeClasspath)
 			workingDir = layout.projectDirectory.dir("build/run/clientGameTest")
 			// in a dev run the mixin lists come from here (a jar's come from its manifest)
 			args("--mixin.config=photomode.mixins.json", "--mixin.config=photomode-harness.mixins.json",
@@ -105,7 +108,12 @@ minecraft {
 }
 // Forge's own early loading window stays off (it would show before the game's hidden one): FML reads that only
 // from config/fml.toml in the run folder (FMLConfig, earlyWindowControl; no system property).
-tasks.matching { it.name == "runClientGameTest" }.configureEach {
+tasks.register("runClientGameTest") {
+	group = "forgegradle runs"
+	dependsOn("runClient")
+}
+tasks.matching { it.name == "runClient" }.configureEach {
+	dependsOn("pmAgentJar")
 	doFirst {
 		val f = file("build/run/clientGameTest/config/fml.toml")
 		f.parentFile.mkdirs()
