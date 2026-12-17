@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/window_guard.ps1 "$(cy
 trap 'rm -f $GUARD; rmdir $LOCK 2>/dev/null' EXIT
 sleep 3   # the guard must be up before the game
 V="${PM_MC:-26.2-fabric}"   # PM_MC=26.1.2-fabric: that version (stonecutter.properties.toml)
-RUN=versions/$V/build/run/clientGameTest; SRC=/e/Claude/Minecraft/_scratch/pm_iris; [ "$V" = 26.2-fabric ] || SRC="$SRC/$V"
+RUN=versions/$V/build/run/clientGameTest; SRC=/e/Claude/Minecraft/_scratch/pm_iris; [ "$V" = 26.2-fabric ] || SRC="$SRC/$V"; SRC=${PM_IRISDIR:-$SRC}
 mkdir -p $RUN/mods $RUN/shaderpacks $RUN/config
 rm -f $RUN/mods/iris-*.jar $RUN/mods/sodium-*.jar
 if [ "$1" = iris ]; then
