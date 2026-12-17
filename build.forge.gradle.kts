@@ -85,15 +85,18 @@ val gametest = sourceSets.create("gametest") {
 	compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
 	runtimeClasspath += sourceSets.main.get().output + sourceSets.main.get().runtimeClasspath
 }
+// ForgeGradle makes a run task per source set that has the Minecraft dependency (run<SourceSet><Run>), with that
+// source set's classpath: so the test run is runGametestClient, and Mixin finds the test lists on its classpath.
+// (FG7 refuses a second minecraft.dependency, so the gametest configuration extends main.s.)
+configurations["gametestImplementation"].extendsFrom(configurations.implementation.get())
 tasks.named<ProcessResources>("processGametestResources") {
 	exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
 }
 minecraft {
 	runs {
 		// The run takes main class and arguments from Forge's launcher metadata (runs.json) by its NAME, so it is
-		// "client"; runClientGameTest (the name tools/bgtest.sh runs on every loader) starts it.
+		// "client"; runClientGameTest (the name tools/bgtest.sh runs on every loader) starts its gametest form.
 		register("client") {
-			extraLibraries.from(gametest.output)   // the test mod (its classes are also named in mods{} below)
 			workingDir = layout.projectDirectory.dir("build/run/clientGameTest")
 			// in a dev run the mixin lists come from here (a jar's come from its manifest)
 			args("--mixin.config=photomode.mixins.json", "--mixin.config=photomode-harness.mixins.json",
@@ -111,9 +114,9 @@ minecraft {
 // from config/fml.toml in the run folder (FMLConfig, earlyWindowControl; no system property).
 tasks.register("runClientGameTest") {
 	group = "forgegradle runs"
-	dependsOn("runClient")
+	dependsOn("runGametestClient")
 }
-tasks.matching { it.name == "runClient" }.configureEach {
+tasks.matching { it.name == "runGametestClient" }.configureEach {
 	dependsOn("pmAgentJar")
 	doFirst {
 		val f = file("build/run/clientGameTest/config/fml.toml")
