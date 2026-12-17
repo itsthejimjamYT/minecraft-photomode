@@ -77,8 +77,41 @@ public final class McWorld {
 	public static java.util.function.Supplier<PlayerSkin> skinLookup(GameProfile g) {
 		//? if >=1.21.9 {
 		return Minecraft.getInstance().getSkinManager().createLookup(g, false);
+		//?} else if >=1.20.2 {
+		/*return Minecraft.getInstance().getSkinManager().lookupInsecure(g);
+		*///?} else {
+		/*var sm = Minecraft.getInstance().getSkinManager();
+		return () -> {
+			var tex = sm.getInsecureSkinInformation(g).get(com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.SKIN);
+			String model = tex == null ? net.minecraft.client.resources.DefaultPlayerSkin.getSkinModelName(g.getId())
+					: tex.getMetadata("model") == null ? "default" : tex.getMetadata("model");
+			return new PlayerSkin(sm.getInsecureSkinLocation(g), model);
+		};
+		*///?}
+	}
+
+	/** Puts an entity the client made into its level (under the entity's own id). */
+	public static void addEntity(net.minecraft.client.multiplayer.ClientLevel level, net.minecraft.world.entity.Entity e) {
+		//? if >=1.20.2 {
+		level.addEntity(e);
 		//?} else
-		/*return Minecraft.getInstance().getSkinManager().lookupInsecure(g);*/
+		/*level.putNonPlayerEntity(e.getId(), e);*/
+	}
+
+	/** A player's skin as drawn now. */
+	public static PlayerSkin skin(net.minecraft.client.player.AbstractClientPlayer p) {
+		//? if >=1.20.2 {
+		return p.getSkin();
+		//?} else
+		/*return new PlayerSkin(p.getSkinTextureLocation(), p.getModelName());*/
+	}
+
+	/** The skin the server gave for a player on the list. */
+	public static java.util.function.Supplier<PlayerSkin> skin(net.minecraft.client.multiplayer.PlayerInfo i) {
+		//? if >=1.20.2 {
+		return i::getSkin;
+		//?} else
+		/*return () -> new PlayerSkin(i.getSkinLocation(), i.getModelName());*/
 	}
 
 	/** The texture of a skin's body. */
@@ -138,8 +171,10 @@ public final class McWorld {
 	public static float partialTick(boolean runs) {
 		//? if >=1.21.2 {
 		return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(runs);
-		//?} else
-		/*return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(runs);*/
+		//?} else if >=1.21 {
+		/*return Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(runs);
+		*///?} else
+		/*return Minecraft.getInstance().getFrameTime();*/
 	}
 
 	/** A particle exactly as the game was asked for it (overrideLimiter: shown however few particles are set; always:

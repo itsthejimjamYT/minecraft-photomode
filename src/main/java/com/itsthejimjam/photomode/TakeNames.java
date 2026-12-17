@@ -67,8 +67,11 @@ final class TakeNames {
 		/*public void extractBackground(GuiGraphicsExtractor gr) {
 		*///?} else if >=26.1 {
 		public void extractBackground(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
-		//?} else
-		/*public void renderBackground(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {*/
+		//?} else if >=1.20.2 {
+		/*public void renderBackground(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
+		*///?} else {
+		/*public void renderBackground(GuiGraphicsExtractor gr) {
+		*///?}
 			// the picture is not dimmed
 		}
 

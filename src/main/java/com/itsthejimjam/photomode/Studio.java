@@ -150,10 +150,24 @@ public final class Studio {
 			super(level, profile);
 		}
 
+		//? if >=1.20.2 {
 		@Override
 		public PlayerSkin getSkin() {
+		//?} else {
+		/*@Override
+		public net.minecraft.resources.ResourceLocation getSkinTextureLocation() {
+			return getSkin().texture();
+		}
+
+		@Override
+		public String getModelName() {
+			return getSkin().model();
+		}
+
+		public PlayerSkin getSkin() {
+		*///?}
 			var p = Minecraft.getInstance().player;
-			return p != null ? p.getSkin() : super.getSkin();
+			return p != null ? McWorld.skin(p) : super.getSkin();
 		}
 
 		@Override
@@ -173,15 +187,29 @@ public final class Studio {
 			this.a = a;
 		}
 
+		//? if >=1.20.2 {
 		@Override
 		public PlayerSkin getSkin() {
+		//?} else {
+		/*@Override
+		public net.minecraft.resources.ResourceLocation getSkinTextureLocation() {
+			return getSkin().texture();
+		}
+
+		@Override
+		public String getModelName() {
+			return getSkin().model();
+		}
+
+		public PlayerSkin getSkin() {
+		*///?}
 			if (a == null) {
 				return super.getSkin();
 			}
 			if (skin == null) {
 				var mc = Minecraft.getInstance();
 				var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(McWorld.id(a.who));
-				skin = info != null ? info::getSkin : McWorld.skinLookup(a.who);
+				skin = info != null ? McWorld.skin(info) : McWorld.skinLookup(a.who);
 			}
 			return skin.get();
 		}
@@ -637,7 +665,7 @@ public final class Studio {
 		StringBuilder b = new StringBuilder();
 		for (Actor a : LIST) {
 			if (a.who != null && a.entity instanceof PlayerCopy p) {
-				b.append(a.name).append(" skin ").append(McWorld.skinTexture(p.getSkin())).append("; ");
+				b.append(a.name).append(" skin ").append(McWorld.skinTexture(McWorld.skin(p))).append("; ");
 			}
 		}
 		return b.toString();
@@ -781,7 +809,7 @@ public final class Studio {
 			a.prop = d;
 			a.propSig = "";
 			placeItem(a);
-			mc.level.addEntity(d);
+			McWorld.addEntity(mc.level, d);
 		} catch (RuntimeException ex) {
 			Photomode.LOGGER.warn("studio: could not place {}", a.name, ex);
 			a.prop = null;
@@ -1066,7 +1094,7 @@ public final class Studio {
 			McWorld.snapTo(e, a.x, a.y, a.z, a.yaw, 0.0f);
 			a.entity = e;
 			place(a);
-			mc.level.addEntity(e);
+			McWorld.addEntity(mc.level, e);
 		} catch (RuntimeException ex) {
 			Photomode.LOGGER.warn("studio: could not add {}", a.name, ex);
 			a.entity = null;

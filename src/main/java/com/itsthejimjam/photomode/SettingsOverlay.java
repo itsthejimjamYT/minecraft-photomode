@@ -5,6 +5,7 @@ import java.util.Locale;
 //? if >=1.21.2
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 
+//? if >=1.21
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -30,6 +31,7 @@ public final class SettingsOverlay implements HudElement {
 	private static final int METER_WARN = 0xFFF2C14E;
 	private static final int METER_CLIP = 0xFFF25C5C;
 
+	// (HudRenderCallback hands render() a DeltaTracker, before 1.21 a float)
 	//? if >=1.21.2
 	@Override
 	//? if >=26.4 {
@@ -37,7 +39,7 @@ public final class SettingsOverlay implements HudElement {
 	*///?} else if >=26.1 {
 	public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
 	//?} else
-	/*public void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {*/
+	/*public void render(GuiGraphicsExtractor graphics, Object partialTick) {*/
 		if (!FilterSession.isActive()) {
 			return;
 		}

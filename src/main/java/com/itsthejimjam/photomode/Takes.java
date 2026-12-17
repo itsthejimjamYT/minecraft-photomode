@@ -1076,18 +1076,32 @@ public final class Takes {
 			track = t;
 		}
 
+		//? if >=1.20.2 {
 		@Override
 		public PlayerSkin getSkin() {
+		//?} else {
+		/*@Override
+		public net.minecraft.resources.ResourceLocation getSkinTextureLocation() {
+			return getSkin().texture();
+		}
+
+		@Override
+		public String getModelName() {
+			return getSkin().model();
+		}
+
+		public PlayerSkin getSkin() {
+		*///?}
 			Minecraft mc = Minecraft.getInstance();
 			if (track == null) {
 				return super.getSkin();
 			}
 			if (mc.player != null && mc.player.getUUID().equals(McWorld.id(track.profile))) {
-				return mc.player.getSkin();
+				return McWorld.skin(mc.player);
 			}
 			if (track.skin == null) {
 				var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(McWorld.id(track.profile));
-				track.skin = info != null ? info::getSkin : McWorld.skinLookup(track.profile);
+				track.skin = info != null ? McWorld.skin(info) : McWorld.skinLookup(track.profile);
 			}
 			return track.skin.get();
 		}
@@ -1131,7 +1145,7 @@ public final class Takes {
 			t.ghost = g;
 			changes(t, -1, i);
 			pose(t, i);
-			shownLevel.addEntity(g);
+			McWorld.addEntity(shownLevel, g);
 		} catch (RuntimeException ex) {
 			Photomode.LOGGER.warn("[Photomode] take: {} left out", t.name, ex);
 			t.ghost = null;

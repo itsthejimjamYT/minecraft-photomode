@@ -151,6 +151,7 @@ public final class Ui {
 		org.joml.Matrix4f m = gr.pose().last().pose();
 		float a = (color >>> 24) / 255.0f, r = ((color >> 16) & 0xFF) / 255.0f, g = ((color >> 8) & 0xFF) / 255.0f, b = (color & 0xFF) / 255.0f;
 		float u0 = u / texW, u1 = (u + uw) / texW, v0 = v / texH, v1 = (v + vh) / texH;
+		//? if >=1.21 {
 		var bb = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
 				com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR);
 		bb.addVertex(m, x, y, 0.0f).setUv(u0, v0).setColor(r, g, b, a);
@@ -158,6 +159,15 @@ public final class Ui {
 		bb.addVertex(m, x + w, y + h, 0.0f).setUv(u1, v1).setColor(r, g, b, a);
 		bb.addVertex(m, x + w, y, 0.0f).setUv(u1, v0).setColor(r, g, b, a);
 		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.buildOrThrow());
+		//?} else {
+		/^var bb = com.mojang.blaze3d.vertex.Tesselator.getInstance().getBuilder();
+		bb.begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR);
+		bb.vertex(m, x, y, 0.0f).uv(u0, v0).color(r, g, b, a).endVertex();
+		bb.vertex(m, x, y + h, 0.0f).uv(u0, v1).color(r, g, b, a).endVertex();
+		bb.vertex(m, x + w, y + h, 0.0f).uv(u1, v1).color(r, g, b, a).endVertex();
+		bb.vertex(m, x + w, y, 0.0f).uv(u1, v0).color(r, g, b, a).endVertex();
+		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.end());
+		^///?}
 		com.mojang.blaze3d.systems.RenderSystem.disableBlend();
 		*///?}
 	}

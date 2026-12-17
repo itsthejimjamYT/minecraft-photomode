@@ -61,6 +61,18 @@ stonecutter parameters {
 			replace("Identifier.withDefaultNamespace(", "ResourceLocation.withDefaultNamespace(")
 			replace("Identifier.parse(", "ResourceLocation.parse(")
 		}
+		// Before 1.20.2 a skin was a texture and a model name (legacy/PlayerSkin.java).
+		string(current.parsed < "1.20.2") {
+			replace("net.minecraft.client.resources.PlayerSkin", "com.itsthejimjam.photomode.legacy.PlayerSkin")
+			replace("super.getSkin()", "new com.itsthejimjam.photomode.legacy.PlayerSkin(super.getSkinTextureLocation(), super.getModelName())")
+		}
+		// Before 1.20.3 there is no tick rate manager: legacy/TickRateManager.java stands in for it.
+		string(current.parsed < "1.20.3") {
+			replace("server.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(server)")
+			replace("mc.level.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(mc.level)")
+			replace("e.level().tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(e.level())")
+			replace("shownLevel.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(shownLevel)")
+		}
 		// Before 1.21 identifiers are made with constructors.
 		string(current.parsed < "1.21") {
 			replace("Identifier.fromNamespaceAndPath(", "new ResourceLocation(")

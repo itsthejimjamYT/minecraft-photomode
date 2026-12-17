@@ -844,8 +844,11 @@ public final class SettingsPanelScreen extends Screen {
 	/*public void extractBackground(GuiGraphicsExtractor graphics) {
 	*///?} else if >=26.1 {
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-	//?} else
-	/*public void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {*/
+	//?} else if >=1.20.2 {
+	/*public void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	*///?} else {
+	/*public void renderBackground(GuiGraphicsExtractor graphics) {
+	*///?}
 		// Deliberately empty: the picture is never dimmed.
 	}
 
@@ -1343,7 +1346,12 @@ public final class SettingsPanelScreen extends Screen {
 	}
 
 	@Override
+	//? if >=1.20.2 {
 	public boolean mouseScrolled(double gx, double gy, double sx, double sy) {
+	//?} else {
+	/*public boolean mouseScrolled(double gx, double gy, double sy) {
+		double sx = 0;
+	*///?}
 		if (sy == 0) {
 			return false;
 		}

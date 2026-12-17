@@ -224,7 +224,10 @@ public final class FreeCam {
 			var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(from, to,
 					net.minecraft.world.level.ClipContext.Block.COLLIDER,
 					net.minecraft.world.level.ClipContext.Fluid.NONE,
+					//? if >=1.21 {
 					net.minecraft.world.phys.shapes.CollisionContext.empty()));
+					//?} else
+					/*mc.player));*/
 			if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
 				double free = Math.max(0.0, hit.getLocation().distanceTo(from) - COLLIDE_GAP);
 				nx = x + step.x / len * free;
