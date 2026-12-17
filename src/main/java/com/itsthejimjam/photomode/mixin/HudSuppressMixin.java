@@ -50,7 +50,7 @@ public class HudSuppressMixin {
 					"renderExperienceLevel", "renderContextualInfoBar", "maybeRenderSelectedItemName", "maybeRenderSpectatorTooltip"},
 			*///?} else if >=26.1 {
 			method = {"extractCrosshair", "extractHotbarAndDecorations", "extractEffects"},
-			//?} else if >=1.21 {
+			//?} else if >=1.20.5 {
 			/*method = {"renderCrosshair", "renderHotbarAndDecorations", "renderEffects"},
 			*///?} else {
 			/*method = {"renderCrosshair", "renderHotbar", "renderJumpMeter", "renderExperienceBar", "renderPlayerHealth",

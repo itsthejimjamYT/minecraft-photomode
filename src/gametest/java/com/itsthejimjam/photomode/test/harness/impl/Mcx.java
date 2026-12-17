@@ -362,7 +362,7 @@ public final class Mcx {
 		//? if >=1.21.8 {
 		mc.level.disconnect(Component.translatable("menu.savingLevel"));
 		mc.disconnect(saving, false);
-		//?} else if >=1.21 {
+		//?} else if >=1.20.5 {
 		/*mc.level.disconnect();
 		mc.disconnect(saving, false);
 		*///?} else {
@@ -375,7 +375,7 @@ public final class Mcx {
 		//? if >=1.21.8 {
 		mc.level.disconnect(Component.literal("Disconnecting"));
 		mc.disconnectWithSavingScreen();
-		//?} else if >=1.21 {
+		//?} else if >=1.20.5 {
 		/*mc.level.disconnect();
 		mc.disconnect(savingScreen(), false);
 		*///?} else {

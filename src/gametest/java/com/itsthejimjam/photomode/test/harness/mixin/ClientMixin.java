@@ -117,7 +117,7 @@ public class ClientMixin {
 
 	// ---- leaving a singleplayer world: the same ----
 
-	//? if >=1.21 {
+	//? if >=1.20.5 {
 	@WrapMethod(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V")
 	private void pm$deferDisconnect(net.minecraft.client.gui.screens.Screen screen, boolean transferring, Operation<Void> original) {
 		if (Mcx.hasSingleplayerServer((Minecraft) (Object) this)) {
@@ -143,7 +143,7 @@ public class ClientMixin {
 	//?} else if >=1.21.11 {
 	/*@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))
-	*///?} else if >=1.21 {
+	*///?} else if >=1.20.5 {
 	/*@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))
 	*///?} else

@@ -328,6 +328,15 @@ public final class McWorld {
 		/^ animal armor (horses, wolves): the animal says which it takes; worn things of people fit anyone ^/
 		return !animal ? s.getType() == EquipmentSlot.Type.HUMANOID_ARMOR
 				: e instanceof net.minecraft.world.entity.Mob m && m.isBodyArmorItem(st);
+		*///?} else if >=1.20.5 {
+		/*ItemStack st = new ItemStack(i);
+		var eq = net.minecraft.world.item.Equipable.get(st);
+		if (eq == null || eq.getEquipmentSlot() != s) {
+			return false;
+		}
+		/^ as 1.21.1; the armor slot type is still called ARMOR ^/
+		return !animal ? s.getType() == EquipmentSlot.Type.ARMOR
+				: e instanceof net.minecraft.world.entity.Mob m && m.isBodyArmorItem(st);
 		*///?} else {
 		/*ItemStack st = new ItemStack(i);
 		if (e instanceof net.minecraft.world.entity.animal.horse.AbstractHorse h) {
@@ -351,7 +360,7 @@ public final class McWorld {
 	public static EquipmentSlot[] animalSlots() {
 		//? if >=1.21.5 {
 		return new EquipmentSlot[] {EquipmentSlot.BODY, EquipmentSlot.SADDLE};
-		//?} else if >=1.21 {
+		//?} else if >=1.20.5 {
 		/*return new EquipmentSlot[] {EquipmentSlot.BODY};
 		*///?} else
 		/*return new EquipmentSlot[] {EquipmentSlot.CHEST};*/

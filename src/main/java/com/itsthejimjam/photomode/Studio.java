@@ -1510,7 +1510,7 @@ public final class Studio {
 					no[0] = e;
 				}
 			});
-			//?} else if >=1.21 {
+			//?} else if >=1.20.4 {
 			/*new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(mc.getProxy()).createProfileRepository()
 					.findProfilesByNames(new String[] {name}, new com.mojang.authlib.ProfileLookupCallback() {
 				@Override
@@ -1548,7 +1548,7 @@ public final class Studio {
 			}
 			//? if >=1.21.9 {
 			var r = mc.services().sessionService().fetchProfile(id[0], true);
-			//?} else if >=1.21 {
+			//?} else if >=1.20.4 {
 			/*var r = mc.getMinecraftSessionService().fetchProfile(id[0], true);
 			*///?} else {
 			/*GameProfile filled = mc.getMinecraftSessionService().fillProfileProperties(new GameProfile(id[0], null), true);
