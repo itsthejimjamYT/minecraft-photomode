@@ -312,11 +312,17 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
 - **Before 1.20 a slime is made at the type's full size:** 1.20.1's Slime constructor calls fixupDimensions, 1.19.2's
   does not, and a take's ghost of size 1 never gets told its size (same value as the default): Takes refreshes the
   ghost's dimensions after its first data.
-- **Video export needs Java 21** (VideoGrab / VideoRecorder / Com use java.lang.foreign; `FOREIGN` is false on 17): on
-  Java 17, what the launcher gives 1.18.2 .. 1.20.4, Export Video is greyed, REPLAY's `replay_mid` shows the live view
-  and TAKE exports nothing. 1.19.2 on Java 21 (`PM_JAVA`): REPLAY exported a file and matches 26.2's pictures, TAKE
-  exported 742 frames, FOCUS's menu line as 26.2. A Java 17 path would need another native bridge: every Java 17
-  Minecraft has JNA (1.18.2 / 1.19.2: 5.10.0, 1.20.1: 5.12.1, Mojang's version json), not built.
+- **Video export on Java 17 (before 1.20.5): through JNA.** Com / VideoRecorder / the sound loopback are written with
+  java.lang.foreign (Java 21+). Before 1.20.5 a stonecutter replacement points their `java.lang.foreign.` imports at
+  `legacy/foreign`: small stand-ins (Arena = malloc / free, MemorySegment = an address or a Java array, Linker = JNA
+  `Function.invokeInt` / `Callback`s of 1..3 pointers, SymbolLookup = `NativeLibrary`) on the JNA every one of these
+  Minecraft versions ships (version json: 1.18.2 / 1.19.2 5.10.0, 1.20.1 5.12.1, 1.20.4 5.13.0). The Media Foundation
+  code is the same file on every version; from 1.20.5 `legacy/foreign/**` is excluded in all four build files and the
+  real API is used. `VideoGrab.FOREIGN` is true before 1.20.5 (so the Export Video row is never greyed there).
+  Checked on Java 17: 1.19.2 and 1.20.1 REPLAY exported a file (98 frames 852x480 H.264 + an AAC track of 3.3 s, as
+  26.2's 96 / 3.3 s; frames looked at), TAKE exported (771 / 769 frames drawn) with "closing in an export: exporting
+  true" and "closed: ... screen null", FOCUS "menu export: open true"; the lines are 26.2's. The sound track is there
+  but near silent (-91 dB): the test game is muted, as on 26.2.
 - **Before 1.20 a floating camera did not see chunks that arrive** (LOOK: the player went 600 blocks away and back,
   the camera stayed: 0 of 2904 sections drawn 80 ticks later, sky only). The game rebuilds what the camera sees when
   the camera enters another chunk; 1.20.1 draws them. LegacyClientLevelTickMixin asks for a rebuild on every chunk
