@@ -264,6 +264,25 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   captured texture looks right; the probe (AutoFocus.process with the pack's depth) is the suspect. 1.21.4, 1.20.6
   and 1.20.4 with Iris read 4.17.
 - **1.21.8 depth (was OPEN below): reads right after merging multiversion 9092702** (SCENE's depth view matches 26.2).
+- **1.21.8 autofocus read 0.15 m everywhere although the depth view was right: FIXED (2b19e3b's parent).** On
+  1.21.5 .. 1.21.9 the chains draw with `minecraft:post/screenquad`, which places its quad with the orthographic
+  matrix `PostChain.addToFrame(frame, w, h, ..)` builds from w, h (`CachedOrthoProjectionMatrixBuffer.getBuffer(w, h)`,
+  read in 1.21.8's bytecode) times `OutSize`. The probe writes a 1x1 picture: with the window's size the quad covered
+  1/854 of it and the pixel stayed 0 (logged raw bits 0). `AutoFocus` now passes 1, 1 there (stonecutter
+  `>=1.21.5 && <1.21.10`); from 1.21.10 `core/screenquad` ignores the matrix. After it: 4.17 / 25.80 / 7.16 / 28.80,
+  TILT AF points PASS. NeoForge / Forge builds had no `pm.postQuad` at all (their 1.21.8 runs failed: "Couldn't find
+  source for VERTEX shader (minecraft:core/screenquad)"): set the same way as Fabric's now.
+- **1.21.8 Fabric full, once:** "Network synchronizer in invalid state" (Fabric's client game test API, "interfacing
+  with packets at a lower level") as the world closed after the fps checks; the rerun of full passed (exit 0, 105
+  lines, matches). Seen only once; Fabric's API sets it off with `fabric.client.gametest.disableNetworkSynchronizer`,
+  which our build sets only for PM_MP runs.
+- **Before 1.21.5 our chains go to `assets/photomode/pm_post_effect` in the jar** (`pm.legacyPost`,
+  gradle/resources.gradle.kts; legacy/PostChain reads there): 1.21.2 .. 1.21.4 scan `assets/*/post_effect` with
+  their older format and logged "Failed to parse post chain" for each of ours. 1.21.1 and older scan
+  `shaders/post`, so nothing of ours was read there either way.
+- **ForgeGradle 7 + PM_JAVA:** the run task has both a toolchain launcher and our `executable`; Gradle refuses
+  ("Toolchain from `executable` property does not match toolchain from `javaLauncher` property"). With PM_JAVA the
+  launcher is cleared (build.forge.gradle.kts). That is why every Forge 1.21.x FOCUS run in mv-between failed at once.
 - **1.21.8 was: every depth sample in the mod's post chains reads 0** (focus 0.15 m everywhere, whole picture blurred)
   while colour inputs work and exposure matches 26.2. Checked: the projection taken by CameraTileMixin is right
   (ordinal 0 is the drawn one; the second getProjectionMatrix is the culling one); PostPass / TargetInput / sampler
