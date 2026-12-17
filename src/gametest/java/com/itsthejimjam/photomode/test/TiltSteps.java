@@ -525,6 +525,29 @@ final class TiltSteps {
 		return r > 150 && g > 110 && b < 100 && r - b > 90;
 	}
 
+	/** Column of the strongest luma step in rows y-20..y+20 (mean), right half, or within 60 px of near (if >= 0). */
+	private static int stepEdge(BufferedImage im, int y, int near) {
+		float[][] l = luma(im);
+		int w = im.getWidth();
+		double[] m = new double[w];
+		for (int yy = Math.max(0, y - 20); yy < Math.min(im.getHeight(), y + 20); yy++) {
+			for (int x = 0; x < w; x++) {
+				m[x] += l[yy][x];
+			}
+		}
+		int from = near >= 0 ? Math.max(1, near - 60) : w / 2, to = near >= 0 ? Math.min(w - 1, near + 60) : w - 1;
+		int best = -1;
+		double bv = 0.0;
+		for (int x = from; x <= to; x++) {
+			double g = Math.abs(m[x] - m[x - 1]);
+			if (g > bv) {
+				bv = g;
+				best = x;
+			}
+		}
+		return best;
+	}
+
 	/** First gold pixel from the left in a row, -1 = none. */
 	private static int goldEdge(BufferedImage im, int y) {
 		for (int x = 0; x < im.getWidth(); x++) {
@@ -562,9 +585,11 @@ final class TiltSteps {
 			double py = -s[1] / 50.0 / tanY * ih / 2.0;
 			double[] m = align(ia, ib, 120);
 			double sub = madSub(ia, ib, px, py);   // at the predicted offset, fractions of a pixel included
+			double near = Math.min(Math.min(madSub(ia, ib, px - 1, py), madSub(ia, ib, px + 1, py)),
+					Math.min(madSub(ia, ib, px, py - 1), madSub(ia, ib, px, py + 1)));
 			verdict(String.format(Locale.ROOT, "shift X %+.1f Y %+.1f mm at 50 mm: picture moved %.0f, %.0f px (predicted %.1f, %.1f), "
-					+ "mean difference where they overlap %.2f of 255 (at the predicted offset: %.2f)", s[0], s[1], m[0], m[1], px, py,
-					m[2], sub), Math.abs(m[0] - px) <= 1.5 && Math.abs(m[1] - py) <= 1.5 && sub < 6.0);
+					+ "mean difference where they overlap %.2f of 255 (at the predicted offset: %.2f, one pixel off it: %.2f)", s[0], s[1],
+					m[0], m[1], px, py, m[2], sub, near), Math.abs(m[0] - px) <= 1.5 && Math.abs(m[1] - py) <= 1.5 && sub < near);
 		}
 		c.runOnClient(mc -> Lens.reset());
 
@@ -586,8 +611,9 @@ final class TiltSteps {
 		String turned = photo("shift_turned_up");
 		BufferedImage iu = load(up), it = load(turned);
 		if (iu != null && it != null) {
+			// the tower's strongest side (a luma step against the sky: shader packs change its colors), top and bottom
 			int yt = iu.getHeight() / 10, yb = iu.getHeight() * 9 / 10;
-			int ut = goldEdge(iu, yt), ub = goldEdge(iu, yb), tt = goldEdge(it, yt), tb = goldEdge(it, yb);
+			int ut = stepEdge(iu, yt, -1), ub = stepEdge(iu, yb, ut), tt = stepEdge(it, yt, -1), tb = stepEdge(it, yb, tt);
 			verdict(String.format(Locale.ROOT, "upright edge with Shift Y +10 mm at 24 mm: x %d at the top, %d at the bottom "
 					+ "(camera turned up instead: %d / %d)", ut, ub, tt, tb), ut >= 0 && Math.abs(ut - ub) <= 1 && Math.abs(tt - tb) > 5);
 		}
@@ -679,12 +705,27 @@ final class TiltSteps {
 		if (con != null && coff != null) {
 			int[] gold = {count(con, true), count(coff, true)};
 			int[] other = {count(con, false), count(coff, false)};
-			verdict(String.format(Locale.ROOT, "culling follows the shift: top left, gold %d px and the armor stand %d px "
-					+ "(with the game's own culling: %d / %d)", gold[0], other[0], gold[1], other[1]),
-					gold[0] > 200 && other[0] > 20 && gold[1] == 0 && other[1] == 0);
+			int[] edges = {edges(con), edges(coff)};
+			boolean pack = c.computeOnClient(mc -> com.itsthejimjam.photomode.ShaderPackCompat.shaderPackActive());
+			// without a pack: by color; with one (its glare recolors gold and sky): sharp steps against the smooth sky
+			verdict(String.format(Locale.ROOT, "culling follows the shift: top left, gold %d px, the armor stand %d px, edges %d "
+					+ "(with the game's own culling: %d / %d / %d)", gold[0], other[0], edges[0], gold[1], other[1], edges[1]),
+					pack ? edges[0] > 40 && edges[1] == 0 : gold[0] > 200 && other[0] > 20 && gold[1] == 0 && other[1] == 0 && edges[1] == 0);
 		}
 		server.runCommand("kill @e[type=minecraft:armor_stand]");
 		server.runCommand("fill 39 304 44 40 306 47 minecraft:air");
+	}
+
+	/** Luma steps over 25 (of 255) between neighbours, top third and left 60 % of the picture. */
+	private static int edges(BufferedImage im) {
+		float[][] l = luma(im);
+		int n = 0;
+		for (int y = 0; y < im.getHeight() / 3; y++) {
+			for (int x = 0; x < im.getWidth() * 3 / 5; x++) {
+				n += (x > 0 && Math.abs(l[y][x] - l[y][x - 1]) > 25 ? 1 : 0) + (y > 0 && Math.abs(l[y][x] - l[y - 1][x]) > 25 ? 1 : 0);
+			}
+		}
+		return n;
 	}
 
 	/** Pixels in the top third and left 60 % of the picture (the test wall is right of that) that are gold (or, with
