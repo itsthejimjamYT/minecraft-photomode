@@ -76,14 +76,24 @@ public final class Mc {
 		/*return new TextureTarget(w, h, depth, Minecraft.ON_OSX);*/
 	}
 
+	/**
+	 * A picture's edges hold their last pixel. 1.21.5 .. 1.21.10 keep that in the texture itself and start every new
+	 * one as REPEAT (a point on the right edge then read the left edge's depth); later games have it in the sampler.
+	 */
+	public static GpuTexture edges(GpuTexture t) {
+		//? if >=1.21.5 && <1.21.11
+		/*t.setAddressMode(com.mojang.blaze3d.textures.AddressMode.CLAMP_TO_EDGE);*/
+		return t;
+	}
+
 	/** An 8-bit texture. */
 	public static GpuTexture texture(String name, int usage, int w, int h) {
-		return RenderSystem.getDevice().createTexture(name, usage,
+		return edges(RenderSystem.getDevice().createTexture(name, usage,
 				//? if >=26.2 {
 				GpuFormat.RGBA8_UNORM,
 				//?} else
 				/*TextureFormat.RGBA8,*/
-				w, h, 1, 1);
+				w, h, 1, 1));
 	}
 
 	/** The game can draw into 16-bit pictures (before 26.2 its renderer only knows 8 bits a channel). */

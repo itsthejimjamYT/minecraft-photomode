@@ -53,5 +53,48 @@ public abstract class KeyShareMixin {
 		}
 		return ours ? out : java.util.List.of();
 	}
+	*///?} else if forge && <1.20 {
+	/*// Forge 40 / 43 (1.18.2, 1.19.2 read): click() gives the press to the first active mapping in its lookup, whose order
+	// is a hash set's (Forge 43; the test's P went to Social Interactions); set() already reaches every mapping. The press
+	// is given to the photo mode mappings on the key too (and the others when it was ours that got it), as on Fabric.
+	@org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final private static java.util.Map<String, KeyMapping> ALL;
+	@org.spongepowered.asm.mixin.Shadow private InputConstants.Key key;
+	@org.spongepowered.asm.mixin.Shadow private int clickCount;
+	private static final java.util.Map<KeyMapping, Integer> photomode$before = new java.util.HashMap<>();
+
+	@Inject(method = "click", at = @At("HEAD"))
+	private static void photomode$clickBefore(InputConstants.Key k, CallbackInfo ci) {
+		photomode$before.clear();
+		boolean ours = false;
+		for (KeyMapping m : ALL.values()) {
+			if (k.equals(((KeyShareMixin) (Object) m).key) && m.isActiveAndMatches(k)) {
+				photomode$before.put(m, ((KeyShareMixin) (Object) m).clickCount);
+				ours |= m.getName().startsWith("key.photomode.");
+			}
+		}
+		if (!ours) {
+			photomode$before.clear();
+		}
+	}
+
+	@Inject(method = "click", at = @At("TAIL"))
+	private static void photomode$clickShared(InputConstants.Key k, CallbackInfo ci) {
+		if (photomode$before.isEmpty()) {
+			return;
+		}
+		boolean given = false;
+		for (var e : photomode$before.entrySet()) {
+			given |= ((KeyShareMixin) (Object) e.getKey()).clickCount != e.getValue();
+		}
+		if (given) {
+			for (var e : photomode$before.entrySet()) {
+				KeyShareMixin m = (KeyShareMixin) (Object) e.getKey();
+				if (m.clickCount == e.getValue()) {
+					m.clickCount++;
+				}
+			}
+		}
+		photomode$before.clear();
+	}
 	*///?}
 }

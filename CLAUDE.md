@@ -854,5 +854,13 @@ Replaces what the sections above say about the SPEED button, "Play it all in", t
   (it held anywhere within 1/3 stop of the meter; the tone curve makes that 1 to 2 stops). Now within one 1/3 step (test
   part EXPO). References since then: `_scratch/base_26.2_ae` (plain), `_scratch/base_26.2_iris_ae` (Iris, being made).
   James's installed build (cd5a96e) does NOT have it.
-- Release jars in a clean install (tools/prodtest.sh): NeoForge 1.21.1 passes; Forge 1.20.1 crashed (a lambda's SRG name),
-  fixed in 9cf1004, rerun due. Forge 1.21.4 .. 1.21.11 not proven: needs the Forge 1.21.4 installer, James asked, no answer yet.
+- **Release jars in a clean install (tools/prodtest.sh): 6 of 6 pass** (world, photo mode, focus, photo, 2 s video, 0 mixin
+  problems): Forge 1.20.1 (Java 17, video through JNA), 1.21.4, 26.2; NeoForge 1.21.1, 26.2; Fabric 26.2. It found one real
+  fault (a lambda's SRG name on Forge 1.20.1, 9cf1004). Java prints one native-access WARNING on NeoForge / Forge (our
+  java.lang.foreign use; harmless, a mod can't switch it off): mention it in the release notes.
+- Video export before 1.20.5 runs on Java 17 through Minecraft's own JNA (legacy/foreign); loose Studio items before 1.19.4
+  are our own client-only entity (legacy/PropItem).
+- NeoForge 1.21.8 .. 1.21.11 have a Blaze3D validation layer that wraps textures (always on in dev runs): TileBlit.id
+  unwraps it; before that a tiled photo silently came out as one frame.
+- suite.sh prints WRONG when the key numbers are off: exit 0 alone proves nothing (Fabric 1.21.8 exited 0 with every focus
+  distance 0.15; being fixed on mv-between).

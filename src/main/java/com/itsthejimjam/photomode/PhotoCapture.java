@@ -612,10 +612,10 @@ public final class PhotoCapture {
 			int outW = tBw * tN, outH = tBh * tN;
 			if (bigColor == null) {
 				var dev = RenderSystem.getDevice();
-				bigColor = dev.createTexture("photomode tiled picture",
-						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING, color.getFormat(), outW, outH, 1, 1);
-				bigDepth = dev.createTexture("photomode tiled depth",
-						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, depth.getFormat(), outW, outH, 1, 1);
+				bigColor = Mc.edges(dev.createTexture("photomode tiled picture",
+						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING, color.getFormat(), outW, outH, 1, 1));
+				bigDepth = Mc.edges(dev.createTexture("photomode tiled depth",
+						GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, depth.getFormat(), outW, outH, 1, 1));
 			}
 			int i = tIndex % tN, j = tIndex / tN;
 			TileBlit.copy(color, bigColor, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
@@ -623,8 +623,8 @@ public final class PhotoCapture {
 			GpuTexture mask = CharMask.outlineDepth();   // Lights > LIGHTS: the characters' depth, tile by tile
 			if (mask != null && mask.getWidth(0) == planW && mask.getHeight(0) == planH) {
 				if (bigMask == null) {
-					bigMask = RenderSystem.getDevice().createTexture("photomode tiled characters",
-							GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, mask.getFormat(), outW, outH, 1, 1);
+					bigMask = Mc.edges(RenderSystem.getDevice().createTexture("photomode tiled characters",
+							GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, mask.getFormat(), outW, outH, 1, 1));
 				}
 				TileBlit.copy(mask, bigMask, tMx, tMy, i * tBw, j * tBh, tBw, tBh);
 			}
