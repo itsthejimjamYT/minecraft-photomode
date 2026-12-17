@@ -81,7 +81,7 @@ for f, listed in files:
             if not nm:
                 nm = dn if kind == 'Shadow' else re.sub(r'^\w+\$', '', dn)
                 if kind != 'Shadow': nm = re.sub(r'^(get|set|is|call|invoke)(?=[A-Z])', '', nm); nm = nm[0].lower() + nm[1:]
-            if isfield and kind == 'Shadow' and nm in fields:
+            if isfield and nm in fields and (kind == 'Shadow' or not re.search(r'\bvoid\s*$', a.group(4))):   # Accessor getters too
                 short = lambda t: re.sub(r'<.*', '', t).split('.')[-1].split('$')[-1]
                 want, got = short(fields[nm]), short(re.sub(r'.*(private|public|protected|static|final)\s+', '', a.group(4)).strip())
                 if want != got: print(f'!! {n}: field {c}.{nm} is a {want} there, not {got}'); bad += 1

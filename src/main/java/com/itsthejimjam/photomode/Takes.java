@@ -560,7 +560,7 @@ public final class Takes {
 		} else {
 			t.row[i] = t.rows++;
 		}
-		SynchedEntityData.DataItem<?>[] items = ((SyncedDataAccessor) e.getEntityData()).photomode$items();
+		SynchedEntityData.DataItem<?>[] items = syncedItems(e.getEntityData());
 		if (t.last == null) {
 			t.last = new Object[items.length];
 		}
@@ -1200,7 +1200,7 @@ public final class Takes {
 			}
 			if (data != null) {
 				// only what differs: being told is itself something to a few kinds (a camel starts its dash pause)
-				var items = ((SyncedDataAccessor) t.ghost.getEntityData()).photomode$items();
+				var items = syncedItems(t.ghost.getEntityData());
 				data.values().removeIf(d -> d.id() < items.length && same(items[d.id()].getValue(), d.value()));
 				if (!data.isEmpty()) {
 					t.ghost.getEntityData().assignValues(new ArrayList<>(data.values()));
@@ -1364,6 +1364,22 @@ public final class Takes {
 	/** The world's clock at the playhead of the take shown, or -1. */
 	static long clockTicks() {
 		return shown == null || tick < 0 ? -1L : shown.clock[Math.min(tick, shown.ticks - 1)];
+	}
+
+	/** Every synced value of an entity, by id. */
+	static SynchedEntityData.DataItem<?>[] syncedItems(SynchedEntityData data) {
+		//? if >=1.20.5 {
+		return ((SyncedDataAccessor) data).photomode$items();
+		//?} else {
+		/*var map = ((SyncedDataAccessor) data).photomode$itemMap();
+		int n = 0;
+		for (int id : map.keySet()) {
+			n = Math.max(n, id + 1);
+		}
+		SynchedEntityData.DataItem<?>[] items = new SynchedEntityData.DataItem<?>[n];
+		map.forEach((id, item) -> items[id] = item);
+		return items;
+		*///?}
 	}
 
 	// ------------------------------------------------------------------ on the game's own screen
