@@ -28,6 +28,7 @@ public final class SettingsOverlay {
 		if (!FilterSession.isActive()) {
 			return;
 		}
+		//? if >=1.21.6
 		graphics.nextStratum();
 		Ui.begin(graphics);
 		try {
@@ -89,10 +90,10 @@ public final class SettingsOverlay {
 			boolean bottom = anchor == 2 || anchor == 3;
 			float hx = right ? fx1 - 8.0f - hw : fx0 + 8.0f;
 			float hy = bottom ? Math.min(fy1, menu ? h - 62.0f - 16.0f : h - 34.0f) - 8.0f - hh : fy0 + 8.0f;
-			gr.pose().pushMatrix();
-			gr.pose().translate(hx, hy);
+			Ui.push(gr);
+			Ui.translate(gr, hx, hy);
 			Histogram.drawCompact(gr, 0, 0);
-			gr.pose().popMatrix();
+			Ui.pop(gr);
 		}
 
 		if (FilterSession.fpsCounter) {

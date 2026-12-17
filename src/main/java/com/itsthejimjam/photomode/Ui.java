@@ -13,7 +13,7 @@ import com.mojang.blaze3d.textures.FilterMode;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-//? if <26.4
+//? if >=1.21.6 && <26.4
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -61,12 +61,12 @@ public final class Ui {
 	/** Start drawing in units; every begin needs an {@link #end}. */
 	public static void begin(GuiGraphicsExtractor gr) {
 		measure();
-		gr.pose().pushMatrix();
-		gr.pose().scale(k, k);
+		push(gr);
+		scale(gr, k, k);
 	}
 
 	public static void end(GuiGraphicsExtractor gr) {
-		gr.pose().popMatrix();
+		pop(gr);
 	}
 
 	public static float w() {
@@ -90,17 +90,99 @@ public final class Ui {
 		return v * k;
 	}
 
+	// ------------------------------------------------------------------ the GUI's transform (2D since 1.21.6, a PoseStack before)
+
+	public static void push(GuiGraphicsExtractor gr) {
+		//? if >=1.21.6 {
+		gr.pose().pushMatrix();
+		//?} else
+		/*gr.pose().pushPose();*/
+	}
+
+	public static void pop(GuiGraphicsExtractor gr) {
+		//? if >=1.21.6 {
+		gr.pose().popMatrix();
+		//?} else
+		/*gr.pose().popPose();*/
+	}
+
+	public static void translate(GuiGraphicsExtractor gr, float x, float y) {
+		//? if >=1.21.6 {
+		gr.pose().translate(x, y);
+		//?} else
+		/*gr.pose().translate(x, y, 0.0f);*/
+	}
+
+	public static void scale(GuiGraphicsExtractor gr, float x, float y) {
+		//? if >=1.21.6 {
+		gr.pose().scale(x, y);
+		//?} else
+		/*gr.pose().scale(x, y, 1.0f);*/
+	}
+
+	public static void rotate(GuiGraphicsExtractor gr, float radians) {
+		//? if >=1.21.6 {
+		gr.pose().rotate(radians);
+		//?} else
+		/*gr.pose().mulPose(com.mojang.math.Axis.ZP.rotation(radians));*/
+	}
+
+	/** Part u, v, w x h of a texture (texW x texH) drawn at x, y, w x h, tinted (ARGB). */
+	public static void blit(GuiGraphicsExtractor gr, Identifier tex, int x, int y, float u, float v, int w, int h, int texW, int texH,
+			int color) {
+		//? if >=1.21.2 {
+		gr.blit(TEXTURED, tex, x, y, u, v, w, h, texW, texH, color);
+		//?} else
+		/*blit(gr, tex, x, y, u, v, w, h, w, h, texW, texH, color);*/
+	}
+
+	/** Part u, v, uw x vh of a texture drawn at x, y, w x h, tinted (ARGB). */
+	public static void blit(GuiGraphicsExtractor gr, Identifier tex, int x, int y, float u, float v, int w, int h, int uw, int vh,
+			int texW, int texH, int color) {
+		//? if >=1.21.2 {
+		gr.blit(TEXTURED, tex, x, y, u, v, w, h, uw, vh, texW, texH, color);
+		//?} else {
+		/*// as 1.21.1's own coloured blit (GuiGraphics.innerBlit with a colour, not reachable from here)
+		gr.flush();
+		com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, tex);
+		com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader);
+		com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+		com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+		org.joml.Matrix4f m = gr.pose().last().pose();
+		float a = (color >>> 24) / 255.0f, r = ((color >> 16) & 0xFF) / 255.0f, g = ((color >> 8) & 0xFF) / 255.0f, b = (color & 0xFF) / 255.0f;
+		float u0 = u / texW, u1 = (u + uw) / texW, v0 = v / texH, v1 = (v + vh) / texH;
+		//? if >=1.21 {
+		var bb = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
+				com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR);
+		bb.addVertex(m, x, y, 0.0f).setUv(u0, v0).setColor(r, g, b, a);
+		bb.addVertex(m, x, y + h, 0.0f).setUv(u0, v1).setColor(r, g, b, a);
+		bb.addVertex(m, x + w, y + h, 0.0f).setUv(u1, v1).setColor(r, g, b, a);
+		bb.addVertex(m, x + w, y, 0.0f).setUv(u1, v0).setColor(r, g, b, a);
+		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.buildOrThrow());
+		//?} else {
+		/^var bb = com.mojang.blaze3d.vertex.Tesselator.getInstance().getBuilder();
+		bb.begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR);
+		bb.vertex(m, x, y, 0.0f).uv(u0, v0).color(r, g, b, a).endVertex();
+		bb.vertex(m, x, y + h, 0.0f).uv(u0, v1).color(r, g, b, a).endVertex();
+		bb.vertex(m, x + w, y + h, 0.0f).uv(u1, v1).color(r, g, b, a).endVertex();
+		bb.vertex(m, x + w, y, 0.0f).uv(u1, v0).color(r, g, b, a).endVertex();
+		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.end());
+		^///?}
+		com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+		*///?}
+	}
+
 	// ------------------------------------------------------------------ shapes
 
 	public static void fill(GuiGraphicsExtractor gr, float x0, float y0, float x1, float y1, int color) {
 		if (x1 <= x0 || y1 <= y0 || (color >>> 24) == 0) {
 			return;
 		}
-		gr.pose().pushMatrix();
-		gr.pose().translate(x0, y0);
-		gr.pose().scale((x1 - x0) / 16.0f, (y1 - y0) / 16.0f);
+		push(gr);
+		translate(gr, x0, y0);
+		scale(gr, (x1 - x0) / 16.0f, (y1 - y0) / 16.0f);
 		gr.fill(0, 0, 16, 16, color);
-		gr.pose().popMatrix();
+		pop(gr);
 	}
 
 	public static void line(GuiGraphicsExtractor gr, float x0, float y0, float x1, float y1, float thick, int color) {
@@ -110,13 +192,13 @@ public final class Ui {
 		if (len < 1e-4f) {
 			return;
 		}
-		gr.pose().pushMatrix();
-		gr.pose().translate(x0, y0);
-		gr.pose().rotate((float) Math.atan2(dy, dx));
-		gr.pose().translate(0.0f, -thick * 0.5f);
-		gr.pose().scale(len / 16.0f, thick / 16.0f);
+		push(gr);
+		translate(gr, x0, y0);
+		rotate(gr, (float) Math.atan2(dy, dx));
+		translate(gr, 0.0f, -thick * 0.5f);
+		scale(gr, len / 16.0f, thick / 16.0f);
 		gr.fill(0, 0, 16, 16, color);
-		gr.pose().popMatrix();
+		pop(gr);
 	}
 
 	public static void frame(GuiGraphicsExtractor gr, float x0, float y0, float x1, float y1, float t, int color) {
@@ -190,8 +272,12 @@ public final class Ui {
 	private static boolean fontFailed;
 	//? if >=26.4 {
 	/*static final net.minecraft.client.gui.GuiPipeline TEXTURED = net.minecraft.client.gui.GuiPipeline.TEXTURED;
-	*///?} else
+	*///?} else if >=1.21.6 {
 	static final com.mojang.blaze3d.pipeline.RenderPipeline TEXTURED = RenderPipelines.GUI_TEXTURED;
+	//?} else if >=1.21.2 {
+	/*static final java.util.function.Function<Identifier, net.minecraft.client.renderer.RenderType> TEXTURED =
+			net.minecraft.client.renderer.RenderType::guiTextured;
+	*///?}
 	private static String fontName = "";
 
 	public static String fontName() {
@@ -261,7 +347,7 @@ public final class Ui {
 			for (int py = 0; py < ATLAS_H; py++) {
 				for (int pxl = 0; pxl < ATLAS_W; pxl++) {
 					int a = img.getRGB(pxl, py) >>> 24;
-					ni.setPixel(pxl, py, (a << 24) | 0xFFFFFF);
+					Mc.setPixel(ni, pxl, py, (a << 24) | 0xFFFFFF);
 				}
 			}
 			Mc.addTexture(FONT_ID, "photomode ui font", ni, true);
@@ -297,14 +383,14 @@ public final class Ui {
 			return;
 		}
 		if (!fontReady) {
-			gr.pose().pushMatrix();
-			gr.pose().translate(x, y);
-			gr.pose().scale(size / 9.0f, size / 9.0f);
+			push(gr);
+			translate(gr, x, y);
+			scale(gr, size / 9.0f, size / 9.0f);
 			//? if >=26.1 {
 			gr.text(Minecraft.getInstance().font, s, 0, 0, color, shadow);
 			//?} else
 			/*gr.drawString(Minecraft.getInstance().font, s, 0, 0, color, shadow);*/
-			gr.pose().popMatrix();
+			pop(gr);
 			return;
 		}
 		if (shadow) {
@@ -316,9 +402,9 @@ public final class Ui {
 	}
 
 	private static void run(GuiGraphicsExtractor gr, String s, float x, float y, float size, int color) {
-		gr.pose().pushMatrix();
-		gr.pose().translate(x, y);
-		gr.pose().scale(size / BAKE, size / BAKE);
+		push(gr);
+		translate(gr, x, y);
+		scale(gr, size / BAKE, size / BAKE);
 		float pen = 0.0f;
 		for (int i = 0; i < s.length(); i++) {
 			char c = s.charAt(i);
@@ -326,12 +412,12 @@ public final class Ui {
 				c = '?';
 			}
 			if (c != ' ') {
-				gr.blit(Ui.TEXTURED, FONT_ID, Math.round(pen) - 3, 0, GX[c], GY[c], GW[c], BAKE + 4,
+				blit(gr, FONT_ID, Math.round(pen) - 3, 0, GX[c], GY[c], GW[c], BAKE + 4,
 						ATLAS_W, ATLAS_H, color);
 			}
 			pen += ADV[c];
 		}
-		gr.pose().popMatrix();
+		pop(gr);
 	}
 
 	public static void text(GuiGraphicsExtractor gr, String s, float x, float y, int color, boolean shadow) {

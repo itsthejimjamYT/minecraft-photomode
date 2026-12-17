@@ -231,14 +231,23 @@ public final class Mcx {
 		mc.gameRenderer.extract(delta, true);
 		mc.gameRenderer.render(delta, true);
 		net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget(), done);
-		*///?} else if >=1.21.9 {
+		*///?} else if >=1.21.8 {
 		/*mc.gameRenderer.render(delta, true);
 		net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget(), done);
-		*///?} else if >=1.21 {
+		*///?} else if >=1.21.5 {
 		/*mc.gameRenderer.render(delta, true);
 		done.accept(net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget()));
+		*///?} else if >=1.21 {
+		/*// as Minecraft.runTick: the frame is drawn into the main picture (after a frame the window's own is bound, and the
+		// level would land there while effects worked on the last frame's picture)
+		mc.getMainRenderTarget().bindWrite(true);
+		mc.gameRenderer.render(delta, true);
+		mc.getMainRenderTarget().unbindWrite();
+		done.accept(net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget()));
 		*///?} else {
-		/*mc.gameRenderer.render(partial, net.minecraft.Util.getNanos(), true);
+		/*mc.getMainRenderTarget().bindWrite(true);
+		mc.gameRenderer.render(partial, net.minecraft.Util.getNanos(), true);
+		mc.getMainRenderTarget().unbindWrite();
 		done.accept(net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget()));
 		*///?}
 	}
@@ -248,7 +257,7 @@ public final class Mcx {
 		mc.getWindow().setHeight(h);
 		//? if >=26.2 {
 		mc.gameRenderer.mainRenderTarget().resize(w, h);
-		//?} else if >=1.21.9 {
+		//?} else if >=1.21.2 {
 		/*mc.getMainRenderTarget().resize(w, h);
 		*///?} else
 		/*mc.getMainRenderTarget().resize(w, h, Minecraft.ON_OSX);*/
@@ -277,7 +286,10 @@ public final class Mcx {
 		//? if >=1.20.5 {
 		var data = new net.minecraft.client.multiplayer.ServerData("localhost", address, net.minecraft.client.multiplayer.ServerData.Type.OTHER);
 		net.minecraft.client.gui.screens.ConnectScreen.startConnecting(screen(mc), mc, parsed, data, false, null);
-		//?} else {
+		//?} else if >=1.20.4 {
+		/*var data = new net.minecraft.client.multiplayer.ServerData("localhost", address, net.minecraft.client.multiplayer.ServerData.Type.OTHER);
+		net.minecraft.client.gui.screens.ConnectScreen.startConnecting(screen(mc), mc, parsed, data, false);
+		*///?} else {
 		/*var data = new net.minecraft.client.multiplayer.ServerData("localhost", address, false);
 		net.minecraft.client.gui.screens.ConnectScreen.startConnecting(screen(mc), mc, parsed, data, false);
 		*///?}
@@ -288,7 +300,11 @@ public final class Mcx {
 		mc.createWorldOpenFlows().openWorld(folder, () -> {
 			throw new AssertionError("World opening should not be canceled");
 		});
-		//?} else
+		//?} else if >=1.20.4 {
+		/*mc.createWorldOpenFlows().checkForBackupAndLoad(folder, () -> {
+			throw new AssertionError("World opening should not be canceled");
+		});
+		*///?} else
 		/*mc.createWorldOpenFlows().loadLevel(screen(mc), folder);*/
 	}
 
@@ -354,7 +370,7 @@ public final class Mcx {
 
 	/** The "Saving world" screen. */
 	private static Screen savingScreen() {
-		//? if >=1.20.2 {
+		//? if >=1.20.5 {
 		return new net.minecraft.client.gui.screens.GenericMessageScreen(Component.translatable("menu.savingLevel"));
 		//?} else
 		/*return new net.minecraft.client.gui.screens.GenericDirtMessageScreen(Component.translatable("menu.savingLevel"));*/
@@ -362,12 +378,15 @@ public final class Mcx {
 
 	public static void saveAndLeave(Minecraft mc) {
 		Screen saving = savingScreen();
-		//? if >=1.21.9 {
+		//? if >=1.21.8 {
 		mc.level.disconnect(Component.translatable("menu.savingLevel"));
 		mc.disconnect(saving, false);
-		//?} else if >=1.21 {
+		//?} else if >=1.20.5 {
 		/*mc.level.disconnect();
 		mc.disconnect(saving, false);
+		*///?} else if >=1.20.4 {
+		/*mc.level.disconnect();
+		mc.disconnect(saving);
 		*///?} else {
 		/*mc.level.disconnect();
 		mc.clearLevel(saving);
@@ -375,12 +394,15 @@ public final class Mcx {
 	}
 
 	public static void leaveServer(Minecraft mc) {
-		//? if >=1.21.9 {
+		//? if >=1.21.8 {
 		mc.level.disconnect(Component.literal("Disconnecting"));
 		mc.disconnectWithSavingScreen();
-		//?} else if >=1.21 {
+		//?} else if >=1.20.5 {
 		/*mc.level.disconnect();
 		mc.disconnect(savingScreen(), false);
+		*///?} else if >=1.20.4 {
+		/*mc.level.disconnect();
+		mc.disconnect(savingScreen());
 		*///?} else {
 		/*mc.level.disconnect();
 		mc.clearLevel(savingScreen());
@@ -406,12 +428,43 @@ public final class Mcx {
 				var full = net.minecraft.world.level.chunk.status.ChunkStatus.FULL;
 				//?} else
 				/*var full = net.minecraft.world.level.chunk.ChunkStatus.FULL;*/
+				//? if >=1.20.2 {
+				// the server sends the chunks within a circle (ChunkTrackingView), not the whole square
+				if (!net.minecraft.server.level.ChunkTrackingView.isInViewDistance(cx, cz, dist, cx + dx, cz + dz)) {
+					continue;
+				}
+				//?}
 				if (level.getChunk(cx + dx, cz + dz, full, false) == null) {
 					return false;
 				}
 			}
 		}
 		return true;
+	}
+
+	/** The chunks {@link #chunksDownloaded} still waits for (for the error message). */
+	public static String missingChunks(Minecraft mc) {
+		int dist = renderDistance(mc);
+		var level = java.util.Objects.requireNonNull(mc.level);
+		StringBuilder out = new StringBuilder("distance " + dist + ", missing");
+		int n = 0;
+		for (int dz = -dist; dz <= dist; dz++) {
+			for (int dx = -dist; dx <= dist; dx++) {
+				//? if >=1.20.2 {
+				if (!net.minecraft.server.level.ChunkTrackingView.isInViewDistance(viewCenterX, viewCenterZ, dist, viewCenterX + dx, viewCenterZ + dz)) {
+					continue;
+				}
+				//?}
+				//? if >=1.20.5 {
+				var full = net.minecraft.world.level.chunk.status.ChunkStatus.FULL;
+				//?} else
+				/*var full = net.minecraft.world.level.chunk.ChunkStatus.FULL;*/
+				if (level.getChunk(viewCenterX + dx, viewCenterZ + dz, full, false) == null && n++ < 12) {
+					out.append(' ').append(dx).append(',').append(dz);
+				}
+			}
+		}
+		return out.append(" (").append(n).append(')').toString();
 	}
 
 	public static boolean chunksRendered(Minecraft mc) {

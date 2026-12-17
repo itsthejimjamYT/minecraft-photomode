@@ -12,6 +12,7 @@ import java.util.Properties;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+//? if >=1.21.9
 import net.minecraft.client.input.KeyEvent;
 
 import org.lwjgl.glfw.GLFW;
@@ -83,7 +84,7 @@ public final class Keys {
 	// ------------------------------------------------------------------ matching
 
 	private static boolean down(int key) {
-		return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().handle(), key) == GLFW.GLFW_PRESS;
+		return GLFW.glfwGetKey(Input.window(), key) == GLFW.GLFW_PRESS;
 	}
 
 	private static int heldMods() {
@@ -100,7 +101,7 @@ public final class Keys {
 
 	public static boolean matches(KeyMapping map, KeyEvent event) {
 		Action a = of(map);
-		return map.matches(event) && (a == null || (Input.mods(event) & ALL) == a.mods);
+		return Input.matches(map, event) && (a == null || (Input.mods(event) & ALL) == a.mods);
 	}
 
 	public static String name(KeyMapping map) {

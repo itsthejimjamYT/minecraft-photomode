@@ -6,7 +6,6 @@ stonecutter parameters {
 	constants { match(loader, "fabric", "neoforge", "forge") }
 	// The client test code is written against Fabric's client game test API; where that API is missing (NeoForge, old
 	// Fabric) or the harness is asked for (env PM_HARNESS), our own copy of it is used (src/gametest/.../harness).
-	// Fabric has its client game test API from Minecraft 1.21.4 on.
 	val harness = loader != "fabric" || current.parsed < "1.21.4" || System.getenv("PM_HARNESS") != null
 	// Renamed things with nothing else different: 26.2's name <-> the older one.
 	replacements {
@@ -34,6 +33,90 @@ stonecutter parameters {
 		string(current.parsed >= "26.3" && current.parsed < "26.4") {
 			replace("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
 			replace("com/mojang/blaze3d/pipeline/RenderPipeline", "com/mojang/renderpearl/api/pipeline/RenderPipeline")
+		}
+		string(current.parsed < "1.21.11") { replace("Identifier", "ResourceLocation") }
+		string(current.parsed < "1.21.11") {   // Util moved in 1.21.11
+			replace("net.minecraft.util.Util.", "net.minecraft.Util.")
+			replace("net.minecraft.util.Util;", "net.minecraft.Util;")
+		}
+		// Before 1.21.5 there is no GPU layer (before 1.21.2 no frame graph or new post chain either): the mod's own OpenGL stand-ins
+		// (src/main/java/.../legacy, compiled only for those versions) take the same names, frame graph included. See docs/porting-notes.md.
+		string(current.parsed < "1.21.5") {
+			replace("com.mojang.blaze3d.textures.", "com.itsthejimjam.photomode.legacy.")
+			replace("com.mojang.blaze3d.buffers.Std140Builder", "com.itsthejimjam.photomode.legacy.Std140Builder")
+			replace("com.mojang.blaze3d.buffers.Gpu", "com.itsthejimjam.photomode.legacy.Gpu")   // (26.3's key too: the longest key wins)
+			replace("com.mojang.blaze3d.GpuFormat", "com.itsthejimjam.photomode.legacy.GpuFormat")
+			replace("com.mojang.blaze3d.framegraph.", "com.itsthejimjam.photomode.legacy.")
+			replace("com.mojang.blaze3d.resource.", "com.itsthejimjam.photomode.legacy.")
+			replace("com.mojang.blaze3d.systems.GpuQuery", "com.itsthejimjam.photomode.legacy.GpuQuery")
+			replace("RenderSystem.getDevice()", "com.itsthejimjam.photomode.legacy.GpuDevice.get()")
+			replace("net.minecraft.client.renderer.PostChain;", "com.itsthejimjam.photomode.legacy.PostChain;")
+			replace("net.minecraft.client.renderer.PostPass;", "com.itsthejimjam.photomode.legacy.PostPass;")
+			replace("net.minecraft.client.renderer.LevelTargetBundle", "com.itsthejimjam.photomode.legacy.LevelTargetBundle")
+			replace("com.mojang.blaze3d.opengl.", "com.itsthejimjam.photomode.legacy.")   // (only GlTexture is used)
+			replace("photomode.mixin.PostChainAccessor", "photomode.legacy.PostChainAccessor")   // (a mixin package class is never loaded as a plain one)
+			replace("photomode.mixin.PostPassAccessor", "photomode.legacy.PostPassAccessor")
+		}
+		// (the longest key wins even in a group that is off: the keys below need their 1.21 .. 1.21.10 form too)
+		string(current.parsed >= "1.21" && current.parsed < "1.21.11") {
+			replace("Identifier.fromNamespaceAndPath(", "ResourceLocation.fromNamespaceAndPath(")
+			replace("Identifier.withDefaultNamespace(", "ResourceLocation.withDefaultNamespace(")
+			replace("Identifier.parse(", "ResourceLocation.parse(")
+		}
+		// (a value must never appear in the sources: with the group off, stonecutter turns it back into the key)
+		// Before 1.20.2 a skin was a texture and a model name (legacy/PlayerSkin.java).
+		string(current.parsed < "1.20.2") {
+			replace("net.minecraft.client.resources.PlayerSkin", "com.itsthejimjam.photomode.legacy.PlayerSkin")
+			replace("super.getSkin()", "new com.itsthejimjam.photomode.legacy.PlayerSkin(super.getSkinTextureLocation(), super.getModelName())")
+		}
+		// Before 1.20.3 there is no tick rate manager: legacy/TickRateManager.java stands in for it.
+		string(current.parsed < "1.20.3") {
+			// (the Legacy*TickMixin files write "PmTickRate.": the package name must not stand in the sources, see above)
+			replace("PmTickRate.", "com.itsthejimjam.photomode.legacy.TickRateManager.")
+			replace("server.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(server)")
+			replace("mc.level.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(mc.level)")
+			replace("e.level().tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(e.level())")
+			replace("shownLevel.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(shownLevel)")
+			replace("sv.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(sv)")   // the test code
+		}
+		// Before 1.20.5 there are no stream codecs: legacy/ByteBufCodecs.java and legacy/RegistryFriendlyByteBuf.java.
+		string(current.parsed < "1.20.5") {
+			replace("net.minecraft.network.RegistryFriendlyByteBuf", "com.itsthejimjam.photomode.legacy.RegistryFriendlyByteBuf")
+			replace("net.minecraft.network.codec.ByteBufCodecs", "com.itsthejimjam.photomode.legacy.ByteBufCodecs")
+			replace("ItemStack.OPTIONAL_STREAM_CODEC", "com.itsthejimjam.photomode.legacy.ByteBufCodecs.ITEM")
+			replace("ParticleTypes.STREAM_CODEC", "com.itsthejimjam.photomode.legacy.ByteBufCodecs.PARTICLE")
+		}
+		// The test code's commands: game rule names before 1.21.11, worn things before equipment NBT (1.21.2 and older)
+		string(current.parsed < "1.21.11") {
+			replace("gamerule spawn_mobs", "gamerule doMobSpawning")
+			replace("gamerule advance_time", "gamerule doDaylightCycle")
+			replace("gamerule advance_weather", "gamerule doWeatherCycle")
+			replace("gamerule natural_health_regeneration", "gamerule naturalRegeneration")
+		}
+		string(current.parsed >= "1.20.5" && current.parsed < "1.21.5") {
+			replace("""{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}""", """{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}""")
+			replace("""equipment:{saddle:{id:\"minecraft:saddle\",count:1}}""", """SaddleItem:{id:\"minecraft:saddle\",count:1}""")
+		}
+		string(current.parsed < "1.20.5") {
+			replace("""{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}""", """{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",Count:1b}]}""")
+			replace("""equipment:{saddle:{id:\"minecraft:saddle\",count:1}}""", """SaddleItem:{id:\"minecraft:saddle\",Count:1b}""")
+		}
+		// Before 1.21 identifiers are made with constructors.
+		string(current.parsed < "1.21") {
+			replace("Identifier.fromNamespaceAndPath(", "new ResourceLocation(")
+			replace("Identifier.withDefaultNamespace(", "new ResourceLocation(")
+			replace("Identifier.parse(", "new ResourceLocation(")
+			replace("ResourceLocation.fromNamespaceAndPath(", "new ResourceLocation(")
+			replace("ResourceLocation.withDefaultNamespace(", "new ResourceLocation(")
+			replace("ResourceLocation.parse(", "new ResourceLocation(")
+			replace("EquipmentSlot.Type.HUMANOID_ARMOR", "EquipmentSlot.Type.ARMOR")
+			replace("\"render(Lnet/minecraft/client/DeltaTracker;Z)V\"", "\"render(FJZ)V\"")   // GameRenderer.render
+		}
+		// Before 1.20.5 block entities were saved and loaded without the registries.
+		string(current.parsed < "1.20.5") {
+			replace("be.saveWithFullMetadata(level.registryAccess())", "be.saveWithFullMetadata()")
+			replace("be.saveWithFullMetadata(mc.level.registryAccess())", "be.saveWithFullMetadata()")
+			replace("BlockEntity.loadStatic(pos, state, nbt, l.registryAccess())", "BlockEntity.loadStatic(pos, state, nbt)")
 		}
 		string(current.parsed < "26.1") {
 			replace("GuiGraphicsExtractor", "GuiGraphics")

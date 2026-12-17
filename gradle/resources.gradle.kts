@@ -3,6 +3,7 @@
 //   pm.meta     this loader's metadata file(s); pm.drop = the other loaders' (left out of the jar)
 //   pm.skip     mixins this version has no use for (stonecutter.properties.toml, mixins.skip)
 //   pm.oldDepth / pm.triangle / pm.spirv   the shader switches below (true / false, from the Minecraft version)
+//   pm.postQuad (optional, false when not set)
 @Suppress("UNCHECKED_CAST")
 val pmProps = extra["pm.props"] as Map<String, String>
 @Suppress("UNCHECKED_CAST")
@@ -14,6 +15,7 @@ val pmSkip = extra["pm.skip"] as List<String>
 val pmOldDepth = extra["pm.oldDepth"] as Boolean
 val pmTriangle = extra["pm.triangle"] as Boolean
 val pmSpirv = extra["pm.spirv"] as Boolean
+val pmPostQuad = (extra.properties["pm.postQuad"] as Boolean?) ?: false
 
 tasks.named<ProcessResources>("processResources") {
 	inputs.properties(pmProps)
@@ -30,6 +32,9 @@ tasks.named<ProcessResources>("processResources") {
 	// The game's full-screen vertex shader got another name in 26.4.
 	inputs.property("triangle", pmTriangle)
 	if (pmTriangle) filesMatching("**/post_effect/*.json") { filter { line -> line.replace("core/screenquad", "core/screentriangle") } }
+	// 1.21.5 .. 1.21.9 (1.21.8 checked) have it as post/screenquad (a quad, with the SamplerInfo block PostPass fills in).
+	inputs.property("postQuad", pmPostQuad)
+	if (pmPostQuad) filesMatching("**/post_effect/*.json") { filter { line -> line.replace("minecraft:core/screenquad", "minecraft:post/screenquad") } }
 	// 26.3 compiles shaders through SPIR-V: "#include", and what goes in and out is numbered.
 	inputs.property("spirv", pmSpirv)
 	if (pmSpirv) filesMatching(listOf("**/*.fsh", "**/*.glsl")) {

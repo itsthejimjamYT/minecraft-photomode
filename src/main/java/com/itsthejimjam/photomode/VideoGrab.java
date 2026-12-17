@@ -38,8 +38,17 @@ public final class VideoGrab {
 	private static String tag = "video";
 	private static File lastFile;
 
+	/** Java's foreign-function API, which the recorder calls Windows with, is there from Java 21 (Minecraft before
+	 *  1.20.5 also runs on Java 17): without it the recorder's class is never touched. */
+	private static final boolean FOREIGN = Runtime.version().feature() >= 21;
+
+	/** Video can be recorded here (Windows, Java 21 or newer). */
+	public static boolean supported() {
+		return FOREIGN && VideoRecorder.supported();
+	}
+
 	public static boolean recording() {
-		return VideoRecorder.recording();
+		return FOREIGN && VideoRecorder.recording();
 	}
 
 	public static File lastFile() {
@@ -48,6 +57,9 @@ public final class VideoGrab {
 
 	/** Starts a recording of the picture as it is framed now. Returns null or the error toast. */
 	public static String start(int fps, String fileTag) {
+		if (!FOREIGN) {
+			return "Video recording needs Java 21";
+		}
 		if (!VideoRecorder.supported()) {
 			return "Video recording works on Windows only";
 		}
@@ -72,12 +84,18 @@ public final class VideoGrab {
 	}
 
 	public static void stop() {
+		if (!FOREIGN) {
+			return;
+		}
 		VideoRecorder.stop(text -> Minecraft.getInstance().execute(() -> Toast.show(text)));
 		freeBuffers();
 	}
 
 	/** End of a frame (FrameEndCaptureMixin): pick up finished reads, start a new one when a frame is due. */
 	public static void onFrameEnd(RenderTarget main) {
+		if (!FOREIGN) {
+			return;
+		}
 		boolean rec = VideoRecorder.recording();
 		if (VulkanInfo.active()) {
 			if (rec) {
@@ -129,7 +147,7 @@ public final class VideoGrab {
 					break;
 				}
 			}
-			GpuTexture color = main.getColorTexture();
+			GpuTexture color = Mc.colorTexture(main);
 			if (free < 0 || TileBlit.id(color) < 0 || main.width < x0 + w || main.height < y0 + h) {
 				if (VideoRecorder.claim() >= 0) {
 					VideoRecorder.leftOut();   // a frame was due and all buffers are busy
@@ -164,7 +182,7 @@ public final class VideoGrab {
 
 	/** The same through the game's own copy: at most 4 reads under way. The whole picture is read, the frame cut out of it. */
 	private static void grabVulkan(RenderTarget main) {
-		GpuTexture color = main.getColorTexture();
+		GpuTexture color = Mc.colorTexture(main);
 		if (reading >= RING || color == null || main.width < x0 + w || main.height < y0 + h) {
 			if (VideoRecorder.claim() >= 0) {
 				VideoRecorder.leftOut();
@@ -176,7 +194,7 @@ public final class VideoGrab {
 			return;
 		}
 		int fullW = main.width, cutX = x0, cutY = y0, cutW = w, cutH = h;
-		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "photomode video read",
+		GpuBuffer buffer = Mc.buffer(() -> "photomode video read",
 				GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, (long) fullW * main.height * 4);
 		reading++;
 		Mc.copyToBuffer(color, buffer, () -> {

@@ -76,6 +76,17 @@ public final class TimeWeather {
 	private static boolean raw;
 	private static long firstDay = Long.MIN_VALUE;
 
+	/** The world's own clock, read through the shown-time hook (the game's clock tick before 26.1). */
+	public static long raw(java.util.function.LongSupplier read) {
+		boolean was = raw;
+		raw = true;
+		try {
+			return read.getAsLong();
+		} finally {
+			raw = was;
+		}
+	}
+
 	private static long gameTicks() {
 		raw = true;
 		try {
@@ -400,7 +411,7 @@ public final class TimeWeather {
 		if (lightning <= 0.001f && v > 0.001f) {
 			var cam = Mc.camera();
 			if (cam != null) {
-				var f = cam.forwardVector();
+				var f = McWorld.camForward(cam);
 				boltAngle = (float) Math.atan2(f.z(), f.x());   // the shader's second axis is world +Z (view space is left-handed)
 			}
 		}

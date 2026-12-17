@@ -24,11 +24,21 @@ public class CameraZoomMixin {
 	@Inject(method = "calculateFov(F)F", at = @At("RETURN"), cancellable = true)
 	private void photomode$zoomFov(float partialTicks, CallbackInfoReturnable<Float> cir) {
 		if (FilterSession.isActive()) {
-	//?} else
+	//?} else if >=1.21.2 {
 	/*@Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
 	private void photomode$zoomFov(Camera camera, float partialTicks, boolean world, CallbackInfoReturnable<Float> cir) {
-		if (world && FilterSession.isActive()) {*/
+		if (world && FilterSession.isActive()) {
+	*///?}
+	//? if >=1.21.2 {
 			cir.setReturnValue(FilterSession.applyZoomToFov(cir.getReturnValueF()));
 		}
 	}
+	//?} else {
+	/*@Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+	private void photomode$zoomFov(Camera camera, float partialTicks, boolean world, CallbackInfoReturnable<Double> cir) {
+		if (world && FilterSession.isActive()) {
+			cir.setReturnValue((double) FilterSession.applyZoomToFov((float) cir.getReturnValueD()));
+		}
+	}
+	*///?}
 }

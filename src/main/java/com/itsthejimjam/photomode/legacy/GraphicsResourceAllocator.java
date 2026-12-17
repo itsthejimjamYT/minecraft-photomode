@@ -1,0 +1,7 @@
+package com.itsthejimjam.photomode.legacy;
+
+/** Minecraft before 1.21.2: stand-in (the passes' own pictures are kept by each {@link PostChain}). */
+public interface GraphicsResourceAllocator {
+	GraphicsResourceAllocator UNPOOLED = new GraphicsResourceAllocator() {
+	};
+}

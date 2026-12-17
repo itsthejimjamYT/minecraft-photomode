@@ -43,13 +43,13 @@ public final class View {
 		// NDC x = m00 * (x / -z) - m20, so the ray through NDC n has tangent (n + m20) / m00
 		cx = proj.m20();
 		cy = proj.m21();
-		Vec3 p = cam.position();
+		Vec3 p = McWorld.camPos(cam);
 		px = p.x;
 		py = p.y;
 		pz = p.z;
-		Vector3fc f = cam.forwardVector();
-		Vector3fc u = cam.upVector();
-		Vector3fc l = cam.leftVector();
+		Vector3fc f = McWorld.camForward(cam);
+		Vector3fc u = McWorld.camUp(cam);
+		Vector3fc l = McWorld.camLeft(cam);
 		fx = f.x();
 		fy = f.y();
 		fz = f.z();

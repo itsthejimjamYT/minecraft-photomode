@@ -34,8 +34,8 @@ final class SceneSteps {
 	private static String cam(ClientGameTestContext context) {
 		return context.computeOnClient(mc -> {
 			var c = Mc.camera();
-			return String.format(Locale.ROOT, "%.2f %.2f %.2f yaw %.1f pitch %.1f, lens %s, focus %.2f %.2f", c.position().x,
-					c.position().y, c.position().z, c.yRot(), c.xRot(), FilterSession.FOCAL_OPTIONS[FilterSession.focalIndex()],
+			return String.format(Locale.ROOT, "%.2f %.2f %.2f yaw %.1f pitch %.1f, lens %s, focus %.2f %.2f", com.itsthejimjam.photomode.McWorld.camPos(c).x,
+					com.itsthejimjam.photomode.McWorld.camPos(c).y, com.itsthejimjam.photomode.McWorld.camPos(c).z, com.itsthejimjam.photomode.McWorld.camYaw(c), com.itsthejimjam.photomode.McWorld.camPitch(c), FilterSession.FOCAL_OPTIONS[FilterSession.focalIndex()],
 					FilterSession.getFocusU(), FilterSession.getFocusV());
 		});
 	}
@@ -250,8 +250,8 @@ final class SceneSteps {
 		// save the scene and the camera placement, wreck both, load them back
 		String sceneBefore = context.computeOnClient(mc -> Studio.describeScene());
 		context.runOnClient(mc -> {
-			FreeCam.goTo(Mc.camera().position().x + 1.0, Mc.camera().position().y + 0.8,
-					Mc.camera().position().z - 1.0, Mc.camera().yRot() + 12.0f, 8.0f, 4.0f);
+			FreeCam.goTo(com.itsthejimjam.photomode.McWorld.camPos(Mc.camera()).x + 1.0, com.itsthejimjam.photomode.McWorld.camPos(Mc.camera()).y + 0.8,
+					com.itsthejimjam.photomode.McWorld.camPos(Mc.camera()).z - 1.0, com.itsthejimjam.photomode.McWorld.camYaw(Mc.camera()) + 12.0f, 8.0f, 4.0f);
 			FilterSession.setFocalIndex(3);
 			FilterSession.setFocus(0.4f, 0.55f);
 		});
@@ -266,8 +266,8 @@ final class SceneSteps {
 		context.runOnClient(mc -> {
 			Studio.clear();
 			Lights.clear();
-			FreeCam.goTo(Mc.camera().position().x - 3.0, Mc.camera().position().y + 2.0,
-					Mc.camera().position().z, 90.0f, 30.0f, 0.0f);
+			FreeCam.goTo(com.itsthejimjam.photomode.McWorld.camPos(Mc.camera()).x - 3.0, com.itsthejimjam.photomode.McWorld.camPos(Mc.camera()).y + 2.0,
+					com.itsthejimjam.photomode.McWorld.camPos(Mc.camera()).z, 90.0f, 30.0f, 0.0f);
 			FilterSession.setFocalIndex(6);
 			FilterSession.setFocus(0.5f, 0.5f);
 		});

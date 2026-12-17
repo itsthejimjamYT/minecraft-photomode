@@ -1142,4 +1142,30 @@ public final class FilterSession {
 	private static float round3(float v) {
 		return Math.round(v * 1000.0f) / 1000.0f;
 	}
+
+	/**
+	 * What a post pass reads instead of its own input (never for an output): Lights' character mask for the "Mask"
+	 * sampler, the shader pack's scene depth for a depth input, the long exposure's stack for the main picture. Null =
+	 * the pass's own input.
+	 */
+	public static com.mojang.blaze3d.textures.GpuTextureView inputOverride(String samplerName, boolean depthBuffer,
+			net.minecraft.resources.Identifier targetId) {
+		if ("Mask".equals(samplerName)) {
+			// Lights > LIGHTS: the characters' depth (CharMask); else the picture's own (the shader is told it has none)
+			com.mojang.blaze3d.textures.GpuTextureView mask = CharMask.view();
+			if (mask != null) {
+				return mask;
+			}
+		}
+		if (depthBuffer) {
+			com.mojang.blaze3d.textures.GpuTextureView depth = depthViewOverride();
+			if (depth != null && !depthSwapLogged) {
+				depthSwapLogged = true;
+				Photomode.LOGGER.info("[Photomode] depth input -> shader-pack texture");
+			}
+			return depth;
+		}
+		com.mojang.blaze3d.textures.GpuTextureView color = colorViewOverride();
+		return color != null && PostChain.MAIN_TARGET_ID.equals(targetId) ? color : null;
+	}
 }

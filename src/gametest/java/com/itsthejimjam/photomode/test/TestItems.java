@@ -13,15 +13,20 @@ import net.minecraftforge.registries.RegisterEvent;
 *///?}
 
 import net.minecraft.core.Registry;
+//? if >=1.21.2
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+//? if >=1.21.2 {
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
+//?}
 import net.minecraft.world.item.Item;
+//? if >=1.21.2 {
 import net.minecraft.world.item.equipment.EquipmentAssets;
 import net.minecraft.world.item.equipment.Equippable;
+//?}
 
 /** Another mod's sword and helmet, in no creative tab, for the Gear rows' test (drawn with the game's own looks). */
 //? if fabric {
@@ -33,6 +38,7 @@ public class TestItems {
 /*@Mod("photomode_test")
 public class TestItems {
 *///?}
+	//? if >=1.21.2 {
 	private static Item item(ResourceKey<Item> key, String model, Equippable worn) {
 		var p = new Item.Properties().setId(key).component(DataComponents.ITEM_MODEL, Identifier.withDefaultNamespace(model));
 		if (worn != null) {
@@ -40,36 +46,56 @@ public class TestItems {
 		}
 		return new Item(p);
 	}
+	//?}
 
-	private static void addAll(java.util.function.BiConsumer<ResourceKey<Item>, java.util.function.Supplier<Item>> add) {
-		var sword = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("othermod", "test_sword"));
-		add.accept(sword, () -> item(sword, "golden_sword", null));
-		var helmet = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("othermod", "test_helmet"));
-		add.accept(helmet, () -> item(helmet, "golden_helmet", Equippable.builder(EquipmentSlot.HEAD).setAsset(EquipmentAssets.GOLD).build()));
+	private static void addAll(java.util.function.BiConsumer<Identifier, java.util.function.Supplier<Item>> add) {
+		var sword = Identifier.fromNamespaceAndPath("othermod", "test_sword");
+		var helmet = Identifier.fromNamespaceAndPath("othermod", "test_helmet");
+		//? if >=1.21.2 {
+		add.accept(sword, () -> item(ResourceKey.create(Registries.ITEM, sword), "golden_sword", null));
+		add.accept(helmet, () -> item(ResourceKey.create(Registries.ITEM, helmet), "golden_helmet",
+				Equippable.builder(EquipmentSlot.HEAD).setAsset(EquipmentAssets.GOLD).build()));
+		//?} else {
+		/*// Before 1.21.2 an item's looks come from its id (the models in assets/othermod/models/item, whose parents are the
+		// golden sword's and helmet's), and only an ArmorItem is worn on the head and drawn there: one of gold's material.
+		add.accept(sword, () -> new Item(new Item.Properties()));
+		add.accept(helmet, () -> new net.minecraft.world.item.ArmorItem(net.minecraft.world.item.ArmorMaterials.GOLD,
+				net.minecraft.world.item.ArmorItem.Type.HELMET, new Item.Properties()));
+		*///?}
 	}
 
 	//? if fabric {
 	@Override
 	public void onInitialize() {
-		addAll((key, item) -> Registry.register(BuiltInRegistries.ITEM, key, item.get()));
+		addAll((id, item) -> Registry.register(BuiltInRegistries.ITEM, id, item.get()));
 	}
 	//?} else if neoforge {
 	/*// the game's registries take new entries only in their RegisterEvent here
 	public TestItems(IEventBus modBus) {
 		modBus.addListener(RegisterEvent.class, e -> {
 			if (e.getRegistryKey().equals(Registries.ITEM)) {
-				addAll((key, item) -> e.register(Registries.ITEM, key.identifier(), item));
+				addAll((id, item) -> e.register(Registries.ITEM, id, item));
 			}
 		});
 	}
 	*///?} else {
 	/*// the game's registries take new entries only in their RegisterEvent here
+	//? if >=1.21.6 {
 	public TestItems(FMLJavaModLoadingContext context) {
 		RegisterEvent.getBus(context.getModBusGroup()).addListener(e -> {
 			if (e.getRegistryKey().equals(Registries.ITEM)) {
-				addAll((key, item) -> e.register(Registries.ITEM, key.identifier(), item));
+				addAll((id, item) -> e.register(Registries.ITEM, id, item));
 			}
 		});
 	}
+	//?} else {
+	/^public TestItems() {   // Forge 47: no-argument constructor, the mod's own event bus from the loading context
+		FMLJavaModLoadingContext.get().getModEventBus().addListener((RegisterEvent e) -> {
+			if (e.getRegistryKey().equals(Registries.ITEM)) {
+				addAll((id, item) -> e.register(Registries.ITEM, id, item));
+			}
+		});
+	}
+	^///?}
 	*///?}
 }

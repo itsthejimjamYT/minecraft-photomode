@@ -6,6 +6,7 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 
 import net.minecraft.client.Minecraft;
+//? if >=1.21.9
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,6 +25,8 @@ public final class CharMask {
 	public static final String[] OPTIONS = {"Characters + Scene", "Characters Only", "Scene Only"};
 
 	private static boolean realGlow;
+	/** 1.21.2 .. 1.21.4: the game's next post chain (its outline chain) adds nothing (CharMaskChainMixin). */
+	public static boolean skipChain;
 	private static boolean forcedThisFrame;
 	/** Tiled photo: the mask of the whole photo, put together tile by tile like its depth. */
 	private static GpuTextureView bigView;
@@ -47,6 +50,7 @@ public final class CharMask {
 		return !ShaderPackCompat.shaderPackActive();
 	}
 
+	//? if >=1.21.9 {
 	/** From the render-state extraction of every entity. */
 	public static void tag(Entity entity, EntityRenderState state) {
 		if (state.outlineColor != 0) {
@@ -58,6 +62,21 @@ public final class CharMask {
 			forcedThisFrame = true;
 		}
 	}
+	//?} else {
+	/*/^* From the game's question whether an entity is drawn into the outline picture (it then takes the entity's team
+	    colour, white without a team): every living thing is, while the mask is wanted. ^/
+	public static boolean glowing(Entity entity, boolean glows) {
+		if (glows) {
+			realGlow = true;
+			return true;
+		}
+		if (entity instanceof LivingEntity && wanted()) {
+			forcedThisFrame = true;
+			return true;
+		}
+		return false;
+	}
+	*///?}
 
 	/** The game's outline effect and its blit onto the screen: only when something really glows. */
 	public static boolean hideOutline() {
@@ -79,12 +98,12 @@ public final class CharMask {
 			return null;
 		}
 		RenderTarget t = Mc.outlineTarget();
-		return t == null ? null : t.getDepthTextureView();
+		return t == null ? null : Mc.depthView(t);
 	}
 
 	public static GpuTexture outlineDepth() {
 		RenderTarget t = Mc.outlineTarget();
-		return t == null || !wanted() ? null : t.getDepthTexture();
+		return t == null || !wanted() ? null : Mc.depthTexture(t);
 	}
 
 	public static void setBig(GpuTexture tex) {

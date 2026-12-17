@@ -91,10 +91,10 @@ public final class LightParams {
 		b.putVec4(usable ? proj.m20() : 0.0f, CharMask.view() != null ? 1.0f : 0.0f, Lights.ambient(),
 				usable ? proj.m21() : 0.0f);
 
-		Vec3 cp = usable ? cam.position() : Vec3.ZERO;
-		Vector3fc fwd = usable ? cam.forwardVector() : null;
-		Vector3fc up = usable ? cam.upVector() : null;
-		Vector3fc left = usable ? cam.leftVector() : null;
+		Vec3 cp = usable ? McWorld.camPos(cam) : Vec3.ZERO;
+		Vector3fc fwd = usable ? McWorld.camForward(cam) : null;
+		Vector3fc up = usable ? McWorld.camUp(cam) : null;
+		Vector3fc left = usable ? McWorld.camLeft(cam) : null;
 		for (int i = 0; i < Lights.MAX; i++) {
 			Lights.Light l = i < Lights.count() ? Lights.get(i) : null;
 			if (!usable || l == null || !l.on) {
@@ -177,7 +177,7 @@ public final class LightParams {
 					return true;
 				}
 				if (buffer == null) {
-					buffer = RenderSystem.getDevice().createBuffer(
+					buffer = Mc.buffer(
 							() -> "photomode LightsConfig",
 							GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
 							(long) SIZE);

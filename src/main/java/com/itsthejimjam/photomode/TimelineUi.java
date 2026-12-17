@@ -265,7 +265,7 @@ public final class TimelineUi {
 		Ui.text(gr, read, bx + 4, y0 + 4 + (BTN_H - fb) / 2 - 1, fb, VALUE, false);
 		bx += Ui.textW(read, fb) + 14;
 		bx = button(gr, "+ TRACK", "track", bx, mx, my, !play, false) + 3;
-		bx = button(gr, "EXPORT VIDEO", "export", bx, mx, my, !play && VideoRecorder.supported(), false) + 3;
+		bx = button(gr, "EXPORT VIDEO", "export", bx, mx, my, !play && VideoGrab.supported(), false) + 3;
 		bx = button(gr, "...", "more", bx, mx, my, !play, false) + 3;
 		String hint = dragHead && !ctrlDown() ? "hold Ctrl to see the keyed camera, Shift snaps to keys"
 				: "WASD: move   right mouse: look   " + Photomode.keyName("play") + ": play   I / O: range   wheel on the time: zoom   wheel on the tracks: scroll   Ctrl+Z: undo";
@@ -495,7 +495,7 @@ public final class TimelineUi {
 	}
 
 	private static boolean ctrlDown() {
-		long win = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
+		long win = Input.window();
 		return GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_CONTROL) == GLFW.GLFW_PRESS
 				|| GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS;
 	}
@@ -504,7 +504,7 @@ public final class TimelineUi {
 		if (SettingsPanelScreen.shiftHeld()) {
 			return true;
 		}
-		long win = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
+		long win = Input.window();
 		return GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
 				|| GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
 	}
@@ -1242,7 +1242,7 @@ public final class TimelineUi {
 	}
 
 	public static boolean rightMouseHeld() {
-		long win = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
+		long win = Input.window();
 		return GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
 	}
 }

@@ -103,17 +103,133 @@ public final class Rig {
 		return new ModelPart.Cube(u, v, x, y, z, w, h, d, sp.gx, sp.gy, sp.gz, sp.mirror, sp.tw, sp.th, faces);
 	}
 
-	private static boolean same(ModelPart.Cube a, ModelPart.Cube b) {
-		if (a.polygons.length != b.polygons.length) {
+	/** A box's faces: per face its corners as {x, y, z (px, the part's own space), u, v}. */
+	private static float[][][] faces(ModelPart.Cube c) {
+		//? if >=1.21.2 {
+		float[][][] out = new float[c.polygons.length][][];
+		for (int i = 0; i < out.length; i++) {
+			ModelPart.Vertex[] vs = c.polygons[i].vertices();
+			out[i] = new float[vs.length][];
+			for (int k = 0; k < vs.length; k++) {
+				//? if >=1.21.9 {
+				out[i][k] = new float[] {vs[k].x(), vs[k].y(), vs[k].z(), vs[k].u(), vs[k].v()};
+				//?} else
+				/*out[i][k] = new float[] {vs[k].pos().x(), vs[k].pos().y(), vs[k].pos().z(), vs[k].u(), vs[k].v()};*/
+			}
+		}
+		return out;
+		//?} else {
+		/*/^ before 1.21.2 the faces are private: the box draws them into this list instead (corners / 16 when drawn) ^/
+		List<float[]> corners = new ArrayList<>();
+		//? if >=1.21 {
+		c.compile(new com.mojang.blaze3d.vertex.PoseStack().last(), new com.mojang.blaze3d.vertex.VertexConsumer() {
+			@Override
+			public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light,
+					float nx, float ny, float nz) {
+				corners.add(new float[] {x * 16.0f, y * 16.0f, z * 16.0f, u, v});
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x, float y, float z) {
+				return this;
+			}
+		}, 0, 0, -1);
+		//?} else {
+		/^c.compile(new com.mojang.blaze3d.vertex.PoseStack().last(), new com.mojang.blaze3d.vertex.VertexConsumer() {
+			@Override
+			public void vertex(float x, float y, float z, float r, float g, float b, float a, float u, float v, int overlay,
+					int light, float nx, float ny, float nz) {
+				corners.add(new float[] {x * 16.0f, y * 16.0f, z * 16.0f, u, v});
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer vertex(double x, double y, double z) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer color(int r, int g, int b, int a) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer uv(float u, float v) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer overlayCoords(int u, int v) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer uv2(int u, int v) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer normal(float x, float y, float z) {
+				return this;
+			}
+
+			@Override
+			public void endVertex() {
+			}
+
+			@Override
+			public void defaultColor(int r, int g, int b, int a) {
+			}
+
+			@Override
+			public void unsetDefaultColor() {
+			}
+		}, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f);
+		^///?}
+		float[][][] out = new float[corners.size() / 4][4][];
+		for (int i = 0; i < corners.size(); i++) {
+			out[i / 4][i % 4] = corners.get(i);
+		}
+		return out;
+		*///?}
+	}
+
+	private static boolean same(ModelPart.Cube ca, ModelPart.Cube cb) {
+		float[][][] a = faces(ca), b = faces(cb);
+		if (a.length != b.length) {
 			return false;
 		}
-		for (int i = 0; i < a.polygons.length; i++) {
-			for (ModelPart.Vertex va : a.polygons[i].vertices()) {
+		for (int i = 0; i < a.length; i++) {
+			for (float[] va : a[i]) {
 				boolean found = false;
-				for (ModelPart.Vertex vb : b.polygons[i].vertices()) {
-					found |= Math.abs(va.x() - vb.x()) < 1e-3f && Math.abs(va.y() - vb.y()) < 1e-3f
-							&& Math.abs(va.z() - vb.z()) < 1e-3f && Math.abs(va.u() - vb.u()) < 1e-4f
-							&& Math.abs(va.v() - vb.v()) < 1e-4f;
+				for (float[] vb : b[i]) {
+					found |= Math.abs(va[0] - vb[0]) < 1e-3f && Math.abs(va[1] - vb[1]) < 1e-3f
+							&& Math.abs(va[2] - vb[2]) < 1e-3f && Math.abs(va[3] - vb[3]) < 1e-4f
+							&& Math.abs(va[4] - vb[4]) < 1e-4f;
 				}
 				if (!found) {
 					return false;
@@ -129,13 +245,13 @@ public final class Rig {
 	 */
 	private static Spec derive(ModelPart.Cube c) {
 		float minU = 9, minV = 9, lx = Float.MAX_VALUE, ly = Float.MAX_VALUE, lz = Float.MAX_VALUE;
-		for (ModelPart.Polygon p : c.polygons) {
-			for (ModelPart.Vertex v : p.vertices()) {
-				minU = Math.min(minU, v.u());
-				minV = Math.min(minV, v.v());
-				lx = Math.min(lx, v.x());
-				ly = Math.min(ly, v.y());
-				lz = Math.min(lz, v.z());
+		for (float[][] p : faces(c)) {
+			for (float[] v : p) {
+				minU = Math.min(minU, v[3]);
+				minV = Math.min(minV, v[4]);
+				lx = Math.min(lx, v[0]);
+				ly = Math.min(ly, v[1]);
+				lz = Math.min(lz, v[2]);
 			}
 		}
 		float[] sizes = {64, 32, 128, 16, 256, 48, 96, 512};

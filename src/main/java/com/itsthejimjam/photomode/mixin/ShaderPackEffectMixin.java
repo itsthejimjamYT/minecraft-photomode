@@ -23,15 +23,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Runs the filter's effect chain for the shader-pack path, injected at the end of
- * {@code GameRenderer.render} just before the GUI is drawn — so the DoF / grade / grain
+ * {@code GameRenderer.render} just before the GUI is drawn (before 1.21.6: at the depth clear that starts the GUI) — so the DoF / grade / grain
  * land on the composited level but never on the HUD.
  */
 @Mixin(GameRenderer.class)
 public class ShaderPackEffectMixin {
 
+	//? if >=1.21.5 {
 	@Shadow
 	@Final
 	private CrossFrameResourcePool resourcePool;
+	//?} else
+	/*private final CrossFrameResourcePool resourcePool = CrossFrameResourcePool.SHARED;*/
 
 	/** Before the frame renders, grow the real OS window to the capture size (once per shot). */
 	//? if >=26.3 {
@@ -53,14 +56,18 @@ public class ShaderPackEffectMixin {
 					value = "INVOKE",
 					//? if >=26.2 {
 					target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
-					//?} else
-					/*target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))*/
+					//?} else if >=1.21.6 {
+					/*target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+					*///?} else if >=1.21.2 {
+					/*target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(I)V", ordinal = 0))
+					*///?} else
+					/*target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(IZ)V", ordinal = 0))*/
 	private void photomode$afterLevel(CallbackInfo ci) {
 		if (FilterSession.isActive() && PhotoCapture.tiling()) {
 			Minecraft client = Minecraft.getInstance();
 			boolean withPack = ShaderPackCompat.shaderPackActive();
 			if (withPack) {
-				PhotoCapture.copyTile(Mc.main().getColorTexture(),
+				PhotoCapture.copyTile(Mc.colorTexture(Mc.main()),
 						ShaderPackCompat.sceneDepthTexture());
 			}
 			if (PhotoCapture.wantsFinal()) {
@@ -68,7 +75,7 @@ public class ShaderPackEffectMixin {
 				try {
 					all = com.itsthejimjam.photomode.Photo16.wantedNow()
 							? com.itsthejimjam.photomode.Photo16.chain(withPack ? ShaderPackCompat.chainName() : "dof")
-							: client.getShaderManager().getPostChain(Photomode.id(withPack ? ShaderPackCompat.chainName() : "dof"),
+							: Mc.postChain(Photomode.id(withPack ? ShaderPackCompat.chainName() : "dof"),
 									LevelTargetBundle.MAIN_TARGETS);
 				} catch (Throwable t) {
 					Photomode.LOGGER.error("[Photomode] effect chain failed to load for the tiled photo", t);
@@ -91,8 +98,7 @@ public class ShaderPackEffectMixin {
 		PostChain chain;
 		boolean sixteen = com.itsthejimjam.photomode.Photo16.wantedNow();
 		try {
-			chain = sixteen ? com.itsthejimjam.photomode.Photo16.chain(ShaderPackCompat.chainName()) : mc.getShaderManager()
-					.getPostChain(Photomode.id(ShaderPackCompat.chainName()), LevelTargetBundle.MAIN_TARGETS);
+			chain = sixteen ? com.itsthejimjam.photomode.Photo16.chain(ShaderPackCompat.chainName()) : Mc.postChain(Photomode.id(ShaderPackCompat.chainName()), LevelTargetBundle.MAIN_TARGETS);
 		} catch (Throwable t) {
 			if (!FilterSession.shaderPathLogged) {
 				FilterSession.shaderPathLogged = true;
@@ -151,8 +157,12 @@ public class ShaderPackEffectMixin {
 					value = "INVOKE",
 					//? if >=26.2 {
 					target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
-					//?} else
-					/*target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))*/
+					//?} else if >=1.21.6 {
+					/*target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+					*///?} else if >=1.21.2 {
+					/*target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(I)V", ordinal = 0))
+					*///?} else
+					/*target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(IZ)V", ordinal = 0))*/
 	private void photomode$videoFrame(CallbackInfo ci) {
 		com.itsthejimjam.photomode.VideoGrab.onFrameEnd(Mc.main());
 	}

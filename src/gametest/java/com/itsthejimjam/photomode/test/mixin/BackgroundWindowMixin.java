@@ -41,7 +41,36 @@ public class BackgroundWindowMixin {
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_X, -20000);
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_Y, -20000);
 	}
-	//?} else {
+	//?} else if neoforge && <1.21.11 {
+	/*// NeoForge 21.1: Window's constructor hands the creation to FML (ImmediateWindowHandler.setupMinecraftWindow); with
+	// the early window off that is NeoForge's NoVizFallback, whose glfwCreateWindow takes the hints set here
+	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "<init>", at = @At(value = "INVOKE",
+			target = "Lnet/neoforged/fml/loading/ImmediateWindowHandler;setupMinecraftWindow(Ljava/util/function/IntSupplier;Ljava/util/function/IntSupplier;Ljava/util/function/Supplier;Ljava/util/function/LongSupplier;)J"))
+	private long photomodeTest$background(java.util.function.IntSupplier w, java.util.function.IntSupplier h,
+			java.util.function.Supplier<String> title, java.util.function.LongSupplier monitor,
+			com.llamalad7.mixinextras.injector.wrapoperation.Operation<Long> original) {
+		GLFW.glfwWindowHint(GLFW.GLFW_FOCUSED, GLFW.GLFW_FALSE);
+		GLFW.glfwWindowHint(GLFW.GLFW_FOCUS_ON_SHOW, GLFW.GLFW_FALSE);
+		GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
+		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_X, -20000);
+		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_Y, -20000);
+		return original.call(w, h, title, monitor);
+	}
+	*///?} else if forge && <1.20.2 {
+	/*// Forge 47: the same hand-off (its own NoVizFallback); GLFW 3.3 of 1.20.1 has no position hints
+	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "<init>", at = @At(value = "INVOKE",
+			target = "Lnet/minecraftforge/fml/loading/ImmediateWindowHandler;setupMinecraftWindow(Ljava/util/function/IntSupplier;Ljava/util/function/IntSupplier;Ljava/util/function/Supplier;Ljava/util/function/LongSupplier;)J"))
+	private long photomodeTest$background(java.util.function.IntSupplier w, java.util.function.IntSupplier h,
+			java.util.function.Supplier<String> title, java.util.function.LongSupplier monitor,
+			com.llamalad7.mixinextras.injector.wrapoperation.Operation<Long> original) {
+		GLFW.glfwWindowHint(GLFW.GLFW_FOCUSED, GLFW.GLFW_FALSE);
+		GLFW.glfwWindowHint(GLFW.GLFW_FOCUS_ON_SHOW, GLFW.GLFW_FALSE);
+		GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
+		long window = original.call(w, h, title, monitor);
+		GLFW.glfwSetWindowPos(window, -20000, -20000);
+		return window;
+	}
+	*///?} else {
 	/*@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "<init>", at = @At(value = "INVOKE",
 			target = "Lorg/lwjgl/glfw/GLFW;glfwCreateWindow(IILjava/lang/CharSequence;JJ)J"))
 	private long photomodeTest$background(int w, int h, CharSequence title, long monitor, long share,
@@ -49,9 +78,15 @@ public class BackgroundWindowMixin {
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUSED, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUS_ON_SHOW, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
+		//? if >=1.21 {
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_X, -20000);
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_Y, -20000);
 		return original.call(w, h, title, monitor, share);
+		//?} else {
+		/^long window = original.call(w, h, title, monitor, share);
+		GLFW.glfwSetWindowPos(window, -20000, -20000);   // (GLFW 3.3 of 1.20.1 has no position hints)
+		return window;
+		^///?}
 	}
 	*///?}
 
