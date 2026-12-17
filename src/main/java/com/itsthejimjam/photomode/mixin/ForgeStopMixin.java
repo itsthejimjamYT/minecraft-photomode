@@ -1,6 +1,6 @@
 package com.itsthejimjam.photomode.mixin;
 
-//? if forge {
+//? if forge || (neoforge && <1.21.11) {
 /*import com.itsthejimjam.photomode.Loader;
 
 import net.minecraft.client.Minecraft;
@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/^* Forge only (left out of the other loaders' mixin list): the client-stopping moment Fabric and NeoForge have as an event. ^/
+/^* Forge, and NeoForge before 1.21.11 (left out of the other mixin lists): the client-stopping moment the others have as an event. ^/
 @Mixin(Minecraft.class)
 public class ForgeStopMixin {
 	// Fabric's CLIENT_STOPPING comes right at the start of this method too (its "Stopping!" log line)
