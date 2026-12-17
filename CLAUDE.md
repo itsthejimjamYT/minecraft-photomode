@@ -30,6 +30,9 @@ side, "unless we can get it working entirely as client side"). Wish: Fabric, For
   shaders; its TILT rerun and Iris, then 1.20.1 Fabric + Forge), `neoforge` mv-neoforge (NeoForge 26.2 done but MP; Forge
   26.2 starts; then 26.1.2, 1.21.11, 26.3, 26.4), `between` mv-between (Fabric 1.21.10 nearly done, 1.21.8, 1.21.4, 1.20.6,
   1.20.4), `legacy` mv-legacy (Fabric 1.19.2, 1.18.2, just begun), `test` (queues, detached), `tilt` (merged, free).
+- **Installed in James's profile 2026-12-17:** cd5a96e (tilt-shift, exposure, shader depth and blur distance fixes); the one before: `_scratch/installed-backup/photomode-0.1.0_9c8a782.jar`.
+- Blur distance (cd5a96e): TILT 30/30 on 26.2 and 1.21.11, 29/29 on 26.2 with Iris. mv-neoforge merged (e.g. Loader.java), not yet rerun in the game on Fabric.
+- **James wants a public release** (2026-12-17), "widely available".
 - Next: review + merge those branches here, rerun every version x loader x shaders on the merged code, NeoForge / Forge for
   the versions before 1.21.11, `collect` the jars, then James tests.
 
