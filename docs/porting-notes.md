@@ -462,7 +462,10 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   Forge 1.21.11 61.1.0 does NOT compile: `ForgeLayeredDraw.ITEM_HOTBAR` and the other hotbar layer names come with
   61.1.12 ("Split hotbar rendering into components", #10868, Forge changelog); 61.1.12 compiles, 0 problems.
   Forge 26.1.2 64.1.0, 26.2 65.1.0, 26.3 66.1.0, 26.4 67.0.0: compile, 0 problems. NeoForge 21.11.42, 26.1.2.71,
-  26.3.0.76: compile, 0 problems. A test run against a lower build: `env 'ORG_GRADLE_PROJECT_pm.loader.<node>=<build>'
+  26.2.0.57, 26.3.0.76: compile, 0 problems. These minimums are checked by compiling and check_mixins only, NOT by
+  running the game on them (spot check 2026-12-17: FOCUS on Forge 65.1.0 and NeoForge 26.2.0.57 for 26.2, run with
+  `env 'ORG_GRADLE_PROJECT_pm.loader.<node>=<build>'`: same lines and pictures as the reference). Both 26.4
+  lines keep the compiled build: only betas exist there. A test run against a lower build: `env 'ORG_GRADLE_PROJECT_pm.loader.<node>=<build>'
   bash tools/suite.sh <node> ...` (Gradle takes project properties from such variables; the harness is unchanged).
 - check_mixins loads only the patched jar of the build in use: ModDevGradle keeps the jars of every build it was
   pointed at in `build/moddev/artifacts`, and mixing them hid which build was checked.
