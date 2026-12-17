@@ -31,7 +31,10 @@ final class HideWindows {
 			@Override
 			public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] exc) {
 				MethodVisitor mv = super.visitMethod(access, name, desc, sig, exc);
-				if (!(name.startsWith("tinyfd_") || name.startsWith("ntinyfd_")) || (access & Opcodes.ACC_NATIVE) != 0) {
+				// tinyfd_getGlobalChar / getGlobalInt / setGlobalInt are settings, not dialogs: 26.x's start-up reads
+				// tinyfd_version through getGlobalChar and stops on null
+				if (!(name.startsWith("tinyfd_") || name.startsWith("ntinyfd_")) || name.contains("Global")
+						|| (access & Opcodes.ACC_NATIVE) != 0) {
 					return mv;
 				}
 				return answerAtOnce(mv, desc);
