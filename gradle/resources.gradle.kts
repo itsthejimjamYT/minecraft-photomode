@@ -36,6 +36,9 @@ tasks.named<ProcessResources>("processResources") {
 	if (pmTriangle) filesMatching("**/post_effect/*.json") { filter { line -> line.replace("core/screenquad", "core/screentriangle") } }
 	// 1.21.5 .. 1.21.9 (1.21.8 checked) have it as post/screenquad (a quad, with the SamplerInfo block PostPass fills in).
 	inputs.property("postQuad", pmPostQuad)
+	// the probe's own vertex shader there (shaders/post/probequad.vsh says why); before the line below, which would
+	// otherwise turn it into post/screenquad
+	if (pmPostQuad) filesMatching("**/post_effect/afprobe.json") { filter { line -> line.replace("minecraft:core/screenquad", "photomode:post/probequad") } }
 	if (pmPostQuad) filesMatching("**/post_effect/*.json") { filter { line -> line.replace("minecraft:core/screenquad", "minecraft:post/screenquad") } }
 	// 26.3 compiles shaders through SPIR-V: "#include", and what goes in and out is numbered.
 	inputs.property("spirv", pmSpirv)
