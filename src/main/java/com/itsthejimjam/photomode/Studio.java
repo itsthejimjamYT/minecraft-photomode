@@ -1029,6 +1029,7 @@ public final class Studio {
 			return;
 		}
 		r.add(SideWindow.heading("Gear"));
+		r.add(searchRow());
 		boolean lefty = a.entity.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT, two = slots.contains(EquipmentSlot.OFFHAND);
 		for (EquipmentSlot s : slots) {
 			String label = switch (s) {
@@ -1036,8 +1037,9 @@ public final class Studio {
 				case OFFHAND -> lefty ? "RIGHT HAND" : "LEFT HAND";
 				default -> McWorld.animalArmor(a.entity, s) ? "ARMOR" : s.getName().toUpperCase(Locale.ROOT);
 			};
-			List<ItemEntry> l = gearFor(a.entity, s);
 			String now = wants(a, s);
+			// what Search leaves; the item that is on stays in the list
+			List<ItemEntry> l = gearFor(a.entity, s).stream().filter(e -> found(e.name()) || e.id().equals(now)).toList();
 			String[] opts = new String[l.size() + 2];
 			opts[0] = "Default";
 			opts[1] = "None";
@@ -1051,7 +1053,8 @@ public final class Studio {
 			int at = cur;   // -1: something put on from Add Items
 			java.util.function.IntConsumer pick = i -> setGear(a, s, i == 0 ? null : i == 1 ? "" : l.get(i - 2).id());
 			r.add(SideWindow.choice(label, at >= 0 ? opts[at] : stack(now).getHoverName().getString(),
-					d -> pick.accept(Math.floorMod(Math.max(at, 0) + d, opts.length))).options(opts, Math.max(at, 0), pick));
+					d -> pick.accept(Math.floorMod(Math.max(at, 0) + d, opts.length))).options(opts, Math.max(at, 0), pick)
+					.reset(() -> setGear(a, s, null)));
 		}
 	}
 
@@ -1532,20 +1535,52 @@ public final class Studio {
 
 	/** A username is being typed: every key belongs to it. */
 	static boolean naming() {
-		return naming && section == 1 && !page;
+		return naming && section == 1 && !page || finding && (page || section == 2);
 	}
 
 	static void stopNaming() {
 		naming = false;
+		finding = false;
+	}
+
+	// ---- Search: part of an item's name, typed; narrows the gear lists and Add Items (James 2026-12-17)
+	private static boolean finding;
+	private static String typedItem = "";
+
+	private static boolean found(String name) {
+		return typedItem.isEmpty() || name.toLowerCase(Locale.ROOT).contains(typedItem.toLowerCase(Locale.ROOT));
+	}
+
+	private static SideWindow.Row searchRow() {
+		return SideWindow.button("Search", finding ? typedItem + "_" : typedItem.isEmpty() ? "Type" : typedItem,
+				() -> finding = !finding).reset(() -> {
+					typedItem = "";
+					finding = false;
+				});
 	}
 
 	static void nameChar(int c) {
+		if (finding && (page || section == 2)) {
+			if (typedItem.length() < 24 && (c == ' ' || c == '_' || c == '-' || Character.isLetterOrDigit(c))) {
+				typedItem += (char) c;
+			}
+			return;
+		}
 		if (typedName.length() < 16 && (c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_')) {
 			typedName += (char) c;
 		}
 	}
 
 	static void nameKey(KeyEvent e) {
+		if (finding && (page || section == 2)) {
+			int k = Input.key(e);
+			if (e.isEscape() || k == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || k == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+				finding = false;
+			} else if (k == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE) {
+				typedItem = typedItem.substring(0, Math.max(0, typedItem.length() - 1));
+			}
+			return;
+		}
 		if (e.isEscape()) {
 			naming = false;
 		} else if (Input.key(e) == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE) {
@@ -1767,7 +1802,7 @@ public final class Studio {
 
 	private static List<ItemEntry> items;
 	private static int itemLetter;
-	private static final String[] LETTERS = "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z".split(" ");
+	private static final String[] LETTERS = "All A B C D E F G H I J K L M N O P Q R S T U V W X Y Z".split(" ");
 
 	private static List<ItemEntry> items() {
 		if (items == null) {
@@ -1866,13 +1901,13 @@ public final class Studio {
 			r.add(SideWindow.choice("Type", types[itemType], d -> itemType = Math.floorMod(itemType + d, types.length))
 					.options(types, itemType, i -> itemType = i));
 			java.util.Set<String> inType = itemType > 0 ? itemTabIds.get(itemType - 1) : null;
-			// the game has some 1,400 items: one letter at a time
+			r.add(searchRow());
 			r.add(SideWindow.choice("Quick Jump", LETTERS[itemLetter],
 					d -> itemLetter = Math.floorMod(itemLetter + d, LETTERS.length)).options(LETTERS, itemLetter,
 							i -> itemLetter = i));
-			char want = LETTERS[itemLetter].charAt(0);
+			char want = itemLetter == 0 ? 0 : LETTERS[itemLetter].charAt(0);
 			for (ItemEntry e : items()) {
-				if (!e.name.isEmpty() && Character.toUpperCase(e.name.charAt(0)) == want
+				if (!e.name.isEmpty() && (want == 0 || Character.toUpperCase(e.name.charAt(0)) == want) && found(e.name)
 						&& (inType == null || inType.contains(e.id))) {
 					r.add(SideWindow.button(e.id, "+ Add", () -> addItem(e.id)).shown(e.name).enabled(!full));
 				}
