@@ -76,6 +76,6 @@ powershell -NoProfile -c "Get-CimInstance Win32_Process -Filter \"Name='java.exe
 } > $P/report.txt
 cat $P/report.txt
 # the focus distance: within 5 % of where the + mark's ray meets the test world's floor
-FOK=$(grep -a 'focus distance: held' "$LOG" | head -1 | awk '{h=$5+0; for(i=1;i<=NF;i++) if($i=="ray") f=$(i+1)+0; print (h>0 && f>0 && (h-f)/f<0.05 && (f-h)/f<0.05) ? "ok" : "off"}')
+FOK=$(grep -a 'focus distance: held' "$LOG" | head -1 | sed -E 's/.*held ([0-9.]+).*the floor along the ray ([0-9.]+).*/\1 \2/' | awk '{h=$1+0; f=$2+0; print (h>0 && f>0 && (h-f)/f<0.05 && (f-h)/f<0.05) ? "ok" : "off"}')   # the line's start differs by loader
 echo "focus: $FOK"
 grep -q '\[pmprod\] photo saved' "$LOG" && grep -q '\[pmprod\] video saved' "$LOG" && [ $rc = 0 ] && [ "$FOK" = ok ] && echo "PASS" || echo "FAIL"
