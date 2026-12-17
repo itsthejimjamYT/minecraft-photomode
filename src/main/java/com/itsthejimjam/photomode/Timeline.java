@@ -1118,7 +1118,7 @@ public final class Timeline {
 			return false;
 		}
 		double s = rangeStart(), e = rangeEnd();
-		if (export || head < s - 1e-6 || head > e + 1e-6) {
+		if (export || head < s - 1e-6 || head > e - 1e-6) {   // at the end: play again from the start
 			head = s;
 		}
 		playFrom = head;
