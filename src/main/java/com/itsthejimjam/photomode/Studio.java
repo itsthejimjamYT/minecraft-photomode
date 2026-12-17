@@ -952,7 +952,8 @@ public final class Studio {
 			//? if <1.20.5 {
 			/*// an animal's armor is worn in the CHEST slot here, whose type is the people's armor type: an animal is a
 			// character whose renderer draws no worn armor (a cow was offered chestplates it can't show)
-			animal = !drawsArmor(e);
+			// (the head slot keeps the people's list: helmets, heads and pumpkins are drawn by the head layer, as on a villager)
+			animal = s != EquipmentSlot.HEAD && !drawsArmor(e);
 			*///?}
 			for (Item i : BuiltInRegistries.ITEM) {
 				if (McWorld.wearable(i, e, s, animal)) {
