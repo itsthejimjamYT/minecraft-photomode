@@ -35,6 +35,16 @@ public class OptionsMixin implements OptionsHooks {
 		pm$walk(false);
 	}
 
+	//? if <1.19.3 {
+	/*@org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final
+	private it.unimi.dsi.fastutil.objects.Object2FloatMap<net.minecraft.sounds.SoundSource> sourceVolumes;
+
+	@Override
+	public void pm$setVolume(net.minecraft.sounds.SoundSource source, float volume) {
+		sourceVolumes.put(source, volume);
+	}
+	*///?}
+
 	@Override
 	public void pm$restoreDefaults() {
 		pm$walk(true);

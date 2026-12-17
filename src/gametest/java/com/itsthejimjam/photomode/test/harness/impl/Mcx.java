@@ -193,7 +193,7 @@ public final class Mcx {
 		//? if >=1.19.3 {
 		o.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MUSIC).set(0.0);
 		//?} else
-		/*o.setSoundCategoryVolume(net.minecraft.sounds.SoundSource.MUSIC, 0.0f);*/
+		/*((OptionsHooks) o).pm$setVolume(net.minecraft.sounds.SoundSource.MUSIC, 0.0f);*/
 		//? if >=1.21.11 {
 		o.maxAnisotropyBit().set(0);
 		o.chunkSectionFadeInTime().set(0.0);
