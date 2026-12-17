@@ -58,14 +58,12 @@ public abstract class OutlineDepthMixin extends net.minecraft.client.renderer.Re
 		super(null, null, null, 0, false, false, null, null);
 	}
 
-	/^ the outline type is made by a lambda of the class's static OUTLINE function (its name as the game files have it) ^/
-	@org.spongepowered.asm.mixin.injection.Redirect(
-			// Fabric: intermediary name; NeoForge 21.1 / Forge 47: Mojang's (their dev jars; Forge's refmap maps it)
-			//? if fabric {
-			method = "method_34844",
-			//?} else
-			/^method = "lambda$static$0(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/renderer/RenderStateShard$CullStateShard;)Lnet/minecraft/client/renderer/RenderType;",^/
-			at = @At(value = "FIELD",
+	/^ the outline type is made by a lambda of the class's static OUTLINE function (its name as the game files have it:
+	   Fabric's intermediary name, NeoForge's / Forge's Mojang name; Forge 47's refmap turns that into SRG m_285705_) ^/
+	//? if fabric {
+	@org.spongepowered.asm.mixin.injection.Redirect(method = "method_34844", at = @At(value = "FIELD",
+	//?} else
+	/^@org.spongepowered.asm.mixin.injection.Redirect(method = "lambda$static$0", at = @At(value = "FIELD",^/
 			target = "Lnet/minecraft/client/renderer/RenderType$CompositeRenderType;NO_DEPTH_TEST:Lnet/minecraft/client/renderer/RenderStateShard$DepthTestStateShard;"))
 	private static net.minecraft.client.renderer.RenderStateShard.DepthTestStateShard photomode$outlineDepth() {
 		return LEQUAL_DEPTH_TEST;

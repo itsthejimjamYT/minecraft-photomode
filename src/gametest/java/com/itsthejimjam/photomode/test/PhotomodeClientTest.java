@@ -52,6 +52,9 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			throw new RuntimeException(e);
 		}
 
+		// the folder is kept in the mod's settings, so without this it depended on which part ran before
+		context.runOnClient(mc -> PhotoCapture.setSaveDir(outDir.toFile()));
+
 		// PM_MP=1: gameplay takes on a server
 		if (System.getenv("PM_MP") != null) {
 			LongSteps.multiplayer(context, this);

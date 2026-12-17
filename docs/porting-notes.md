@@ -345,6 +345,19 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
 
 
 
+### Lowest loader builds and release jars (2026-12-17)
+- The metadata's loader range starts at `deps.<loader>_min` (stonecutter.properties.toml), not the line's major
+  version: it must be a build this version was compiled and checked against. `-Ppm.loader=<build>` builds against
+  another build (`PM_LOADER=<build>` for `tools/check_mixins.py`, which otherwise reads the toml's build).
+- First stable builds (maven-metadata / promotions, read 2026-12-17). NeoForge: 21.11.42, 26.1.2.71, 26.2.0.57,
+  26.3.0.76; 26.4 has only -beta builds. Forge builds are betas until x.1.0: 61.1.0, 64.1.0, 65.1.0, 66.1.0; 26.4 has
+  only 67.0.x. (Forge recommended: 1.21.11 61.2.4, 26.1.2 64.1.7, 26.2 65.1.9, 26.3 66.1.12; 1.20.1 47.4.28,
+  1.21.1 52.1.20.)
+- `tools/check_jar.py <jar>...` checks a release jar: one loader's metadata, the mixin list named where that loader
+  reads it (Fabric json, NeoForge / Forge `[[mixins]]`, Forge also the manifest's MixinConfigs), every listed mixin
+  in the jar, the refmap when named (Forge 1.20.1: SRG names), no test / harness files, and prints the ranges.
+  NeoForge jars carry no pack.mcmeta (NeoForge makes one); Forge's need theirs.
+
 ### NeoForge 1.21.1 and Forge 1.20.1 (mv-old, 2026-12-17)
 - **NeoForge 21.1.268 / FML 4.0.45:** no ClientStoppingEvent (ForgeStopMixin at the head of Minecraft.destroy, as on
   Forge); key categories are names in each mapping before 1.21.9; HUD parts are VanillaGuiLayers method handles in
