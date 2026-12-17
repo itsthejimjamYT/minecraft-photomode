@@ -51,7 +51,7 @@ java {
 
 // The resource steps shared by every loader: gradle/resources.gradle.kts.
 extra["pm.props"] = mapOf("version" to "${sc.properties["mod.version"]}", "minecraft" to "${sc.properties["mod.mc_compat"]}",
-	"java" to "$javaVersion", "loader" to "${sc.properties["deps.forge"]}".substringBefore('.'))
+	"java" to "$javaVersion", "loader" to sc.properties["deps.forge_min"])   // the lowest build checked to work
 extra["pm.meta"] = listOf("META-INF/mods.toml")
 extra["pm.drop"] = listOf("fabric.mod.json", "META-INF/neoforge.mods.toml")
 extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() }
