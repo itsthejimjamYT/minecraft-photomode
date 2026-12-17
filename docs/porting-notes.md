@@ -407,6 +407,17 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   steps (1/1); off, it uses the modeled 0.33 stops a step and stays at 1/2. The test's "the same" only holds when the
   game's picture is as bright as 26.2's: not a port bug. EXPO the same way: each view settles 1..2 steps longer.
 
+### Shader mods for 1.19.2 / 1.18.2 (Modrinth, 2026-12-17; set up, NOT run yet)
+In `_scratch/pm_iris/<version-loader>/mods` (bgtest.sh `iris` takes them from there), newest for each version, sha512
+checked against Modrinth: Fabric 1.19.2 Iris 1.6.11 + Sodium 0.4.4 (build 18), Fabric 1.18.2 Iris 1.6.11 + Sodium
+0.4.1 (build 15); Forge 1.19.2 Oculus 1.6.9a + Rubidium 0.6.2c, Forge 1.18.2 Oculus 1.6.4 + Rubidium 0.5.6 (Oculus
+needs Rubidium on these versions; Embeddium also exists for both, Oculus's Modrinth dependency names Rubidium).
+Windows: no tinyfd / glfw window / AWT call in Sodium / Rubidium; Iris / Oculus have LaunchWarn (the jar's Main-Class,
+only when the jar is started by itself) and FileDialogUtil (shader-pack menu's import / export buttons, never pressed).
+Runs: `suite.sh <v> iris FOCUS SCENE full` (+ TILT on Fabric), against base_26.2_iris_ae.
+- **Exposure reruns (current code):** 1.19.2-fabric FB, SWING, EXPO, GEAR, LOOK, MP, REPLAY settle at 0.8" as the
+  other parts; the two 1/3 lines were runs from before 0acbe9b (06:39, 07:11).
+
 ### Fabric 1.16.5: first look (2026-12-17), NOT in settings.gradle
 Tried with `match("1.16.5", "fabric")`, Fabric API 0.42.0+1.16: Loom fetches and maps 1.16.5 fine; compileJava gives a
 first wave of 90 errors (javac stops attributing after these; more will follow). Read in the 1.16.5 jar:
