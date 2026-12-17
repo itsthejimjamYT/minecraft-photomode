@@ -74,7 +74,7 @@ public final class ExposureParams {
 		if (level == null) {
 			return 1.0;
 		}
-		double daylight = 1.0 - Mc.clamp(level.getSkyDarken() / 11.0, 0.0, 1.0);
+		double daylight = 1.0 - Mc.clamp(McWorld.skyDarken(level) / 11.0, 0.0, 1.0);
 		double night = 1.0 - daylight;
 		return Mc.clamp(NIGHT_FLOOR + (1.0 - NIGHT_FLOOR) * daylight + night * MOON_GAIN, NIGHT_FLOOR, 1.1);
 	}

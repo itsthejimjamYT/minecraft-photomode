@@ -1,0 +1,22 @@
+# The background tests as a mod of their own (NeoForge; Fabric: fabric.mod.json). Never part of the shipped jar.
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "photomode_test"
+version = "1.0.0"
+displayName = "Photomode background tests"
+
+[[mixins]]
+config = "photomode-harness.mixins.json"
+
+[[mixins]]
+config = "photomode-test.mixins.json"
+
+[[dependencies.photomode_test]]
+modId = "photomode"
+type = "required"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "CLIENT"

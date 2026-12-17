@@ -2,11 +2,6 @@ package com.itsthejimjam.photomode;
 
 import java.util.Locale;
 
-//? if >=1.21.6
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-
-//? if >=1.21
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
@@ -14,10 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * hint lines and the notice line. Drawn as the Zelda photo mode draws it
  * (docs/zelda-ui-spec.md 4.5, 3.13), in {@link Ui} units and its font.
  */
-//? if >=1.21.6 {
-public final class SettingsOverlay implements HudElement {
-//?} else
-/*public final class SettingsOverlay {*/
+public final class SettingsOverlay {
 
 	private static final int BAR_COLOR = 0xFF000000;
 	private static final int GRID_COLOR = 0x40FFFFFF;
@@ -31,17 +23,8 @@ public final class SettingsOverlay implements HudElement {
 	private static final int METER_WARN = 0xFFF2C14E;
 	private static final int METER_CLIP = 0xFFF25C5C;
 
-	// (HudRenderCallback hands render() a DeltaTracker, before 1.21 a float)
-	//? if >=1.21.6
-	@Override
-	//? if >=26.4 {
-	/*public void extractRenderState(GuiGraphicsExtractor graphics) {
-	*///?} else if >=26.1 {
-	public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-	//?} else if >=1.21 {
-	/*public void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-	*///?} else
-	/*public void render(GuiGraphicsExtractor graphics, Object partialTick) {*/
+	/** Each frame over the game's HUD ({@link Loader#hud}). */
+	static void drawHud(GuiGraphicsExtractor graphics) {
 		if (!FilterSession.isActive()) {
 			return;
 		}

@@ -1,15 +1,5 @@
 package com.itsthejimjam.photomode;
 
-
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-//? if >=1.21.6 {
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-//?} else
-/*import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;*/
-
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 //? if >=1.21.9
@@ -26,7 +16,7 @@ import org.slf4j.LoggerFactory;
  * everything else — the settings panel, the shutter, the render mixins — only does
  * anything while a session is active.
  */
-public final class Photomode implements ClientModInitializer {
+public final class Photomode {
 	public static final String MOD_ID = "photomode";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
@@ -35,9 +25,9 @@ public final class Photomode implements ClientModInitializer {
 	}
 
 	//? if >=1.21.9 {
-	private static final KeyMapping.Category CATEGORY = new KeyMapping.Category(id("main"));
+	static final KeyMapping.Category CATEGORY = new KeyMapping.Category(id("main"));
 	//?} else
-	/*private static final String CATEGORY = "key.categories.photomode.main";*/
+	/*static final String CATEGORY = "key.categories.photomode.main";*/
 
 	private static KeyMapping photoKey;
 	private static KeyMapping panelKey;
@@ -63,8 +53,8 @@ public final class Photomode implements ClientModInitializer {
 		return panelKey;
 	}
 
-	@Override
-	public void onInitializeClient() {
+	/** The mod's start, from the loader ({@link Loader}). */
+	static void init() {
 		JbsConfig.load();
 		CustomRecipes.load();
 
@@ -104,23 +94,11 @@ public final class Photomode implements ClientModInitializer {
 		Keys.load();
 		Editor.load();
 
-		//? if >=26.4 {
-		/*HudElementRegistry.addLast(id("overlay"), new SettingsOverlay());
-		HudElementRegistry.addLast(id("recording"), gr -> Takes.drawHud(gr));
-		*///?} else if >=1.21.6 {
-		HudElementRegistry.addLast(id("overlay"), new SettingsOverlay());
-		HudElementRegistry.addLast(id("recording"), (gr, delta) -> Takes.drawHud(gr));
-		//?} else {
-		/*// after the game's own HUD, as addLast
-		SettingsOverlay overlay = new SettingsOverlay();
-		HudRenderCallback.EVENT.register((gr, delta) -> {
-			overlay.render(gr, delta);
-			Takes.drawHud(gr);
-		});
-		*///?}
-		ClientTickEvents.END_CLIENT_TICK.register(Takes::endTick);
+		Loader.hud(id("overlay"), SettingsOverlay::drawHud);
+		Loader.hud(id("recording"), Takes::drawHud);
+		Loader.tickEnd(Takes::endTick);
 
-		ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+		Loader.tickStart(mc -> {
 			Studio.tick(mc);
 			TimeWeather.tick(mc);
 			Takes.tick(mc);
@@ -231,7 +209,7 @@ public final class Photomode implements ClientModInitializer {
 			FilterSession.driveAutoExposure();
 		});
 
-		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
+		Loader.stopping(() -> {
 			CustomRecipes.save();
 			JbsConfig.saveIfDirty();
 			Editor.saveIfChanged();
@@ -378,7 +356,6 @@ public final class Photomode implements ClientModInitializer {
 	private static KeyMapping register(String name, int defaultKey) {
 		KeyMapping mapping = new KeyMapping("key.photomode." + name,
 				Input.KEYBOARD, Input.game(defaultKey), CATEGORY);
-		KeyMappingHelper.registerKeyMapping(mapping);
-		return mapping;
+		return Loader.key(mapping);
 	}
 }

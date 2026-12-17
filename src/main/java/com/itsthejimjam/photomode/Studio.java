@@ -1343,6 +1343,8 @@ public final class Studio {
 			Rig.apply(root, null, null, null, null);   // the elbows and knees of a shared model go straight again
 			return;
 		}
+		//? if <1.21.2
+		/*McWorld.keep(root);*/
 		boolean first = a.jointNames == null || (mainModel && root != a.mainRoot);
 		if (first) {
 			// also when another mod swapped the model: its joints are read again

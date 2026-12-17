@@ -32,6 +32,20 @@ import org.joml.Vector3f;
  * the free camera would otherwise need a version block of their own.
  */
 public final class McWorld {
+
+	/** How dark the sky is now, 0 (day) .. 11, as the game's updateSkyBrightness counts it. Before 1.21.2 the client
+	 *  world works it out only when it is made (its own sky uses another formula), so here it is worked out the same
+	 *  way from the time, rain and thunder of this frame (Level.updateSkyBrightness of 1.21.1 / 1.20.1). */
+	public static int skyDarken(net.minecraft.client.multiplayer.ClientLevel level) {
+		//? if >=1.21.2 {
+		return level.getSkyDarken();
+		//?} else {
+		/*double rain = 1.0 - level.getRainLevel(1.0f) * 5.0f / 16.0;
+		double thunder = 1.0 - level.getThunderLevel(1.0f) * 5.0f / 16.0;
+		double day = 0.5 + 2.0 * net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.cos(level.getTimeOfDay(1.0f) * 6.2831855f), -0.25, 0.25);
+		return (int) ((1.0 - day * rain * thunder) * 11.0);
+		*///?}
+	}
 	private McWorld() {
 	}
 
@@ -422,6 +436,20 @@ public final class McWorld {
 		final java.util.Set<net.minecraft.client.model.Model> posed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 		net.minecraft.client.model.Model main;
 		net.minecraft.client.model.geom.PartPose[] mainPose;
+		/^ every part the joint edits went on, with its place and turn as the game left it (see keep) ^/
+		final java.util.Map<net.minecraft.client.model.geom.ModelPart, net.minecraft.client.model.geom.PartPose> kept =
+				new java.util.IdentityHashMap<>();
+	}
+
+	/^* From Studio.applyPose, before the joint edits go on a model drawn for a character: before 1.21.2 the game sets
+	 *  up only some parts each frame (from 1.21.2 every part starts from its baked pose), so the parts are put back
+	 *  as the game left them once the character is drawn (drawEnd); otherwise the edits would pile up frame by frame
+	 *  and also show on other things drawn with the same model. ^/
+	public static void keep(net.minecraft.client.model.geom.ModelPart root) {
+		Drawing d = DRAWING.peek();
+		if (d != null) {
+			root.getAllParts().forEach(p -> d.kept.putIfAbsent(p, p.storePose()));
+		}
 	}
 
 	private static final java.util.ArrayDeque<Drawing> DRAWING = new java.util.ArrayDeque<>();
@@ -477,6 +505,9 @@ public final class McWorld {
 	/^* From TakeDrawMixin, when the entity is drawn: its own values back. ^/
 	public static void drawEnd(Entity e) {
 		Drawing d = DRAWING.poll();
+		if (d != null) {
+			d.kept.forEach(net.minecraft.client.model.geom.ModelPart::loadPose);
+		}
 		if (d == null || !d.turned || !(d.entity instanceof LivingEntity le)) {
 			return;
 		}

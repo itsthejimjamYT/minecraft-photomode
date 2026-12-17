@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(KeyMapping.class)
 public abstract class KeyShareMixin {
-	//? if <1.21.2 {
+	//? if fabric && <1.21.2 {
 	/*@org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final private static java.util.Map<String, KeyMapping> ALL;
 	@org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final private static java.util.Map<InputConstants.Key, KeyMapping> MAP;
 	@org.spongepowered.asm.mixin.Shadow private InputConstants.Key key;

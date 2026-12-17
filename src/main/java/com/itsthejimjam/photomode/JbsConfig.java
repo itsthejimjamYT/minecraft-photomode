@@ -13,7 +13,6 @@ import java.util.function.Supplier;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
-import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * User-tunable rendering settings, saved to {@code config/photomode.json}.
@@ -28,7 +27,7 @@ public final class JbsConfig {
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Path PATH =
-			FabricLoader.getInstance().getConfigDir().resolve("photomode.json");
+			Loader.configDir().resolve("photomode.json");
 
 	private static JbsConfig instance = new JbsConfig();
 
