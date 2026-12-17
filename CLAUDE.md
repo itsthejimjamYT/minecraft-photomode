@@ -864,3 +864,37 @@ Replaces what the sections above say about the SPEED button, "Play it all in", t
   unwraps it; before that a tiled photo silently came out as one frame.
 - suite.sh prints WRONG when the key numbers are off: exit 0 alone proves nothing (Fabric 1.21.8 exited 0 with every focus
   distance 0.15; being fixed on mv-between).
+
+## 2026-12-17 evening: where it stands at shutdown (multiversion, 36 builds; nothing pushed)
+- **James's jar folder `E:\Minecraft\Photomode\{Fabric,NeoForge,Forge}\Photomode <MC version>.jar`: ONLY versions that
+  passed everything** (his rule). 20 jars, all from the build of 682a983 (checkall 36 / 36 "0 problems | jar: ok"):
+  Fabric 26.4, 26.3, 26.2, 26.1.2, 1.21.11, 1.21.10, 1.21.4, 1.21.1, 1.20.1; NeoForge 26.4, 26.3, 26.2, 26.1.2, 1.21.11,
+  1.21.1; Forge 26.3, 26.2, 26.1.2, 1.21.11, 1.20.1. Add a jar when its version passes, replace all when shared code
+  changes, and tell him which. Order he wants: recent popular versions first (1.20.1, 1.21.1, then 26.x / 1.21.x; 1.20.6,
+  1.20.4, 1.19.2, 1.18.2 last).
+- **Built this evening (James's list), checked only by GEAR + REPLAY on 26.2-fabric and 1.21.11-forge (the new things
+  themselves are NOT exercised by a test, NOT tried by James):** Play with the playhead at the end starts from the start
+  (`Timeline.play`); Studio `Search` row on the gear page and Add Items (`Studio.searchRow`, `typedItem`: part of an
+  item's name; Enter / Esc ends typing, middle click clears); Add Items Quick Jump starts on All (about 1,400 rows with
+  Type All: watch the frame time); middle click on a gear row = Default.
+- **Decided by James:** lights stay before exposure (dim at night with a short shutter is right).
+- **His Forge 1.21.11 freeze on a 4x photo (8072x12112, 17:29):** the window hung and Windows closed it (exit
+  0xCFFFFFFF), no Java error. NOT reproduced (3 hidden runs, 6 s a photo, render thread never blocked over 0.7 s); his
+  later big photos worked. Likely the graphics card shared with our test game + a video (free 2.4 GB). Branch
+  `huge-photo` (ded239f, work copy `_wt\test`, NOT merged, checkall not run): "photo time" log lines, `PM_HUGE` test,
+  `PM_XMX`. Next: wait for the card in short slices so the window keeps answering (fence), more reserve than 1 GB.
+  **Before 26.2 the 16-bit path never runs (`Mc.has16Bit()` false): hide the 16-bit PNG option there (hide rule).**
+- His "Camera Test" profile (26.2, older jar `realcamera`?) crashed 17:16 in SHELL32.dll (0xC0000005) with photo mode
+  open: NOT looked into.
+- **Open per version (details in docs/porting-notes.md, the wrap-up sections of each branch):**
+  - NeoForge 1.21.1 (jar is in his folder on the morning's runs): rerun LOOK TIME MP SWING TILT GEAR, EXPO never ran;
+    Iris day_7 / day_9 dawn pictures differ (not explained).
+  - Fabric 1.21.8: plain REPLAY TIME SCENE LOOK GEAR MP SWING TILT full + FOCUS / TAKE again, Iris FOCUS SCENE again.
+  - Forge 26.4: MP SWING full TILT. NeoForge shaders (1.21.11, 26.1.2, 26.2, 26.3): FOCUS SCENE full, none valid yet.
+  - NeoForge 1.21.10 (TILT rerun), 1.21.4, 1.20.6, 1.20.4: plain matches, MP + shaders open. NeoForge 1.21.8: all open.
+  - Forge 1.21.10 / 1.21.8 / 1.21.4: build only, no good run. Fabric 1.20.6 / 1.20.4: rerun everything.
+  - 1.19.2 / 1.18.2 (Fabric + Forge): plain matches 26.2; shader runs set up in `_scratch/pm_iris`, not run; Forge
+    1.18.2 FB (player's back in fb_studio_page) and TAKE to look at.
+  - Fabric 1.21.4 Iris LOOK / full are old runs. 1.16.5 / 1.12.2: not started (1.16.5 first look in porting-notes).
+- **Test flakes, unsolved:** sky light never arriving (about 1 run in 3; such a run is not a pass); Forge 1.20.1 MP
+  login hang (test's in-process server only).
