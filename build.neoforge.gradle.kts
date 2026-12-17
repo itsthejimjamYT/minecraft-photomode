@@ -9,8 +9,8 @@ base.archivesName = "${sc.properties["mod.id"]}-neoforge"
 
 val javaVersion = if (sc.current.parsed >= "26.1") 25 else if (sc.current.parsed >= "1.20.5") 21 else 17
 
-// -Ppm.loader=<build> builds against another NeoForge build (to try the lowest one the metadata allows: deps.neoforge_min)
-val loaderBuild = (findProperty("pm.loader") as String?) ?: sc.properties["deps.neoforge"]
+// -Ppm.loader.<node>=<build> (e.g. -Ppm.loader.26.2-forge=65.1.0) builds against another NeoForge build (to try the lowest one the metadata allows: deps.neoforge_min)
+val loaderBuild = (findProperty("pm.loader.${project.name}") as String?) ?: sc.properties["deps.neoforge"]
 
 neoForge {
 	version = loaderBuild

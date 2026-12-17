@@ -90,7 +90,7 @@ deps.fabric_api = "0.169.4+26.4.1"
 
 # NeoForge: newest build per Minecraft version (maven.neoforged.net, 2026-12-16). mod.mc_compat = the mods.toml range.
 # deps.<loader>_min = the lowest loader build the metadata accepts: one this version was compiled and checked against
-# (try another with -Ppm.loader=<build>; docs/porting-notes.md "Lowest loader builds").
+# (try another with -Ppm.loader.<node>=<build>; docs/porting-notes.md "Lowest loader builds").
 [neoforge."1.21.1"]
 mod.mc_compat = "[1.21.1,1.21.2)"
 deps.neoforge = "21.1.268"

@@ -13,8 +13,8 @@ version = "${sc.properties["mod.version"]}+${sc.current.version}"
 base.archivesName = "${sc.properties["mod.id"]}-forge"
 
 val javaVersion = if (sc.current.parsed >= "26.1") 25 else if (sc.current.parsed >= "1.20.5") 21 else 17
-// -Ppm.loader=<build> builds against another Forge build (to try the lowest one the metadata allows: deps.forge_min)
-val forgeVersion = "${sc.current.version}-${(findProperty("pm.loader") as String?) ?: sc.properties["deps.forge"]}"
+// -Ppm.loader.<node>=<build> (e.g. -Ppm.loader.26.2-forge=65.1.0) builds against another Forge build (to try the lowest one the metadata allows: deps.forge_min)
+val forgeVersion = "${sc.current.version}-${(findProperty("pm.loader.${project.name}") as String?) ?: sc.properties["deps.forge"]}"
 
 minecraft {
 	// Minecraft before 26.1 is obfuscated: Mojang's names (Forge 1.20.6+ runs on them too, so no remapping)

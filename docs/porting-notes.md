@@ -334,7 +334,7 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
 
 ### Lowest loader builds and release jars (2026-12-17)
 - The metadata's loader range starts at `deps.<loader>_min` (stonecutter.properties.toml), not the line's major
-  version: it must be a build this version was compiled and checked against. `-Ppm.loader=<build>` builds against
+  version: it must be a build this version was compiled and checked against. `-Ppm.loader.<node>=<build>` builds against
   another build (`PM_LOADER=<build>` for `tools/check_mixins.py`, which otherwise reads the toml's build).
 - First stable builds (maven-metadata / promotions, read 2026-12-17). NeoForge: 21.11.42, 26.1.2.71, 26.2.0.57,
   26.3.0.76; 26.4 has only -beta builds. Forge builds are betas until x.1.0: 61.1.0, 64.1.0, 65.1.0, 66.1.0; 26.4 has
