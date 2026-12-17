@@ -422,6 +422,20 @@ public final class McWorld {
 		final java.util.Set<net.minecraft.client.model.Model> posed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 		net.minecraft.client.model.Model main;
 		net.minecraft.client.model.geom.PartPose[] mainPose;
+		/^ every part the joint edits went on, with its place and turn as the game left it (see keep) ^/
+		final java.util.Map<net.minecraft.client.model.geom.ModelPart, net.minecraft.client.model.geom.PartPose> kept =
+				new java.util.IdentityHashMap<>();
+	}
+
+	/^* From Studio.applyPose, before the joint edits go on a model drawn for a character: before 1.21.2 the game sets
+	 *  up only some parts each frame (from 1.21.2 every part starts from its baked pose), so the parts are put back
+	 *  as the game left them once the character is drawn (drawEnd); otherwise the edits would pile up frame by frame
+	 *  and also show on other things drawn with the same model. ^/
+	public static void keep(net.minecraft.client.model.geom.ModelPart root) {
+		Drawing d = DRAWING.peek();
+		if (d != null) {
+			root.getAllParts().forEach(p -> d.kept.putIfAbsent(p, p.storePose()));
+		}
 	}
 
 	private static final java.util.ArrayDeque<Drawing> DRAWING = new java.util.ArrayDeque<>();
@@ -477,6 +491,9 @@ public final class McWorld {
 	/^* From TakeDrawMixin, when the entity is drawn: its own values back. ^/
 	public static void drawEnd(Entity e) {
 		Drawing d = DRAWING.poll();
+		if (d != null) {
+			d.kept.forEach(net.minecraft.client.model.geom.ModelPart::loadPose);
+		}
 		if (d == null || !d.turned || !(d.entity instanceof LivingEntity le)) {
 			return;
 		}
