@@ -54,12 +54,13 @@ java {
 
 // The resource steps shared by every loader: gradle/resources.gradle.kts.
 extra["pm.props"] = mapOf("version" to "${sc.properties["mod.version"]}", "minecraft" to "${sc.properties["mod.mc_compat"]}",
-	"java" to "$javaVersion", "loader" to "${sc.properties["deps.forge"]}".substringBefore('.'))
+	"java" to "$javaVersion", "loader" to sc.properties["deps.forge_min"])   // the lowest build checked to work
 extra["pm.meta"] = listOf("META-INF/mods.toml")
 extra["pm.drop"] = listOf("fabric.mod.json", "META-INF/neoforge.mods.toml")
 // HudSuppressMixin: Forge 47 draws the HUD through ForgeGui's overlays (Gui.render is not called); Loader hides
 // them with Forge's own RenderGuiEvent / RenderGuiOverlayEvent instead.
-val skipped = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "HudSuppressMixin"
+val skipped = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "HudSuppressMixin" +
+	"ForgeCameraRollMixin"   // Forge 47 rolls the view by the pose stack (ComputeCameraAngles' roll), not Camera.setRotation(FFF)
 extra["pm.skip"] = skipped
 // Mixin's annotation processor (needed here for the SRG refmap) reads every @Mixin class it is given, so the mixins
 // this version leaves out are not compiled at all.
@@ -132,7 +133,8 @@ tasks.named<ProcessResources>("processGametestResources") {
 }
 
 System.getenv("PM_JAVA")?.let { home ->
-	tasks.withType<JavaExec>().configureEach { setExecutable("$home/bin/java.exe") }
+	// ModDevGradle gives the run a Java 17 launcher: cleared, or Gradle refuses the two together
+	tasks.withType<JavaExec>().configureEach { javaLauncher.set(null as JavaLauncher?); setExecutable("$home/bin/java.exe") }
 }
 
 // Every version's jar in build/libs/<mod version>: the remapped jar with MixinExtras inside.

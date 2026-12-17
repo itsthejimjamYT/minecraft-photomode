@@ -65,15 +65,21 @@ public abstract class FreeCamCameraMixin {
 		this.setRotation(FreeCam.yaw(), FreeCam.pitch());
 		float roll = FreeCam.roll();
 		if (roll != 0.0f) {
-			//? if >=1.19.3 {
+			// the camera's own axes: forward -z, left -x from 1.21; before that forward +z, left +x (1.18.2 / 1.19.2 /
+			// 1.20.4 / 1.20.6 / 1.21.1 read), so the same roll is the other way round about its z there
+			//? if >=1.21 {
 			this.rotation.rotateZ((float) Math.toRadians(roll));
 			this.rotation.transform(0.0f, 1.0f, 0.0f, this.up);
 			this.rotation.transform(-1.0f, 0.0f, 0.0f, this.left);
-			//?} else {
-			/*this.rotation.mul(com.mojang.math.Vector3f.ZP.rotationDegrees(roll));
+			//?} else if >=1.19.3 {
+			/*this.rotation.rotateZ((float) Math.toRadians(-roll));
+			this.rotation.transform(0.0f, 1.0f, 0.0f, this.up);
+			this.rotation.transform(1.0f, 0.0f, 0.0f, this.left);
+			*///?} else {
+			/*this.rotation.mul(com.mojang.math.Vector3f.ZP.rotationDegrees(-roll));
 			this.up.set(0.0f, 1.0f, 0.0f);
 			this.up.transform(this.rotation);
-			this.left.set(-1.0f, 0.0f, 0.0f);
+			this.left.set(1.0f, 0.0f, 0.0f);
 			this.left.transform(this.rotation);
 			*///?}
 			//? if >=26.1

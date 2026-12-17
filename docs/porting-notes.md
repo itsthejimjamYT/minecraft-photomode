@@ -122,7 +122,20 @@ for the GPU part, and 1.20.1 can reuse it as is.
 - **Iris on 1.21.1 in the test runs:** iris-fabric-1.8.14-beta.1+mc1.21.1 does not start in the dev (named) runtime:
   its `MixinLevelRenderer.iris$writeRainAndSnowToDepthBuffer` targets `class_761;method_22714` with no descriptor and
   Fabric Loader's dev-time mixin remapping throws "desc is null" (before any of our code runs). A production install
-  does not remap and is not affected. Needs another Iris build for 1.21.1 to test shader packs there.
+  does not remap and is not affected. For the tests, `tools/iris_descriptors.py <mod.jar> <intermediary-v2.jar> <out>`
+  writes the full descriptor into such selectors (class constant pool) of a TEST-ONLY copy: patched Iris in
+  `_scratch/pm_iris/1.21.1-fabric/mods`, untouched jars in `originals/` (2 selectors; Sodium 0.8.15, Iris 1.7.6 for
+  1.20.1, 1.20.4, 1.20.6, 1.21.4: none). With it FOCUS / SCENE / LOOK / full pass with Iris on 1.21.1.
+- **FOCUS day_7 / day_9 pictures depend on meter timing** (all versions, seen with Iris): they are taken ~100 ms after
+  scrubbing from night, while auto exposure still steps (one 1/3 stop per fresh meter reading). Logged shutter at day_7:
+  1.3 s on 1.21.1, 25 s on 1.21.11 (same scene, meter +0.75 / +0.88): 1.21.1's readings arrive sooner, so its pictures
+  are darker (marker green) where others are blown out. Test and baselines left as they are (coordinator, 2026-12-17).
+- **Blur distance before 26.2** has a finite far plane (render distance x 64): DofConfig's DepthMap (A, B), distance =
+  B / (t + A). Without it TILT on 1.21.1 put the plane ~1 % too far (2 fails); with it all TILT checks pass.
+- **Before 1.20.3** `ServerLevel.tick` calls WorldBorder.tick and Raids.tick: LegacyServerLevelTickMixin has one
+  WrapWithCondition per receiver type (one handler with an Object receiver crashed 1.20.1 at start).
+- **Before 1.20.5** `SynchedEntityData.itemsById` is an Int2ObjectMap, not an array: SyncedDataAccessor is typed per
+  version and `Takes.syncedItems` makes the array (ids run from 0 without gaps).
 - **Differences that are the game's, not the mod's:** explosions send no block particles before 1.21.2-ish
   (`ClientboundExplodePacket` has no `blockParticles` list: TAKE records 35 particles, not 481);
   `ParticleEngine.countParticles()` text format; the set of entity kinds (LOOK); no saddle slot before 1.21.2.
@@ -370,6 +383,40 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   vanilla `Hud.extractHotbarAndDecorations` into layers: `HudSuppressMixin` names them there.
 
 
+
+### Lowest loader builds and release jars (2026-12-17)
+- The metadata's loader range starts at `deps.<loader>_min` (stonecutter.properties.toml), not the line's major
+  version: it must be a build this version was compiled and checked against. `-Ppm.loader=<build>` builds against
+  another build (`PM_LOADER=<build>` for `tools/check_mixins.py`, which otherwise reads the toml's build).
+- First stable builds (maven-metadata / promotions, read 2026-12-17). NeoForge: 21.11.42, 26.1.2.71, 26.2.0.57,
+  26.3.0.76; 26.4 has only -beta builds. Forge builds are betas until x.1.0: 61.1.0, 64.1.0, 65.1.0, 66.1.0; 26.4 has
+  only 67.0.x. (Forge recommended: 1.21.11 61.2.4, 26.1.2 64.1.7, 26.2 65.1.9, 26.3 66.1.12; 1.20.1 47.4.28,
+  1.21.1 52.1.20.)
+- `tools/check_jar.py <jar>...` checks a release jar: one loader's metadata, the mixin list named where that loader
+  reads it (Fabric json, NeoForge / Forge `[[mixins]]`, Forge also the manifest's MixinConfigs), every listed mixin
+  in the jar, the refmap when named (Forge 1.20.1: SRG names), no test / harness files, and prints the ranges.
+  NeoForge jars carry no pack.mcmeta (NeoForge makes one); Forge's need theirs.
+
+### NeoForge 1.21.1 and Forge 1.20.1 (mv-old, 2026-12-17)
+- **NeoForge 21.1.268 / FML 4.0.45:** no ClientStoppingEvent (ForgeStopMixin at the head of Minecraft.destroy, as on
+  Forge); key categories are names in each mapping before 1.21.9; HUD parts are VanillaGuiLayers method handles in
+  Gui's constructor (HudSuppressMixin's list for `neoforge && <1.21.11`); server Main.main declared to throw (harness).
+- **Window in test runs, NeoForge 21.1 and Forge 47:** Window.<init> does not call glfwCreateWindow; it hands the
+  creation to FML's `ImmediateWindowHandler.setupMinecraftWindow` (early window off: the loader's NoVizFallback makes
+  it). BackgroundWindowMixin wraps that call and sets the hints first (Forge 47: glfwSetWindowPos after, GLFW 3.3).
+- **Early window off, checked in bytecode:** FML 4.0.45 and Forge 47.4.29 fmlloader: `earlyWindowControl = false` in
+  `config/fml.toml` -> DummyProvider. Message boxes (tinyfd / JOptionPane / MessageBoxW): Forge 47 only in
+  fmlearlydisplay's DisplayWindow (not loaded then); none in the patched Forge 1.20.1 game jar; none in FML 4 / NeoForge 21.1.
+- **Forge 1.20.1 build (ModDevGradle legacyforge):** needs a Java 17 install Gradle can find (machine-local
+  `GRADLE_USER_HOME/gradle.properties`: `org.gradle.java.installations.paths` with
+  `E:/Claude/shared-tools/jdk/jdk-17.0.21.1+2`). Compiled by Java 25 at Java 17 bytecode (java.lang.foreign); skipped
+  mixins are left out of the compile (Mixin's annotation processor reads every @Mixin); MixinExtras on the gametest
+  classpath; check_mixins.py reads `build/moddev/artifacts/forge-<mc>-*.jar`.
+- **Forge 47 HUD:** drawn by ForgeGui's overlays (Gui.render is not called): Loader cancels RenderGuiEvent.Pre during a
+  big photo and RenderGuiOverlayEvent.Pre for the vanilla parts Fabric hides; HudSuppressMixin is skipped there.
+  Mod-loading events on `FMLJavaModLoadingContext.get().getModEventBus()` (no-argument mod constructors).
+- **MP on Forge / NeoForge:** the in-process test server stops at Minecraft's EULA: "not tested (EULA)" until James
+  agrees (never write eula=true without that).
 
 ## Tilt-shift lens (feature-tiltshift, 2026-12-16)
 Everything lives in `Lens.java` plus a few lines in each place that turns the projection into positions.

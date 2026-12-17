@@ -6,9 +6,11 @@ ver = sys.argv[1]; mc = ver.rsplit('-', 1)[0]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 javap = r'E:\Claude\shared-tools\jdk\jdk-25.0.5+8\bin\javap.exe'
 loader = ver.rsplit('-', 1)[1]
+# Forge: the build in stonecutter.properties.toml, or PM_LOADER=<build> (the one a -Ppm.loader build used)
+forge = os.environ.get('PM_LOADER') or (re.search(r'\[forge\."' + re.escape(mc) + r'"\][^\[]*?deps\.forge = "([^"]+)"', open(f'{root}/stonecutter.properties.toml', encoding='utf-8').read()) or [None, '*'])[1]
 # the game as that loader patches it: NeoForge's (ModDevGradle) and Forge's (ForgeGradle 7's Mavenizer) jars
 patched = {'neoforge': [p for p in glob.glob(f'{root}/versions/{ver}/build/moddev/artifacts/minecraft-patched-*.jar') + glob.glob(f'{root}/versions/{ver}/build/moddev/artifacts/neoforge-*.jar') if not re.search(r'-(merged|sources|client-extra.*)\.jar$', p)],
-           'forge': [p for p in glob.glob(f'{root}/.gradle/mavenizer/repo/net/minecraftforge/forge/{mc}-*/forge-{mc}-*.jar') if 'sources' not in p]
+           'forge': [p for p in glob.glob(f'{root}/.gradle/mavenizer/repo/net/minecraftforge/forge/{mc}-{forge}/forge-{mc}-{forge}.jar')]
                     # Forge before 1.20.2 builds with ModDevGradle's legacyforge: its patched game jar (Mojang names)
                     + [p for p in glob.glob(f'{root}/versions/{ver}/build/moddev/artifacts/forge-{mc}-*.jar') if not re.search(r'-(merged|sources|client-extra.*)\.jar$', p)]}.get(loader)
 if patched is not None and not sys.argv[2:] and not patched: sys.exit(f'{ver}: no patched game jar yet (build that version first)')

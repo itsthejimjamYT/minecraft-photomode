@@ -57,6 +57,7 @@
 		"FastTickMixin",
 		"ForgeStopMixin",
 		"ForgeTickMixin",
+		"ForgeCameraRollMixin",
 		"LevelParticleInvoker",
 		"SyncedDataAccessor",
 		"TakeBlockMixin",
