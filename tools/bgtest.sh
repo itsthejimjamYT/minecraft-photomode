@@ -52,6 +52,15 @@ case $V in 1.*|26.1*) ;; *)
   VS=true; [ "$PM_GFX" = vulkan ] && VS=false
   sed -i "s|^enableVsync:.*|enableVsync:$VS|" $RUN/options.txt ;;
 esac
-timeout ${PM_TIMEOUT:-420} ./gradlew ":$V:runClientGameTest" --console=plain > "$LOG" 2>&1
-rc=$?; [ -f $GUARD.txt ] && { cat $GUARD.txt; rm -f $GUARD.txt; rc=99; }; echo "exit=$rc"; [ $rc = 124 ] && echo "TIMED OUT: check for a hung java.exe (the test client) and end it"
+# A game that hangs (mostly while its world closes) says nothing more: ended after 75 quiet seconds (PM_QUIET), so the
+# others don't wait for the whole time limit. exit=124 either way.
+timeout ${PM_TIMEOUT:-420} ./gradlew ":$V:runClientGameTest" --console=plain > "$LOG" 2>&1 &
+GP=$!; QUIET=
+while kill -0 $GP 2>/dev/null; do
+  sleep 2
+  if grep -qa '\[pmtest\]' "$LOG" 2>/dev/null && [ $(( $(date +%s) - $(stat -c %Y "$LOG") )) -gt ${PM_QUIET:-75} ]; then
+    QUIET=1; echo "no word for ${PM_QUIET:-75} s: ended"; kill $GP; break
+  fi
+done
+wait $GP; rc=$?; [ -n "$QUIET" ] && rc=124; [ -f $GUARD.txt ] && { cat $GUARD.txt; rm -f $GUARD.txt; rc=99; }; echo "exit=$rc"; [ $rc = 124 ] && echo "TIMED OUT: check for a hung java.exe (the test client) and end it"
 grep -E "\[pmtest\]|\[Photomode\]|BUILD|ERROR" "$LOG" | cut -c1-260 | tail -60

@@ -87,7 +87,9 @@ public final class LightParams {
 		SCRATCH.clear();
 		Std140Builder b = Std140Builder.intoBuffer(SCRATCH);
 		b.putVec4(tanX, tanY, depthA, depthB);
-		b.putVec4(0.0f, CharMask.view() != null ? 1.0f : 0.0f, Lights.ambient(), 0.0f);
+		// x, w: the picture's centre off the axis (shift lens), in NDC: NDC x = m00 * (x / -z) - m20
+		b.putVec4(usable ? proj.m20() : 0.0f, CharMask.view() != null ? 1.0f : 0.0f, Lights.ambient(),
+				usable ? proj.m21() : 0.0f);
 
 		Vec3 cp = usable ? McWorld.camPos(cam) : Vec3.ZERO;
 		Vector3fc fwd = usable ? McWorld.camForward(cam) : null;

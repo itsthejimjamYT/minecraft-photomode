@@ -255,6 +255,8 @@ public final class SaveStates {
 				fl ? FreeCam.pitch() : McWorld.camPitch(cam), fl ? FreeCam.roll() : 0.0f));
 		r.lines.add("lens " + FilterSession.focalIndex() + " " + Framing.getAspectIndex());
 		r.lines.add(String.format(Locale.ROOT, "focus %.4f %.4f", FilterSession.getFocusU(), FilterSession.getFocusV()));
+		r.lines.add(String.format(Locale.ROOT, "tiltshift %.1f %.0f %.1f %.1f", Lens.tiltDeg(), Lens.dirDeg(), Lens.shiftXMm(),
+				Lens.shiftYMm()));
 		CAMERAS.save();
 		Toast.show(r.name + " saved");
 	}
@@ -265,6 +267,7 @@ public final class SaveStates {
 			Toast.show("No camera placement yet: Save Camera Placement first");
 			return;
 		}
+		Lens.reset();   // a placement saved before the tilt-shift lens had a straight one
 		for (String line : r.lines) {
 			String[] f = line.split(" +");
 			try {
@@ -276,6 +279,8 @@ public final class SaveStates {
 						Framing.setAspectIndex(Integer.parseInt(f[2]));
 					}
 					case "focus" -> FilterSession.setFocus(Float.parseFloat(f[1]), Float.parseFloat(f[2]));
+					case "tiltshift" -> Lens.set(Float.parseFloat(f[1]), Float.parseFloat(f[2]), Float.parseFloat(f[3]),
+							Float.parseFloat(f[4]));
 					default -> {
 					}
 				}
