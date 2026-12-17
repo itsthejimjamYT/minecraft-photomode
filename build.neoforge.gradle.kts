@@ -9,8 +9,11 @@ base.archivesName = "${sc.properties["mod.id"]}-neoforge"
 
 val javaVersion = if (sc.current.parsed >= "26.1") 25 else if (sc.current.parsed >= "1.20.5") 21 else 17
 
+// -Ppm.loader=<build> builds against another NeoForge build (to try the lowest one the metadata allows: deps.neoforge_min)
+val loaderBuild = (findProperty("pm.loader") as String?) ?: sc.properties["deps.neoforge"]
+
 neoForge {
-	version = sc.properties["deps.neoforge"]
+	version = loaderBuild
 	mods {
 		register("photomode") { sourceSet(sourceSets.main.get()) }
 	}
@@ -34,10 +37,10 @@ java {
 
 // The resource steps shared by every loader: gradle/resources.gradle.kts.
 extra["pm.props"] = mapOf("version" to "${sc.properties["mod.version"]}", "minecraft" to "${sc.properties["mod.mc_compat"]}",
-	"java" to "$javaVersion", "loader" to sc.properties["deps.neoforge"].split('.').take(2).joinToString("."))
+	"java" to "$javaVersion", "loader" to sc.properties["deps.neoforge_min"])   // the lowest build checked to work
 extra["pm.meta"] = listOf("META-INF/neoforge.mods.toml")
 extra["pm.drop"] = listOf("fabric.mod.json", "META-INF/mods.toml")
-extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "ForgeTickMixin" +   // Forge only
+extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "ForgeTickMixin" + "ForgeCameraRollMixin" +   // Forge only
 	(if (sc.current.parsed >= "1.21.11") listOf("ForgeStopMixin") else listOf())   // NeoForge 21.1 has no client-stopping event
 extra["pm.oldDepth"] = sc.current.parsed < "26.2"
 extra["pm.triangle"] = sc.current.parsed >= "26.4"
