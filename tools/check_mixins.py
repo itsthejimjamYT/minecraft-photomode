@@ -64,6 +64,8 @@ for f, listed in files:
                 hit = [k for k in m if k[0] == name and (d is None or k[1] == '(' + d)]
                 if not hit:
                     print(f'!! {n}: {c}.{w} missing; there: ' + '; '.join(k[0] + k[1] for k in m if k[0] == name)[:500]); bad += 1; continue
+                if not any('Code:' in m[k] for k in hit):   # abstract / native: no body to inject into (fails at start only)
+                    print(f'!! {n}: {c}.{w} has no body there (abstract)'); bad += 1; continue
                 for t in body_t:
                     q = re.match(r'L([^;]+);([^(:]+)[:]?(.*)', t)
                     if not q: continue
