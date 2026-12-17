@@ -687,7 +687,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 						org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT, org.lwjgl.glfw.GLFW.GLFW_KEY_C, org.lwjgl.glfw.GLFW.GLFW_KEY_V,
 						org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE, org.lwjgl.glfw.GLFW.GLFW_KEY_Y}) {
 					String a = context.computeOnClient(mc -> com.itsthejimjam.photomode.FreeCam.testPose());
-					context.getInput().holdKeyFor(k, 10);
+					context.getInput().holdKeyFor(com.itsthejimjam.photomode.Input.game(k), 10);
 					context.waitTicks(10);
 					note("replay: key " + k + " held, no mouse: " + a + " -> " + context.computeOnClient(mc ->
 							com.itsthejimjam.photomode.FreeCam.testPose() + " playing " + com.itsthejimjam.photomode.Timeline.playing));
