@@ -913,7 +913,14 @@ public final class FilterSession {
 		if (!active || !anyAuto || PhotoCapture.wantsBigFrame() || !Histogram.meterReady()) {
 			return;
 		}
-		float delta = Histogram.meterStops() - getExposureComp();   // + = the shot is too bright
+		float reading = Histogram.meterStops();
+		if (!realisticExposure) {
+			// The dials don't change the brightness here, so the plain reading would never answer them and they ran to
+			// an end (a photo with a 30 s shutter): read what Realistic Exposure would show with these settings.
+			reading += (float) ExposureParams.realisticStops(getAperture(), getShutterSeconds(), getIso(),
+					getExposureComp(), ndStops()) - getExposureComp();
+		}
+		float delta = reading - getExposureComp();                  // + = the shot is too bright
 		if (Math.abs(delta) < 0.34f) {
 			return;                                                 // within ~1/3 stop: hold
 		}
