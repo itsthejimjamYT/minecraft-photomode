@@ -35,6 +35,9 @@ public final class Histogram {
 
 	private static int frame = 0;
 	private static volatile boolean busy = false;
+	/** Counts the steps auto exposure took; a reading belongs to the step its frame was drawn with. */
+	private static volatile int step = 0;
+	private static volatile int readingOf = -1;
 
 	private Histogram() {
 	}
@@ -46,6 +49,7 @@ public final class Histogram {
 	public static void clear() {
 		hasData = false;
 		meterHasData = false;
+		readingOf = -1;
 	}
 
 	/** Reset the sample cadence when the filter is re-enabled. */
@@ -62,9 +66,16 @@ public final class Histogram {
 				: 0.0f;
 	}
 
-	/** True once a frame has been metered — the auto-exposure driver waits for this. */
+	/** True once a frame drawn with the current exposure has been metered — the auto-exposure driver waits for this. */
 	public static boolean meterReady() {
-		return meterHasData;
+		return meterHasData && readingOf == step;
+	}
+
+	/** Auto exposure changed a dial: the next reading has to come from a frame that shows it (using one reading twice
+	 *  overshoots, and the exposure swings back and forth). */
+	public static void stepped() {
+		step++;
+		frame = 0;
 	}
 
 	/** Called at the end of the frame while the filter is active and not capturing. */
@@ -80,10 +91,12 @@ public final class Histogram {
 			return;
 		}
 		busy = true;
+		int of = step;
 		try {
 			Screenshot.takeScreenshot(target, 1, image -> {
 				try {
 					compute(image);
+					readingOf = of;
 				} catch (Throwable t) {
 					Photomode.LOGGER.warn("[Photomode] histogram compute failed: {}", t.toString());
 				} finally {
