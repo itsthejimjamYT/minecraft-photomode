@@ -32,7 +32,10 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent;
 import net.neoforged.neoforge.common.NeoForge;
 *///?} else {
-/*import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+/*import java.util.function.BooleanSupplier;
+
+import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+import net.minecraftforge.client.gui.overlay.ForgeLayeredDraw;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
@@ -151,7 +154,6 @@ public final class Loader {
 /*@Mod(Photomode.MOD_ID)
 public final class Loader {
 	private static final List<KeyMapping> KEYS = new ArrayList<>();
-	private static final List<Identifier> HUD_IDS = new ArrayList<>();
 	private static final List<Consumer<GuiGraphicsExtractor>> HUDS = new ArrayList<>();
 	private static final List<Runnable> STOPPING = new ArrayList<>();
 	private static final List<Consumer<Minecraft>> TICK_START = new ArrayList<>();
@@ -166,11 +168,17 @@ public final class Loader {
 			KeyMapping.Category.register(Photomode.CATEGORY.id());   // the game sorts the Controls screen by these
 			KEYS.forEach(e::register);
 		});
+		// The game posts this from the Hud's constructor, before the key mappings event where Photomode.init() adds its
+		// HUDs: so one layer, last as on Fabric, draws whatever the list holds by then.
 		AddGuiOverlayLayersEvent.BUS.addListener(e -> {
-			for (int i = 0; i < HUDS.size(); i++) {
-				Consumer<GuiGraphicsExtractor> draw = HUDS.get(i);
-				e.getLayeredDraw().add(HUD_IDS.get(i), (gr, delta) -> draw.accept(gr));
-			}
+			e.getLayeredDraw().add(Photomode.id("hud"), (gr, delta) -> HUDS.forEach(h -> h.accept(gr)));
+			// Forge draws the hotbar and its decorations as layers of their own, not through the Hud method
+			// HudSuppressMixin cancels on Fabric (the crosshair and effects layers do call the methods it cancels)
+			BooleanSupplier shown = () -> !(FilterSession.isActive() && (!FilterSession.gameHudShown() || PhotoCapture.wantsBigFrame()));
+			for (Identifier layer : List.of(ForgeLayeredDraw.SPECTATOR_HOTBAR, ForgeLayeredDraw.ITEM_HOTBAR, ForgeLayeredDraw.HEALTH_BAR,
+					ForgeLayeredDraw.VEHICLE_HEALTH, ForgeLayeredDraw.BACKGROUND, ForgeLayeredDraw.EXPERIENCE_LEVEL,
+					ForgeLayeredDraw.CONTEXTUAL_INFO, ForgeLayeredDraw.SELECTED_ITEM_NAME, ForgeLayeredDraw.SPECTATOR_ACTION))
+				e.getLayeredDraw().addConditionTo(ForgeLayeredDraw.HOTBAR_AND_DECOS, layer, shown);
 		});
 	}
 
@@ -180,7 +188,6 @@ public final class Loader {
 	}
 
 	static void hud(Identifier id, Consumer<GuiGraphicsExtractor> draw) {
-		HUD_IDS.add(id);
 		HUDS.add(draw);
 	}
 
