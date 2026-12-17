@@ -112,12 +112,27 @@ Nothing may show on screen. See the brief: hidden window (GLFW_VISIBLE false / S
   Forge 26.2 has no such dialog (only the early window shows windows). The game's own window: NeoForge / Forge both
   still create it in `Window.createGlfwWindow` (Forge through ImmediateWindowHandler's reflection) and show it in
   Minecraft's constructor, which the test mixins catch.
+  Forge (ForgeGradle 7): a run takes its main class and arguments from Forge's `runs.json` BY NAME, so the run is
+  `client`; FG makes one run task per source set that has the Minecraft dependency, so the test run is
+  `runGametestClient` (the gametest configuration extends main's: FG refuses a second `minecraft.dependency`), and
+  `runClientGameTest` only depends on it. Setting the run's `classpath` replaces Slime Launcher's own (class
+  `net.minecraftforge.launcher.Main` then missing). Mixin lists in a dev run come from `--mixin.config` arguments
+  (as the official FG7 MDK), and Mixin reads them from the run's classpath. Forge ships Mixin 0.8.7, which knows
+  compatibility levels up to JAVA_21: the Forge build writes at most that into `photomode.mixins.json`.
+  MP on NeoForge: the harness starts the server in the same process, and NeoForge's `ServerModLoader.load` builds
+  the mods a second time ("Cannot register new entries to DeferredRegister after RegisterEvent has been fired").
+  SWING picks the take named "jump dig & place" by name: in a reused run folder that is the first run's take, so
+  move `photomode/takes` aside to test new recording code.
 - **Per version (looked up in each version's jars):**
   - Compiling: ModDevGradle compiles with the Java of the Minecraft version (21 for 1.21.x), where java.lang.foreign
     is a preview: the build files use the build's Java 25 compiler with 21 bytecode there, as Loom does for Fabric.
   - NeoForge HUD: 26.4 `RegisterHudLayersEvent` / `HudLayer.render(GuiGraphicsExtractor)` (no delta); before,
     `RegisterGuiLayersEvent`. NeoForge before 26.1 names its HUD layer methods `render...` (`HudSuppressMixin`).
   - Forge `ModList.isLoaded` static from 26.1 (fmlcore), `ModList.get().isLoaded` before.
+  - Breaking particles: NeoForge's `Minecraft.continueAttack` calls its own `addBreakingBlockEffect(pos, direction,
+    HitResult)` (the vanilla two-argument one only forwards to it); Forge adds `(BlockPos, BlockHitResult)` which
+    ends in the vanilla one. A name-only `@Inject` takes ONE overload, so `TakeLevelMixin` names it with its
+    descriptor; the checker now reports any name-only selector on an overloaded method.
   - Forge stop hook: `Minecraft.destroy()` before 26.2 (where Fabric's lifecycle API fires CLIENT_STOPPING too),
     `exitWorldAndClose()` from 26.2.
   - Forge 1.21.11 .. 26.4 all list mixinextras-forge among their own libraries (their Gradle module metadata):

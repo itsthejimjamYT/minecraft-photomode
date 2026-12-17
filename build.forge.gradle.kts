@@ -87,7 +87,7 @@ val gametest = sourceSets.create("gametest") {
 }
 // ForgeGradle makes a run task per source set that has the Minecraft dependency (run<SourceSet><Run>), with that
 // source set's classpath: so the test run is runGametestClient, and Mixin finds the test lists on its classpath.
-// (FG7 refuses a second minecraft.dependency, so the gametest configuration extends main.s.)
+// (FG7 refuses a second minecraft.dependency, so the gametest configuration extends main's.)
 configurations["gametestImplementation"].extendsFrom(configurations.implementation.get())
 tasks.named<ProcessResources>("processGametestResources") {
 	exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
