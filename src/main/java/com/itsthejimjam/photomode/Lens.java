@@ -109,6 +109,8 @@ public final class Lens {
 		if (!shifted()) {
 			return;
 		}
+		drawnTanX = 1.0f / proj.m00();
+		drawnTanY = 1.0f / proj.m11();
 		double f = focalM();
 		float ox = (float) (shiftXMm() / 1000.0 / f) * proj.m00();
 		float oy = (float) (shiftYMm() / 1000.0 / f) * proj.m11();
@@ -116,11 +118,22 @@ public final class Lens {
 		proj.mulLocal(new Matrix4f().translation(-ox, -oy, 0.0f));
 	}
 
-	/** The culling projection: shifted as the drawn one (unless a test switches it off). */
+	/** Half the drawn view's width / height as tangents, before the shift (set by {@link #shift}). */
+	private static float drawnTanX = 1.0f, drawnTanY = 1.0f;
+
+	/**
+	 * The culling projection: widened, centred, until it holds the shifted view. Not shifted itself: a shift bigger
+	 * than half the sensor puts the view's axis outside the frustum, and the game then moves its frustum back without
+	 * end to hold the camera's own block (hung 26.2 at 14 mm, Shift Y +12 mm). (A test can switch it off.)
+	 */
 	public static Matrix4f shiftCulling(Matrix4f proj) {
-		if (!testNoCullShift) {
-			shift(proj);
+		if (testNoCullShift || !shifted()) {
+			return proj;
 		}
+		double f = focalM();
+		double needX = drawnTanX + Math.abs(shiftXMm()) / 1000.0 / f, needY = drawnTanY + Math.abs(shiftYMm()) / 1000.0 / f;
+		double haveX = 1.0 / proj.m00(), haveY = 1.0 / proj.m11();
+		proj.scaleLocal((float) Math.min(1.0, haveX / needX), (float) Math.min(1.0, haveY / needY), 1.0f);
 		return proj;
 	}
 

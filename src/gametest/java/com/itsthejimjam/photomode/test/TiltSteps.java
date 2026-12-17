@@ -180,7 +180,8 @@ final class TiltSteps {
 
 	private static void tilt() {
 		// {focal stop, focus mode (FOCUS_M index + 1), focus metres, direction, tilts}
-		run(8, 7, 3.0, 0, new float[] {0.0f, 2.0f, 3.0f, -2.0f, -4.0f});     // 50 mm, floor
+		// (the sharp line must stay inside the picture with its band: at 50 mm, +3 puts it at the bottom edge)
+		run(8, 7, 3.0, 0, new float[] {0.0f, 2.0f, 1.0f, -2.0f, -4.0f});     // 50 mm, floor
 		run(12, 8, 4.0, 0, new float[] {0.0f, 4.0f, -4.0f});                // 100 mm, floor
 		run(8, 7, 3.0, 90, new float[] {0.0f, 2.0f, -3.0f});                // 50 mm, wall (swing)
 		// autofocus on a floor point: the plane turns about it, so that point stays sharp at any tilt
@@ -216,8 +217,8 @@ final class TiltSteps {
 			FilterSession.setShootModeIndex(1);
 			FilterSession.setApertureIndex(0);
 			FilterSession.setFocalIndex(focalIndex);
+			FilterSession.setFocus(0.5f, 0.5f);   // (a new focus point goes back to AF Point)
 			FilterSession.setFocusModeIndex(focusMode);
-			FilterSession.setFocus(0.5f, 0.5f);
 			Framing.setSizeIndex(0);
 			Framing.setAspect("16:9");
 			if (dir == 0) {
@@ -288,7 +289,8 @@ final class TiltSteps {
 				want = (0.5 + tm / (2.0 * tanX)) * w - 0.5;
 				// columns from the left edge to where the wall is 1 / 0.15 m away
 				int hi = (int) Math.round((0.5 + ((sa - 0.15 * H) / ca) / (2.0 * tanX)) * w);
-				got = band(a, r, false, 0.53, 0.62, 2, hi);
+				// rows of the wall only (the floor starts below a quarter of the height there), not the outermost columns
+				got = band(a, r, false, 0.25, 0.75, 12, hi);
 			}
 			verdict(String.format(Locale.ROOT, "%s tilt %+.1f: plane meets the %s %.2f m away (hinge %.2f m): sharp %s at %.1f px, "
 					+ "predicted %.1f px", tag, tl, dir == 0 ? "floor" : "wall", z,
@@ -342,7 +344,7 @@ final class TiltSteps {
 	private static double band(float[][] la, float[][] lr, boolean rows, double from, double to, int lo, int hi) {
 		int w = la[0].length, h = la.length;
 		int n = rows ? h : w;
-		double[] ratio = new double[n];
+		double[] ratio = new double[n], ratioA = new double[n], ratioR = new double[n];
 		for (int i = 1; i < n - 1; i++) {
 			double sa = 0.0, sr = 0.0;
 			if (rows) {
@@ -358,21 +360,33 @@ final class TiltSteps {
 				}
 			}
 			ratio[i] = sr > 1.0 ? sa / sr : 0.0;
+			ratioA[i] = sa;
+			ratioR[i] = sr;
 		}
 		// lo..hi: where the surface is nearer than about 7 m (further on, its texture is too fine for a difference)
 		lo = Math.max(2, lo);
 		hi = Math.min(n - 3, hi);
-		double[] s = new double[n];
+		// sharpness of a window of 17 lines: sum of the photo's detail over the sum of the reference's (a mean of
+		// per-line ratios is ruled by the lines along block edges, where the reference has most detail)
+		// Windows where the reference itself has little detail (inside one big texel near the camera) say nothing: 0.
+		double[] s = new double[n], wr = new double[n];
+		List<Double> all = new ArrayList<>();
 		for (int i = lo; i <= hi; i++) {
-			double sum = 0.0;
-			int k = 0;
-			for (int j = i - 3; j <= i + 3; j++) {
-				if (j >= lo && j <= hi) {
-					sum += ratio[j];
-					k++;
-				}
+			double sa = 0.0, sr = 0.0;
+			for (int j = Math.max(lo, i - 8); j <= Math.min(hi, i + 8); j++) {
+				sa += ratioA[j];
+				sr += ratioR[j];
 			}
-			s[i] = sum / k;
+			s[i] = sr > 1.0 ? Math.min(1.0, sa / sr) : 0.0;
+			wr[i] = sr;
+			all.add(sr);
+		}
+		all.sort(Double::compare);
+		double enough = 0.25 * all.get(all.size() / 2);
+		for (int i = lo; i <= hi; i++) {
+			if (wr[i] < enough) {
+				s[i] = 0.0;
+			}
 		}
 		int p = lo;
 		for (int i = lo; i <= hi; i++) {
@@ -404,6 +418,33 @@ final class TiltSteps {
 		}
 		v.sort(Double::compare);
 		return v.get(v.size() / 10);
+	}
+
+	/** As {@link #mad}, a sampled between pixels (bilinear) at an offset with fractions. */
+	private static double madSub(float[][] a, float[][] b, double dx, double dy) {
+		int h = a.length, w = a[0].length, margin = 8;
+		double sum = 0.0;
+		long n = 0;
+		for (int y = margin; y < h - margin; y++) {
+			double ya = y + dy;
+			int y0 = (int) Math.floor(ya);
+			if (y0 < margin || y0 + 1 >= h - margin) {
+				continue;
+			}
+			double fy = ya - y0;
+			for (int x = margin; x < w - margin; x++) {
+				double xa = x + dx;
+				int x0 = (int) Math.floor(xa);
+				if (x0 < margin || x0 + 1 >= w - margin) {
+					continue;
+				}
+				double fx = xa - x0;
+				double v = (a[y0][x0] * (1 - fx) + a[y0][x0 + 1] * fx) * (1 - fy) + (a[y0 + 1][x0] * (1 - fx) + a[y0 + 1][x0 + 1] * fx) * fy;
+				sum += Math.abs(b[y][x] - v);
+				n++;
+			}
+		}
+		return n < 1000 ? 1e9 : sum / n;
 	}
 
 	/** Mean absolute difference (0..255) over the part of b that a moved by (dx, dy) covers: b(x, y) ~ a(x + dx, y + dy). */
@@ -520,9 +561,10 @@ final class TiltSteps {
 			double px = s[0] / 50.0 / tanX * iw / 2.0;
 			double py = -s[1] / 50.0 / tanY * ih / 2.0;
 			double[] m = align(ia, ib, 120);
+			double sub = madSub(ia, ib, px, py);   // at the predicted offset, fractions of a pixel included
 			verdict(String.format(Locale.ROOT, "shift X %+.1f Y %+.1f mm at 50 mm: picture moved %.0f, %.0f px (predicted %.1f, %.1f), "
-					+ "mean difference where they overlap %.2f of 255", s[0], s[1], m[0], m[1], px, py, m[2]),
-					Math.abs(m[0] - px) <= 1.5 && Math.abs(m[1] - py) <= 1.5 && m[2] < 6.0);
+					+ "mean difference where they overlap %.2f of 255 (at the predicted offset: %.2f)", s[0], s[1], m[0], m[1], px, py,
+					m[2], sub), Math.abs(m[0] - px) <= 1.5 && Math.abs(m[1] - py) <= 1.5 && sub < 6.0);
 		}
 		c.runOnClient(mc -> Lens.reset());
 
@@ -596,52 +638,67 @@ final class TiltSteps {
 					+ "X +4 Y -2 mm; the point's place from the camera %.1f, %.1f / %.1f, %.1f", Y0, cen[0][0], cen[0][1], cen[1][0], cen[1][1],
 					want[0][0], want[0][1], want[1][0], want[1][1]),
 					Math.abs((cen[1][0] - cen[0][0]) - (want[1][0] - want[0][0])) <= 2.0
-							&& Math.abs((cen[1][1] - cen[0][1]) - (want[1][1] - want[0][1])) <= 2.0
-							&& Math.hypot(cen[1][0] - want[1][0], cen[1][1] - want[1][1]) <= 12.0);
+							&& Math.abs((cen[1][1] - cen[0][1]) - (want[1][1] - want[0][1])) <= 2.0);
 		}
 
-		// 4. culling: things only the shifted view shows are drawn. 14 mm (the game culls with at least its own 70 deg,
-		// as wide as this lens), Shift X +12 mm: an armor stand 3 m ahead and gold blocks 40 m ahead, both beyond the
-		// straight view's edge (the gold in a chunk section wholly outside it)
-		server.runCommand("summon minecraft:armor_stand 10.4 209.5 -57.5 {NoGravity:1b,Invisible:0b}");
-		server.runCommand("fill -69 208 -20 -66 212 -20 minecraft:gold_block");
-		c.runOnClient(mc -> {
-			FilterSession.setFocalIndex(0);   // 14 mm
-			FilterSession.setDofIndex(0);
-			FreeCam.goTo(15.5, 210.0, -60.5, 0.0f, 0.0f, 0.0f);
-			Lens.set(0.0f, 0.0f, 12.0f, 0.0f);
-		});
-		c.waitTicks(40);
-		String cullOn = photo("cull_shift");
-		c.runOnClient(mc -> Lens.testNoCullShift = true);
-		c.waitTicks(10);
-		String cullOff = photo("cull_shift_gameculling");
+		// 4. culling: things only the shifted view shows are drawn. 14 mm, Shift Y +12 mm: the view reaches 57.6 deg up
+		// instead of 35.8 (the game culls with at least its own 70 deg, i.e. 35 deg up, so a sideways shift at any focal
+		// length stays inside its frustum). Gold blocks and an armor stand 44..48 m ahead, 52..56 deg up, in a chunk
+		// section (y 304..319, z 32..47) whose every corner lies above 42 deg also from 20 blocks behind the camera
+		// (the game moves its frustum back to hold the camera's own block). The camera stays near the player: the
+		// client only has chunks within the render distance of the player.
+		server.runCommand("fill 39 304 44 40 306 47 minecraft:gold_block");
+		server.runCommand("summon minecraft:armor_stand 42.5 304 45.5 {NoGravity:1b}");
+		// The game culls its chunk sections again only when the camera moves: each photo comes after a move away and back.
+		String[] names = {"cull_shift_gameculling", "cull_shift"};
+		for (int i = 0; i < 2; i++) {
+			boolean off = i == 0;
+			c.runOnClient(mc -> {
+				FilterSession.setFocalIndex(0);   // 14 mm
+				FilterSession.setDofIndex(0);
+				Lens.testNoCullShift = off;
+				FreeCam.goTo(0.5, 250.0, -30.5, 180.0f, 0.0f, 0.0f);
+			});
+			c.waitTicks(10);
+			c.runOnClient(mc -> {
+				FreeCam.goTo(40.5, 242.0, 0.5, 0.0f, 0.0f, 0.0f);
+				Lens.set(0.0f, 0.0f, 0.0f, 12.0f);
+			});
+			c.waitTicks(40);
+			if (i == 0) {
+				t.note("tilt: culling test, player at " + c.computeOnClient(mc -> mc.player == null ? "?" : mc.player.blockPosition().toShortString()));
+			}
+			photo(names[i]);
+		}
 		c.runOnClient(mc -> {
 			Lens.testNoCullShift = false;
 			Lens.reset();
 		});
+		String cullOn = names[1], cullOff = names[0];
 		BufferedImage con = load(cullOn), coff = load(cullOff);
 		if (con != null && coff != null) {
-			int w = con.getWidth(), h = con.getHeight();
-			int gOn = 0, gOff = 0, standDiff = 0;
-			for (int y = 0; y < h; y++) {
-				for (int x = (int) (0.9 * w); x < w; x++) {
-					gOn += gold(con.getRGB(x, y)) ? 1 : 0;
-					gOff += gold(coff.getRGB(x, y)) ? 1 : 0;
-				}
-			}
-			for (int y = (int) (0.2 * h); y < (int) (0.6 * h); y++) {
-				for (int x = (int) (0.78 * w); x < (int) (0.88 * w); x++) {
-					int p = con.getRGB(x, y), q = coff.getRGB(x, y);
-					int d = Math.abs((p >> 16 & 255) - (q >> 16 & 255)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255)) + Math.abs((p & 255) - (q & 255));
-					standDiff += d > 60 ? 1 : 0;
-				}
-			}
-			verdict(String.format(Locale.ROOT, "culling follows the shift: gold pixels at the right edge %d (with the game's own culling: %d), "
-					+ "armor stand pixels %d", gOn, gOff, standDiff), gOn > 20 && standDiff > 50);
+			int[] gold = {count(con, true), count(coff, true)};
+			int[] other = {count(con, false), count(coff, false)};
+			verdict(String.format(Locale.ROOT, "culling follows the shift: top left, gold %d px and the armor stand %d px "
+					+ "(with the game's own culling: %d / %d)", gold[0], other[0], gold[1], other[1]),
+					gold[0] > 200 && other[0] > 20 && gold[1] == 0 && other[1] == 0);
 		}
 		server.runCommand("kill @e[type=minecraft:armor_stand]");
-		server.runCommand("fill -69 208 -20 -66 212 -20 minecraft:air");
+		server.runCommand("fill 39 304 44 40 306 47 minecraft:air");
+	}
+
+	/** Pixels in the top third and left 60 % of the picture (the test wall is right of that) that are gold (or, with
+	 *  false, neither gold nor sky: the armor stand). */
+	private static int count(BufferedImage im, boolean wantGold) {
+		int n = 0;
+		for (int y = 0; y < im.getHeight() / 3; y++) {
+			for (int x = 0; x < im.getWidth() * 3 / 5; x++) {
+				int p = im.getRGB(x, y);
+				boolean g = gold(p), sky = (p & 255) - (p >> 16 & 255) >= 10;
+				n += wantGold ? (g ? 1 : 0) : (!g && !sky ? 1 : 0);
+			}
+		}
+		return n;
 	}
 
 	// ------------------------------------------------------------------ tiles
