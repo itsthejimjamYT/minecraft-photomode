@@ -408,6 +408,16 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   forge's `NoVizFallback` glfwCreateWindow: BackgroundWindowMixin (`forge && <1.20`) wraps handOffWindow with the hidden
   hints and moves the window off-screen. Other GLFW / tinyfd callers in those jars: Window (setWindowMonitor,
   bootCrash), Minecraft.<init>, WorldGenSettingsComponent, as on Fabric. No glfwShowWindow / Focus anywhere.
+- **MP on Forge 40 (1.18.2):** placeNewPlayer reads the connection's Forge network version from the channel attribute
+  `fml:netversion` (NetworkHooks.getConnectionType -> ConnectionType.forVersionFlag, NPE on null). The test's second
+  player gets `NetworkConstants.NETVERSION` (a Forge client). Forge 43 took the null. Shutdown of a Forge 40 dev run
+  logs a ClassCastException in ModConfig.save (SimpleCommentedConfig, Forge's own, in every 1.18.2-forge run).
+- **Results (Java 17, 2026-12-17):** every part ran on both. Against Fabric of the same version: the same lines and
+  pictures (mean picture difference 0..1 except the auto exposure start value, which also varies run to run on Fabric).
+  Against 26.2: as the Fabric notes above (Steve, auto exposure, GEAR list sizes, LOOK fields of the version).
+  SWING "38 rows" vs 68 is run-to-run (seen on 26.2-fabric and 1.21.1-fabric too). 1.18.2-forge ran at 12..14 ticks a
+  second at 12:30..13:40 while four test games ran at once (the old lock): the free camera moved further per held key
+  (REPLAY), timed lines differ; rerun under the fixed lock below.
 
 
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
