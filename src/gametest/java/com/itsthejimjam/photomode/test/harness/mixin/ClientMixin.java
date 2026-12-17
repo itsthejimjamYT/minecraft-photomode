@@ -122,6 +122,10 @@ public class ClientMixin {
 	@WrapMethod(method = "createLevel")
 	private void pm$deferCreateLevel(String name, net.minecraft.world.level.LevelSettings settings, net.minecraft.core.RegistryAccess registries,
 			net.minecraft.world.level.levelgen.WorldGenSettings gen, Operation<Void> original) {
+		if (com.itsthejimjam.photomode.test.harness.impl.WorldBuilderImpl.saveLevelDataTo != null) {
+			original.call(name, settings, registries, gen);   // a dedicated server's world: LevelDataMixin writes it, nothing loads
+			return;
+		}
 		pm$deferInTask(() -> original.call(name, settings, registries, gen));
 	}
 	*///?}

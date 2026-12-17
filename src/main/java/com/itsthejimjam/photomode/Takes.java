@@ -1153,6 +1153,8 @@ public final class Takes {
 			}
 			t.ghost = g;
 			changes(t, -1, i);
+			//? if <1.20
+			/*g.refreshDimensions();   /^ before 1.20 a slime's size is only applied when told (1.20.1 Slime(): fixupDimensions) ^/*/
 			pose(t, i);
 			McWorld.addEntity(shownLevel, g);
 		} catch (RuntimeException ex) {

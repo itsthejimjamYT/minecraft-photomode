@@ -80,6 +80,10 @@ extra["pm.spirv"] = sc.current.parsed >= "26.3"
 if (sc.current.parsed >= "1.21.5") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }   // the GPU stand-ins serve up to 1.21.4
 // Stand-ins for still older versions (see docs/porting-notes.md): GuiGraphics before 1.20, the registries before 1.19.3.
 if (sc.current.parsed >= "1.20") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/GuiGraphics.java") }
+// Java 17 has no java.lang.foreign: the video recorder's stand-ins on JNA (legacy/foreign) serve before 1.20.5
+if (sc.current.parsed >= "1.20.5") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/foreign/**") }
+// Studio items before 1.19.4 (no display entities): legacy/PropItem
+if (sc.current.parsed >= "1.19.4") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/PropItem.java") }
 if (sc.current.parsed >= "1.19.3") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/BuiltInRegistries.java", "com/itsthejimjam/photomode/legacy/Registries.java", "com/itsthejimjam/photomode/legacy/Joml.java", "com/itsthejimjam/photomode/legacy/DataValue.java") }
 
 apply(from = rootProject.file("gradle/resources.gradle.kts"))

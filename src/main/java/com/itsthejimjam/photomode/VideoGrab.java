@@ -38,9 +38,12 @@ public final class VideoGrab {
 	private static String tag = "video";
 	private static File lastFile;
 
-	/** Java's foreign-function API, which the recorder calls Windows with, is there from Java 21 (Minecraft before
-	 *  1.20.5 also runs on Java 17): without it the recorder's class is never touched. */
+	//? if >=1.20.5 {
+	/** Java's foreign-function API, which the recorder calls Windows with, is there from Java 21: without it the
+	 *  recorder's class is never touched. */
 	private static final boolean FOREIGN = Runtime.version().feature() >= 21;
+	//?} else
+	/*private static final boolean FOREIGN = true;   /^ before 1.20.5 the recorder calls Windows through JNA (legacy/foreign), on Java 17 too ^/*/
 
 	/** Video can be recorded here (Windows, Java 21 or newer). */
 	public static boolean supported() {

@@ -146,8 +146,11 @@ final class ProdDriver {
 					wait = 60;
 				}
 				case 2 -> {
-					say(String.format(java.util.Locale.ROOT, "focus distance: held %.2f, last measured %.2f",
-							((Number) call("AutoFocus", "held")).floatValue(), ((Number) field("AutoFocus", "lastMeasured")).floatValue()));
+					// the test worlds' floor is at y 200 (FOCUS and the other parts fill y 199 with grass): the + mark's ray
+					// from this pose meets it at (y - 200) / sin(pitch), along the ray
+					double floor = (pose[1] - 200.0) / Math.sin(Math.toRadians(pose[4]));
+					say(String.format(java.util.Locale.ROOT, "focus distance: held %.2f, last measured %.2f, the floor along the ray %.2f",
+							((Number) call("AutoFocus", "held")).floatValue(), ((Number) field("AutoFocus", "lastMeasured")).floatValue(), floor));
 					photoBefore = (java.io.File) call("PhotoCapture", "lastSavedFile");
 					call("PhotoCapture", "request");
 					state = 3;
