@@ -121,7 +121,7 @@ public class CameraTileMixin {
 	}
 	^///?}
 
-	/^ the free camera's roll: before 1.21 the view is built from the camera's two angles, not its rotation, so the roll
+	/^ the free camera's roll (1.21 and 1.21.1: in the camera's rotation already, FreeCamCameraMixin): before 1.21 the view is built from the camera's two angles, not its rotation, so the roll
 	   (which FreeCamCameraMixin puts into that rotation) is added here, about the view's own z (1.18.2 / 1.19.2 / 1.20.4 / 1.20.6 read) ^/
 	//? if >=1.20.5 && <1.21 {
 	/^@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE",
@@ -130,7 +130,7 @@ public class CameraTileMixin {
 		float roll = com.itsthejimjam.photomode.FreeCam.floating() ? com.itsthejimjam.photomode.FreeCam.roll() : 0.0f;
 		return roll == 0.0f ? view : view.rotateLocalZ((float) Math.toRadians(-roll));
 	}
-	^///?} else if >=1.19.3 {
+	^///?} else if >=1.19.3 && <1.20.5 {
 	/^@Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getXRot()F"))
 	private void photomode$roll(float partialTicks, long nanos, com.mojang.blaze3d.vertex.PoseStack pose, CallbackInfo ci) {
 		float roll = com.itsthejimjam.photomode.FreeCam.floating() ? com.itsthejimjam.photomode.FreeCam.roll() : 0.0f;
@@ -138,7 +138,7 @@ public class CameraTileMixin {
 			pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-roll));
 		}
 	}
-	^///?} else {
+	^///?} else if <1.19.3 {
 	/^@Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getXRot()F"))
 	private void photomode$roll(float partialTicks, long nanos, com.mojang.blaze3d.vertex.PoseStack pose, CallbackInfo ci) {
 		float roll = com.itsthejimjam.photomode.FreeCam.floating() ? com.itsthejimjam.photomode.FreeCam.roll() : 0.0f;

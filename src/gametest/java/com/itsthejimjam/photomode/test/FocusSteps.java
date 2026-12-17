@@ -146,9 +146,18 @@ final class FocusSteps {
 		c.runOnClient(mc -> Timeline.testSpeedKey(4, 10));
 		t.note("daytime: " + c.computeOnClient(mc -> Timeline.serialize().lines().filter(l -> l.startsWith("tl_day")).toList().toString()));
 		for (double h : new double[] {0, 3, 5, 7, 9}) {
+			long dbg0 = System.nanoTime();
 			c.runOnClient(mc -> Timeline.scrub(h, false));
 			c.waitTicks(3);
 			t.note("daytime: 18:00 to 05:30: " + day());
+			if (System.getenv("PM_DBG") != null) {   // DEBUG, not committed
+				t.note("DBG day_" + (int) h + ": " + c.computeOnClient(mc -> String.format(java.util.Locale.ROOT,
+						"mode %d shutter %s f/%.1f iso %d comp %.2f realistic %d meter %.2f fps %d", com.itsthejimjam.photomode.FilterSession.shootModeIndex(),
+						com.itsthejimjam.photomode.FilterSession.getShutterLabel(), com.itsthejimjam.photomode.FilterSession.getAperture(),
+						com.itsthejimjam.photomode.FilterSession.getIso(), com.itsthejimjam.photomode.FilterSession.getExposureComp(),
+						com.itsthejimjam.photomode.FilterSession.realisticIndex(), com.itsthejimjam.photomode.Histogram.meterStops(), mc.getFps()))
+						+ String.format(java.util.Locale.ROOT, " ms since scrub %.0f", (System.nanoTime() - dbg0) / 1e6));
+			}
 			t.shot(c, "day_" + (int) h);
 		}
 		c.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setHour(12));
