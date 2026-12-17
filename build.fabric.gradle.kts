@@ -81,7 +81,11 @@ fabricApi {
 }
 
 // A test run never opens a window: not the loader's error window either.
-loom.runs.configureEach { property("fabric.noGui", "true") }
+loom.runs.configureEach {
+	property("fabric.noGui", "true")
+	// 1.21.11's test API can't follow the packets of the test's own server and says to set this.
+	if (System.getenv("PM_MP") != null && sc.current.parsed < "26.1") property("fabric.client.gametest.disableNetworkSynchronizer", "true")
+}
 
 if (harness) {
 	// Fabric's runner stays off (its mixins apply only with -Dfabric.client.gametest); ours is switched on instead.
