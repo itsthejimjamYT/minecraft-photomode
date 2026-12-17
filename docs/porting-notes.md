@@ -34,6 +34,15 @@ differences sit in `impl/Mcx.java` and in `//?` lines of the harness mixins.
   Against `_scratch/base_26.2` (made in another work copy) some pictures differ more: that comes from the run folder
   (saved takes listed in SWING / TAKE, `photoDir` in config/photomode.json putting raw photos into pmtest, which
   shows as "picture missing"), the same for Fabric's API in this folder.
+- **FOCUS on the harness, other versions (2026-12-16, `PM_HARNESS=1 bash tools/suite.sh <v>-fabric FOCUS`):** 26.1.2,
+  26.3, 26.4 (SDL window, kept hidden) and 1.21.11 (on Java 21 with `PM_JAVA`): exit 0, the same 65 lines as the 26.2
+  reference. Not run yet: 1.21.1 / 1.20.1 (their port of the mod is mv-old's), the other parts on those versions.
+- **Loaders:** nothing under `test/harness` imports Fabric; the tests' Fabric API imports are swapped for the harness
+  by `stonecutter.gradle.kts` (harness always on for NeoForge / Forge). The loader-specific parts are the test mod's
+  item registration (`TestItems`) and metadata (`fabric.mod.json`, `META-INF/neoforge.mods.toml`, `mods.toml`), which
+  mv-neoforge has. The harness starts the tests itself (ClientMixin, first title screen), so no entrypoint is needed.
+  When merging mv-harness into mv-neoforge: take mv-harness's `test/harness/**` and `photomode-harness.mixins.json`
+  whole (mv-neoforge holds an older copy; HarnessPlugin, GlEncoderMixin, MonitorManagerMixin and ScreenMixin are gone).
 - **Tests run:** `-Dpm.harness.tests=<class,...>` (default `com.itsthejimjam.photomode.test.PhotomodeClientTest`).
 - **Differences from Fabric's API:** no screenshot comparison, no network-sync helpers
   (`waitForClientboundPackets` ...), the title screen panorama is not held still (tests only take pictures in worlds).
@@ -58,7 +67,8 @@ differences sit in `impl/Mcx.java` and in `//?` lines of the harness mixins.
 `stonecutter.properties.toml` entries for 1.20.1 and 1.21.1 (the harness needs them to compile; their `mixins.skip`
 values are copies of 1.21.11's: on a conflict keep mv-old's own values), `tools/check_mixins.py` (test mixins too).
 Then `bash tools/suite.sh 1.21.1-fabric FOCUS` (Java 21 via `PM_JAVA`, see the brief) runs the tests on the harness:
-nothing else to switch on. Not run in a game yet on 1.21.1 / 1.20.1 (only compiled and hook-checked).
+nothing else to switch on. Not run in a game yet on 1.21.1 / 1.20.1 (only compiled and hook-checked); the same
+harness ran FOCUS on 26.2, 26.1.2, 26.3, 26.4 and 1.21.11 and all parts on 26.2.
 
 ## Windows in test runs
 Nothing may show on screen. See the brief: hidden window (GLFW_VISIBLE false / SDL hidden), not only off-screen.
