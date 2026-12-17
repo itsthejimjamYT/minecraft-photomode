@@ -264,6 +264,25 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   captured texture looks right; the probe (AutoFocus.process with the pack's depth) is the suspect. 1.21.4, 1.20.6
   and 1.20.4 with Iris read 4.17.
 - **1.21.8 depth (was OPEN below): reads right after merging multiversion 9092702** (SCENE's depth view matches 26.2).
+- **1.21.8 autofocus read 0.15 m everywhere although the depth view was right: FIXED (2b19e3b's parent).** On
+  1.21.5 .. 1.21.9 the chains draw with `minecraft:post/screenquad`, which places its quad with the orthographic
+  matrix `PostChain.addToFrame(frame, w, h, ..)` builds from w, h (`CachedOrthoProjectionMatrixBuffer.getBuffer(w, h)`,
+  read in 1.21.8's bytecode) times `OutSize`. The probe writes a 1x1 picture: with the window's size the quad covered
+  1/854 of it and the pixel stayed 0 (logged raw bits 0). `AutoFocus` now passes 1, 1 there (stonecutter
+  `>=1.21.5 && <1.21.10`); from 1.21.10 `core/screenquad` ignores the matrix. After it: 4.17 / 25.80 / 7.16 / 28.80,
+  TILT AF points PASS. NeoForge / Forge builds had no `pm.postQuad` at all (their 1.21.8 runs failed: "Couldn't find
+  source for VERTEX shader (minecraft:core/screenquad)"): set the same way as Fabric's now.
+- **1.21.8 Fabric full, once:** "Network synchronizer in invalid state" (Fabric's client game test API, "interfacing
+  with packets at a lower level") as the world closed after the fps checks; the rerun of full passed (exit 0, 105
+  lines, matches). Seen only once; Fabric's API sets it off with `fabric.client.gametest.disableNetworkSynchronizer`,
+  which our build sets only for PM_MP runs.
+- **Before 1.21.5 our chains go to `assets/photomode/pm_post_effect` in the jar** (`pm.legacyPost`,
+  gradle/resources.gradle.kts; legacy/PostChain reads there): 1.21.2 .. 1.21.4 scan `assets/*/post_effect` with
+  their older format and logged "Failed to parse post chain" for each of ours. 1.21.1 and older scan
+  `shaders/post`, so nothing of ours was read there either way.
+- **ForgeGradle 7 + PM_JAVA:** the run task has both a toolchain launcher and our `executable`; Gradle refuses
+  ("Toolchain from `executable` property does not match toolchain from `javaLauncher` property"). With PM_JAVA the
+  launcher is cleared (build.forge.gradle.kts). That is why every Forge 1.21.x FOCUS run in mv-between failed at once.
 - **1.21.8 was: every depth sample in the mod's post chains reads 0** (focus 0.15 m everywhere, whole picture blurred)
   while colour inputs work and exposure matches 26.2. Checked: the projection taken by CameraTileMixin is right
   (ordinal 0 is the drawn one; the second getProjectionMatrix is the culling one); PostPass / TargetInput / sampler
@@ -344,13 +363,41 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   Checked on Java 17: 1.19.2 and 1.20.1 REPLAY exported a file (98 frames 852x480 H.264 + an AAC track of 3.3 s, as
   26.2's 96 / 3.3 s; frames looked at), TAKE exported (771 / 769 frames drawn) with "closing in an export: exporting
   true" and "closed: ... screen null", FOCUS "menu export: open true"; the lines are 26.2's. The sound track is there
-  but near silent (-91 dB): the test game is muted, as on 26.2.
+  but near silent (mean -91 dB, peak -84.3 dB): the test game is muted. 26.2's own test mp4s (harness and neoforge
+  copies, REPLAY / TAKE) measure exactly the same (-91.0 / -84.3 dB), so the loopback path behaves as on 26.2; real
+  game sound through JNA is NOT heard by anyone yet.
 - **Before 1.20 a floating camera did not see chunks that arrive** (LOOK: the player went 600 blocks away and back,
   the camera stayed: 0 of 2904 sections drawn 80 ticks later, sky only). The game rebuilds what the camera sees when
   the camera enters another chunk; 1.20.1 draws them. LegacyClientLevelTickMixin asks for a rebuild on every chunk
   that arrives while the camera floats (27 drawn after; pictures as 26.2).
 - **TIME before 1.20.3:** "frozen, two steps: 495 -> 495 -> 497" on 1.19.2 (26.2: 505 -> 506 -> 507): the first step
-  does not move the client world; mv-old has the fix.
+  does not move the client world; mv-old's fix, merged here: TIME now matches 26.2 on 1.19.2 and 1.18.2.
+- **MP before 1.19 (harness):** a dedicated-server world is not deferred (1.18.2 said "Server is already running").
+- **GEAR before 1.20.5:** the head slot keeps the people's list (heads, helmets, pumpkins are drawn by the head layer,
+  as on a villager); mv-old's `animal = !drawsArmor(e)` left a villager's head row empty (0 vs 26.2's 17). The chest
+  slot lists only what the game draws there. Horse chest and item counts differ from 26.2 by the game's own lists.
+- **FOCUS "auto exposure, Realistic Exposure off: [1/2] DIFFERENT"** (1.18.2, 1.19.2, also 1.20.1): the game's own
+  picture is darker here (0_plain brightness 158 vs 26.2's 166). With Realistic Exposure on, auto exposure settles
+  from the rendered picture, whose meter moves ~0.13 stops a shutter step near the target, so it needs about 3 more
+  steps (1/1); off, it uses the modeled 0.33 stops a step and stays at 1/2. The test's "the same" only holds when the
+  game's picture is as bright as 26.2's: not a port bug. EXPO the same way: each view settles 1..2 steps longer.
+
+### Forge 1.19.2 (43.5.2) and 1.18.2 (40.3.12), legacy Forge build (2026-12-17)
+- `build.forge-legacy.gradle.kts`: pack formats 1.18.2 8, 1.19.2 9 (version.json); before 1.19.3 JOML 1.10.5 is
+  `implementation` + `jarJar` + `additionalRuntimeClasspath` (+ gametestCompileOnly).
+- Loader: Forge 43 = 47's events with `IGuiOverlay.render(ForgeGui, PoseStack, ...)` (`registerAboveAll`). Forge 40:
+  keys by `ClientRegistry.registerKeyBinding` and the HUD by `OverlayRegistry.registerOverlayTop` inside
+  FMLClientSetupEvent.enqueueWork; the big-photo frame cancels `RenderGameOverlayEvent.Pre` ALL; game HUD parts by
+  `RenderGameOverlayEvent.PreLayer` (`ForgeIngameGui.*_ELEMENT`). Test items on Forge 40: `RegistryEvent.Register<Item>`.
+- **Keys:** Forge 40 / 43 `KeyMapping.click` gives the press to the first active mapping of its lookup (a hash set's
+  order on 43: the test's P went to Social Interactions, "photo mode did not open on key P"); `set` reaches all.
+  KeyShareMixin (`forge && <1.20`) gives the press to photo mode's mappings on that key too, as on old Fabric.
+- **Windows (read in the MDG-made Forge jars):** no early window before 1.20 (fmlloader's EarlyProgressVisualization
+  is NoVisualization); the patched `Window.<init>` calls `EarlyProgressVisualization.handOffWindow`, which ends in
+  forge's `NoVizFallback` glfwCreateWindow: BackgroundWindowMixin (`forge && <1.20`) wraps handOffWindow with the hidden
+  hints and moves the window off-screen. Other GLFW / tinyfd callers in those jars: Window (setWindowMonitor,
+  bootCrash), Minecraft.<init>, WorldGenSettingsComponent, as on Fabric. No glfwShowWindow / Focus anywhere.
+
 
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
@@ -505,6 +552,24 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   on NeoForge / Forge (`method_34844` is Fabric's intermediary; Forge 47's refmap turns it into SRG `m_285705_`).
   Forge 1.21.11 makes its window through FML's `ImmediateWindowHandler.setupMinecraftWindow` like Forge 47, so
   BackgroundWindowMixin's hand-off branch covers forge < 26.1.
+- **NeoForge's GL validation breaks Iris in dev runs (26.2):** `GlRenderPass.VALIDATION` is
+  `SharedConstants.IS_RUNNING_IN_IDE && !Boolean.getBoolean("neoforge.disableGlValidation")`, and NeoForge sets
+  IS_RUNNING_IN_IDE in dev runs (Fabric does not; players' installs never have it). validateDraw loops over 16
+  vertex-binding slots, and Iris pipelines have 1: ArrayIndexOutOfBounds in GlCommandEncoder.validateDraw from Iris'
+  HandRenderer. The real draw path loops over the array's length and is fine. build.neoforge.gradle.kts sets
+  `neoforge.disableGlValidation=true` for the clientGameTest run only when an iris jar is in its mods folder.
+- **NeoForge 21.8 .. 21.11 wrap GPU objects (Blaze3D validation layer):** `enableB3DValidationLayer` in NeoForge's
+  client config, default `!isProduction` (on in dev runs; a switch for players). The main color texture is then a
+  `ValidationGpuTexture`, so `instanceof GlTexture` failed in TileBlit.id: no tiles (a 2x photo silently became one
+  frame; TILT's own check still passed, one frame against one frame), and shader-pack depth / VideoGrab were off too.
+  TileBlit.id unwraps `getRealTexture()`. Not in NeoForge 21.1 / 21.4 or 26.x. suite.sh prints WRONG when
+  tiles_plain_tiled is not "2x2 tiles". Forge 1.21.11 has no such wrapper (2x2 tiles, difference 0.00).
+- **NeoForge 26.3 / 26.4 show the window themselves:** NeoForge patches Window.createWindow to create the SDL window
+  hidden (through `backend.createWindow`) and shows it at the early-screen handoff, with two `SDL_ShowWindow` calls in
+  `EarlyWindowHandoff.completeWindowHandoff` (read in 26.3.0.119, 26.4.0.34-beta). The vanilla-path hooks did not
+  cover that: the run guard caught a visible window on 26.3 and ended the game. NeoWindowHandoffMixin (test only,
+  @Pseudo, require 2) skips both calls; a miss crashes at class load, before the show. Forge 26.3 has no
+  SDL_ShowWindow in its sources (vanilla path, covered).
 
 ### NeoForge 1.21.1 and Forge 1.20.1 (mv-old, 2026-12-17)
 - **NeoForge 21.1.268 / FML 4.0.45:** no ClientStoppingEvent (ForgeStopMixin at the head of Minecraft.destroy, as on

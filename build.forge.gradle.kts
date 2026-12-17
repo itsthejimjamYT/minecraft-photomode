@@ -75,6 +75,8 @@ extra["pm.drop"] = listOf("fabric.mod.json", "META-INF/neoforge.mods.toml")
 extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() }
 extra["pm.oldDepth"] = sc.current.parsed < "26.2"
 extra["pm.triangle"] = sc.current.parsed >= "26.4"
+extra["pm.legacyPost"] = sc.current.parsed < "1.21.5"
+extra["pm.postQuad"] = sc.current.parsed >= "1.21.5" && sc.current.parsed < "1.21.10"
 extra["pm.spirv"] = sc.current.parsed >= "26.3"
 // The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.2): not part of newer versions.
 if (sc.current.parsed >= "1.21.5") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }   // the GPU stand-ins serve up to 1.21.4
@@ -173,7 +175,11 @@ tasks.matching { it.name == "runGametestClient" }.configureEach {
 
 // PM_JAVA=<java folder>: the test client runs on that Java (what players of the version have).
 System.getenv("PM_JAVA")?.let { home ->
-	tasks.withType<JavaExec>().configureEach { setExecutable("$home/bin/java.exe") }
+	// ForgeGradle 7 also sets a toolchain launcher, and Gradle refuses a run that has both: the launcher goes.
+	tasks.withType<JavaExec>().configureEach {
+		doFirst { javaLauncher.set(null as JavaLauncher?); setExecutable("$home/bin/java.exe") }
+		setExecutable("$home/bin/java.exe")
+	}
 }
 
 // Every version's jar in build/libs/<mod version>.

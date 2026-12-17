@@ -5,6 +5,7 @@
 	"client": [
 		"BackgroundWindowMixin",
 		"HiddenWindowMixin",
+		"NeoWindowHandoffMixin",
 		"NoSoundMixin"
 	],
 	"injectors": {

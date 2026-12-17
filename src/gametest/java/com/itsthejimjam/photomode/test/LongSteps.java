@@ -76,6 +76,7 @@ final class LongSteps {
 	private static java.util.Properties localServer() {
 		java.util.Properties p = new java.util.Properties();
 		p.setProperty("server-ip", "127.0.0.1");
+		p.setProperty("white-list", "false");   // 26.3 turned the allow list on by default
 		try (java.net.ServerSocket free = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
 			p.setProperty("server-port", String.valueOf(free.getLocalPort()));
 		} catch (java.io.IOException e) {

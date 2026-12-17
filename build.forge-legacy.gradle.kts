@@ -38,6 +38,14 @@ dependencies {
 	"jarJar"("io.github.llamalad7:mixinextras-forge:$mixinExtras")
 }
 
+// Before 1.19.3 the game does not ship JOML (it has its own com.mojang.math): the mod brings the version 1.19.3 ships,
+// inside its jar (jar-in-jar) and on the dev run's class path
+if (sc.current.parsed < "1.19.3") dependencies {
+	implementation("org.joml:joml:1.10.5")
+	"jarJar"("org.joml:joml:1.10.5")
+	"additionalRuntimeClasspath"("org.joml:joml:1.10.5")
+}
+
 tasks.withType<JavaCompile>().configureEach {
 	sourceCompatibility = "$javaVersion"
 	targetCompatibility = "$javaVersion"
@@ -67,6 +75,7 @@ extra["pm.skip"] = skipped
 sourceSets.main { skipped.forEach { java.exclude("com/itsthejimjam/photomode/mixin/$it.java") } }
 extra["pm.oldDepth"] = true
 extra["pm.triangle"] = false
+extra["pm.legacyPost"] = sc.current.parsed < "1.21.5"
 extra["pm.spirv"] = false
 // The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.2): not part of newer versions.
 if (sc.current.parsed >= "1.21.5") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }   // the GPU stand-ins serve up to 1.21.4
@@ -120,6 +129,7 @@ srgMods.listFiles { f -> f.name.endsWith(".jar") }?.sortedBy { it.name }?.forEac
 }
 dependencies {   // the test mixins use MixinExtras too (the main jar carries it only inside, jar-in-jar)
 	"gametestCompileOnly"("io.github.llamalad7:mixinextras-common:$mixinExtras")
+	if (sc.current.parsed < "1.19.3") "gametestCompileOnly"("org.joml:joml:1.10.5")
 	// the test run's classpath is the gametest set's: MixinExtras (a Forge mod there) must be on it to start
 	"gametestRuntimeOnly"("io.github.llamalad7:mixinextras-forge:$mixinExtras")
 }
@@ -157,8 +167,8 @@ tasks.named<ProcessResources>("processGametestResources") {
 	exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
 }
 // Forge 47 leaves a mod's assets out without a pack.mcmeta ("Missing metadata in pack mod:photomode"): one per mod, with
-// the game's own pack format (1.20.1's version.json: resource 15, data 15)
-val packFormat = mapOf("1.20.1" to 15)[sc.current.version] ?: error("pack format of ${sc.current.version} not looked up")
+// the game's own pack format (version.json's resource format: 1.18.2 8, 1.19.2 9, 1.20.1 15)
+val packFormat = mapOf("1.18.2" to 8, "1.19.2" to 9, "1.20.1" to 15)[sc.current.version] ?: error("pack format of ${sc.current.version} not looked up")
 for ((task, desc) in listOf("processResources" to "Photo Mode", "processGametestResources" to "Photo Mode tests")) {
 	val dir = layout.buildDirectory.dir("pack-mcmeta/$task")
 	val write = tasks.register("${task}PackMeta") {

@@ -51,14 +51,24 @@ import net.neoforged.neoforge.common.NeoForge;
 //? if >=1.20.2 {
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
 import net.minecraftforge.client.gui.overlay.ForgeLayeredDraw;
-//?} else {
+//?} else if >=1.19 {
 /^import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+^///?} else {
+/^import net.minecraftforge.client.ClientRegistry;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.client.gui.ForgeIngameGui;
+import net.minecraftforge.client.gui.IIngameOverlay;
+import net.minecraftforge.client.gui.OverlayRegistry;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 ^///?}
+//? if >=1.19
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
@@ -293,7 +303,7 @@ public final class Loader {
 		modBus.addListener((AddGuiOverlayLayersEvent e) ->
 				e.getLayeredDraw().add(Photomode.id("hud"), (gr, delta) -> HUDS.forEach(h -> h.accept(gr))));
 		^/
-		//?} else {
+		//?} else if >=1.20 {
 		/^// Forge 47: the mod-loading events come on the mod's own event bus; the key category is a name in each mapping
 		var modBus = FMLJavaModLoadingContext.get().getModEventBus();
 		modBus.addListener((RegisterKeyMappingsEvent e) -> {
@@ -314,6 +324,59 @@ public final class Loader {
 				VanillaGuiOverlay.ITEM_NAME.id(), VanillaGuiOverlay.POTION_ICONS.id());
 		MinecraftForge.EVENT_BUS.addListener((RenderGuiOverlayEvent.Pre e) -> {
 			if (parts.contains(e.getOverlay().id()) && FilterSession.isActive()
+					&& (!FilterSession.gameHudShown() || PhotoCapture.wantsBigFrame())) {
+				e.setCanceled(true);
+			}
+		});
+		^/
+		//?} else if >=1.19 {
+		/^// Forge 43 (1.19.2): Forge 47's events (43.5.2 read); an overlay draws with a PoseStack, wrapped as on Fabric before 1.20
+		var modBus = FMLJavaModLoadingContext.get().getModEventBus();
+		modBus.addListener((RegisterKeyMappingsEvent e) -> {
+			Photomode.init();
+			KEYS.forEach(e::register);
+		});
+		modBus.addListener((RegisterGuiOverlaysEvent e) -> e.registerAboveAll("hud", (gui, pose, delta, w, h) -> HUDS.forEach(d -> d.accept(new GuiGraphicsExtractor(pose)))));
+		// Forge 47 draws the HUD through its ForgeGui (Gui.render, where HudSuppressMixin hides it on Fabric, is not
+		// called), one overlay at a time: the whole HUD during a big photo, and the parts Fabric's list hides
+		MinecraftForge.EVENT_BUS.addListener((RenderGuiEvent.Pre e) -> {
+			if (FilterSession.isActive() && PhotoCapture.wantsBigFrame() && !PhotoCapture.showProgressThisFrame()) {
+				e.setCanceled(true);
+			}
+		});
+		List<Identifier> parts = List.of(VanillaGuiOverlay.CROSSHAIR.id(), VanillaGuiOverlay.HOTBAR.id(), VanillaGuiOverlay.JUMP_BAR.id(),
+				VanillaGuiOverlay.EXPERIENCE_BAR.id(), VanillaGuiOverlay.PLAYER_HEALTH.id(), VanillaGuiOverlay.ARMOR_LEVEL.id(),
+				VanillaGuiOverlay.FOOD_LEVEL.id(), VanillaGuiOverlay.AIR_LEVEL.id(), VanillaGuiOverlay.MOUNT_HEALTH.id(),
+				VanillaGuiOverlay.ITEM_NAME.id(), VanillaGuiOverlay.POTION_ICONS.id());
+		MinecraftForge.EVENT_BUS.addListener((RenderGuiOverlayEvent.Pre e) -> {
+			if (parts.contains(e.getOverlay().id()) && FilterSession.isActive()
+					&& (!FilterSession.gameHudShown() || PhotoCapture.wantsBigFrame())) {
+				e.setCanceled(true);
+			}
+		});
+		^/
+		//?} else {
+		/^// Forge 40 (1.18.2, 40.3.12 read): no key mappings event (ClientRegistry at client setup, on the game's thread) and
+		// no overlays event (OverlayRegistry); the HUD is ForgeIngameGui's: RenderGameOverlayEvent.Pre of ALL for the whole
+		// HUD, PreLayer for each part
+		var modBus = FMLJavaModLoadingContext.get().getModEventBus();
+		modBus.addListener((FMLClientSetupEvent e) -> e.enqueueWork(() -> {
+			Photomode.init();
+			KEYS.forEach(ClientRegistry::registerKeyBinding);
+			OverlayRegistry.registerOverlayTop("Photo Mode", (gui, pose, delta, w, h) -> HUDS.forEach(d -> d.accept(new GuiGraphicsExtractor(pose))));
+		}));
+		MinecraftForge.EVENT_BUS.addListener((RenderGameOverlayEvent.Pre e) -> {
+			if (e.getType() == RenderGameOverlayEvent.ElementType.ALL && FilterSession.isActive() && PhotoCapture.wantsBigFrame()
+					&& !PhotoCapture.showProgressThisFrame()) {
+				e.setCanceled(true);
+			}
+		});
+		List<IIngameOverlay> parts = List.of(ForgeIngameGui.CROSSHAIR_ELEMENT, ForgeIngameGui.HOTBAR_ELEMENT, ForgeIngameGui.JUMP_BAR_ELEMENT,
+				ForgeIngameGui.EXPERIENCE_BAR_ELEMENT, ForgeIngameGui.PLAYER_HEALTH_ELEMENT, ForgeIngameGui.ARMOR_LEVEL_ELEMENT,
+				ForgeIngameGui.FOOD_LEVEL_ELEMENT, ForgeIngameGui.AIR_LEVEL_ELEMENT, ForgeIngameGui.MOUNT_HEALTH_ELEMENT,
+				ForgeIngameGui.ITEM_NAME_ELEMENT, ForgeIngameGui.POTION_ICONS_ELEMENT);
+		MinecraftForge.EVENT_BUS.addListener((RenderGameOverlayEvent.PreLayer e) -> {
+			if (parts.contains(e.getOverlay()) && FilterSession.isActive()
 					&& (!FilterSession.gameHudShown() || PhotoCapture.wantsBigFrame())) {
 				e.setCanceled(true);
 			}
