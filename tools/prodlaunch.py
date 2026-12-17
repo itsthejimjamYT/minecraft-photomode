@@ -28,7 +28,13 @@ def load(v):
         base = load(j['inheritsFrom'])
         merged = dict(base)
         merged.update({k: v for k, v in j.items() if k not in ('libraries', 'arguments')})
-        merged['libraries'] = j.get('libraries', []) + base.get('libraries', [])
+        # as the launcher: a library the child lists (group:artifact[:classifier]) replaces the parent's
+        # (Forge 1.21.4 lists failureaccess 1.0.1, the game 1.0.2: both on the path stops the module layer)
+        def key(lib):
+            p = lib['name'].split(':')
+            return ':'.join(p[:2] + p[3:])
+        own = {key(l) for l in j.get('libraries', [])}
+        merged['libraries'] = j.get('libraries', []) + [l for l in base.get('libraries', []) if key(l) not in own]
         args = {'game': base.get('arguments', {}).get('game', []) + j.get('arguments', {}).get('game', []),
                 'jvm': base.get('arguments', {}).get('jvm', []) + j.get('arguments', {}).get('jvm', [])}
         merged['arguments'] = args
