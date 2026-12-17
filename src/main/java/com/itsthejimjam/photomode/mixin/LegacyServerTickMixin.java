@@ -11,12 +11,12 @@ public abstract class LegacyServerTickMixin {
 	/*/^* A tick took 50 ms everywhere in the server's loop; now as long as the tick rate says. ^/
 	@org.spongepowered.asm.mixin.injection.ModifyConstant(method = "runServer", constant = @org.spongepowered.asm.mixin.injection.Constant(longValue = 50L))
 	private long photomode$tickLength(long ms) {
-		return com.itsthejimjam.photomode.legacy.TickRateManager.SERVER.millisPerTick();
+		return PmTickRate.SERVER.millisPerTick();
 	}
 
 	@org.spongepowered.asm.mixin.injection.Inject(method = "tickServer", at = @org.spongepowered.asm.mixin.injection.At("TAIL"))
 	private void photomode$stepUsed(java.util.function.BooleanSupplier keepTicking, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
-		com.itsthejimjam.photomode.legacy.TickRateManager.SERVER.tick();
+		PmTickRate.SERVER.tick();
 	}
 	*///?}
 }

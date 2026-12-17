@@ -38,7 +38,9 @@ public final class SettingsOverlay implements HudElement {
 	/*public void extractRenderState(GuiGraphicsExtractor graphics) {
 	*///?} else if >=26.1 {
 	public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-	//?} else
+	//?} else if >=1.21 {
+	/*public void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	*///?} else
 	/*public void render(GuiGraphicsExtractor graphics, Object partialTick) {*/
 		if (!FilterSession.isActive()) {
 			return;

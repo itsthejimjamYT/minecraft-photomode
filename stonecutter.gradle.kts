@@ -69,6 +69,8 @@ stonecutter parameters {
 		}
 		// Before 1.20.3 there is no tick rate manager: legacy/TickRateManager.java stands in for it.
 		string(current.parsed < "1.20.3") {
+			// (the Legacy*TickMixin files write "PmTickRate.": the package name must not stand in the sources, see above)
+			replace("PmTickRate.", "com.itsthejimjam.photomode.legacy.TickRateManager.")
 			replace("server.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(server)")
 			replace("mc.level.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(mc.level)")
 			replace("e.level().tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(e.level())")

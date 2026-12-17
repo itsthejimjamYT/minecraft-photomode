@@ -13,7 +13,7 @@ public abstract class LegacyTimerMixin {
 	/*@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "advanceTime", at = @org.spongepowered.asm.mixin.injection.At(value = "FIELD",
 			target = "Lnet/minecraft/client/Timer;msPerTick:F"))
 	private float photomode$tickLength(float ms) {
-		var rate = com.itsthejimjam.photomode.legacy.TickRateManager.CLIENT;
+		var rate = PmTickRate.CLIENT;
 		if (net.minecraft.client.Minecraft.getInstance().level != null && rate.runsNormally()) {
 			ms = Math.max(ms, rate.millisPerTick());
 		}

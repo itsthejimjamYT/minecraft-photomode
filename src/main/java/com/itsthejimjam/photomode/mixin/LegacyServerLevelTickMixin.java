@@ -15,7 +15,7 @@ public abstract class LegacyServerLevelTickMixin {
 			@org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "Lnet/minecraft/world/level/border/WorldBorder;tick()V"),
 			@org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "Lnet/minecraft/world/entity/raid/Raids;tick()V")})
 	private boolean photomode$runs(Object o) {
-		return com.itsthejimjam.photomode.legacy.TickRateManager.SERVER.runsNormally();
+		return PmTickRate.SERVER.runsNormally();
 	}
 
 	@com.llamalad7.mixinextras.injector.WrapWithCondition(method = "tick", at = {
@@ -24,18 +24,18 @@ public abstract class LegacyServerLevelTickMixin {
 			@org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;runBlockEvents()V"),
 			@org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;tickBlockEntities()V")})
 	private boolean photomode$runsHere(ServerLevel level) {
-		return com.itsthejimjam.photomode.legacy.TickRateManager.SERVER.runsNormally();
+		return PmTickRate.SERVER.runsNormally();
 	}
 
 	@com.llamalad7.mixinextras.injector.WrapWithCondition(method = "tick", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE",
 			target = "Lnet/minecraft/world/ticks/LevelTicks;tick(JILjava/util/function/BiConsumer;)V"))
 	private boolean photomode$scheduled(net.minecraft.world.ticks.LevelTicks<?> ticks, long time, int max, java.util.function.BiConsumer<?, ?> run) {
-		return com.itsthejimjam.photomode.legacy.TickRateManager.SERVER.runsNormally();
+		return PmTickRate.SERVER.runsNormally();
 	}
 
 	@org.spongepowered.asm.mixin.injection.Inject(method = "tickNonPassenger", at = @org.spongepowered.asm.mixin.injection.At("HEAD"), cancellable = true)
 	private void photomode$frozen(net.minecraft.world.entity.Entity e, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
-		if (com.itsthejimjam.photomode.legacy.TickRateManager.SERVER.isEntityFrozen(e)) {
+		if (PmTickRate.SERVER.isEntityFrozen(e)) {
 			ci.cancel();
 		}
 	}
