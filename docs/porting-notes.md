@@ -285,8 +285,14 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
 - **Before 1.20, a model box always has all six faces** (`Cube(..., Set<Direction>)` came in 1.20) and 1.18.2 keeps
   its Polygon class private: `mixin/CubeFacesMixin` gives cut boxes a mask and skips the masked faces' four vertices
   in `Cube.compile` (faces are made in the order east, west, down, up, north, south: read in both versions).
-- **Before 1.19.4:** no display entities (Studio's Add Items is left out, `McWorld.itemDisplays()`; held / placed
-  items in old scene files are not shown), WalkAnimationState is three LivingEntity fields (`WalkAnimationAccessor`,
+- **Before 1.19.4:** no display entities: a Studio item is `legacy/PropItem`, an ItemEntity of the client's world only
+  (negative id, never sent, `tick()` does nothing: no bob / spin / fall / pickup), invisible (the game draws shadows only
+  of visible entities: a display has none), `noCulling`, drawn to 64 blocks (Display's view range 1), and
+  `mixin/PropItemMixin` draws it in ItemEntityRenderer.render as 1.20.1's DisplayRenderer draws an item display with
+  Studio's transformation (Y 180 - yaw, X pitch, Z roll, size, then Y 180, ItemRenderer.renderStatic with TransformType
+  NONE, the light handed in). PropItemMixin is in mixins.skip from 1.20.1 up, PropItem.java excluded from 1.19.4 in the
+  four build files. SCENE 1.18.2: the item lines and sc1 / sc2 / sc6 / sc8 match 26.2 (placed sword and lantern, held
+  sword and pumpkin, saved and loaded). WalkAnimationState is three LivingEntity fields (`WalkAnimationAccessor`,
   `McWorld.walk`), Create World screen without WorldCreationUiState (harness: `CreateWorldAccess`, `WorldGenAccess`,
   flat preset through WorldGenSettingsComponent.updateSettings), screens list `Widget` not `Renderable`, armor slot
   from `LivingEntity.getEquipmentSlotForItem`.
@@ -320,6 +326,31 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   1.20.1); 26.2's baseline folder also holds the photos under their own names (its photo folder setting pointed at
   pmtest), and their shutter differs (1/1250 vs 1/1000 here: auto exposure); day_7 / day_9 as the meter-timing note above
   (here darker: the orange sunrise glow shows instead of a blown-out sky).
+- **Test commands before 1.19.4 / 1.20.3 / 1.21.2:** no `damage` and no `ride` command before 1.19.4 (LOOK does what
+  they do on the server: `hurt(DamageSource.playerAttack(p), 2)`, `startRiding(vehicle, true)`, `stopRiding()`); a
+  primed TNT's fuse is `Fuse` before 1.20.3 (PrimedTnt reads it so in 1.20.1 / 1.19.2 / 1.18.2) and a boat is `boat` with a
+  `Type` up to 1.21.1 (`oak_boat` from 1.21.2): stonecutter replacements, so 1.20.x / 1.21.1 runs summon them too now.
+  Grep the run logs for "Unknown or incomplete command" after a new version's first runs.
+- **Before 1.20 a slime is made at the type's full size:** 1.20.1's Slime constructor calls fixupDimensions, 1.19.2's
+  does not, and a take's ghost of size 1 never gets told its size (same value as the default): Takes refreshes the
+  ghost's dimensions after its first data.
+- **Video export on Java 17 (before 1.20.5): through JNA.** Com / VideoRecorder / the sound loopback are written with
+  java.lang.foreign (Java 21+). Before 1.20.5 a stonecutter replacement points their `java.lang.foreign.` imports at
+  `legacy/foreign`: small stand-ins (Arena = malloc / free, MemorySegment = an address or a Java array, Linker = JNA
+  `Function.invokeInt` / `Callback`s of 1..3 pointers, SymbolLookup = `NativeLibrary`) on the JNA every one of these
+  Minecraft versions ships (version json: 1.18.2 / 1.19.2 5.10.0, 1.20.1 5.12.1, 1.20.4 5.13.0). The Media Foundation
+  code is the same file on every version; from 1.20.5 `legacy/foreign/**` is excluded in all four build files and the
+  real API is used. `VideoGrab.FOREIGN` is true before 1.20.5 (so the Export Video row is never greyed there).
+  Checked on Java 17: 1.19.2 and 1.20.1 REPLAY exported a file (98 frames 852x480 H.264 + an AAC track of 3.3 s, as
+  26.2's 96 / 3.3 s; frames looked at), TAKE exported (771 / 769 frames drawn) with "closing in an export: exporting
+  true" and "closed: ... screen null", FOCUS "menu export: open true"; the lines are 26.2's. The sound track is there
+  but near silent (-91 dB): the test game is muted, as on 26.2.
+- **Before 1.20 a floating camera did not see chunks that arrive** (LOOK: the player went 600 blocks away and back,
+  the camera stayed: 0 of 2904 sections drawn 80 ticks later, sky only). The game rebuilds what the camera sees when
+  the camera enters another chunk; 1.20.1 draws them. LegacyClientLevelTickMixin asks for a rebuild on every chunk
+  that arrives while the camera floats (27 drawn after; pictures as 26.2).
+- **TIME before 1.20.3:** "frozen, two steps: 495 -> 495 -> 497" on 1.19.2 (26.2: 505 -> 506 -> 507): the first step
+  does not move the client world; mv-old has the fix.
 
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
@@ -431,7 +462,10 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   Forge 1.21.11 61.1.0 does NOT compile: `ForgeLayeredDraw.ITEM_HOTBAR` and the other hotbar layer names come with
   61.1.12 ("Split hotbar rendering into components", #10868, Forge changelog); 61.1.12 compiles, 0 problems.
   Forge 26.1.2 64.1.0, 26.2 65.1.0, 26.3 66.1.0, 26.4 67.0.0: compile, 0 problems. NeoForge 21.11.42, 26.1.2.71,
-  26.3.0.76: compile, 0 problems. A test run against a lower build: `env 'ORG_GRADLE_PROJECT_pm.loader.<node>=<build>'
+  26.2.0.57, 26.3.0.76: compile, 0 problems. These minimums are checked by compiling and check_mixins only, NOT by
+  running the game on them (spot check 2026-12-17: FOCUS on Forge 65.1.0 and NeoForge 26.2.0.57 for 26.2, run with
+  `env 'ORG_GRADLE_PROJECT_pm.loader.<node>=<build>'`: same lines and pictures as the reference). Both 26.4
+  lines keep the compiled build: only betas exist there. A test run against a lower build: `env 'ORG_GRADLE_PROJECT_pm.loader.<node>=<build>'
   bash tools/suite.sh <node> ...` (Gradle takes project properties from such variables; the harness is unchanged).
 - check_mixins loads only the patched jar of the build in use: ModDevGradle keeps the jars of every build it was
   pointed at in `build/moddev/artifacts`, and mixing them hid which build was checked.

@@ -86,6 +86,11 @@ stonecutter parameters {
 			replace("ItemStack.OPTIONAL_STREAM_CODEC", "com.itsthejimjam.photomode.legacy.ByteBufCodecs.ITEM")
 			replace("ParticleTypes.STREAM_CODEC", "com.itsthejimjam.photomode.legacy.ByteBufCodecs.PARTICLE")
 		}
+		// Java 17 (what the launcher gives Minecraft before 1.20.5) has no java.lang.foreign: the video recorder calls
+		// Windows through legacy/foreign, stand-ins on the JNA every one of these versions ships
+		string(current.parsed < "1.20.5") {
+			replace("java.lang.foreign.", "com.itsthejimjam.photomode.legacy.foreign.")
+		}
 		// The test code's commands: game rule names before 1.21.11, worn things before equipment NBT (1.21.2 and older)
 		string(current.parsed < "1.21.11") {
 			replace("gamerule spawn_mobs", "gamerule doMobSpawning")
