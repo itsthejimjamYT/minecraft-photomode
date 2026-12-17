@@ -800,7 +800,7 @@ final class TiltSteps {
 				String b = col[(seed >>> 20) & 7];
 				server.runCommand(String.format(Locale.ROOT, "fill %d 300 %d %d %d %d minecraft:%s", bx, bz, bx + 2, 299 + hgt, bz + 3, b));
 				if (((seed >>> 24) & 3) == 0) {
-					server.runCommand(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:oak_leaves", bx + 1, 300 + hgt, bz + 1,
+					server.runCommand(String.format(Locale.ROOT, "fill %d %d %d %d %d %d minecraft:oak_leaves[persistent=true]", bx + 1, 300 + hgt, bz + 1,
 							bx + 1, 300 + hgt, bz + 2));
 				}
 			}
