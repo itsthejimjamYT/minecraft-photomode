@@ -274,6 +274,10 @@ Everything lives in `Lens.java` plus a few lines in each place that turns the pr
   - 26.1 .. 26.3: `Camera.createProjectionMatrixForCulling` (ModifyReturnValue)
   - 26.4: `Camera.createCullFrustum`, `Frustum.<init>(Matrix4fc, Matrix4f)` argument 1 (ModifyArg)
   - 1.21.11: `GameRenderer.getProjectionMatrixForCulling(F)` (ModifyReturnValue)
+  - 1.21.10: the same method (it came in 1.21.10; 1.21.8 and 1.21.4 do not have it)
+  - 1.21.2 .. 1.21.9: `GameRenderer.renderLevel`, `getProjectionMatrix(F)` ordinal 1 (ModifyExpressionValue): the
+    second call is the culling projection, handed to `LevelRenderer.prepareCullFrustum` (read in 1.21.4 and 1.21.8;
+    ordinal 0 is the drawn one, where Lens.shift and the tile matrix go)
   The game culls with at least its own 70 deg field of view and moves the frustum 8 blocks back, so near things show
   even without the culling hook: test culling with far things (TiltSteps does).
 - **Everything that rebuilds positions from the projection reads the off-axis centre m20 / m21:** `View.cx / cy`
