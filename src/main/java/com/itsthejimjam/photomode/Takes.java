@@ -508,6 +508,20 @@ public final class Takes {
 		}
 	}
 
+	/** Every synced value of an entity by id (from 1.20.5 the game's own array; before, its map by id, made into one). */
+	private static SynchedEntityData.DataItem<?>[] syncedItems(SynchedEntityData data) {
+		//? if >=1.20.5 {
+		return ((SyncedDataAccessor) data).photomode$items();
+		//?} else {
+		/*var map = ((SyncedDataAccessor) data).photomode$items();
+		SynchedEntityData.DataItem<?>[] out = new SynchedEntityData.DataItem<?>[map.size()];
+		for (var en : map.int2ObjectEntrySet()) {
+			out[en.getIntKey()] = en.getValue();   // ids run from 0 with no gaps (defineId counts up)
+		}
+		return out;
+		*///?}
+	}
+
 	private static void sample(Track t, Entity e) {
 		int i = t.count++;
 		if (t.count > t.row.length) {
@@ -560,7 +574,7 @@ public final class Takes {
 		} else {
 			t.row[i] = t.rows++;
 		}
-		SynchedEntityData.DataItem<?>[] items = ((SyncedDataAccessor) e.getEntityData()).photomode$items();
+		SynchedEntityData.DataItem<?>[] items = syncedItems(e.getEntityData());
 		if (t.last == null) {
 			t.last = new Object[items.length];
 		}
@@ -1200,7 +1214,7 @@ public final class Takes {
 			}
 			if (data != null) {
 				// only what differs: being told is itself something to a few kinds (a camel starts its dash pause)
-				var items = ((SyncedDataAccessor) t.ghost.getEntityData()).photomode$items();
+				var items = syncedItems(t.ghost.getEntityData());
 				data.values().removeIf(d -> d.id() < items.length && same(items[d.id()].getValue(), d.value()));
 				if (!data.isEmpty()) {
 					t.ghost.getEntityData().assignValues(new ArrayList<>(data.values()));

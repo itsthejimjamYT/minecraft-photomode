@@ -8,6 +8,11 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 /** Gameplay takes: every synced value of an entity (the game only hands out the changed ones, once). */
 @Mixin(SynchedEntityData.class)
 public interface SyncedDataAccessor {
+	//? if >=1.20.5 {
 	@Accessor("itemsById")
 	SynchedEntityData.DataItem<?>[] photomode$items();
+	//?} else {
+	/*@Accessor("itemsById")   // before 1.20.5 a map by id (Takes.syncedItems makes the array)
+	it.unimi.dsi.fastutil.ints.Int2ObjectMap<SynchedEntityData.DataItem<?>> photomode$items();
+	*///?}
 }

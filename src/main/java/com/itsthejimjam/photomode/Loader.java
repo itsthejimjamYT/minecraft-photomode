@@ -39,8 +39,17 @@ import net.neoforged.neoforge.common.NeoForge;
 *///?} else {
 /*import java.util.function.BooleanSupplier;
 
+//? if >=1.20.2 {
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
 import net.minecraftforge.client.gui.overlay.ForgeLayeredDraw;
+//?} else {
+/^import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+^///?}
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
@@ -182,6 +191,7 @@ public final class Loader {
 	// constructor fires that event on its own thread, as Fabric's start runs. Forge 26.2 has no client-stopping
 	// event: ForgeStopMixin calls stoppingNow() where Fabric and NeoForge fire theirs (Minecraft.exitWorldAndClose).
 	public Loader() {
+		//? if >=1.20.2 {
 		RegisterKeyMappingsEvent.BUS.addListener(e -> {
 			Photomode.init();
 			KeyMapping.Category.register(Photomode.CATEGORY.id());   // the game sorts the Controls screen by these
@@ -199,6 +209,32 @@ public final class Loader {
 					ForgeLayeredDraw.CONTEXTUAL_INFO, ForgeLayeredDraw.SELECTED_ITEM_NAME, ForgeLayeredDraw.SPECTATOR_ACTION))
 				e.getLayeredDraw().addConditionTo(ForgeLayeredDraw.HOTBAR_AND_DECOS, layer, shown);
 		});
+		//?} else {
+		/^// Forge 47: the mod-loading events come on the mod's own event bus; the key category is a name in each mapping
+		var modBus = FMLJavaModLoadingContext.get().getModEventBus();
+		modBus.addListener((RegisterKeyMappingsEvent e) -> {
+			Photomode.init();
+			KEYS.forEach(e::register);
+		});
+		modBus.addListener((RegisterGuiOverlaysEvent e) -> e.registerAboveAll("hud", (gui, gr, delta, w, h) -> HUDS.forEach(d -> d.accept(gr))));
+		// Forge 47 draws the HUD through its ForgeGui (Gui.render, where HudSuppressMixin hides it on Fabric, is not
+		// called), one overlay at a time: the whole HUD during a big photo, and the parts Fabric's list hides
+		MinecraftForge.EVENT_BUS.addListener((RenderGuiEvent.Pre e) -> {
+			if (FilterSession.isActive() && PhotoCapture.wantsBigFrame() && !PhotoCapture.showProgressThisFrame()) {
+				e.setCanceled(true);
+			}
+		});
+		List<Identifier> parts = List.of(VanillaGuiOverlay.CROSSHAIR.id(), VanillaGuiOverlay.HOTBAR.id(), VanillaGuiOverlay.JUMP_BAR.id(),
+				VanillaGuiOverlay.EXPERIENCE_BAR.id(), VanillaGuiOverlay.PLAYER_HEALTH.id(), VanillaGuiOverlay.ARMOR_LEVEL.id(),
+				VanillaGuiOverlay.FOOD_LEVEL.id(), VanillaGuiOverlay.AIR_LEVEL.id(), VanillaGuiOverlay.MOUNT_HEALTH.id(),
+				VanillaGuiOverlay.ITEM_NAME.id(), VanillaGuiOverlay.POTION_ICONS.id());
+		MinecraftForge.EVENT_BUS.addListener((RenderGuiOverlayEvent.Pre e) -> {
+			if (parts.contains(e.getOverlay().id()) && FilterSession.isActive()
+					&& (!FilterSession.gameHudShown() || PhotoCapture.wantsBigFrame())) {
+				e.setCanceled(true);
+			}
+		});
+		^///?}
 	}
 
 	static KeyMapping key(KeyMapping mapping) {
