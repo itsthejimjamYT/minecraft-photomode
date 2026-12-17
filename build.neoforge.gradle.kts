@@ -97,6 +97,11 @@ tasks.named("runClientGameTest") {
 tasks.named<ProcessResources>("processGametestResources") {
 	exclude("fabric.mod.json", "META-INF/mods.toml")
 }
+// NeoForge 20.4's loader (FML 2) reads META-INF/mods.toml, with the same keys ([[mixins]], type = "required" read
+// in its ModFileParser / ModInfo); neoforge.mods.toml from 20.5
+if (sc.current.parsed < "1.20.5") listOf("processResources", "processGametestResources").forEach { t ->
+	tasks.named<ProcessResources>(t) { rename("neoforge\\.mods\\.toml", "mods.toml") }
+}
 
 // PM_JAVA=<java folder>: the test client runs on that Java (what players of the version have).
 System.getenv("PM_JAVA")?.let { home ->

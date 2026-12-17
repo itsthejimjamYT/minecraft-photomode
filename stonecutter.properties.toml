@@ -96,6 +96,31 @@ mod.mc_compat = "[1.21.1,1.21.2)"
 deps.neoforge = "21.1.268"
 deps.neoforge_min = "21.1.268"
 
+[neoforge."1.20.4"]
+mod.mc_compat = "[1.20.4,1.20.5)"
+deps.neoforge = "20.4.253"
+deps.neoforge_min = "20.4.253"
+
+[neoforge."1.20.6"]
+mod.mc_compat = "[1.20.6,1.20.7)"
+deps.neoforge = "20.6.144"
+deps.neoforge_min = "20.6.144"
+
+[neoforge."1.21.4"]
+mod.mc_compat = "[1.21.4,1.21.5)"
+deps.neoforge = "21.4.161"
+deps.neoforge_min = "21.4.161"
+
+[neoforge."1.21.8"]
+mod.mc_compat = "[1.21.8,1.21.9)"
+deps.neoforge = "21.8.57"
+deps.neoforge_min = "21.8.57"
+
+[neoforge."1.21.10"]
+mod.mc_compat = "[1.21.10,1.21.11)"
+deps.neoforge = "21.10.64"
+deps.neoforge_min = "21.10.64"
+
 [neoforge."1.21.11"]
 mod.mc_compat = "[1.21.11,1.22)"
 deps.neoforge = "21.11.48"
@@ -131,6 +156,25 @@ deps.forge_min = "47.4.29"
 mod.mc_compat = "[1.21.1,1.21.2)"
 deps.forge = "52.1.21"
 deps.forge_min = "52.1.21"
+
+[forge."1.21.4"]
+mod.mc_compat = "[1.21.4,1.21.5)"
+deps.forge = "54.1.22"
+deps.forge_min = "54.1.22"
+# Forge 54 / 58 do not come with MixinExtras (their library list; Forge 60 has 0.5.3): put in our jar
+deps.mixinextras = "0.5.3"
+
+[forge."1.21.8"]
+mod.mc_compat = "[1.21.8,1.21.9)"
+deps.forge = "58.1.26"
+deps.forge_min = "58.1.26"
+# Forge 54 / 58 do not come with MixinExtras (their library list; Forge 60 has 0.5.3): put in our jar
+deps.mixinextras = "0.5.3"
+
+[forge."1.21.10"]
+mod.mc_compat = "[1.21.10,1.21.11)"
+deps.forge = "60.1.18"
+deps.forge_min = "60.1.18"
 
 [forge."1.21.11"]
 mod.mc_compat = "[1.21.11,1.22)"
