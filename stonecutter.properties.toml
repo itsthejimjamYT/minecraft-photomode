@@ -148,7 +148,7 @@ deps.neoforge_min = "26.1.2.71"
 [neoforge."26.2"]
 mod.mc_compat = "[26.2,26.3)"
 deps.neoforge = "26.2.0.95"
-deps.neoforge_min = "26.2.0.95"
+deps.neoforge_min = "26.2.0.57"
 
 [neoforge."26.3"]
 mod.mc_compat = "[26.3,26.4)"
