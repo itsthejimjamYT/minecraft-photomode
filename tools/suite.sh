@@ -24,5 +24,10 @@ for x in "$@"; do
   grep -q "CAN'T APPLY" "$R" && bad="$bad something can't apply"
   line="$line${bad:+ WRONG:$bad}"
   touch "$O/sum.txt"; grep -v "^$x:" "$O/sum.txt" > "$O/sum.new"; echo "$line" >> "$O/sum.new"; mv "$O/sum.new" "$O/sum.txt"
+  # exit=99: a window showed on the desktop (the guard closed it): nothing more runs until that is fixed
+  if grep -q 'exit=99' "$O/o_$x.txt"; then
+    echo "$x: exit=99, a window showed: the parts after it are not run"
+    cat "$O/sum.txt"; exit 99
+  fi
 done
 cat "$O/sum.txt"
