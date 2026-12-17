@@ -231,11 +231,20 @@ public final class Mcx {
 		*///?} else if >=1.21.9 {
 		/*mc.gameRenderer.render(delta, true);
 		net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget(), done);
-		*///?} else if >=1.21 {
+		*///?} else if >=1.21.5 {
 		/*mc.gameRenderer.render(delta, true);
 		done.accept(net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget()));
+		*///?} else if >=1.21 {
+		/*// as Minecraft.runTick: the frame is drawn into the main picture (after a frame the window's own is bound, and the
+		// level would land there while effects worked on the last frame's picture)
+		mc.getMainRenderTarget().bindWrite(true);
+		mc.gameRenderer.render(delta, true);
+		mc.getMainRenderTarget().unbindWrite();
+		done.accept(net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget()));
 		*///?} else {
-		/*mc.gameRenderer.render(partial, net.minecraft.Util.getNanos(), true);
+		/*mc.getMainRenderTarget().bindWrite(true);
+		mc.gameRenderer.render(partial, net.minecraft.Util.getNanos(), true);
+		mc.getMainRenderTarget().unbindWrite();
 		done.accept(net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget()));
 		*///?}
 	}
