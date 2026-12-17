@@ -257,6 +257,20 @@ public final class Studio {
 		return culler.isVisible(entity.getBoundingBox().move(dx, dy, dz).inflate(1.0));
 	}
 
+	/** How far your own character is moved in the Studio (blocks), or null: where the game draws an entity at the
+	    place it is handed rather than at its render state's (1.21.2 .. 1.21.8, TakeDrawMixin). */
+	public static double[] ownOffset(Entity entity) {
+		if (LIST.isEmpty() || !FilterSession.isActive()) {
+			return null;
+		}
+		Actor a = LIST.get(0);
+		if (!a.real || a.entity != entity) {
+			return null;
+		}
+		double dx = a.x - a.lpx, dy = a.y - a.lpy, dz = a.z - a.lpz;
+		return dx == 0.0 && dy == 0.0 && dz == 0.0 ? null : new double[] {dx, dy, dz};
+	}
+
 	public static double[] ownHead() {
 		var p = Minecraft.getInstance().player;
 		if (p == null) {

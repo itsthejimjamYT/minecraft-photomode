@@ -79,6 +79,13 @@ public abstract class TakeDrawMixin {
 				y += Mth.lerp(p, entity.yOld, entity.getY()) - Mth.lerp(part, entity.yOld, entity.getY());
 				z += Mth.lerp(p, entity.zOld, entity.getZ()) - Mth.lerp(part, entity.zOld, entity.getZ());
 			}
+			// your own character moved in the Studio: drawn where it is handed (the render state's place is not used)
+			double[] own = Studio.ownOffset(entity);
+			if (own != null) {
+				x += own[0];
+				y += own[1];
+				z += own[2];
+			}
 			original.call(entity, x, y, z, p, pose, buffers, light);
 		} finally {
 			Studio.reading(entity, false);
