@@ -195,7 +195,10 @@ public final class Loader {
 	}
 
 	public static boolean isModLoaded(String id) {
+		//? if >=26.1 {
 		return ModList.isLoaded(id);
+		//?} else
+		/^return ModList.get().isLoaded(id);^/
 	}
 }
 *///?}
