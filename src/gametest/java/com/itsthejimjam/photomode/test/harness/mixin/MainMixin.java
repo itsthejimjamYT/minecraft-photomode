@@ -21,7 +21,7 @@ public class MainMixin {
 	/** NeoForge / Forge: the server's Main loads every mod again (ServerModLoader), which fails inside a client that
 	 *  has loaded them already (NeoForge: "Cannot register new entries to DeferredRegister after RegisterEvent").
 	 *  The client's loaded mods serve the server, as on Fabric. */
-	//? if neoforge && >=1.21.11 {
+	//? if neoforge && >=1.21.10 {
 	/*@WrapWithCondition(method = "main", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/server/loading/ServerModLoader;load(Z)V"))
 	private static boolean pm$noSecondModLoading(boolean gameTestServer) {
 		return false;

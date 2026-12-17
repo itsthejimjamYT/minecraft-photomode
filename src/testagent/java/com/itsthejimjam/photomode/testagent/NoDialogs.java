@@ -30,30 +30,49 @@ public final class NoDialogs {
 	private NoDialogs() {
 	}
 
+	/** checking the agent: the rewritten class to a folder (system property pmagent.dump) */
+	static byte[] dump(String name, byte[] out) {
+		String dump = System.getProperty("pmagent.dump");
+		if (dump != null) {
+			try {
+				java.nio.file.Files.write(java.nio.file.Path.of(dump, name.replace('/', '.') + ".class"), out);
+			} catch (java.io.IOException e) {
+				e.printStackTrace();
+			}
+		}
+		return out;
+	}
+
 	public static void premain(String args, Instrumentation inst) {
+		boolean hide = args != null && java.util.Arrays.asList(args.split(",")).contains("hide");
 		System.setProperty("java.awt.headless", "true");
 		java.awt.GraphicsEnvironment.isHeadless();   // the answer is kept from now on, whatever is set later
 		inst.addTransformer(new ClassFileTransformer() {
 			@Override
 			public byte[] transform(ClassLoader loader, String name, Class<?> redefined, ProtectionDomain domain, byte[] bytes) {
+				if (hide && (HideWindows.GLFW.equals(name) || HideWindows.TINYFD.equals(name))) {
+					// release-jar smoke tests: no test mixin hides the window there. If the rewrite fails the class
+					// would load as it is and could show a window: the game is ended at once instead.
+					try {
+						return dump(name, HideWindows.GLFW.equals(name) ? HideWindows.rewrite(bytes) : HideWindows.rewriteTinyfd(bytes));
+					} catch (Throwable e) {
+						System.out.println("[pmtest-agent] FAIL: could not rewrite " + name + ": " + e);
+						Runtime.getRuntime().halt(98);
+					}
+				}
 				Set<String> methods = name == null ? null : TARGETS.get(name);
 				if (methods == null) {
 					return null;
 				}
-				byte[] out = rewrite(bytes, methods);
-				String dump = System.getProperty("pmagent.dump");   // checking the agent: the rewritten class to a folder
-				if (dump != null) {
-					try {
-						java.nio.file.Files.write(java.nio.file.Path.of(dump, name.replace('/', '.') + ".class"), out);
-					} catch (java.io.IOException e) {
-						e.printStackTrace();
-					}
-				}
+				byte[] out = dump(name, rewrite(bytes, methods));
 				System.out.println("[pmtest-agent] error window of " + name + " switched off");
 				return out;
 			}
 		});
 		System.out.println("[pmtest-agent] loader error windows switched off");
+		if (args != null && java.util.Arrays.asList(args.split(",")).contains("drive")) {
+			ProdDriver.start(inst, args);   // release-jar smoke test: the steps, from this agent
+		}
 	}
 
 	private static byte[] rewrite(byte[] bytes, Set<String> methods) {

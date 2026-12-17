@@ -16,6 +16,8 @@ public final class TickRateManager {
 	private volatile float tickrate = 20.0f;
 	private volatile boolean frozen;
 	private volatile int frozenTicksToRun;
+	/** As the game's TickRateManager.runGameElements: decided once a tick in tick(), so a step runs one whole tick. */
+	private volatile boolean runGameElements = true;
 
 	private TickRateManager(boolean server) {
 		this.server = server;
@@ -63,7 +65,7 @@ public final class TickRateManager {
 	}
 
 	public boolean runsNormally() {
-		return !frozen || frozenTicksToRun > 0;
+		return runGameElements;
 	}
 
 	/** As the game's: players (and what carries them) keep moving in a frozen world. */
@@ -76,8 +78,10 @@ public final class TickRateManager {
 		return !runsNormally() && !(e instanceof Player);
 	}
 
-	/** Once a tick: a step asked for is used up. */
+	/** Once a tick, before the world ticks (as the game's: Minecraft.tick, MinecraftServer.tickServer): whether this tick
+	 * runs, and a step asked for is used up. */
 	public void tick() {
+		runGameElements = !frozen || frozenTicksToRun > 0;
 		if (frozenTicksToRun > 0) {
 			frozenTicksToRun--;
 		}

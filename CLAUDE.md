@@ -844,3 +844,15 @@ Replaces what the sections above say about the SPEED button, "Play it all in", t
 - Wins over HOLD DAYTIME, a take's own clock and the sun of speed stretches (`Timeline.dayAt`, read in `TimeWeather.shownTicks`).
   DAY TIME set by hand shows until the timeline plays or the playhead moves. File: `tl_daytrack`, `tl_daykey t ticks ease`.
 - A jump from night to day looks washed out / black for a moment with a shader pack: its exposure adapting, not the track.
+
+## 2026-12-17 morning: one source, 34 builds (multiversion 78d8dc6)
+- Builds: Fabric 1.18.2 .. 26.4 (14), NeoForge 1.20.4 .. 26.4 (11), Forge 1.20.1 and 1.21.4 .. 26.4 (9). `bash tools/checkall.sh` =
+  build all + check_mixins + check_jar: 0 problems, all jars ok. **Run it after EVERY merge**: compiling alone missed a
+  broken roll hook on 1.21.1 and CubeFacesMixin left on in five versions.
+- Compiles and hooks checked is NOT tested in the game: see docs/porting-notes.md for what ran.
+- **Auto exposure fixed (0acbe9b):** the same view settled up to 2.3 stops apart, by whether it was reached from bright or dark
+  (it held anywhere within 1/3 stop of the meter; the tone curve makes that 1 to 2 stops). Now within one 1/3 step (test
+  part EXPO). References since then: `_scratch/base_26.2_ae` (plain), `_scratch/base_26.2_iris_ae` (Iris, being made).
+  James's installed build (cd5a96e) does NOT have it.
+- Release jars in a clean install (tools/prodtest.sh): NeoForge 1.21.1 passes; Forge 1.20.1 crashed (a lambda's SRG name),
+  fixed in 9cf1004, rerun due. Forge 1.21.4 .. 1.21.11 not proven: needs the Forge 1.21.4 installer, James asked, no answer yet.
