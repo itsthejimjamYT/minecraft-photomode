@@ -726,6 +726,39 @@ first wave of 90 errors (javac stops attributing after these; more will follow).
   `META-INF/mods.toml` (same keys, `[[mixins]]` and `type`): the build renames neoforge.mods.toml for it.
 - **NeoForge HUD lists:** 20.6 .. 21.4 have 21.1's layer methods (`maybeRender*`), 21.8 and 21.10 have 21.11's.
 
+### mv-old, 2026-12-17 afternoon (1.20.1 Fabric / Forge, 1.21.1 NeoForge)
+- **1.20.1 chunks drawn late:** 1.20.1's LevelRenderer has no `onChunkLoaded` (1.20.2 added it), so chunks arriving
+  while a floating camera stays put were not drawn (LOOK's riding pictures sky only). LegacyClientLevelTickMixin's
+  rebuild-on-arrival now covers everything before 1.20.2 (Forge refmap: m_171649_). Fixed on both loaders.
+- **Fabric 1.20.1 test runs keep LWJGL 3.3.1:** Loom 1.20.2 swaps in LWJGL 3.3.2 when Gradle's Java is 19+; Sodium
+  0.5.13 then shows its native "Unsupported LWJGL" box (it showed once on James's screen, 13:09). Fix:
+  `fabric.loom.runtimeJavaCompatibilityVersion = 17` for 1.20 .. 1.20.1, and the test agent in Fabric runs too (it
+  answers Sodium's / Embeddium's MessageBox at once). suite.sh stops its list at an exit=99.
+- **prodtest:** a 2 s video export after the photo is part of PASS; the agent comes from `:1.20.1-forge:pmAgentJar`;
+  tinyfd's `Global` getters are left alone (26.x reads tinyfd_version through them); a child version json's libraries
+  replace the parent's of the same name (Forge 1.21.4: two failureaccess); no ASM in the fat agent on Fabric (Knot
+  refuses duplicates). All six targets pass (1.20.1-forge, 1.21.1-neoforge, 1.21.4-forge, 26.2 fabric / neoforge / forge).
+- **Forge 1.21.4 runs with Mojang names in production** (installed client jar: 0 SRG names), as NeoForge.
+- **Native access:** NeoForge 26.2 / 1.21.1 and Forge 1.21.4 print the JVM's "restricted method ... use
+  --enable-native-access" warning for our module (Forge 26.2 also for its own LWJGL); the loaders read no
+  Enable-Native-Access from mods, so a mod can't silence it. Fabric 26.2 prints none. Harmless today.
+- **1.21.4 logs "Failed to parse post chain"** for `photomode:post_effect/*.json` (mv-between's area, fixed there by
+  moving them to pm_post_effect).
+- **Open, test only: MP on Forge 1.20.1 hangs at login now and then** (today: pass, fail, fail, fail, pass on the same
+  code; Java 17 and 21 both). The client connects, then nothing moves until the client's 30 s read timeout. The
+  test's server runs inside the client's process, which a release player never does. Cause not found.
+- **State at the end of 2026-12-17 (mv-old, HEAD after ca8cd36 + e4990c8):**
+  - 1.20.1 Fabric: all 13 parts + Iris FOCUS SCENE full pass on current code; compared with base_26.2_ae, pictures looked at.
+  - 1.20.1 Forge: all 13 parts + Oculus FOCUS SCENE full pass on current code (MP on its 4th try, see the flake).
+  - 1.21.1 Fabric: all 13 parts + Iris FOCUS SCENE full pass.
+  - 1.21.1 NeoForge: FOCUS SCENE full TAKE FB REPLAY + Iris FOCUS SCENE full pass on current code. LOOK TIME GEAR
+    SWING TILT MP passed only this morning (before e4990c8 / the merges): rerun them. EXPO never run on NeoForge 1.21.1.
+    Next: `bash tools/suite.sh 1.21.1-neoforge LOOK TIME MP SWING TILT GEAR EXPO`, then compare with base_26.2_ae.
+  - prodtest (release jars, real installs): 1.20.1-forge, 1.21.1-neoforge, 1.21.4-forge, 26.2 fabric / neoforge / forge pass.
+- **Iris on 1.21.1 NeoForge:** FOCUS day_7 / day_9 (dawn, 3 ticks after a jump from night) are much darker than
+  base / Fabric (white there); game day tick and shader clock equal. Likely the pack easing its light over frames
+  (timing); NOT proven.
+
 ## Tilt-shift lens (feature-tiltshift, 2026-12-16)
 Everything lives in `Lens.java` plus a few lines in each place that turns the projection into positions.
 - **State:** `Lens` (tilt -12..+12 deg, direction 0..180 deg, shift X / Y -12..+12 mm; menu indexes, 0 at index 24).
