@@ -50,11 +50,15 @@ public final class NoDialogs {
 		inst.addTransformer(new ClassFileTransformer() {
 			@Override
 			public byte[] transform(ClassLoader loader, String name, Class<?> redefined, ProtectionDomain domain, byte[] bytes) {
-				if (hide && HideWindows.GLFW.equals(name)) {   // release-jar smoke tests: no test mixin hides the window there
-					return dump(name, HideWindows.rewrite(bytes));
-				}
-				if (hide && HideWindows.TINYFD.equals(name)) {
-					return dump(name, HideWindows.rewriteTinyfd(bytes));
+				if (hide && (HideWindows.GLFW.equals(name) || HideWindows.TINYFD.equals(name))) {
+					// release-jar smoke tests: no test mixin hides the window there. If the rewrite fails the class
+					// would load as it is and could show a window: the game is ended at once instead.
+					try {
+						return dump(name, HideWindows.GLFW.equals(name) ? HideWindows.rewrite(bytes) : HideWindows.rewriteTinyfd(bytes));
+					} catch (Throwable e) {
+						System.out.println("[pmtest-agent] FAIL: could not rewrite " + name + ": " + e);
+						Runtime.getRuntime().halt(98);
+					}
 				}
 				Set<String> methods = name == null ? null : TARGETS.get(name);
 				if (methods == null) {
@@ -66,6 +70,9 @@ public final class NoDialogs {
 			}
 		});
 		System.out.println("[pmtest-agent] loader error windows switched off");
+		if (args != null && java.util.Arrays.asList(args.split(",")).contains("drive")) {
+			ProdDriver.start(inst, args);   // release-jar smoke test: the steps, from this agent
+		}
 	}
 
 	private static byte[] rewrite(byte[] bytes, Set<String> methods) {
