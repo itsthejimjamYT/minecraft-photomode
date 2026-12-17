@@ -693,6 +693,14 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
 - **Open, test only: MP on Forge 1.20.1 hangs at login now and then** (today: pass, fail, fail, fail, pass on the same
   code; Java 17 and 21 both). The client connects, then nothing moves until the client's 30 s read timeout. The
   test's server runs inside the client's process, which a release player never does. Cause not found.
+- **State at the end of 2026-12-17 (mv-old, HEAD after ca8cd36 + e4990c8):**
+  - 1.20.1 Fabric: all 13 parts + Iris FOCUS SCENE full pass on current code; compared with base_26.2_ae, pictures looked at.
+  - 1.20.1 Forge: all 13 parts + Oculus FOCUS SCENE full pass on current code (MP on its 4th try, see the flake).
+  - 1.21.1 Fabric: all 13 parts + Iris FOCUS SCENE full pass.
+  - 1.21.1 NeoForge: FOCUS SCENE full TAKE FB REPLAY + Iris FOCUS SCENE full pass on current code. LOOK TIME GEAR
+    SWING TILT MP passed only this morning (before e4990c8 / the merges): rerun them. EXPO never run on NeoForge 1.21.1.
+    Next: `bash tools/suite.sh 1.21.1-neoforge LOOK TIME MP SWING TILT GEAR EXPO`, then compare with base_26.2_ae.
+  - prodtest (release jars, real installs): 1.20.1-forge, 1.21.1-neoforge, 1.21.4-forge, 26.2 fabric / neoforge / forge pass.
 - **Iris on 1.21.1 NeoForge:** FOCUS day_7 / day_9 (dawn, 3 ticks after a jump from night) are much darker than
   base / Fabric (white there); game day tick and shader clock equal. Likely the pack easing its light over frames
   (timing); NOT proven.
