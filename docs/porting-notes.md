@@ -393,6 +393,25 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   steps (1/1); off, it uses the modeled 0.33 stops a step and stays at 1/2. The test's "the same" only holds when the
   game's picture is as bright as 26.2's: not a port bug. EXPO the same way: each view settles 1..2 steps longer.
 
+### Fabric 1.16.5: first look (2026-12-17), NOT in settings.gradle
+Tried with `match("1.16.5", "fabric")`, Fabric API 0.42.0+1.16: Loom fetches and maps 1.16.5 fine; compileJava gives a
+first wave of 90 errors (javac stops attributing after these; more will follow). Read in the 1.16.5 jar:
+- **Java:** the launcher gives 1.16.5 Java 8 (version json: jre-legacy 8). The mod is Java 17 bytecode and source
+  (records, switch expressions, pattern matching, JNA / foreign stand-ins): players would have to pick Java 17 in the
+  launcher profile. Making it Java 8 means rewriting the language level of the whole mod. Decision for James.
+- **Models (the big one):** before 1.17 ModelPart has no names, no PartPose / storePose / getAllParts, no
+  LayerDefinition / HierarchicalModel; children are an anonymous list and each model class keeps its parts in its own
+  fields. Studio posing (Rig, PoseBank, StudioPoseMixin, ModelBakeMixin, McWorld poses) is built on the named tree:
+  it needs a per-model field table (Mojang names in dev, intermediary in the release jar) or is left out on 1.16.5.
+- **Rendering:** before 1.17 no shader-based RenderSystem (`setShaderTexture`, VertexFormat.Mode, TextureTarget, the
+  RenderTarget constructor, colorTextureId private, GsonHelper.parseReader). The window asks for GL 2.0 with any
+  profile (hints read in Window.<init>): NVIDIA gives a compatibility context, so our `#version 330` shaders may work,
+  not checked; window hiding for 1.16.5 NOT checked.
+- **Smaller:** Entity.isRemoved / RemovalReason / get/setXRot / setOldPosAndRot, BlockEntity.saveWithFullMetadata /
+  loadStatic, Level.setBlockEntity, Block.UPDATE_* flags, recreateFromPacket, addDestroyBlockEffect,
+  getEquipmentSlotForItem, Camera.getLeftVector, no slf4j (log4j), no SPYGLASS / ELECTRIC_SPARK, no
+  net.minecraft.world.ticks: helper-class work as for 1.18.2.
+
 ### Forge 1.19.2 (43.5.2) and 1.18.2 (40.3.12), legacy Forge build (2026-12-17)
 - `build.forge-legacy.gradle.kts`: pack formats 1.18.2 8, 1.19.2 9 (version.json); before 1.19.3 JOML 1.10.5 is
   `implementation` + `jarJar` + `additionalRuntimeClasspath` (+ gametestCompileOnly).
