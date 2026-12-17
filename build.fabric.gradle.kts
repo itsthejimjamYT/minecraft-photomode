@@ -61,6 +61,11 @@ tasks.withType<Jar>().configureEach {
 	from(rootProject.file("LICENSE")) { rename { "${it}_photomode" } }
 }
 
+// The test client runs on Fabric's own client game test API, or on our copy of it (the "harness", see
+// docs/porting-notes.md) when PM_HARNESS is set; the copy's sources and mixins only go in then.
+// Before 1.21.4 Fabric has no such API: there the harness is always used.
+val harness = System.getenv("PM_HARNESS") != null || sc.current.parsed < "1.21.4"
+
 // Background test client (never part of the shipped jar), see CLAUDE.md "Testing".
 fabricApi {
 	configureTests {
@@ -78,6 +83,38 @@ loom.runs.configureEach {
 	property("fabric.noGui", "true")
 	// 1.21.11's test API can't follow the packets of the test's own server and says to set this.
 	if (System.getenv("PM_MP") != null && sc.current.parsed < "26.1") property("fabric.client.gametest.disableNetworkSynchronizer", "true")
+}
+
+if (harness) {
+	// Fabric's runner stays off (its mixins apply only with -Dfabric.client.gametest); ours is switched on instead.
+	afterEvaluate {
+		loom.runs.named("clientGameTest") {
+			val props = systemProperties.get().filterKeys { !it.startsWith("fabric.client.gametest") }
+			systemProperties.set(props + ("pm.harness" to "1"))
+		}
+	}
+	// This version's own sources are not rewritten (the active one): the test sources go through a copy that names our API.
+	if (sc.current.isActive) {
+		val copy = tasks.register<Sync>("harnessSources") {
+			from(rootProject.file("src/gametest/java"))
+			into(layout.buildDirectory.dir("generated/harness/gametest/java"))
+			filter { it.replace("net.fabricmc.fabric.api.client.gametest.v1", "com.itsthejimjam.photomode.test.harness") }
+		}
+		sourceSets.matching { it.name == "gametest" }.configureEach { java.setSrcDirs(listOf(copy.map { it.destinationDir })) }
+		tasks.matching { it.name == "compileGametestJava" }.configureEach { dependsOn(copy) }
+	}
+} else {
+	sourceSets.matching { it.name == "gametest" }.configureEach { java.exclude("**/test/harness/**") }
+}
+// PM_HARNESS_ONLY=1: compile only the harness (for a version whose port of the mod is not done yet):
+// "./gradlew :1.21.1-fabric:compileGametestJava" with it set builds nothing but test/harness/**.
+if (System.getenv("PM_HARNESS_ONLY") != null) {
+	sourceSets.matching { it.name == "main" }.configureEach { java.exclude("**") }
+	sourceSets.matching { it.name == "gametest" }.configureEach { java.include("**/test/harness/**") }
+}
+tasks.matching { it.name == "processGametestResources" }.configureEach {
+	inputs.property("pmHarness", harness)   // so switching the harness on / off re-copies fabric.mod.json
+	(this as ProcessResources).filesMatching("fabric.mod.json") { filter { line -> if (!harness && "photomode-harness" in line) "" else line } }
 }
 
 // PM_JAVA=<java folder>: the test client runs on that Java (what players of the version have), and

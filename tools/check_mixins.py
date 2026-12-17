@@ -28,10 +28,17 @@ def load(cls):
                 elif key: m[key] += line + '\n'
         cache[cls] = m
     return cache[cls]
+# the test client's mixins too (test/mixin, and the harness's own: test/harness/mixin), each listed in its json
+tgen = f'{root}/versions/{ver}/build/generated/stonecutter/gametest/java'
+tsrc = tgen if os.path.isdir(tgen) else root + '/src/gametest/java'
+tjson = ''.join(open(j, encoding='utf-8').read() for j in glob.glob(root + '/src/gametest/resources/*.mixins.json'))
+files = [(f, skip) for f in sorted(glob.glob(src + '/com/itsthejimjam/photomode/mixin/*.java'))] \
+    + [(f, tjson) for f in sorted(glob.glob(tsrc + '/com/itsthejimjam/photomode/test/mixin/*.java') + glob.glob(tsrc + '/com/itsthejimjam/photomode/test/harness/mixin/*.java'))]
 bad = 0
-for f in sorted(glob.glob(src + '/com/itsthejimjam/photomode/mixin/*.java')):
+for f, listed in files:
+    if os.environ.get("PM_CHECK_LIST"): print("checking", os.path.basename(f))
     n = os.path.basename(f)[:-5]
-    if f'"{n}"' not in skip: continue
+    if f'"{n}"' not in listed: continue
     s = open(f, encoding='utf-8').read(); s = re.sub(r'/\*.*?\*/', '', s, flags=re.S); s = re.sub(r'(?m)^\s*//.*$', '', s)
     imp = {i.rsplit('.', 1)[1]: i for i in re.findall(r'import ([\w.]+);', s)}
     tg = re.search(r'@Mixin\((.*?)\)\s*(?:public|abstract|final|interface)', s, re.S).group(1)

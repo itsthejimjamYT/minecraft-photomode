@@ -19,6 +19,7 @@ public final class ShaderPackCompat {
 	private static Boolean present;
 	private static Object apiInstance;
 	private static Method isShaderPackInUse;
+	private static Method isReverseZ;                 // newer Iris only; null = the pack's depth is 0 near, 1 far
 
 	private static Method getPipelineManager;
 	private static Method getPipelineNullable;
@@ -48,6 +49,11 @@ public final class ShaderPackCompat {
 			return;
 		}
 		try {
+			isReverseZ = apiInstance.getClass().getMethod("isReverseZDuringShaders");
+		} catch (Throwable t) {
+			isReverseZ = null;
+		}
+		try {
 			Class<?> loader = Class.forName("net.irisshaders.iris.Iris");
 			getPipelineManager = loader.getMethod("getPipelineManager");
 			Class<?> pm = Class.forName("net.irisshaders.iris.pipeline.PipelineManager");
@@ -65,6 +71,34 @@ public final class ShaderPackCompat {
 			reflectReady = false;
 			Photomode.LOGGER.warn("[Photomode] shader-pack depth reflection failed: {}", t.toString());
 		}
+	}
+
+	private static Boolean reversedLast;
+
+	/**
+	 * The scene's depth with a shader pack is the game's own kind (1 at the camera, 0 far). Iris turned it round to
+	 * 0 near / 1 far up to 1.11.2; since 1.11.4 (game 26.2) and 1.12 it keeps the game's and says so in its API.
+	 */
+	public static boolean packDepthReversed() {
+		init();
+		boolean r = false;
+		if (isReverseZ != null) {
+			try {
+				r = (Boolean) isReverseZ.invoke(apiInstance);
+			} catch (Throwable t) {
+				isReverseZ = null;
+			}
+		}
+		if (reversedLast == null || reversedLast != r) {
+			reversedLast = r;
+			Photomode.LOGGER.info("[Photomode] shader-pack depth: {}", r ? "1 near, 0 far" : "0 near, 1 far");
+		}
+		return r;
+	}
+
+	/** The effect chain that reads the pack's kind of depth. */
+	public static String chainName() {
+		return packDepthReversed() ? "dof" : "dof_shaderpack";
 	}
 
 	private static boolean activeLogged;

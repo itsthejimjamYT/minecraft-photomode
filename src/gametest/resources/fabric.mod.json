@@ -13,6 +13,7 @@
 		]
 	},
 	"mixins": [
+		{"config": "photomode-harness.mixins.json", "environment": "client"},
 		{
 			"config": "photomode-test.mixins.json",
 			"environment": "client"
