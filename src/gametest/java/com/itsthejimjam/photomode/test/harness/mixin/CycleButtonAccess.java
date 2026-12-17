@@ -3,10 +3,12 @@ package com.itsthejimjam.photomode.test.harness.mixin;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.network.chat.Component;
 
-@Mixin(CycleButton.class)
+//? if >=26.4 {
+/*@Mixin(net.minecraft.client.gui.components.AbstractCycleButton.class)
+*///?} else
+@Mixin(net.minecraft.client.gui.components.CycleButton.class)
 public interface CycleButtonAccess {
 	@Accessor("name")
 	Component pm$name();
