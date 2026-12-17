@@ -16,7 +16,7 @@ import net.minecraft.client.Options;
 
 public final class InputImpl implements TestInput {
 	private static final Set<InputConstants.Key> DOWN = new HashSet<>();
-	private static final boolean MAC = net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.OSX;
+	private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
 
 	private final ClientGameTestContext context;
 
@@ -61,7 +61,7 @@ public final class InputImpl implements TestInput {
 	public void holdKey(InputConstants.Key key) {
 		Lockstep.checkTestThread("holdKey");
 		if (DOWN.add(key)) {
-			context.runOnClient(mc -> Mcx.keyEvent(mc, key, GLFW.GLFW_PRESS));
+			context.runOnClient(mc -> Mcx.keyEvent(mc, key, InputConstants.PRESS));
 		}
 	}
 
@@ -104,7 +104,7 @@ public final class InputImpl implements TestInput {
 	public void releaseKey(InputConstants.Key key) {
 		Lockstep.checkTestThread("releaseKey");
 		if (DOWN.remove(key)) {
-			context.runOnClient(mc -> Mcx.keyEvent(mc, key, GLFW.GLFW_RELEASE));
+			context.runOnClient(mc -> Mcx.keyEvent(mc, key, InputConstants.RELEASE));
 		}
 	}
 

@@ -24,7 +24,10 @@ public abstract class DedicatedServerMixin {
 	}
 
 	/** The server runs inside the client's process: its executors are the client's too. */
+	//? if >=1.21.9 {
 	@WrapOperation(method = "stopServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Util;shutdownExecutors()V"))
+	//?} else
+	/*@WrapOperation(method = "stopServer", at = @At(value = "INVOKE", target = "Lnet/minecraft/Util;shutdownExecutors()V"))*/
 	private void pm$keepExecutors(Operation<Void> original) {
 	}
 }

@@ -4,6 +4,12 @@ deps.fabric_loader = "0.19.5"
 loomx.loom_version = "1.20.2"
 
 # Per Minecraft version, every loader: mixins this version has no use for.
+["1.20.1"]
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor PostPassFormatMixin"
+
+["1.21.1"]
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor PostPassFormatMixin"
+
 ["1.21.11"]
 mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor PostPassFormatMixin"
 
@@ -15,6 +21,14 @@ mixins.skip = "LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTe
 
 ["26.3"]
 mixins.skip = "GlTextureAccessor PostPassFormatMixin"
+
+[fabric."1.20.1"]
+mod.mc_compat = "1.20.1"
+deps.fabric_api = "0.92.6+1.20.1"
+
+[fabric."1.21.1"]
+mod.mc_compat = "1.21.1"
+deps.fabric_api = "0.116.19+1.21.1"
 
 [fabric."1.21.11"]
 mod.mc_compat = "1.21.11"

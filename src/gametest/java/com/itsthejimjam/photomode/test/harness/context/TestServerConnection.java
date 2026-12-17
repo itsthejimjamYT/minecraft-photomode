@@ -10,6 +10,11 @@ public interface TestServerConnection extends TestClientWorldContext, AutoClosea
 		return this;
 	}
 
+	/** The same, by its name before 26.1. */
+	default TestClientWorldContext getClientWorld() {
+		return this;
+	}
+
 	@Override
 	default void close() {
 	}

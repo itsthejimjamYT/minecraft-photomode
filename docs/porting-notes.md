@@ -6,26 +6,48 @@ The test code in `src/gametest` is written against Fabric's client game test API
 `src/gametest/java/com/itsthejimjam/photomode/test/harness` (same class and method names, package
 `com.itsthejimjam.photomode.test.harness` instead of `net.fabricmc.fabric.api.client.gametest.v1`).
 It follows the design of Fabric's API (Apache-2.0; the Phaser lockstep idea, the window size trick) but is written
-afresh; private parts of the game are reached by reflection, version differences sit in `impl/Mcx.java`.
+afresh; private parts of the game are reached through accessor mixins (no reflection: works on every loader), version
+differences sit in `impl/Mcx.java` and in `//?` lines of the harness mixins.
 
 - **What it does:** the test runs on its own thread in lockstep with the client (and integrated / dedicated server):
   one `waitTick()` = one client tick + one server tick (`impl/Lockstep.java`); `runOnClient` / `computeOnClient` /
   `runOnServer` hand a task to those threads; keys, mouse and typing go to the game's own handlers (never the OS);
-  the window the game sees has the size the test asks for; worlds are made through the Create World screen.
+  the window the game sees has the size the test asks for (`mixin/WindowMixin`: OS focus / resize events are ignored,
+  a test's resize goes through the game's own resize handlers and the hidden real window gets the size too); worlds
+  are made through the Create World screen; a dedicated server's world too (`mixin/LevelDataMixin` writes the level
+  data into the server's folder instead of opening it).
 - **Switching it on:**
-  - NeoForge and old Fabric versions: always (Stonecutter replaces the import package, `stonecutter.gradle.kts`).
+  - NeoForge / Forge and Fabric before 1.21.4 (1.20.1, 1.21.1): always (Stonecutter replaces the import package,
+    `stonecutter.gradle.kts`; `build.fabric.gradle.kts` `harness`).
   - Fabric with Fabric's API (1.21.11 .. 26.4): `PM_HARNESS=1` in the environment (also for `tools/bgtest.sh` /
-    `suite.sh`). The run then has `-Dpm.harness=1` instead of `-Dfabric.client.gametest`; the harness mixins
-    (`photomode-harness.mixins.json`, plugin `HarnessPlugin`) apply only with that property. Without `PM_HARNESS` the
-    harness sources are left out of the compile.
+    `suite.sh`). The run then has `-Dpm.harness=1` instead of `-Dfabric.client.gametest`. The harness mixins
+    (`photomode-harness.mixins.json`) are only listed in the test mod's metadata when the harness is compiled in.
   - For the active Stonecutter version (26.2) the sources are not rewritten: `build.fabric.gradle.kts` compiles a copy
     with the import replaced (`build/generated/harness`).
+  - `PM_HARNESS_ONLY=1`: compiles only `test/harness/**` (main and the tests left out), to check the harness on a
+    version whose port of the mod does not compile yet: `PM_HARNESS_ONLY=1 ./gradlew :1.21.1-fabric:compileGametestJava`.
+  - `tools/check_mixins.py <version-loader>` now also checks the test mixins and the harness mixins.
 - **Tests run:** `-Dpm.harness.tests=<class,...>` (default `com.itsthejimjam.photomode.test.PhotomodeClientTest`).
 - **Differences from Fabric's API:** no screenshot comparison, no network-sync helpers
-  (`waitForClientboundPackets` ...), `TestServerConnection.getClientLevel()` gives the waiting methods of the older API
-  (the tests' `<26.2` branches use that). `TestInput.lookAt` is not there (unused).
-- **Per version:** the harness mixins and `Mcx` are written for 26.2; other versions need their own `//?` lines
-  (Window constructor, input events, panorama, create-world screen, SDL window since 26.3).
+  (`waitForClientboundPackets` ...), `restoreDefaultGameOptions` is not there (the harness starts the game for one test
+  class; its options are still the ones it started with), the title screen panorama is not held still (tests only take
+  pictures in worlds). `TestServerConnection.getClientLevel()` / `getClientWorld()` give the waiting methods of the
+  older API (the tests' `<26.2` / `<26.1` branches use them). `TestInput.lookAt` is not there (unused).
+- **Versions written for:** 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3, 26.4 (Fabric names; checked against each
+  version's classes with javap). Boundaries used in `//?`: `>=1.20.2` GenericMessageScreen / hasRenderedAllSections,
+  `>=1.20.5` ServerData.Type / openWorld / chunk.status.ChunkStatus, `>=1.21` DeltaTracker / disconnect(Screen, boolean)
+  (1.20.1: clearLevel), `>=1.21.9` KeyEvent / MouseButtonInfo / Window.handle() / net.minecraft.util.Util /
+  managedBlock in doWorldLoad, `>=1.21.11` new game rules and options, `>=26.1` Window.focused / advanceGameTime /
+  doWorldLoad with game rules / level data with saved data, `>=26.2` Gui.screen(), `>=26.3` SDL window
+  (onResize(int, int), onMove with 4 doubles, InputConstants.isKeyDown(int), grabMouse / releaseMouse).
+
+### Merging the harness into the old-version branch (mv-old)
+`git merge mv-harness` brings: the harness sources (no main code changed), `stonecutter.gradle.kts` /
+`build.fabric.gradle.kts` (harness always on before 1.21.4, `PM_HARNESS_ONLY`), `settings.gradle.kts` /
+`stonecutter.properties.toml` entries for 1.20.1 and 1.21.1 (the harness needs them to compile; their `mixins.skip`
+values are copies of 1.21.11's: on a conflict keep mv-old's own values), `tools/check_mixins.py` (test mixins too).
+Then `bash tools/suite.sh 1.21.1-fabric FOCUS` (Java 21 via `PM_JAVA`, see the brief) runs the tests on the harness:
+nothing else to switch on. Not run in a game yet on 1.21.1 / 1.20.1 (only compiled and hook-checked).
 
 ## Windows in test runs
 Nothing may show on screen. See the brief: hidden window (GLFW_VISIBLE false / SDL hidden), not only off-screen.
