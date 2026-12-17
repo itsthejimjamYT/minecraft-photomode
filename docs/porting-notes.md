@@ -244,7 +244,11 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   folders is in their `breaks`). `tools/iris_descriptors.py` found no selector without a descriptor in any of the
   1.21.4 / 1.20.6 / 1.20.4 jars (the copies equal the originals, kept in `originals/`). Sodium's nested jars carry a Windows message box (`MessageBox`, `LaunchWarn`) for
   start-up warnings: an Iris run must make sure none can show.
-- **1.21.8 OPEN: every depth sample in the mod's post chains reads 0** (focus 0.15 m everywhere, whole picture blurred)
+- **Camera roll before 1.21:** the camera's axes are forward +z / left +x (forward -z / left -x from 1.21), so
+  FreeCamCameraMixin turns the other way about z there; the view is built from the two angles, not Camera.rotation
+  (1.20.6: `Matrix4f.rotationXYZ`, 1.20.4: PoseStack after `Camera.getXRot`): CameraTileMixin adds the roll there.
+- **1.21.8 depth (was OPEN below): reads right after merging multiversion 9092702** (SCENE's depth view matches 26.2).
+- **1.21.8 was: every depth sample in the mod's post chains reads 0** (focus 0.15 m everywhere, whole picture blurred)
   while colour inputs work and exposure matches 26.2. Checked: the projection taken by CameraTileMixin is right
   (ordinal 0 is the drawn one; the second getProjectionMatrix is the culling one); PostPass / TargetInput / sampler
   naming / texture creation / copyTextureToBuffer are the same bytecode as 1.21.10, where depth works. Not checked
@@ -378,6 +382,35 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   Mod-loading events on `FMLJavaModLoadingContext.get().getModEventBus()` (no-argument mod constructors).
 - **MP on Forge / NeoForge:** the in-process test server stops at Minecraft's EULA: "not tested (EULA)" until James
   agrees (never write eula=true without that).
+
+### NeoForge and Forge for 1.21.10, 1.21.8, 1.21.4, 1.20.6, 1.20.4 (mv-between, 2026-12-17)
+- **Builds (newest on maven, 2026-12-17; also each `_min`):** NeoForge 21.10.64, 21.8.57, 21.4.161, 20.6.144, 20.4.253;
+  Forge 60.1.18, 58.1.26, 54.1.22 (no Forge for 1.20.4 / 1.20.6 in our list). FML loader: NeoForge 20.4 = 2.0.17,
+  20.6 = 3.0.45, 21.4 = 6.0.18, 21.8 = 9.0.18, 21.10 = 10.0.32. All compile (main + tests), check_mixins 0.
+- **Forge pack.mcmeta:** 1.21.4 resource 46 / data 61, 1.21.8 64 / 81, 1.21.10 69 / 88 (SharedConstants);
+  `min_format` / `max_format` from 1.21.9, before that `pack_format` + `supported_formats` (build.forge.gradle.kts).
+- **Forge event buses (read):** 54 = EventBus 6, `FMLJavaModLoadingContext.get().getModEventBus()` as Forge 47;
+  58 = EventBus 7 with a bus group (`getModBusGroup()`, `IModBusEvent.getBus(group, X.class)`,
+  `AddGuiOverlayLayersEvent.getBus(group)`); 60 = static `X.BUS`. Forge 54 / 58 draw the hotbar layer through
+  `Gui.renderHotbarAndDecorations` (HudSuppressMixin's list cancels it); Forge 60 splits it into its own sub-layers
+  (Loader adds conditions to them). Forge 54 / 58 do not come with MixinExtras (their library lists), 60 has 0.5.3:
+  `deps.mixinextras = "0.5.3"` puts it into our jar (jarJar must be registered before the dependencies that use it).
+  Forge's camera-roll call (`GameRenderer.renderLevel` -> `Camera.setRotation(FFF)`, ForgeCameraRollMixin) is there in
+  54, 58 and 60.
+- **Windows in test runs:** Forge 54 / 58 / 60 / 61 hand the window to `ImmediateWindowHandler.setupMinecraftWindow`
+  (BackgroundWindowMixin's Forge branch now covers all Forge before 26.1, so 1.21.11-forge too); NeoForge 20.4 .. 21.4
+  do the same through FML (NoVizFallback with the early window off; 20.4's read: glfwCreateWindow with the hints set
+  before), NeoForge 21.8 / 21.10 call glfwCreateWindow in Window.<init> as 1.21.11. NeoForge 20.4 / 20.6 (GLFW before
+  3.4): the window is moved off-screen after it is made. `earlyWindowControl` is in every FML from 2.0.17 to 13.0.0
+  and in Forge 54 / 58 / 60's defaultfmlconfig. Message boxes in the loaders' jars: only the early displays'
+  DisplayWindow (not loaded with the early window off) and FML 10's `net/neoforged/fml/startup/FatalErrorReporting`
+  (21.10; NoDialogs already shuts it); FML 2 .. 9 have none.
+- **NeoForge 20.4 (read):** `@Mod` has no `dist` (20.5); `TickEvent.ClientTickEvent` with START / END phases; Forge
+  47's overlays (`RegisterGuiOverlaysEvent`, `RenderGuiEvent.Pre`, `RenderGuiOverlayEvent.Pre`, `VanillaGuiOverlay`;
+  ExtendedGui draws them, Gui.render is not called); HudSuppressMixin uses Fabric's pre-1.20.5 list but its Gui has a
+  second `renderSelectedItemName(GuiGraphics, int)`, so both are named with descriptors; FML 2 reads
+  `META-INF/mods.toml` (same keys, `[[mixins]]` and `type`): the build renames neoforge.mods.toml for it.
+- **NeoForge HUD lists:** 20.6 .. 21.4 have 21.1's layer methods (`maybeRender*`), 21.8 and 21.10 have 21.11's.
 
 ## Tilt-shift lens (feature-tiltshift, 2026-12-16)
 Everything lives in `Lens.java` plus a few lines in each place that turns the projection into positions.
