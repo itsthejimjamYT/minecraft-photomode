@@ -273,7 +273,8 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
 - **Before 1.19.3:** Mojang's own maths, not JOML (the mod bundles `org.joml:joml:1.10.5` jar-in-jar;
   `legacy/Joml` converts; key `PmJoml.`), registries are fields of `Registry` (`legacy/BuiltInRegistries`,
   `legacy/Registries`), SynchedEntityData has no DataValue (`legacy/DataValue`; items by an Int2ObjectMap before
-  1.20.5: `SyncedDataAccessor` / `McWorld.dataItems`), Camera keeps a `Quaternion` (FreeCamCameraMixin),
+  1.20.5: `SyncedDataAccessor` / `Takes.syncedItems`), Camera keeps a `Quaternion` (FreeCamCameraMixin; its axes as
+  1.20.x: forward +z, left +x, so roll is `mul(ZP(-roll))`; the view's roll goes onto the pose stack as 1.20.4),
   `new SoundEvent(id)`, `readBlockState(nbt)`, Vector3f.ZP rotations. 1.19 .. 1.19.2: RemotePlayer / ServerPlayer
   take a ProfilePublicKey (null).
 - **Before 1.19:** text by constructors (keys `Component.literal(` / `Component.translatable(`), Options are plain
@@ -289,6 +290,16 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   (glfwSetWindowMonitor: wrapped); neither version calls glfwShowWindow / Focus / Restore / Maximize /
   RequestAttention. tinyfd message boxes: `Window.bootCrash` and `Minecraft.<init>` (both wrapped to print in test
   runs before 1.20), `WorldGenSettingsComponent` (Import Settings button only). Fabric's own: `fabric.noGui`.
+- **Test harness before 1.20.5:** `Minecraft.runTick` draws each frame on a pushed model-view stack (GameRenderer.render
+  leaves it moved back 2000 for the GUI). The harness's screenshot frame now pushes / pops it the same way; without that
+  every entity and particle was pushed out of sight after the first screenshot (the blocks set their own model view).
+  Tests run on Java 17 (`PM_JAVA`), what the launcher gives these versions.
+- **Run results (FOCUS on both, after the 3cb62d9 merge):** focus 4.17 / 25.80 as 26.2. The game's, not the mod's:
+  the player is Steve (1.18.2 / 1.19.2 DefaultPlayerSkin has only steve.png / alex.png; 26.2 picks one of its nine for
+  the UUID); `menu export: open false` = Export Video is greyed on Java 17 (VideoGrab needs Java 21's foreign API, as
+  1.20.1); 26.2's baseline folder also holds the photos under their own names (its photo folder setting pointed at
+  pmtest), and their shutter differs (1/1250 vs 1/1000 here: auto exposure); day_7 / day_9 as the meter-timing note above
+  (here darker: the orange sunrise glow shows instead of a blown-out sky).
 
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
