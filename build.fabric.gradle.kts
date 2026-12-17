@@ -115,6 +115,7 @@ if (System.getenv("PM_HARNESS_ONLY") != null) {
 	sourceSets.matching { it.name == "gametest" }.configureEach { java.include("**/test/harness/**") }
 }
 tasks.matching { it.name == "processGametestResources" }.configureEach {
+	inputs.property("pmHarness", harness)   // so switching the harness on / off re-copies fabric.mod.json
 	(this as ProcessResources).filesMatching("fabric.mod.json") { filter { line -> if (!harness && "photomode-harness" in line) "" else line } }
 }
 

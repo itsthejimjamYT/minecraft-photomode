@@ -15,6 +15,12 @@ public interface MouseAccess {
 	void pm$onPress(long window, int button, int action, int modifiers);
 	*///?}
 
+	@org.spongepowered.asm.mixin.gen.Accessor("xpos")
+	double pm$xpos();
+
+	@org.spongepowered.asm.mixin.gen.Accessor("ypos")
+	double pm$ypos();
+
 	@Invoker("onScroll")
 	void pm$onScroll(long window, double x, double y);
 

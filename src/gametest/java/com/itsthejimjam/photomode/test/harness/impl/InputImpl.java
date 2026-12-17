@@ -61,7 +61,7 @@ public final class InputImpl implements TestInput {
 	public void holdKey(InputConstants.Key key) {
 		Lockstep.checkTestThread("holdKey");
 		if (DOWN.add(key)) {
-			context.runOnClient(mc -> Mcx.keyEvent(mc, key, GLFW.GLFW_PRESS));
+			context.runOnClient(mc -> Mcx.keyEvent(mc, key, InputConstants.PRESS));
 		}
 	}
 
@@ -104,7 +104,7 @@ public final class InputImpl implements TestInput {
 	public void releaseKey(InputConstants.Key key) {
 		Lockstep.checkTestThread("releaseKey");
 		if (DOWN.remove(key)) {
-			context.runOnClient(mc -> Mcx.keyEvent(mc, key, GLFW.GLFW_RELEASE));
+			context.runOnClient(mc -> Mcx.keyEvent(mc, key, InputConstants.RELEASE));
 		}
 	}
 
