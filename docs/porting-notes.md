@@ -105,6 +105,18 @@ for the GPU part, and 1.20.1 can reuse it as is.
   `com.itsthejimjam.photomode.legacy.` literally in shared code (going back it is ambiguous): use the 26.2 name.
 - **Tests:** the harness (1.21.1 variant merged from mv-harness); only the chunks the server really sends (a circle,
   `ChunkTrackingView`) are waited for.
+- **Harness screenshot frame before 1.21.5:** `Minecraft.runTick` binds the main picture (`bindWrite(true)`) before
+  `GameRenderer.render` and unbinds it after; the harness's own frame must do the same (`Mcx.screenshotFrame`). Without
+  it the level went to the window's framebuffer, the effects worked on the last frame's finished picture (exposure
+  applied twice: Replay-tab shots far too bright or dark) and the depth view showed only what was drawn after the
+  outline target rebound main (characters, particles). The live frames were right all along.
+- **Pose edits before 1.21.2:** the game does not reset every model part each frame (setupAnim leaves some alone), so
+  Studio's joint edits piled up; `McWorld.keep` stores each part's pose before the edit and `drawEnd` puts it back.
+- **Sky darkness before 1.21.2:** the client world works `skyDarken` out only when it is made; `McWorld.skyDarken`
+  works it out per frame as `Level.updateSkyBrightness` does (time, rain, thunder) for the exposure's scene light.
+- **Differences that are the game's, not the mod's:** explosions send no block particles before 1.21.2-ish
+  (`ClientboundExplodePacket` has no `blockParticles` list: TAKE records 35 particles, not 481);
+  `ParticleEngine.countParticles()` text format; the set of entity kinds (LOOK); no saddle slot before 1.21.2.
 
 ## Minecraft 1.20.1 (Fabric) on top of the 1.21.1 port
 Everything in the section above holds (same OpenGL stand-ins). What 1.20.1 adds, all checked in its classes:
