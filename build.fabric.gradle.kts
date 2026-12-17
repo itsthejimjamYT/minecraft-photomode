@@ -7,6 +7,11 @@ base.archivesName = "${sc.properties["mod.id"]}-fabric"
 
 val javaVersion = if (sc.current.parsed >= "26.1") 25 else if (sc.current.parsed >= "1.20.5") 21 else 17
 
+// Loom puts LWJGL 3.3.2 on the class path when Gradle's own Java is 19 or later and the game's LWJGL is older (1.20.1:
+// 3.3.1). The real game runs 3.3.1 (the launcher gives it Java 17), and Sodium 0.5.13 refuses any other LWJGL at start
+// (a message box). Loom reads the Java it plans for from this property: 17, as the launcher.
+if (sc.current.parsed < "1.20.2") extra["fabric.loom.runtimeJavaCompatibilityVersion"] = "17"
+
 dependencies {
 	minecraft("com.mojang:minecraft:${sc.current.version}")
 	loomx.applyMojangMappings()
@@ -74,9 +79,12 @@ fabricApi {
 	}
 }
 
-// A test run never opens a window: not the loader's error window either.
+// A test run never opens a window: not the loader's error window either, nor a mod's own message box (Sodium's start-up
+// checks): the test agent (gradle/testrun.gradle.kts, src/testagent) keeps those shut.
+apply(from = rootProject.file("gradle/testrun.gradle.kts"))
 loom.runs.configureEach {
 	property("fabric.noGui", "true")
+	vmArg("-javaagent:${extra["pm.agentJar"]}")
 	// 1.21.11's test API can't follow the packets of the test's own server and says to set this.
 	if (System.getenv("PM_MP") != null && sc.current.parsed < "26.1") property("fabric.client.gametest.disableNetworkSynchronizer", "true")
 }
