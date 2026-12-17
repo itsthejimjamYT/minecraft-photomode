@@ -67,8 +67,15 @@ public final class Loader implements ClientModInitializer {
 		/*HudElementRegistry.addLast(id, draw::accept);
 		*///?} else if >=1.21.6 {
 		HudElementRegistry.addLast(id, (gr, delta) -> draw.accept(gr));
-		//?} else
-		/*HudRenderCallback.EVENT.register((gr, delta) -> draw.accept(gr));*/
+		//?} else {
+		/*// the callback runs inside Gui.render, which before 1.21.6 runs even with the HUD hidden (F1, the test's
+		// screenshots): hideGui is checked in each of the game's layers, so it is checked here too (1.21.4 read)
+		HudRenderCallback.EVENT.register((gr, delta) -> {
+			if (!Minecraft.getInstance().options.hideGui) {
+				draw.accept(gr);
+			}
+		});
+		*///?}
 	}
 
 	/** At the start of every client tick. */
