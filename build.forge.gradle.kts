@@ -92,7 +92,7 @@ minecraft {
 		// The run takes main class and arguments from Forge's launcher metadata (runs.json) by its NAME, so it is
 		// "client"; runClientGameTest (the name tools/bgtest.sh runs on every loader) starts it.
 		register("client") {
-			classpath(gametest.runtimeClasspath)
+			extraLibraries.from(gametest.output)   // the test mod (its classes are also named in mods{} below)
 			workingDir = layout.projectDirectory.dir("build/run/clientGameTest")
 			// in a dev run the mixin lists come from here (a jar's come from its manifest)
 			args("--mixin.config=photomode.mixins.json", "--mixin.config=photomode-harness.mixins.json",
