@@ -27,6 +27,13 @@ differences sit in `impl/Mcx.java` and in `//?` lines of the harness mixins.
   - `PM_HARNESS_ONLY=1`: compiles only `test/harness/**` (main and the tests left out), to check the harness on a
     version whose port of the mod does not compile yet: `PM_HARNESS_ONLY=1 ./gradlew :1.21.1-fabric:compileGametestJava`.
   - `tools/check_mixins.py <version-loader>` now also checks the test mixins and the harness mixins.
+- **Verified on 26.2-fabric (2026-12-16):** `PM_HARNESS=1 bash tools/suite.sh 26.2-fabric FOCUS TAKE MP full FB REPLAY
+  TIME SCENE LOOK GEAR SWING`: all 11 parts exit 0, the same report lines as Fabric's API. Pictures and numbers checked
+  against a Fabric API run in the SAME run folder (`_scratch/hv/fabric_*` vs `_scratch/hv/harness_all`): differences
+  only where two Fabric runs differ too (LOOK's random mob animation, take row counts, sky brightness in time-lapse).
+  Against `_scratch/base_26.2` (made in another work copy) some pictures differ more: that comes from the run folder
+  (saved takes listed in SWING / TAKE, `photoDir` in config/photomode.json putting raw photos into pmtest, which
+  shows as "picture missing"), the same for Fabric's API in this folder.
 - **Tests run:** `-Dpm.harness.tests=<class,...>` (default `com.itsthejimjam.photomode.test.PhotomodeClientTest`).
 - **Differences from Fabric's API:** no screenshot comparison, no network-sync helpers
   (`waitForClientboundPackets` ...), the title screen panorama is not held still (tests only take pictures in worlds).
