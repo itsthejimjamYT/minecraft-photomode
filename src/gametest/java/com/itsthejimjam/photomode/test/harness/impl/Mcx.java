@@ -274,7 +274,10 @@ public final class Mcx {
 		//? if >=1.20.5 {
 		var data = new net.minecraft.client.multiplayer.ServerData("localhost", address, net.minecraft.client.multiplayer.ServerData.Type.OTHER);
 		net.minecraft.client.gui.screens.ConnectScreen.startConnecting(screen(mc), mc, parsed, data, false, null);
-		//?} else {
+		//?} else if >=1.20.4 {
+		/*var data = new net.minecraft.client.multiplayer.ServerData("localhost", address, net.minecraft.client.multiplayer.ServerData.Type.OTHER);
+		net.minecraft.client.gui.screens.ConnectScreen.startConnecting(screen(mc), mc, parsed, data, false);
+		*///?} else {
 		/*var data = new net.minecraft.client.multiplayer.ServerData("localhost", address, false);
 		net.minecraft.client.gui.screens.ConnectScreen.startConnecting(screen(mc), mc, parsed, data, false);
 		*///?}
@@ -285,7 +288,11 @@ public final class Mcx {
 		mc.createWorldOpenFlows().openWorld(folder, () -> {
 			throw new AssertionError("World opening should not be canceled");
 		});
-		//?} else
+		//?} else if >=1.20.4 {
+		/*mc.createWorldOpenFlows().checkForBackupAndLoad(folder, () -> {
+			throw new AssertionError("World opening should not be canceled");
+		});
+		*///?} else
 		/*mc.createWorldOpenFlows().loadLevel(screen(mc), folder);*/
 	}
 
@@ -351,7 +358,7 @@ public final class Mcx {
 
 	/** The "Saving world" screen. */
 	private static Screen savingScreen() {
-		//? if >=1.20.2 {
+		//? if >=1.20.5 {
 		return new net.minecraft.client.gui.screens.GenericMessageScreen(Component.translatable("menu.savingLevel"));
 		//?} else
 		/*return new net.minecraft.client.gui.screens.GenericDirtMessageScreen(Component.translatable("menu.savingLevel"));*/
@@ -365,6 +372,9 @@ public final class Mcx {
 		//?} else if >=1.20.5 {
 		/*mc.level.disconnect();
 		mc.disconnect(saving, false);
+		*///?} else if >=1.20.4 {
+		/*mc.level.disconnect();
+		mc.disconnect(saving);
 		*///?} else {
 		/*mc.level.disconnect();
 		mc.clearLevel(saving);
@@ -378,6 +388,9 @@ public final class Mcx {
 		//?} else if >=1.20.5 {
 		/*mc.level.disconnect();
 		mc.disconnect(savingScreen(), false);
+		*///?} else if >=1.20.4 {
+		/*mc.level.disconnect();
+		mc.disconnect(savingScreen());
 		*///?} else {
 		/*mc.level.disconnect();
 		mc.clearLevel(savingScreen());

@@ -126,7 +126,16 @@ public class ClientMixin {
 			original.call(screen, transferring);
 		}
 	}
-	//?} else {
+	//?} else if >=1.20.4 {
+	/*@WrapMethod(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;)V")
+	private void pm$deferDisconnect(net.minecraft.client.gui.screens.Screen screen, Operation<Void> original) {
+		if (Mcx.hasSingleplayerServer((Minecraft) (Object) this)) {
+			pm$deferInTask(() -> original.call(screen));
+		} else {
+			original.call(screen);
+		}
+	}
+	*///?} else {
 	/*@WrapMethod(method = "clearLevel(Lnet/minecraft/client/gui/screens/Screen;)V")
 	private void pm$deferDisconnect(net.minecraft.client.gui.screens.Screen screen, Operation<Void> original) {
 		if (Mcx.hasSingleplayerServer((Minecraft) (Object) this)) {
@@ -145,6 +154,9 @@ public class ClientMixin {
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))
 	*///?} else if >=1.20.5 {
 	/*@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))
+	*///?} else if >=1.20.4 {
+	/*@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))
 	*///?} else
 	/*@Inject(method = "clearLevel(Lnet/minecraft/client/gui/screens/Screen;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))*/
