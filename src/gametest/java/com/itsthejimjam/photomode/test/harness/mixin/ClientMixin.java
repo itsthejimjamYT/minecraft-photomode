@@ -1,8 +1,7 @@
 package com.itsthejimjam.photomode.test.harness.mixin;
 
-import java.util.Optional;
-
 import com.itsthejimjam.photomode.test.harness.impl.Lockstep;
+import com.itsthejimjam.photomode.test.harness.impl.Mcx;
 import com.itsthejimjam.photomode.test.harness.impl.Runner;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
@@ -18,15 +17,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.server.WorldStem;
-import net.minecraft.server.packs.repository.PackRepository;
-import net.minecraft.world.level.gamerules.GameRules;
-import net.minecraft.world.level.storage.LevelStorageSource;
 
 /**
  * The client side of the lockstep: one tick per frame at most, and between the task queue and the tick the client
  * waits for the test thread's turn. Also starts the tests (first tick with no loading overlay).
+ * World loading and leaving a world wait in a loop of their own: the test thread gets its turn there too, and they
+ * are never started inside a task of the test thread (they would wait for it).
  */
 @Mixin(Minecraft.class)
 public class ClientMixin {
@@ -60,14 +56,19 @@ public class ClientMixin {
 
 	@Inject(method = "tick", at = @At("HEAD"))
 	private void pm$start(CallbackInfo ci) {
-		if (!pm$started && ((Minecraft) (Object) this).gui.overlay() == null) {
+		if (!pm$started && Mcx.overlayGone((Minecraft) (Object) this)) {
 			pm$started = true;
 			Runner.start();
 		}
 	}
 
 	/** At most one tick a frame: no catching up, so one test tick is one game tick. */
+	//? if >=26.1 {
 	@ModifyExpressionValue(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/DeltaTracker$Timer;advanceGameTime(J)I"))
+	//?} else if >=1.21 {
+	/*@ModifyExpressionValue(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/DeltaTracker$Timer;advanceTime(JZ)I"))
+	*///?} else
+	/*@ModifyExpressionValue(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Timer;advanceTime(J)I"))*/
 	private int pm$oneTick(int ticks, @Share("pm$ticks") LocalIntRef shared) {
 		int one = Math.min(ticks, 1);
 		shared.set(one);
@@ -81,33 +82,84 @@ public class ClientMixin {
 		}
 	}
 
-	/** The integrated server starts inside a busy wait: let the test thread's turn pass there too, and don't start it inside a task. */
-	@Inject(method = "doWorldLoad", at = @At("HEAD"), cancellable = true)
-	private void pm$deferWorldLoad(LevelStorageSource.LevelStorageAccess access, PackRepository packs, WorldStem stem,
-			Optional<GameRules> rules, boolean newWorld, CallbackInfo ci) {
-		if (Lockstep.taskToRun != null) {
-			pm$later = () -> Minecraft.getInstance().doWorldLoad(access, packs, stem, rules, newWorld);
-			ci.cancel();
-		}
-	}
+	// ---- loading a world: not inside a task; the test's turn comes in its wait loop ----
 
+	//? if >=26.1 {
+	@WrapMethod(method = "doWorldLoad")
+	private void pm$deferWorldLoad(net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess access,
+			net.minecraft.server.packs.repository.PackRepository packs, net.minecraft.server.WorldStem stem,
+			java.util.Optional<net.minecraft.world.level.gamerules.GameRules> rules, boolean newWorld, Operation<Void> original) {
+		pm$deferInTask(() -> original.call(access, packs, stem, rules, newWorld));
+	}
+	//?} else if >=1.21 {
+	/*@WrapMethod(method = "doWorldLoad")
+	private void pm$deferWorldLoad(net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess access,
+			net.minecraft.server.packs.repository.PackRepository packs, net.minecraft.server.WorldStem stem, boolean newWorld,
+			Operation<Void> original) {
+		pm$deferInTask(() -> original.call(access, packs, stem, newWorld));
+	}
+	*///?} else {
+	/*@WrapMethod(method = "doWorldLoad")
+	private void pm$deferWorldLoad(String name, net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess access,
+			net.minecraft.server.packs.repository.PackRepository packs, net.minecraft.server.WorldStem stem, boolean newWorld,
+			Operation<Void> original) {
+		pm$deferInTask(() -> original.call(name, access, packs, stem, newWorld));
+	}
+	*///?}
+
+	//? if >=1.21.9 {
 	@Inject(method = "doWorldLoad", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;managedBlock(Ljava/util/function/BooleanSupplier;)V"))
+	//?} else
+	/*@Inject(method = "doWorldLoad", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))*/
 	private void pm$worldLoadWait(CallbackInfo ci) {
 		pm$turn();
 	}
 
-	@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V", at = @At("HEAD"), cancellable = true)
-	private void pm$deferDisconnect(Screen screen, boolean transferring, CallbackInfo ci) {
-		if (Minecraft.getInstance().getSingleplayerServer() != null && Lockstep.taskToRun != null) {
-			pm$later = () -> Minecraft.getInstance().disconnect(screen, transferring);
-			ci.cancel();
+	// ---- leaving a singleplayer world: the same ----
+
+	//? if >=1.21 {
+	@WrapMethod(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V")
+	private void pm$deferDisconnect(net.minecraft.client.gui.screens.Screen screen, boolean transferring, Operation<Void> original) {
+		if (Mcx.hasSingleplayerServer((Minecraft) (Object) this)) {
+			pm$deferInTask(() -> original.call(screen, transferring));
+		} else {
+			original.call(screen, transferring);
 		}
 	}
+	//?} else {
+	/*@WrapMethod(method = "clearLevel(Lnet/minecraft/client/gui/screens/Screen;)V")
+	private void pm$deferDisconnect(net.minecraft.client.gui.screens.Screen screen, Operation<Void> original) {
+		if (Mcx.hasSingleplayerServer((Minecraft) (Object) this)) {
+			pm$deferInTask(() -> original.call(screen));
+		} else {
+			original.call(screen);
+		}
+	}
+	*///?}
 
+	//? if >=26.1 {
 	@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;renderFrame(Z)V", shift = At.Shift.AFTER))
+	//?} else if >=1.21.9 {
+	/*@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))
+	*///?} else if >=1.21 {
+	/*@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))
+	*///?} else
+	/*@Inject(method = "clearLevel(Lnet/minecraft/client/gui/screens/Screen;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))*/
 	private void pm$disconnectWait(CallbackInfo ci) {
 		pm$turn();
+	}
+
+	/** Runs {@code action} now, or, inside a task of the test thread, right after the client's next turn. */
+	@Unique
+	private void pm$deferInTask(Runnable action) {
+		if (Lockstep.taskToRun != null) {
+			pm$later = action;
+		} else {
+			action.run();
+		}
 	}
 
 	@Unique

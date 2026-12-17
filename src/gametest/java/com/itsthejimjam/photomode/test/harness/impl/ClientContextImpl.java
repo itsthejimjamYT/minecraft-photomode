@@ -173,8 +173,8 @@ public final class ClientContextImpl implements ClientGameTestContext {
 
 	@Override
 	public void restoreDefaultGameOptions() {
-		Lockstep.checkTestThread("restoreDefaultGameOptions");
-		runOnClient(mc -> Mcx.restoreOptions(mc.options));
+		// The harness starts the game for one test class: the options are still the ones it started with.
+		throw new UnsupportedOperationException("restoreDefaultGameOptions is not in the harness");
 	}
 
 	@Override

@@ -89,8 +89,11 @@ loom.runs.configureEach {
 
 if (harness) {
 	// Fabric's runner stays off (its mixins apply only with -Dfabric.client.gametest); ours is switched on instead.
-	loom.runs.named("clientGameTest") {
-		systemProperties.set(systemProperties.map { p -> p.filterKeys { !it.startsWith("fabric.client.gametest") } + ("pm.harness" to "1") })
+	afterEvaluate {
+		loom.runs.named("clientGameTest") {
+			val props = systemProperties.get().filterKeys { !it.startsWith("fabric.client.gametest") }
+			systemProperties.set(props + ("pm.harness" to "1"))
+		}
 	}
 	// This version's own sources are not rewritten (the active one): the test sources go through a copy that names our API.
 	if (sc.current.isActive) {
@@ -104,6 +107,12 @@ if (harness) {
 	}
 } else {
 	sourceSets.matching { it.name == "gametest" }.configureEach { java.exclude("**/test/harness/**") }
+}
+// PM_HARNESS_ONLY=1: compile only the harness (for a version whose port of the mod is not done yet):
+// "./gradlew :1.21.1-fabric:compileGametestJava" with it set builds nothing but test/harness/**.
+if (System.getenv("PM_HARNESS_ONLY") != null) {
+	sourceSets.matching { it.name == "main" }.configureEach { java.exclude("**") }
+	sourceSets.matching { it.name == "gametest" }.configureEach { java.include("**/test/harness/**") }
 }
 tasks.matching { it.name == "processGametestResources" }.configureEach {
 	(this as ProcessResources).filesMatching("fabric.mod.json") { filter { line -> if (!harness && "photomode-harness" in line) "" else line } }

@@ -1,17 +1,8 @@
 package com.itsthejimjam.photomode.test.harness.mixin;
 
-import java.util.Optional;
-
 import com.itsthejimjam.photomode.test.harness.impl.WindowHooks;
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.mojang.blaze3d.platform.DisplayData;
-import com.mojang.blaze3d.platform.Monitor;
-import com.mojang.blaze3d.platform.MonitorManager;
-import com.mojang.blaze3d.platform.VideoMode;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.platform.WindowEventHandler;
-import com.mojang.blaze3d.systems.GpuBackend;
 
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,141 +13,98 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The game's window while tests run: the game sees the size the test asked for ({@code width} ...), the real window
- * keeps whatever it is, and focus / resize / iconify events from the OS are ignored. (The idea is Fabric's client
- * game test API's; this is written afresh against the game's own Window.)
+ * The game's window while tests run (the real one is hidden): the game sees the size the test asked for and a window
+ * that has the focus; focus, enter, iconify and resize events from the OS are ignored. A resize asked for by a test
+ * goes through the game's own resize handlers, as if the OS had sent it. (The idea is Fabric's client game test API's.)
  */
 @Mixin(Window.class)
 public abstract class WindowMixin implements WindowHooks {
-	@Shadow private int x;
-	@Shadow private int y;
-	@Shadow private int windowedX;
-	@Shadow private int windowedY;
 	@Shadow private int width;
 	@Shadow private int height;
-	@Shadow private int windowedWidth;
-	@Shadow private int windowedHeight;
-	@Shadow private int framebufferWidth;
-	@Shadow private int framebufferHeight;
-	@Shadow private boolean fullscreen;
-	@Shadow private boolean focused;
 	@Shadow @Final private WindowEventHandler eventHandler;
-	@Shadow @Final private MonitorManager monitorManager;
-	@Shadow private Optional<VideoMode> preferredFullscreenVideoMode;
 
-	@Shadow
-	protected abstract void setMode();
+	//? if >=26.1 {
+	@Shadow private boolean focused;
+	//?}
 
-	@Unique private int pm$defaultWidth;
-	@Unique private int pm$defaultHeight;
-	@Unique private int pm$realWidth;
-	@Unique private int pm$realHeight;
-	@Unique private int pm$realFbWidth;
-	@Unique private int pm$realFbHeight;
-
-	@Inject(method = "<init>", at = @At("RETURN"))
-	private void pm$init(WindowEventHandler handler, DisplayData data, String fullscreenMode, boolean exclusive, String title,
-			MonitorManager monitors, GpuBackend backend, CallbackInfo ci) {
-		pm$defaultWidth = data.width();
-		pm$defaultHeight = data.height();
-		pm$realWidth = width;
-		pm$realHeight = height;
-		pm$realFbWidth = framebufferWidth;
-		pm$realFbHeight = framebufferHeight;
-		width = windowedWidth = framebufferWidth = pm$defaultWidth;
-		height = windowedHeight = framebufferHeight = pm$defaultHeight;
+	//? if >=26.3 {
+	/*@Shadow
+	private void onResize(int w, int h) {
+		throw new AssertionError();
 	}
 
+	@Shadow
+	private void onFramebufferResize(int w, int h) {
+		throw new AssertionError();
+	}
+	*///?} else {
+	@Shadow
+	private void onResize(long window, int w, int h) {
+		throw new AssertionError();
+	}
+
+	@Shadow
+	private void onFramebufferResize(long window, int w, int h) {
+		throw new AssertionError();
+	}
+	//?}
+
+	@Unique private boolean pm$ours;
+	@Unique private int pm$startWidth;
+	@Unique private int pm$startHeight;
+
+	//? if >=26.3 {
+	/*@Inject(method = "onFocus", at = @At("HEAD"), cancellable = true)
+	*///?} else if >=1.21.9 {
 	@Inject(method = {"onFocus", "onEnter", "onIconify"}, at = @At("HEAD"), cancellable = true)
+	//?} else {
+	/*@Inject(method = {"onFocus", "onEnter"}, at = @At("HEAD"), cancellable = true)
+	*///?}
 	private void pm$noOsEvents(CallbackInfo ci) {
 		ci.cancel();
 	}
 
-	@Inject(method = "onResize", at = @At("HEAD"), cancellable = true)
-	private void pm$osResized(long window, int w, int h, CallbackInfo ci) {
-		pm$realWidth = w;
-		pm$realHeight = h;
-		ci.cancel();
-	}
-
-	@Inject(method = "onFramebufferResize", at = @At("HEAD"), cancellable = true)
-	private void pm$osFramebufferResized(long window, int w, int h, CallbackInfo ci) {
-		pm$realFbWidth = w;
-		pm$realFbHeight = h;
-		ci.cancel();
-	}
-
-	@WrapMethod(method = "setMode")
-	private void pm$setMode(Operation<Void> original) {
-		int w = width;
-		int h = height;
-		int ww = windowedWidth;
-		int wh = windowedHeight;
-		original.call();
-		pm$realWidth = width;
-		pm$realHeight = height;
-		width = w;
-		height = h;
-		windowedWidth = ww;
-		windowedHeight = wh;
-	}
-
-	@Inject(method = "setWindowed", at = @At("HEAD"), cancellable = true)
-	private void pm$setWindowed(int w, int h, CallbackInfo ci) {
-		fullscreen = false;
-		pm$resize(w, h);
-		ci.cancel();
-	}
-
-	@Override
-	public int pm$realWidth() {
-		return pm$realWidth;
-	}
-
-	@Override
-	public int pm$realHeight() {
-		return pm$realHeight;
-	}
-
-	@Override
-	public int pm$realFramebufferWidth() {
-		return pm$realFbWidth;
-	}
-
-	@Override
-	public int pm$realFramebufferHeight() {
-		return pm$realFbHeight;
-	}
-
-	@Override
-	public void pm$resetSize() {
-		pm$resize(pm$defaultWidth, pm$defaultHeight);
+	@Inject(method = {"onResize", "onFramebufferResize"}, at = @At("HEAD"), cancellable = true)
+	private void pm$noOsResize(CallbackInfo ci) {
+		if (!pm$ours) {
+			ci.cancel();
+		}
 	}
 
 	@Override
 	public void pm$focus() {
+		pm$startWidth = width;
+		pm$startHeight = height;
+		//? if >=26.1 {
 		focused = true;
+		//?} else
+		/*eventHandler.setWindowActive(true);*/
+	}
+
+	@Override
+	public void pm$resetSize() {
+		pm$resize(pm$startWidth, pm$startHeight);
 	}
 
 	@Override
 	public void pm$resize(int w, int h) {
-		if (w == width && w == windowedWidth && w == framebufferWidth && h == height && h == windowedHeight && h == framebufferHeight) {
-			return;
+		long handle = com.itsthejimjam.photomode.test.harness.impl.Mcx.handle((Window) (Object) this);
+		// the hidden real window gets the size too (a Vulkan surface takes the real window's size)
+		//? if >=26.3 {
+		/*org.lwjgl.sdl.SDLVideo.SDL_SetWindowSize(handle, w, h);
+		*///?} else
+		org.lwjgl.glfw.GLFW.glfwSetWindowSize(handle, w, h);
+		pm$ours = true;
+		try {
+			//? if >=26.3 {
+			/*onResize(w, h);
+			onFramebufferResize(w, h);
+			*///?} else {
+			onResize(handle, w, h);
+			onFramebufferResize(handle, w, h);
+			//?}
+		} finally {
+			pm$ours = false;
 		}
-		// the window grows / shrinks around its middle, kept inside its monitor
-		Monitor monitor = monitorManager.findBestMonitor((Window) (Object) this);
-		if (monitor != null) {
-			VideoMode mode = monitor.getPreferredVidMode(preferredFullscreenVideoMode);
-			x += (windowedWidth - w) / 2;
-			y += (windowedHeight - h) / 2;
-			x = Math.max(monitor.x(), Math.min(x, monitor.x() + mode.getWidth() - w));
-			y = Math.max(monitor.y(), Math.min(y, monitor.y() + mode.getHeight() - h));
-			windowedX = x;
-			windowedY = y;
-		}
-		width = windowedWidth = framebufferWidth = w;
-		height = windowedHeight = framebufferHeight = h;
-		setMode();
-		eventHandler.resizeGui();
 	}
 }

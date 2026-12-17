@@ -88,7 +88,7 @@ public final class WorldBuilderImpl implements TestWorldBuilder {
 	private DedicatedServer startServer(Properties custom) {
 		Properties p = new Properties();
 		p.setProperty("online-mode", "false");   // connections from localhost without a login
-		p.setProperty("sync-chunk-writes", String.valueOf(net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.WINDOWS));
+		p.setProperty("sync-chunk-writes", String.valueOf(System.getProperty("os.name", "").startsWith("Windows")));
 		p.setProperty("spawn-protection", "0");
 		p.setProperty("max-players", "1");
 		p.putAll(custom);
