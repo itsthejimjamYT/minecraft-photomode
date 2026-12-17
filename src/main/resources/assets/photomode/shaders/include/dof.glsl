@@ -31,6 +31,7 @@ layout(std140) uniform DofConfig {
     float UseLocked;       // 1 = use LockedDist directly; 0 = sample FocusUV every frame
     float Quality;         // share of the blur samples taken: 1 in a photo, less in the live view
     vec4  Tilt;            // tilt lens: xy = change of the focus dioptre per uv, zw = the pivot (focus point); 0 = none
+    vec4  DepthMap;        // x = A, y = B: distance = B / (term + A), from the projection the depth was drawn with
 };
 
 in vec2 texCoord;
@@ -53,7 +54,8 @@ float toDist(float depth) {
 #else
     float term = depth;
 #endif
-    return clamp(NEAR / max(term, 1e-6), NEAR, FAR_CLAMP);
+    // (NEAR / term alone is right only without a far plane: before 26.2, and with a pack, it read 1 % far at 4 m)
+    return clamp(DepthMap.y / max(term + DepthMap.x, 1e-6), NEAR, FAR_CLAMP);
 }
 
 bool isSkyRaw(float raw) {

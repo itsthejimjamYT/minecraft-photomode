@@ -37,7 +37,7 @@ extra["pm.props"] = mapOf("version" to "${sc.properties["mod.version"]}", "minec
 	"java" to "$javaVersion", "loader" to sc.properties["deps.neoforge"].split('.').take(2).joinToString("."))
 extra["pm.meta"] = listOf("META-INF/neoforge.mods.toml")
 extra["pm.drop"] = listOf("fabric.mod.json", "META-INF/mods.toml")
-extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "ForgeStopMixin"   // Forge only
+extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "ForgeStopMixin" + "ForgeTickMixin"   // Forge only
 extra["pm.oldDepth"] = sc.current.parsed < "26.2"
 extra["pm.triangle"] = sc.current.parsed >= "26.4"
 extra["pm.spirv"] = sc.current.parsed >= "26.3"

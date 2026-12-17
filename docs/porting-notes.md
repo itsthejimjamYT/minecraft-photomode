@@ -202,12 +202,47 @@ Everything in the section above holds (same OpenGL stand-ins). What 1.20.1 adds,
   Forge 26.2 has no such dialog (only the early window shows windows). The game's own window: NeoForge / Forge both
   still create it in `Window.createGlfwWindow` (Forge through ImmediateWindowHandler's reflection) and show it in
   Minecraft's constructor, which the test mixins catch.
+  Forge (ForgeGradle 7): a run takes its main class and arguments from Forge's `runs.json` BY NAME, so the run is
+  `client`; FG makes one run task per source set that has the Minecraft dependency, so the test run is
+  `runGametestClient` (the gametest configuration extends main's: FG refuses a second `minecraft.dependency`), and
+  `runClientGameTest` only depends on it. Setting the run's `classpath` replaces Slime Launcher's own (class
+  `net.minecraftforge.launcher.Main` then missing). Mixin lists in a dev run come from `--mixin.config` arguments
+  (as the official FG7 MDK), and Mixin reads them from the run's classpath. Forge ships Mixin 0.8.7, which knows
+  compatibility levels up to JAVA_21: the Forge build writes at most that into `photomode.mixins.json`.
+  MP on NeoForge: the harness starts the server in the same process, and NeoForge's `ServerModLoader.load` builds
+  the mods a second time ("Cannot register new entries to DeferredRegister after RegisterEvent has been fired").
+  SWING picks the take named "jump dig & place" by name: in a reused run folder that is the first run's take, so
+  move `photomode/takes` aside to test new recording code.
+  Forge dev runs: Forge finds a dev mod by the `mods.toml` in a classpath folder and takes ONLY that folder, so the
+  Forge build puts each source set's classes and resources into one folder (`build/sourceSets/<name>`, as the FG7
+  MDK); otherwise the classes load outside the game's layer (LinkageError, Mcx in SECURE-BOOTSTRAP).
+  Forge (all of 1.21.11 .. 26.4 checked in the sources):
+  - It skips a mod's resources when the mod has no `pack.mcmeta` ("Missing metadata in pack mod:photomode": no post
+    effects, "Could not find post chain photomode:dof"); the Forge build writes one (range = the version's resource
+    .. data pack format from `SharedConstants`) into both mods.
+  - Client ticks: a `TickEvent.ClientTickEvent.Pre/Post` listener (EventBus 7) was called only during the loading
+    screen in the test client, then never again (no exception; cause not found). `ForgeTickMixin` fires the mod's
+    tick at the start and end of `Minecraft.tick`, where Fabric's API fires it.
+  - HUD: `AddGuiOverlayLayersEvent` comes from the `Hud` constructor, before `RegisterKeyMappingsEvent` (where
+    `Photomode.init()` adds its HUDs): one layer draws the list at draw time. Forge draws the hotbar, health,
+    contextual bar, XP level, item name and spectator parts as layers of the `hotbar` stack (`ForgeLayeredDraw`),
+    not through `Hud.extractHotbarAndDecorations`: the Loader adds photo mode's hide condition to each
+    (`addConditionTo`); crosshair and effects layers call the `Hud` methods `HudSuppressMixin` cancels.
+  - Late key mappings: Forge adds mod keys to `options.keyMappings` after the Options constructor, so the harness's
+    option restore (`OptionsMixin`) has no saved value for them and keeps them as they are.
+  - Options: the game's constructor applies the saved graphics preset ("fancy" = render distance 16, chunks never
+    finish within the test's wait); `Mcx.initOptions` sets the preset to CUSTOM (1.21.11+), as a fresh Fabric run.
+  - After a failed test the game hangs until bgtest's 75 s silence kill (exit=124), and suite.sh retries once.
 - **Per version (looked up in each version's jars):**
   - Compiling: ModDevGradle compiles with the Java of the Minecraft version (21 for 1.21.x), where java.lang.foreign
     is a preview: the build files use the build's Java 25 compiler with 21 bytecode there, as Loom does for Fabric.
   - NeoForge HUD: 26.4 `RegisterHudLayersEvent` / `HudLayer.render(GuiGraphicsExtractor)` (no delta); before,
     `RegisterGuiLayersEvent`. NeoForge before 26.1 names its HUD layer methods `render...` (`HudSuppressMixin`).
   - Forge `ModList.isLoaded` static from 26.1 (fmlcore), `ModList.get().isLoaded` before.
+  - Breaking particles: NeoForge's `Minecraft.continueAttack` calls its own `addBreakingBlockEffect(pos, direction,
+    HitResult)` (the vanilla two-argument one only forwards to it); Forge adds `(BlockPos, BlockHitResult)` which
+    ends in the vanilla one. A name-only `@Inject` takes ONE overload, so `TakeLevelMixin` names it with its
+    descriptor; the checker now reports any name-only selector on an overloaded method.
   - Forge stop hook: `Minecraft.destroy()` before 26.2 (where Fabric's lifecycle API fires CLIENT_STOPPING too),
     `exitWorldAndClose()` from 26.2.
   - Forge 1.21.11 .. 26.4 all list mixinextras-forge among their own libraries (their Gradle module metadata):
@@ -219,6 +254,7 @@ Everything in the section above holds (same OpenGL stand-ins). What 1.20.1 adds,
     test mixin on `SDL_CreateWindow` applies; the checker checks the test mixins against each loader's game.
 - **Checker:** `tools/check_mixins.py <v>-neoforge|-forge` reads that loader's patched game. NeoForge splits the
   vanilla `Hud.extractHotbarAndDecorations` into layers: `HudSuppressMixin` names them there.
+
 
 
 ## Tilt-shift lens (feature-tiltshift, 2026-12-16)

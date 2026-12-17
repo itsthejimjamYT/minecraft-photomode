@@ -61,8 +61,9 @@ java {
 }
 
 // The resource steps shared by every loader: gradle/resources.gradle.kts.
+// "java" is the mixin list's compatibility level: Forge comes with Mixin 0.8.7, which knows levels up to JAVA_21.
 extra["pm.props"] = mapOf("version" to "${sc.properties["mod.version"]}", "minecraft" to "${sc.properties["mod.mc_compat"]}",
-	"java" to "$javaVersion", "loader" to "${sc.properties["deps.forge"]}".substringBefore('.'))
+	"java" to "${minOf(javaVersion, 21)}", "loader" to "${sc.properties["deps.forge"]}".substringBefore('.'))
 extra["pm.meta"] = listOf("META-INF/mods.toml")
 extra["pm.drop"] = listOf("fabric.mod.json", "META-INF/neoforge.mods.toml")
 extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() }
@@ -73,6 +74,22 @@ extra["pm.spirv"] = sc.current.parsed >= "26.3"
 if (sc.current.parsed >= "1.21.2") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }
 
 apply(from = rootProject.file("gradle/resources.gradle.kts"))
+
+// Forge skips a mod's resources when the mod has no pack.mcmeta ("Missing metadata in pack mod:photomode": no post
+// effects, no textures). The range covers the version's resource and data pack formats (SharedConstants
+// RESOURCE_PACK_FORMAT_MAJOR / DATA_PACK_FORMAT_MAJOR, read from each version's sources).
+val packFormats = mapOf("1.21.11" to (75 to 94), "26.1.2" to (84 to 101), "26.2" to (88 to 107), "26.3" to (97 to 121), "26.4" to (104 to 129))
+val packFormat = packFormats[sc.current.version] ?: error("pack formats for ${sc.current.version} not looked up yet")
+val packMeta = layout.buildDirectory.dir("generated/packmeta")
+val writePackMeta = tasks.register("writePackMeta") {
+	inputs.property("formats", "${packFormat.first}-${packFormat.second}")
+	outputs.dir(packMeta)
+	doLast {
+		packMeta.get().file("pack.mcmeta").asFile.apply { parentFile.mkdirs() }.writeText(
+			"{\n\t\"pack\": {\n\t\t\"description\": \"Photomode\",\n\t\t\"min_format\": ${packFormat.first},\n\t\t\"max_format\": ${packFormat.second}\n\t}\n}\n")
+	}
+}
+tasks.named<ProcessResources>("processResources") { from(writePackMeta) }
 
 tasks.withType<Jar>().configureEach {
 	from(rootProject.file("LICENSE")) { rename { "${it}_photomode" } }
@@ -87,12 +104,26 @@ val gametest = sourceSets.create("gametest") {
 	compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
 	runtimeClasspath += sourceSets.main.get().output + sourceSets.main.get().runtimeClasspath
 }
+// ForgeGradle makes a run task per source set that has the Minecraft dependency (run<SourceSet><Run>), with that
+// source set's classpath: so the test run is runGametestClient, and Mixin finds the test lists on its classpath.
+// (FG7 refuses a second minecraft.dependency, so the gametest configuration extends main's.)
+configurations["gametestImplementation"].extendsFrom(configurations.implementation.get())
+// Forge finds a dev mod by the mods.toml in a classpath folder and takes only that folder: classes and resources of
+// a source set go into one folder (as the FG7 MDK does), or the classes load outside the game's layer.
+sourceSets.configureEach {
+	val dir = layout.buildDirectory.dir("sourceSets/$name")
+	output.setResourcesDir(dir)
+	java.destinationDirectory = dir
+}
 tasks.named<ProcessResources>("processGametestResources") {
+	from(writePackMeta)   // the test mod's resources too
 	exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
 }
 minecraft {
 	runs {
-		register("clientGameTest") {
+		// The run takes main class and arguments from Forge's launcher metadata (runs.json) by its NAME, so it is
+		// "client"; runClientGameTest (the name tools/bgtest.sh runs on every loader) starts its gametest form.
+		register("client") {
 			workingDir = layout.projectDirectory.dir("build/run/clientGameTest")
 			// in a dev run the mixin lists come from here (a jar's come from its manifest)
 			args("--mixin.config=photomode.mixins.json", "--mixin.config=photomode-harness.mixins.json",
@@ -108,7 +139,12 @@ minecraft {
 }
 // Forge's own early loading window stays off (it would show before the game's hidden one): FML reads that only
 // from config/fml.toml in the run folder (FMLConfig, earlyWindowControl; no system property).
-tasks.matching { it.name == "runClientGameTest" }.configureEach {
+tasks.register("runClientGameTest") {
+	group = "forgegradle runs"
+	dependsOn("runGametestClient")
+}
+tasks.matching { it.name == "runGametestClient" }.configureEach {
+	dependsOn("pmAgentJar")
 	doFirst {
 		val f = file("build/run/clientGameTest/config/fml.toml")
 		f.parentFile.mkdirs()

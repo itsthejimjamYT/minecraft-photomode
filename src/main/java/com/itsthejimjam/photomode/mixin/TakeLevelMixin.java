@@ -61,8 +61,13 @@ public abstract class TakeLevelMixin {
 	}
 
 	//? if >=1.21.2 {
-	//? if <26.3 {
-	@Inject(method = "addBreakingBlockEffect", at = @At("HEAD"))
+	// Named with the descriptor: NeoForge and Forge add overloads. NeoForge's game calls its (pos, direction, hit)
+	// one, which the two-argument one only forwards to; Forge's calls (pos, hit), which ends in the two-argument one.
+	//? if <26.3 && neoforge {
+	/*@Inject(method = "addBreakingBlockEffect(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/phys/HitResult;)V", at = @At("HEAD"))
+	private void photomode$breaking(BlockPos pos, Direction dir, net.minecraft.world.phys.HitResult hit, CallbackInfo ci) {
+	*///?} else if <26.3 {
+	@Inject(method = "addBreakingBlockEffect(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)V", at = @At("HEAD"))
 	private void photomode$breaking(BlockPos pos, Direction dir, CallbackInfo ci) {
 	//?} else
 	/*@Inject(method = "addBreakingBlockEffects", at = @At("HEAD"))
