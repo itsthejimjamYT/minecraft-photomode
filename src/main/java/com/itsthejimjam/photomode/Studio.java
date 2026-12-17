@@ -927,6 +927,11 @@ public final class Studio {
 				return l;
 			}
 			boolean animal = s.getType() != EquipmentSlot.Type.HUMANOID_ARMOR;
+			//? if <1.20.5 {
+			/*// an animal's armor is worn in the CHEST slot here, whose type is the people's armor type: an animal is a
+			// character whose renderer draws no worn armor (a cow was offered chestplates it can't show)
+			animal = !drawsArmor(e);
+			*///?}
 			for (Item i : BuiltInRegistries.ITEM) {
 				if (McWorld.wearable(i, e, s, animal)) {
 					l.add(entry(i));
@@ -941,6 +946,22 @@ public final class Studio {
 	}
 
 	/** The slots whose things are drawn on this character, by what its renderer draws. */
+	/** The character's renderer draws worn armor (people, zombies, armor stands ...). */
+	private static boolean drawsArmor(LivingEntity e) {
+		if (Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(e)
+				//? if >=1.21.2 {
+				instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?, ?> r) {
+				//?} else
+				/*instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?> r) {*/
+			for (Object l : ((com.itsthejimjam.photomode.mixin.RendererLayersAccessor) r).photomode$layers()) {
+				if (l instanceof net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	private static List<EquipmentSlot> gearSlots(LivingEntity e) {
 		boolean armor = false, hands = false, mouth = false, head = false;
 		if (Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(e)
