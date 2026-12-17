@@ -393,6 +393,12 @@ public final class Mcx {
 				var full = net.minecraft.world.level.chunk.status.ChunkStatus.FULL;
 				//?} else
 				/*var full = net.minecraft.world.level.chunk.ChunkStatus.FULL;*/
+				//? if >=1.20.2 {
+				// the server sends the chunks within a circle (ChunkTrackingView), not the whole square
+				if (!net.minecraft.server.level.ChunkTrackingView.isInViewDistance(cx, cz, dist, cx + dx, cz + dz)) {
+					continue;
+				}
+				//?}
 				if (level.getChunk(cx + dx, cz + dz, full, false) == null) {
 					return false;
 				}

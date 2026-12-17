@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
  * Minecraft before 1.21.2: one pass of a {@link PostChain}: a fragment shader drawn over a whole picture, its inputs and
  * its uniform blocks (the same names as the game's PostPass, so the mod's accessor and input mixins apply to it too).
  */
-public class PostPass implements com.itsthejimjam.photomode.mixin.PostPassAccessor {
+public class PostPass implements PostPassAccessor {
 	final String name;
 	final ResourceLocation fragment;
 	final List<Input> inputs;

@@ -19,6 +19,12 @@ public class ConnectionImpl implements TestServerConnection {
 	@Override
 	public int waitForChunksRender(boolean waitForDownload, int timeout) {
 		Lockstep.checkTestThread("waitForChunksRender");
-		return context.waitFor(mc -> (!waitForDownload || Mcx.chunksDownloaded(mc)) && Mcx.chunksRendered(mc), timeout);
+		try {
+			return context.waitFor(mc -> (!waitForDownload || Mcx.chunksDownloaded(mc)) && Mcx.chunksRendered(mc), timeout);
+		} catch (AssertionError e) {
+			String state = context.computeOnClient(mc -> "downloaded " + Mcx.chunksDownloaded(mc) + ", rendered " + Mcx.chunksRendered(mc)
+					+ ", centre " + Mcx.viewCenterX + " " + Mcx.viewCenterZ);
+			throw new AssertionError("chunks not ready: " + state, e);
+		}
 	}
 }

@@ -52,6 +52,8 @@ stonecutter parameters {
 			replace("com.mojang.blaze3d.opengl.", "com.itsthejimjam.photomode.legacy.")   // (only GlTexture is used)
 			replace("net.minecraft.util.Util.", "net.minecraft.Util.")
 			replace("net.minecraft.util.Util;", "net.minecraft.Util;")
+			replace("photomode.mixin.PostChainAccessor", "photomode.legacy.PostChainAccessor")   // (a mixin package class is never loaded as a plain one)
+			replace("photomode.mixin.PostPassAccessor", "photomode.legacy.PostPassAccessor")
 		}
 		string(current.parsed < "26.1") {
 			replace("GuiGraphicsExtractor", "GuiGraphics")

@@ -51,3 +51,36 @@ nothing else to switch on. Not run in a game yet on 1.21.1 / 1.20.1 (only compil
 
 ## Windows in test runs
 Nothing may show on screen. See the brief: hidden window (GLFW_VISIBLE false / SDL hidden), not only off-screen.
+
+## Minecraft before 1.21.2 (1.21.1, and the base for 1.20.1)
+1.21.1 has none of the newer GPU layer (GpuDevice, GpuTexture, CommandEncoder, RenderPipeline), no frame graph and the
+old PostChain. Chosen approach: the mod's 26.2 code stays as it is and talks to **its own OpenGL stand-ins with the same
+names**, in `src/main/java/com/itsthejimjam/photomode/legacy` (compiled only below 1.21.2, `build.fabric.gradle.kts`).
+Stonecutter maps the imports there (`stonecutter.gradle.kts`, the `< "1.21.2"` block). So no file needed rewriting
+for the GPU part, and 1.20.1 can reuse it as is.
+- **Stand-ins:** GpuTexture / GlTexture (own textures, or a wrapper of a game texture id, one per id), GpuTextureView,
+  GpuBuffer (uniform buffers as GL buffers; MAP_READ buffers in CPU memory), Std140Builder, GpuQuery (timer queries),
+  GpuDevice, CommandEncoder (copies by glBlitFramebuffer, reads by glGetTexImage: synchronous, the "done" callback runs
+  at once), FrameGraphBuilder / FramePass / ResourceHandle (passes run in order when executed), LevelTargetBundle.
+- **PostChain stand-in:** reads the mod's own `post_effect/*.json` (the 26.2 format), compiles each fragment shader with
+  `#moj_import` resolved (`shaders/include/...`) and a vertex shader equal to 26.2's `core/screenquad`, binds inputs with
+  sampler objects (bilinear or nearest, clamp), uniform blocks by name, draws one triangle. The mod's Params classes
+  swap their uniform buffers in through the same accessor names (`legacy.PostChainAccessor` / `PostPassAccessor`: a
+  class in the mixin package can't be loaded as a plain class, so the stand-ins have twins outside it).
+  `FilterSession.inputOverride` = what PostPassInputMixin does on 26.2 (mask, shader-pack depth, long exposure).
+- **OpenGL state:** every state the stand-ins change is read first and put back exactly (`legacy/GlState`), so the
+  game's GlStateManager cache stays true and Iris's state locks are never fought.
+- **Hook points on 1.21.1:** the effect chain at the end of `LevelRenderer.renderLevel` (the hand is drawn later after
+  its own depth clear); shader-pack path and video frames at the first `RenderSystem.clear` in `GameRenderer.render`
+  (the depth clear that starts the GUI); held frame = the blit shader's DiffuseSampler in `RenderTarget._blitToScreen`
+  (main target only); tile matrix on `getProjectionMatrix(D)`; zoom on `getFov` (returns double); block outline
+  `renderHitOutline`; character mask: `Minecraft.shouldEntityAppearGlowing` says yes for living things, the outline
+  render type gets LEQUAL depth (`RenderType$CompositeRenderType.method_34844`), the outline chain is
+  `PostChain.process(F)` ordinal 0 in renderLevel. HUD: Fabric's `HudRenderCallback` (no HudElementRegistry).
+- **Iris 1.21.1** hands out GL ids (`getDepthTexture()` an int, the others a `DepthTexture` with `getTextureId()`):
+  `ShaderPackCompat` wraps them in GlTexture.
+- **Stonecutter keys:** the longest key wins even when its group is off, so a key that is also a prefix of a 26.3 key
+  must be written the same way (`com.mojang.blaze3d.buffers.Gpu`, `com.mojang.blaze3d.opengl.`). Never write
+  `com.itsthejimjam.photomode.legacy.` literally in shared code (going back it is ambiguous): use the 26.2 name.
+- **Tests:** the harness (1.21.1 variant merged from mv-harness); only the chunks the server really sends (a circle,
+  `ChunkTrackingView`) are waited for.

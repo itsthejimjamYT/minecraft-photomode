@@ -33,7 +33,7 @@ import org.lwjgl.system.MemoryUtil;
  * newer game) run by the mod itself with OpenGL: the same fragment shaders, inputs, uniform blocks and pictures as the
  * game's own PostChain of 26.2 runs them, so the picture is the same. Every piece of OpenGL state changed is put back.
  */
-public class PostChain implements com.itsthejimjam.photomode.mixin.PostChainAccessor {
+public class PostChain implements PostChainAccessor {
 	public static final ResourceLocation MAIN_TARGET_ID = ResourceLocation.withDefaultNamespace("main");
 
 	/** The pictures a chain reads and writes besides its own, by name. */
