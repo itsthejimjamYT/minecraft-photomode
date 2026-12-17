@@ -1,0 +1,103 @@
+import dev.kikugie.stonecutter.controller.task.StonecutterTaskMutexService
+
+plugins {
+	id("net.neoforged.moddev")   // NeoForge's ModDevGradle (version: settings.gradle.kts)
+}
+
+version = "${sc.properties["mod.version"]}+${sc.current.version}"
+base.archivesName = "${sc.properties["mod.id"]}-neoforge"
+
+val javaVersion = if (sc.current.parsed >= "26.1") 25 else if (sc.current.parsed >= "1.20.5") 21 else 17
+
+neoForge {
+	version = sc.properties["deps.neoforge"]
+	mods {
+		register("photomode") { sourceSet(sourceSets.main.get()) }
+	}
+}
+
+tasks.withType<JavaCompile>().configureEach {
+	if (javaVersion >= 22) options.release = javaVersion
+	else {   // java.lang.foreign (video recording) is a preview in Java 21: there, but only "release" builds refuse it
+		sourceCompatibility = "$javaVersion"
+		targetCompatibility = "$javaVersion"
+	}
+	options.compilerArgs.addAll(listOf("-Xmaxerrs", "3000"))
+	// The plugin compiles with the Java the Minecraft version wants (21 before 26.1); there java.lang.foreign is a
+	// preview. Compile with the build's own Java (25) and 21 bytecode instead, as Loom does for Fabric.
+	if (javaVersion < 22) javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+java {
+	withSourcesJar()
+}
+
+// The resource steps shared by every loader: gradle/resources.gradle.kts.
+extra["pm.props"] = mapOf("version" to "${sc.properties["mod.version"]}", "minecraft" to "${sc.properties["mod.mc_compat"]}",
+	"java" to "$javaVersion", "loader" to sc.properties["deps.neoforge"].split('.').take(2).joinToString("."))
+extra["pm.meta"] = listOf("META-INF/neoforge.mods.toml")
+extra["pm.drop"] = listOf("fabric.mod.json", "META-INF/mods.toml")
+extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "ForgeStopMixin" + "ForgeTickMixin"   // Forge only
+extra["pm.oldDepth"] = sc.current.parsed < "26.2"
+extra["pm.triangle"] = sc.current.parsed >= "26.4"
+extra["pm.spirv"] = sc.current.parsed >= "26.3"
+apply(from = rootProject.file("gradle/resources.gradle.kts"))
+
+tasks.named("createMinecraftArtifacts") {
+	dependsOn("stonecutterGenerate")
+	usesService(StonecutterTaskMutexService.create(gradle, name))
+}
+
+tasks.withType<Jar>().configureEach {
+	from(rootProject.file("LICENSE")) { rename { "${it}_photomode" } }
+}
+
+// Background test client (never part of the shipped jar), see CLAUDE.md "Testing" and docs/porting-notes.md: the
+// test sources run as a second mod (photomode_test) on our test harness; run folder build/run/clientGameTest as Fabric's.
+apply(from = rootProject.file("gradle/testrun.gradle.kts"))
+val gametest = sourceSets.create("gametest") {
+	compileClasspath += sourceSets.main.get().output
+	runtimeClasspath += sourceSets.main.get().output
+}
+neoForge {
+	addModdingDependenciesTo(gametest)
+	mods {
+		register("photomode_test") { sourceSet(gametest) }
+	}
+	runs {
+		register("clientGameTest") {
+			client()
+			gameDirectory = file("build/run/clientGameTest")
+			sourceSet = gametest
+			loadedMods = listOf(mods["photomode"], mods["photomode_test"])
+			systemProperty("pm.harness", "1")
+			jvmArgument("-javaagent:${extra["pm.agentJar"]}")
+			programArguments.addAll("--username", "Player0")   // the name (and so the skin) Fabric's test client has
+		}
+	}
+}
+// NeoForge's own early loading window stays off (it would show before the game's hidden one): FML reads that only
+// from config/fml.toml in the run folder (FMLConfig, earlyWindowControl; no system property).
+tasks.named("runClientGameTest") {
+	doFirst {
+		val f = file("build/run/clientGameTest/config/fml.toml")
+		f.parentFile.mkdirs()
+		val keys = mapOf("earlyWindowControl" to "false", "versionCheck" to "false")   // no window, nothing asked from the net
+		val lines = if (f.exists()) f.readLines().filter { l -> keys.keys.none { l.trimStart().startsWith(it) } } else listOf()
+		f.writeText((lines + keys.map { "${it.key} = ${it.value}" }).joinToString("\n") + "\n")
+	}
+}
+tasks.named<ProcessResources>("processGametestResources") {
+	exclude("fabric.mod.json", "META-INF/mods.toml")
+}
+
+// PM_JAVA=<java folder>: the test client runs on that Java (what players of the version have).
+System.getenv("PM_JAVA")?.let { home ->
+	tasks.withType<JavaExec>().configureEach { setExecutable("$home/bin/java.exe") }
+}
+
+// Every version's jar in build/libs/<mod version>.
+tasks.register<Copy>("collect") {
+	from(tasks.named<Jar>("jar").flatMap { it.archiveFile })
+	into(rootProject.layout.buildDirectory.dir("libs/${sc.properties["mod.version"]}"))
+}

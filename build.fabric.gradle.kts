@@ -27,35 +27,15 @@ tasks.withType<JavaCompile>().configureEach {
 	options.compilerArgs.addAll(listOf("-Xmaxerrs", "3000"))
 }
 
-tasks.processResources {
-	val props = mapOf("version" to sc.properties["mod.version"], "minecraft" to sc.properties["mod.mc_compat"], "java" to "$javaVersion")
-	inputs.properties(props)
-	filesMatching(listOf("fabric.mod.json", "*.mixins.json")) { expand(props) }
-	// Mixins this version has no use for (stonecutter.properties.toml, mixins.skip).
-	val skip = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() }
-	inputs.property("skip", skip.joinToString())
-	filesMatching("photomode.mixins.json") { filter { line -> if (skip.any { "\"$it\"" in line }) "" else line } }
-	// Before 26.2 the game's depth runs as a shader pack's: the same switch the shader-pack versions of these files set.
-	val oldDepth = sc.current.parsed < "26.2"
-	inputs.property("oldDepth", oldDepth)
-	if (oldDepth) filesMatching(listOf("**/post/dof.fsh", "**/post/lights.fsh")) {
-		filter { line -> if (line.startsWith("#moj_import")) "#define JIMSBETTERSCREENSHOTS_SHADERPACK_DEPTH\n#define PHOTOMODE_SHADERPACK_DEPTH\n$line" else line }
-	}
-	val triangle = sc.current.parsed >= "26.4"   // the game's full-screen vertex shader got another name
-	inputs.property("triangle", triangle)
-	if (triangle) filesMatching("**/post_effect/*.json") { filter { line -> line.replace("core/screenquad", "core/screentriangle") } }
-	// 26.3 compiles shaders through SPIR-V: "#include", and what goes in and out is numbered.
-	val spirv = sc.current.parsed >= "26.3"
-	inputs.property("spirv", spirv)
-	if (spirv) filesMatching(listOf("**/*.fsh", "**/*.glsl")) {
-		filter { line -> when {
-			line.startsWith("#version 330") -> "$line\n#extension GL_ARB_separate_shader_objects : require"
-			line.startsWith("#moj_import") -> line.replace("#moj_import", "#include")
-			line == "in vec2 texCoord;" || line == "out vec4 fragColor;" -> "layout(location = 0) $line"
-			else -> line
-		} }
-	}
-}
+// The resource steps shared by every loader: gradle/resources.gradle.kts.
+extra["pm.props"] = mapOf("version" to "${sc.properties["mod.version"]}", "minecraft" to "${sc.properties["mod.mc_compat"]}", "java" to "$javaVersion")
+extra["pm.meta"] = listOf("fabric.mod.json")
+extra["pm.drop"] = listOf("META-INF/neoforge.mods.toml", "META-INF/mods.toml")
+extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "ForgeStopMixin" + "ForgeTickMixin"   // Forge only
+extra["pm.oldDepth"] = sc.current.parsed < "26.2"
+extra["pm.triangle"] = sc.current.parsed >= "26.4"
+extra["pm.spirv"] = sc.current.parsed >= "26.3"
+apply(from = rootProject.file("gradle/resources.gradle.kts"))
 
 tasks.withType<Jar>().configureEach {
 	from(rootProject.file("LICENSE")) { rename { "${it}_photomode" } }
@@ -114,7 +94,8 @@ if (System.getenv("PM_HARNESS_ONLY") != null) {
 }
 tasks.matching { it.name == "processGametestResources" }.configureEach {
 	inputs.property("pmHarness", harness)   // so switching the harness on / off re-copies fabric.mod.json
-	(this as ProcessResources).filesMatching("fabric.mod.json") { filter { line -> if (!harness && "photomode-harness" in line) "" else line } }
+	(this as ProcessResources).exclude("META-INF/neoforge.mods.toml", "META-INF/mods.toml")
+	filesMatching("fabric.mod.json") { filter { line -> if (!harness && "photomode-harness" in line) "" else line } }
 }
 
 // PM_JAVA=<java folder>: the test client runs on that Java (what players of the version have), and

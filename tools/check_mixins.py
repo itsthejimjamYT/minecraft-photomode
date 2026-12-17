@@ -5,11 +5,16 @@ import os, re, subprocess, sys, glob
 ver = sys.argv[1]; mc = ver.rsplit('-', 1)[0]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 javap = r'E:\Claude\shared-tools\jdk\jdk-25.0.5+8\bin\javap.exe'
-jars = sys.argv[2:] or [p for p in glob.glob('E:/Claude/Minecraft/.gradle-home/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged/' + mc + '-*/*.jar') if 'sources' not in p] \
+loader = ver.rsplit('-', 1)[1]
+# the game as that loader patches it: NeoForge's (ModDevGradle) and Forge's (ForgeGradle 7's Mavenizer) jars
+patched = {'neoforge': [p for p in glob.glob(f'{root}/versions/{ver}/build/moddev/artifacts/minecraft-patched-*.jar') + glob.glob(f'{root}/versions/{ver}/build/moddev/artifacts/neoforge-*.jar') if not re.search(r'-(merged|sources|client-extra.*)\.jar$', p)],
+           'forge': [p for p in glob.glob(f'{root}/.gradle/mavenizer/repo/net/minecraftforge/forge/{mc}-*/forge-{mc}-*.jar') if 'sources' not in p]}.get(loader)
+if patched is not None and not sys.argv[2:] and not patched: sys.exit(f'{ver}: no patched game jar yet (build that version first)')
+jars = sys.argv[2:] or patched or [p for p in glob.glob('E:/Claude/Minecraft/.gradle-home/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged/' + mc + '-*/*.jar') if 'sources' not in p] \
     or glob.glob('E:/Claude/Minecraft/.gradle-home/caches/fabric-loom/' + mc + '/**/minecraft-merged*.jar', recursive=True)
 gen = f'{root}/versions/{ver}/build/generated/stonecutter/main/java'
 src = gen if os.path.isdir(gen) else root + '/src/main/java'
-skip = open(root + '/versions/' + ver + '/build/resources/main/photomode.mixins.json', encoding='utf-8').read()
+skip = open(next(p for p in (f'{root}/versions/{ver}/build/resources/main/photomode.mixins.json', f'{root}/versions/{ver}/build/sourceSets/main/photomode.mixins.json') if os.path.exists(p)), encoding='utf-8').read()   # Forge: one folder per source set
 cache = {}
 def load(cls):
     """{(name, desc): code} of a class, None when missing"""
@@ -59,6 +64,8 @@ for f, listed in files:
                 hit = [k for k in m if k[0] == name and (d is None or k[1] == '(' + d)]
                 if not hit:
                     print(f'!! {n}: {c}.{w} missing; there: ' + '; '.join(k[0] + k[1] for k in m if k[0] == name)[:500]); bad += 1; continue
+                if d is None and len(hit) > 1:   # Mixin then takes one of them: say which (NeoForge / Forge add overloads)
+                    print(f'!! {n}: {c}.{name} is overloaded there, name it with its descriptor: ' + '; '.join(k[1] for k in hit)); bad += 1
                 for t in body_t:
                     q = re.match(r'L([^;]+);([^(:]+)[:]?(.*)', t)
                     if not q: continue

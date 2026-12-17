@@ -45,6 +45,8 @@
 		"HeldFrameMixin",
 		"StudioTagMixin",
 		"FastTickMixin",
+		"ForgeStopMixin",
+		"ForgeTickMixin",
 		"LevelParticleInvoker",
 		"SyncedDataAccessor",
 		"TakeBlockMixin",
