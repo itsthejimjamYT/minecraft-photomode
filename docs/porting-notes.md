@@ -552,6 +552,24 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   on NeoForge / Forge (`method_34844` is Fabric's intermediary; Forge 47's refmap turns it into SRG `m_285705_`).
   Forge 1.21.11 makes its window through FML's `ImmediateWindowHandler.setupMinecraftWindow` like Forge 47, so
   BackgroundWindowMixin's hand-off branch covers forge < 26.1.
+- **NeoForge's GL validation breaks Iris in dev runs (26.2):** `GlRenderPass.VALIDATION` is
+  `SharedConstants.IS_RUNNING_IN_IDE && !Boolean.getBoolean("neoforge.disableGlValidation")`, and NeoForge sets
+  IS_RUNNING_IN_IDE in dev runs (Fabric does not; players' installs never have it). validateDraw loops over 16
+  vertex-binding slots, and Iris pipelines have 1: ArrayIndexOutOfBounds in GlCommandEncoder.validateDraw from Iris'
+  HandRenderer. The real draw path loops over the array's length and is fine. build.neoforge.gradle.kts sets
+  `neoforge.disableGlValidation=true` for the clientGameTest run only when an iris jar is in its mods folder.
+- **NeoForge 21.8 .. 21.11 wrap GPU objects (Blaze3D validation layer):** `enableB3DValidationLayer` in NeoForge's
+  client config, default `!isProduction` (on in dev runs; a switch for players). The main color texture is then a
+  `ValidationGpuTexture`, so `instanceof GlTexture` failed in TileBlit.id: no tiles (a 2x photo silently became one
+  frame; TILT's own check still passed, one frame against one frame), and shader-pack depth / VideoGrab were off too.
+  TileBlit.id unwraps `getRealTexture()`. Not in NeoForge 21.1 / 21.4 or 26.x. suite.sh prints WRONG when
+  tiles_plain_tiled is not "2x2 tiles". Forge 1.21.11 has no such wrapper (2x2 tiles, difference 0.00).
+- **NeoForge 26.3 / 26.4 show the window themselves:** NeoForge patches Window.createWindow to create the SDL window
+  hidden (through `backend.createWindow`) and shows it at the early-screen handoff, with two `SDL_ShowWindow` calls in
+  `EarlyWindowHandoff.completeWindowHandoff` (read in 26.3.0.119, 26.4.0.34-beta). The vanilla-path hooks did not
+  cover that: the run guard caught a visible window on 26.3 and ended the game. NeoWindowHandoffMixin (test only,
+  @Pseudo, require 2) skips both calls; a miss crashes at class load, before the show. Forge 26.3 has no
+  SDL_ShowWindow in its sources (vanilla path, covered).
 
 ### NeoForge 1.21.1 and Forge 1.20.1 (mv-old, 2026-12-17)
 - **NeoForge 21.1.268 / FML 4.0.45:** no ClientStoppingEvent (ForgeStopMixin at the head of Minecraft.destroy, as on
