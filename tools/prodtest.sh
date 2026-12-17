@@ -6,7 +6,7 @@
 # launcher's own class path and names, an offline user, quick play into the world. The test agent (src/testagent, args
 # "hide,drive") keeps every GLFW window hidden, unfocused and off-screen and drives the steps through photo mode's classes:
 # title screen / world, photo mode open, focus distance, one photo. Same lock, window guard and quiet end as bgtest.sh.
-# Pass = "[pmprod] photo saved" and no mixin errors. Report: _scratch/prod/<version-loader>/report.txt
+# Pass = "[pmprod] photo saved", the focus distance right, "[pmprod] video saved" (a 2 s export) and no mixin errors. Report: _scratch/prod/<version-loader>/report.txt
 cd "$(dirname "$0")/.."
 V="$1"; [ -n "$V" ] || { echo "usage: prodtest.sh <version-loader>"; exit 2; }
 export JAVA_HOME="/e/Claude/shared-tools/jdk/jdk-25.0.5+8" GRADLE_USER_HOME="E:/Claude/Minecraft/.gradle-home" \
@@ -78,4 +78,4 @@ cat $P/report.txt
 # the focus distance: within 5 % of where the + mark's ray meets the test world's floor
 FOK=$(grep -a 'focus distance: held' "$LOG" | head -1 | awk '{h=$5+0; for(i=1;i<=NF;i++) if($i=="ray") f=$(i+1)+0; print (h>0 && f>0 && (h-f)/f<0.05 && (f-h)/f<0.05) ? "ok" : "off"}')
 echo "focus: $FOK"
-grep -q '\[pmprod\] photo saved' "$LOG" && [ $rc = 0 ] && [ "$FOK" = ok ] && echo "PASS" || echo "FAIL"
+grep -q '\[pmprod\] photo saved' "$LOG" && grep -q '\[pmprod\] video saved' "$LOG" && [ $rc = 0 ] && [ "$FOK" = ok ] && echo "PASS" || echo "FAIL"
