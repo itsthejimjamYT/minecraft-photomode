@@ -132,7 +132,8 @@ tasks.named<ProcessResources>("processGametestResources") {
 }
 
 System.getenv("PM_JAVA")?.let { home ->
-	tasks.withType<JavaExec>().configureEach { setExecutable("$home/bin/java.exe") }
+	// ModDevGradle gives the run a Java 17 launcher: cleared, or Gradle refuses the two together
+	tasks.withType<JavaExec>().configureEach { javaLauncher.set(null as JavaLauncher?); setExecutable("$home/bin/java.exe") }
 }
 
 // Every version's jar in build/libs/<mod version>: the remapped jar with MixinExtras inside.
