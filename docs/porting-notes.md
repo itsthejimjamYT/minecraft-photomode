@@ -118,6 +118,8 @@ Everything in the section above holds (same OpenGL stand-ins). What 1.20.1 adds,
 - **Stonecutter rule learned the hard way:** a replacement's VALUE must never appear in the sources: with the group
   off, stonecutter turns it back into the key (an `instanceof Mob` became `instanceof Leashable` on 1.21.1). Version
   differences that would need such a value go into a helper (McWorld) instead.
+  The same holds for `com.itsthejimjam.photomode.legacy.`: the value of several keys of the <1.21.2 group, so on
+  newer versions it is "ambiguous" and generation fails. Legacy-only mixins write `PmTickRate.` (a key of its own).
 - Test commands: game rules have their old names before 1.21.11 (`doMobSpawning` ...); worn things are `ArmorItems` /
   `SaddleItem` (1.20.1: `Count:1b`), by replacement keys in stonecutter.gradle.kts.
 - Fabric before 1.21.2 keeps one key mapping per key: `mixin/KeyShareMixin` presses photo mode's mappings that share
