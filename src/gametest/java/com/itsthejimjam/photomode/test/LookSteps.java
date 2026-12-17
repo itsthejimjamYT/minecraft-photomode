@@ -284,7 +284,7 @@ final class LookSteps {
 			mc.gui.hud.toggle();
 			//?} else
 			/*mc.options.hideGui = !mc.options.hideGui;*/
-			mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+			TestOptions.cloudsOff(mc.options);
 			Takes.testCam = CAM;
 		});
 

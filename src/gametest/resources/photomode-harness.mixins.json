@@ -20,7 +20,8 @@
 		"ScreenAccess",
 		"ServerMixin",
 		"WindowMixin",
-		"WorldGenAccess"
+		"WorldGenAccess",
+		"WorldPresetAccess"
 	],
 	"injectors": {
 		"defaultRequire": 1

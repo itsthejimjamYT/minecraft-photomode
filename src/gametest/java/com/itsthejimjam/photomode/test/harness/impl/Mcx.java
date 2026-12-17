@@ -183,10 +183,13 @@ public final class Mcx {
 	/** Called at the end of the Options constructor (the file is loaded by then): what Fabric's API sets too. */
 	public static void initOptions(Options o) {
 		o.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;   // messes with the consistency
-		o.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+		com.itsthejimjam.photomode.test.TestOptions.cloudsOff(o);
 		//? if >=1.19.3
 		o.onboardAccessibility = false;   // messes with the game starting
+		//? if >=1.19 {
 		o.renderDistance().set(5);   // chunk rendering finishes sooner
+		//?} else
+		/*o.renderDistance = 5;*/
 		//? if >=1.19.3 {
 		o.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MUSIC).set(0.0);
 		//?} else
@@ -305,8 +308,10 @@ public final class Mcx {
 		mc.createWorldOpenFlows().openWorld(folder, () -> {
 			throw new AssertionError("World opening should not be canceled");
 		});
-		//?} else
-		/*mc.createWorldOpenFlows().loadLevel(screen(mc), folder);*/
+		//?} else if >=1.19 {
+		/*mc.createWorldOpenFlows().loadLevel(screen(mc), folder);
+		*///?} else
+		/*mc.loadLevel(folder);*/
 	}
 
 	/** Opens the create-world screen, sets it up, and gives back the folder the world will get. */
@@ -346,16 +351,22 @@ public final class Mcx {
 	/*/^ before 1.19.4 the screen keeps its settings itself (and in its world-type part) ^/
 	public static java.nio.file.Path openCreateWorld(Minecraft mc, boolean consistent, Consumer<CreateWorldScreen> adjust) {
 		Screen old = screen(mc);
+		//? if >=1.19 {
 		CreateWorldScreen.openFresh(mc, old);
+		//?} else
+		/^setScreen(mc, CreateWorldScreen.createFresh(old));^/
 		if (!(screen(mc) instanceof CreateWorldScreen create)) {
 			throw new AssertionError("CreateWorldScreen.openFresh did not set the current screen");
 		}
 		var access = (com.itsthejimjam.photomode.test.harness.mixin.CreateWorldAccess) create;
 		if (consistent) {
 			var gen = (com.itsthejimjam.photomode.test.harness.mixin.WorldGenAccess) create.worldGenSettingsComponent;
+			//? if >=1.19 {
 			gen.pm$updateSettings((registries, settings) -> registries.registryOrThrow(net.minecraft.core.Registry.WORLD_PRESET_REGISTRY)
 					.getHolderOrThrow(net.minecraft.world.level.levelgen.presets.WorldPresets.FLAT).value()
 					.createWorldGenSettings(settings.seed(), false, false));
+			//?} else
+			/^gen.pm$updateSettings(com.itsthejimjam.photomode.test.harness.mixin.WorldPresetAccess.pm$flat().create(create.worldGenSettingsComponent.registryHolder(), 1L, false, false));^/
 			gen.pm$seedEdit().setValue("1");
 			var rules = access.pm$gameRules();
 			rules.getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, null);
@@ -369,9 +380,15 @@ public final class Mcx {
 	*///?}
 
 	public static boolean experimentalWarningShown(Minecraft mc) {
+		//? if >=1.19 {
 		return screen(mc) instanceof net.minecraft.client.gui.screens.ConfirmScreen c
 				&& c.getTitle().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
 				&& "selectWorld.warning.experimental.title".equals(t.getKey());
+		//?} else {
+		/*return screen(mc) instanceof net.minecraft.client.gui.screens.ConfirmScreen c
+				&& c.getTitle() instanceof net.minecraft.network.chat.TranslatableComponent t
+				&& "selectWorld.warning.experimental.title".equals(t.getKey());
+		*///?}
 	}
 
 	public static boolean backupQuestionShown(Minecraft mc) {

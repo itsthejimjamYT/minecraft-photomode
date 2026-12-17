@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+//? if >=1.19
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 
@@ -61,6 +62,7 @@ public class OptionsMixin implements OptionsHooks {
 				};
 			}
 			String key = (String) a[0];
+			//? if >=1.19 {
 			if (a.length == 2 && a[1] instanceof OptionInstance<?> option) {
 				if (restore) {
 					((OptionInstance<Object>) option).set(PM_DEFAULTS.get(key));
@@ -69,6 +71,7 @@ public class OptionsMixin implements OptionsHooks {
 				}
 				return null;
 			}
+			//?}
 			if (restore) {
 				return PM_DEFAULTS.get(key);
 			}

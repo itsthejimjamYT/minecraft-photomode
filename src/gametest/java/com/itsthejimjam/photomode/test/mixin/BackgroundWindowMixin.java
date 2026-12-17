@@ -61,6 +61,17 @@ public class BackgroundWindowMixin {
 	}
 	*///?}
 
+	//? if <1.20 {
+	/*/^* The message box the game shows itself when GLFW fails at start: printed instead. ^/
+	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "bootCrash", at = @At(value = "INVOKE",
+			target = "Lorg/lwjgl/util/tinyfd/TinyFileDialogs;tinyfd_messageBox(Ljava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/CharSequence;Z)Z"))
+	private static boolean photomodeTest$noBox(CharSequence title, CharSequence text, CharSequence type, CharSequence icon, boolean ok,
+			com.llamalad7.mixinextras.injector.wrapoperation.Operation<Boolean> original) {
+		System.out.println("[pmtest] the game wanted a message box: " + title + ": " + text);
+		return true;
+	}
+	*///?}
+
 	//? if <26.3 {
 	/** The game (re)places its window here, on a monitor for full screen: never in a test. */
 	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "setMode", at = @At(value = "INVOKE",

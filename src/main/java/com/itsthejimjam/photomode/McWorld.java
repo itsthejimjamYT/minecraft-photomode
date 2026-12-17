@@ -99,7 +99,10 @@ public final class McWorld {
 			var tex = sm.getInsecureSkinInformation(g).get(com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.SKIN);
 			String model = tex == null ? net.minecraft.client.resources.DefaultPlayerSkin.getSkinModelName(g.getId())
 					: tex.getMetadata("model") == null ? "default" : tex.getMetadata("model");
+			//? if >=1.19 {
 			return new PlayerSkin(sm.getInsecureSkinLocation(g), model);
+			//?} else
+			/^return new PlayerSkin(tex != null ? sm.registerTexture(tex, com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.SKIN) : net.minecraft.client.resources.DefaultPlayerSkin.getDefaultSkin(g.getId()), model);^/
 		};
 		*///?}
 	}

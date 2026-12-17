@@ -54,7 +54,7 @@ final class TiltSteps {
 			server.runCommand(s);
 		}
 		c.runOnClient(mc -> {
-			mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+			TestOptions.cloudsOff(mc.options);
 			com.itsthejimjam.photomode.Photo16.set(0);   // 8-bit photos: read quickly here
 		});
 		//? if >=26.2 {

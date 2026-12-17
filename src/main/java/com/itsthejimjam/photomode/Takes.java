@@ -1135,8 +1135,15 @@ public final class Takes {
 				t.bad = true;
 				return;
 			}
+			//? if >=1.19 {
 			g.recreateFromPacket(new ClientboundAddEntityPacket(nextId, UUID.randomUUID(), shown.ox + t.v(i, X), shown.oy + t.v(i, Y),
 					shown.oz + t.v(i, Z), t.v(i, XROT), t.v(i, YROT), t.type, t.data, Vec3.ZERO, t.v(i, HEAD)));
+			//?} else {
+			/*// before 1.19 the packet has no head turn: set as its own packet would
+			g.recreateFromPacket(new ClientboundAddEntityPacket(nextId, UUID.randomUUID(), shown.ox + t.v(i, X), shown.oy + t.v(i, Y),
+					shown.oz + t.v(i, Z), t.v(i, XROT), t.v(i, YROT), t.type, t.data, Vec3.ZERO));
+			g.setYHeadRot(t.v(i, HEAD));
+			*///?}
 			do {   // an ender dragon's parts take the ids after its own; round again in a long session
 				nextId = nextId + 32 >= ID_TO ? ID_FROM : nextId + 16;
 			} while (shownLevel.getEntity(nextId) != null);

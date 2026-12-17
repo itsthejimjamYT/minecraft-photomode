@@ -371,7 +371,7 @@ public final class FilterSession {
 	/** Mouse look slows down when zoomed in, as in the Zelda build:
 	 *  clamp(sqrt(tan(half FOV) / tan(the game's half FOV)), 0.25, 1). */
 	public static double lookZoomFactor() {
-		double game = Math.toRadians(net.minecraft.client.Minecraft.getInstance().options.fov().get() * 0.5);
+		double game = Math.toRadians(Mc.fov() * 0.5);
 		double ours = Math.toRadians(effectiveFov() * 0.5);
 		return Mc.clamp(Math.sqrt(Math.tan(ours) / Math.tan(game)), 0.25, 1.0);
 	}

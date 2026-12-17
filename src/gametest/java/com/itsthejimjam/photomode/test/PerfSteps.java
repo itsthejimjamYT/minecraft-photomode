@@ -15,8 +15,7 @@ final class PerfSteps {
 	static void run(ClientGameTestContext context, PhotomodeClientTest t) {
 		context.getInput().resizeWindow(3840, 2160);
 		context.runOnClient(mc -> {
-			mc.options.framerateLimit().set(260);
-			mc.options.enableVsync().set(false);
+			TestOptions.frameLimit(mc.options, 260, false);
 		});
 		context.waitTicks(100);
 		measure(context, t, "photo mode off");

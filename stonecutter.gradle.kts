@@ -128,6 +128,11 @@ stonecutter parameters {
 			replace("SynchedEntityData.DataValue", "com.itsthejimjam.photomode.legacy.DataValue")
 			replace("PmJoml.", "com.itsthejimjam.photomode.legacy.Joml.")   // (as PmTickRate: the package name never stands in the sources)
 		}
+		// Before 1.19 text is made with constructors.
+		string(current.parsed < "1.19") {
+			replace("Component.literal(", "new net.minecraft.network.chat.TextComponent(")
+			replace("Component.translatable(", "new net.minecraft.network.chat.TranslatableComponent(")
+		}
 		string(current.parsed < "26.1") {
 			replace("GuiGraphicsExtractor", "GuiGraphics")
 			replace(".getClientLevel()", ".getClientWorld()")   // the test code

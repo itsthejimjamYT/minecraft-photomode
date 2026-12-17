@@ -1322,7 +1322,7 @@ public final class SettingsPanelScreen extends Screen {
 		if (Input.button(event) == 1 && FreeCam.floating()) {
 			// Holding the right button looks around with the menu open.
 			double scale = Minecraft.getInstance().getWindow().getGuiScale();
-			double f = Minecraft.getInstance().options.sensitivity().get() * 0.6 + 0.2;
+			double f = Mc.sensitivity() * 0.6 + 0.2;
 			double k = f * f * f * 8.0;       // the game's own mouse-to-turn factor
 			FreeCam.look(dx * scale * k, dy * scale * k);
 			return true;

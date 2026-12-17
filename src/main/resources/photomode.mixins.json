@@ -34,7 +34,7 @@
 		"LevelPostMixin",
 		"EntityRenderDispatcherAccessor",
 		"ModelPartAccessor",
-		"CubeFacesAccessor",
+		"CubeFacesMixin",
 		"MouseHandlerAccessor",
 		"MouseScrollMixin",
 		"PlayerFreezeMixin",

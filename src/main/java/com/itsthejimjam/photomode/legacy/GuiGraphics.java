@@ -42,10 +42,21 @@ public final class GuiGraphics {
 	}
 
 	public void enableScissor(int x0, int y0, int x1, int y1) {
+		//? if >=1.19 {
 		GuiComponent.enableScissor(x0, y0, x1, y1);
+		//?} else {
+		/*// as 1.19.2's GuiComponent.enableScissor: GUI units to window pixels, from the bottom
+		var w = net.minecraft.client.Minecraft.getInstance().getWindow();
+		double s = w.getGuiScale();
+		com.mojang.blaze3d.systems.RenderSystem.enableScissor((int) (x0 * s), (int) (w.getHeight() - y1 * s),
+				Math.max(0, (int) ((x1 - x0) * s)), Math.max(0, (int) ((y1 - y0) * s)));
+		*///?}
 	}
 
 	public void disableScissor() {
+		//? if >=1.19 {
 		GuiComponent.disableScissor();
+		//?} else
+		/*com.mojang.blaze3d.systems.RenderSystem.disableScissor();*/
 	}
 }

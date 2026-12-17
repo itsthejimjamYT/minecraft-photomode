@@ -168,7 +168,7 @@ public final class Ui {
 		bb.vertex(m, x, y + h, 0.0f).uv(u0, v1).color(r, g, b, a).endVertex();
 		bb.vertex(m, x + w, y + h, 0.0f).uv(u1, v1).color(r, g, b, a).endVertex();
 		bb.vertex(m, x + w, y, 0.0f).uv(u1, v0).color(r, g, b, a).endVertex();
-		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.end());
+		Mc.drawQuads(bb);
 		^///?}
 		com.mojang.blaze3d.systems.RenderSystem.disableBlend();
 		*///?}

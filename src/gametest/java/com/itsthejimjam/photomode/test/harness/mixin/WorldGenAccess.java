@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 import net.minecraft.client.gui.components.EditBox;
+//? if >=1.19
 import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
 import net.minecraft.client.gui.screens.worldselection.WorldGenSettingsComponent;
 
@@ -16,8 +17,13 @@ public interface WorldGenAccess {
 	@Accessor("seedEdit")
 	EditBox pm$seedEdit();
 
+	//? if >=1.19 {
 	@Invoker("updateSettings")
 	void pm$updateSettings(WorldCreationContext.Updater updater);
+	//?} else {
+	/^@Invoker("updateSettings")
+	void pm$updateSettings(net.minecraft.world.level.levelgen.WorldGenSettings settings);
+	^///?}
 }
 *///?} else {
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
