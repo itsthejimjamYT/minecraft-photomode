@@ -105,7 +105,7 @@ public final class Studio {
 		//? if >=1.19.4 {
 		Display.ItemDisplay prop;
 		//?} else
-		/*Entity prop;   /^ never set: no display entities before 1.19.4 ^/*/
+		/*com.itsthejimjam.photomode.legacy.PropItem prop;   /^ no display entities before 1.19.4: our stand-in ^/*/
 		String propSig = "";
 		float pitch, roll, size = 1.0f;   // items only
 		Actor holder;                     // items: the character that holds it
@@ -478,9 +478,6 @@ public final class Studio {
 
 	/** A placed item, by the game's id of it ("minecraft:diamond_sword"): at the focus point, half a block up. */
 	public static boolean addItem(String id) {
-		if (!McWorld.itemDisplays()) {
-			return false;
-		}
 		if (LIST.size() >= MAX) {
 			Toast.show("32 characters is the most");
 			return false;
@@ -831,15 +828,16 @@ public final class Studio {
 	}
 
 	private static void spawnItem(Actor a, Minecraft mc) {
-		// (before 1.19.4 there are no display entities: an item is only seen when a character wears or holds it)
-		//? if >=1.19.4 {
 		try {
+			//? if >=1.19.4 {
 			Display.ItemDisplay d = McWorld.create(net.minecraft.world.entity.EntityTypes.ITEM_DISPLAY, mc.level, false);
 			if (d == null) {
 				return;
 			}
-			d.setId(nextId--);
 			((ItemDisplayInvoker) d).photomode$setItemStack(stack(a.item));
+			//?} else
+			/*var d = new com.itsthejimjam.photomode.legacy.PropItem(mc.level, stack(a.item));   /^ before 1.19.4: no display entities ^/*/
+			d.setId(nextId--);
 			a.prop = d;
 			a.propSig = "";
 			placeItem(a);
@@ -848,15 +846,16 @@ public final class Studio {
 			Photomode.LOGGER.warn("studio: could not place {}", a.name, ex);
 			a.prop = null;
 		}
-		//?}
 	}
 
 	/** A placed item: its place, and its turn and size (kept in the display's own transformation). */
 	private static void placeItem(Actor a) {
-		//? if >=1.19.4 {
-		Display.ItemDisplay d = a.prop;
+		var d = a.prop;
 		McWorld.snapTo(d, a.x, a.y, a.z, 0.0f, 0.0f);
 		d.setOldPosAndRot();
+		//? if <1.19.4 {
+		/*d.pose(a.yaw, a.pitch, a.roll, a.size);   /^ our stand-in draws it so (legacy/PropItem) ^/
+		*///?} else {
 		String sig = a.yaw + "," + a.pitch + "," + a.roll + "," + a.size;
 		if (!sig.equals(a.propSig)) {
 			a.propSig = sig;
@@ -1430,9 +1429,9 @@ public final class Studio {
 	private static int section;
 	private static final float[] sectionX = new float[SECTIONS.length * 3];   // x0, x1, line of each tab
 
-	/** Placed items are display entities, which the game has from 1.19.4: before that the section is left out. */
+	/** Every section is shown (placed items: display entities from 1.19.4, our stand-in before, legacy/PropItem). */
 	private static boolean sectionShown(int i) {
-		return i != 2 || McWorld.itemDisplays();
+		return true;
 	}
 
 	private static String sectionLabel(int i) {

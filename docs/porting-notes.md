@@ -269,8 +269,14 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
 - **Before 1.20, a model box always has all six faces** (`Cube(..., Set<Direction>)` came in 1.20) and 1.18.2 keeps
   its Polygon class private: `mixin/CubeFacesMixin` gives cut boxes a mask and skips the masked faces' four vertices
   in `Cube.compile` (faces are made in the order east, west, down, up, north, south: read in both versions).
-- **Before 1.19.4:** no display entities (Studio's Add Items is left out, `McWorld.itemDisplays()`; held / placed
-  items in old scene files are not shown), WalkAnimationState is three LivingEntity fields (`WalkAnimationAccessor`,
+- **Before 1.19.4:** no display entities: a Studio item is `legacy/PropItem`, an ItemEntity of the client's world only
+  (negative id, never sent, `tick()` does nothing: no bob / spin / fall / pickup), invisible (the game draws shadows only
+  of visible entities: a display has none), `noCulling`, drawn to 64 blocks (Display's view range 1), and
+  `mixin/PropItemMixin` draws it in ItemEntityRenderer.render as 1.20.1's DisplayRenderer draws an item display with
+  Studio's transformation (Y 180 - yaw, X pitch, Z roll, size, then Y 180, ItemRenderer.renderStatic with TransformType
+  NONE, the light handed in). PropItemMixin is in mixins.skip from 1.20.1 up, PropItem.java excluded from 1.19.4 in the
+  four build files. SCENE 1.18.2: the item lines and sc1 / sc2 / sc6 / sc8 match 26.2 (placed sword and lantern, held
+  sword and pumpkin, saved and loaded). WalkAnimationState is three LivingEntity fields (`WalkAnimationAccessor`,
   `McWorld.walk`), Create World screen without WorldCreationUiState (harness: `CreateWorldAccess`, `WorldGenAccess`,
   flat preset through WorldGenSettingsComponent.updateSettings), screens list `Widget` not `Renderable`, armor slot
   from `LivingEntity.getEquipmentSlotForItem`.
