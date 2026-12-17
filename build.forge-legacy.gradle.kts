@@ -132,6 +132,21 @@ tasks.named("runClientGameTest") {
 tasks.named<ProcessResources>("processGametestResources") {
 	exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
 }
+// Forge 47 leaves a mod's assets out without a pack.mcmeta ("Missing metadata in pack mod:photomode"): one per mod, with
+// the game's own pack format (1.20.1's version.json: resource 15, data 15)
+val packFormat = mapOf("1.20.1" to 15)[sc.current.version] ?: error("pack format of ${sc.current.version} not looked up")
+for ((task, desc) in listOf("processResources" to "Photo Mode", "processGametestResources" to "Photo Mode tests")) {
+	val dir = layout.buildDirectory.dir("pack-mcmeta/$task")
+	val write = tasks.register("${task}PackMeta") {
+		outputs.dir(dir)
+		doLast {
+			val f = dir.get().file("pack.mcmeta").asFile
+			f.parentFile.mkdirs()
+			f.writeText("{\"pack\": {\"description\": \"$desc\", \"pack_format\": $packFormat}}\n")
+		}
+	}
+	tasks.named<ProcessResources>(task) { from(write) }
+}
 
 System.getenv("PM_JAVA")?.let { home ->
 	// ModDevGradle gives the run a Java 17 launcher: cleared, or Gradle refuses the two together
