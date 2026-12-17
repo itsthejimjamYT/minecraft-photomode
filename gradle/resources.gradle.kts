@@ -4,6 +4,7 @@
 //   pm.skip     mixins this version has no use for (stonecutter.properties.toml, mixins.skip)
 //   pm.oldDepth / pm.triangle / pm.spirv   the shader switches below (true / false, from the Minecraft version)
 //   pm.postQuad (optional, false when not set)
+//   pm.legacyPost (optional, false when not set): before 1.21.5 the chains go to assets/photomode/pm_post_effect
 @Suppress("UNCHECKED_CAST")
 val pmProps = extra["pm.props"] as Map<String, String>
 @Suppress("UNCHECKED_CAST")
@@ -16,6 +17,7 @@ val pmOldDepth = extra["pm.oldDepth"] as Boolean
 val pmTriangle = extra["pm.triangle"] as Boolean
 val pmSpirv = extra["pm.spirv"] as Boolean
 val pmPostQuad = (extra.properties["pm.postQuad"] as Boolean?) ?: false
+val pmLegacyPost = (extra.properties["pm.legacyPost"] as Boolean?) ?: false
 
 tasks.named<ProcessResources>("processResources") {
 	inputs.properties(pmProps)
@@ -45,4 +47,10 @@ tasks.named<ProcessResources>("processResources") {
 			else -> line
 		} }
 	}
+	// Before 1.21.5 the chains are run by our own loader (legacy/PostChain). 1.21.2 .. 1.21.4 read every
+	// assets/*/post_effect file in their own (older) format and log an ERROR for each of ours: a folder the game
+	// doesn't scan keeps them out of its sight.
+	inputs.property("legacyPost", pmLegacyPost)
+	if (pmLegacyPost) filesMatching("assets/photomode/post_effect/**") { path = path.replace("/post_effect/", "/pm_post_effect/") }
+	if (pmLegacyPost) includeEmptyDirs = false
 }

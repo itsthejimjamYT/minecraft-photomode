@@ -29,7 +29,7 @@ import org.lwjgl.opengl.GL33;
 import org.lwjgl.system.MemoryUtil;
 
 /**
- * Minecraft before 1.21.2: the mod's effect chains (assets/photomode/post_effect/*.json, written in the format of the
+ * Minecraft before 1.21.5: the mod's effect chains (assets/photomode/post_effect/*.json, in the jar pm_post_effect, written in the format of the
  * newer game) run by the mod itself with OpenGL: the same fragment shaders, inputs, uniform blocks and pictures as the
  * game's own PostChain of 26.2 runs them, so the picture is the same. Every piece of OpenGL state changed is put back.
  */
@@ -93,7 +93,7 @@ public class PostChain implements PostChainAccessor {
 
 	private PostChain(ResourceLocation id) throws IOException {
 		this.id = id;
-		ResourceLocation file = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "post_effect/" + id.getPath() + ".json");
+		ResourceLocation file = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "pm_post_effect/" + id.getPath() + ".json");   // the jar keeps them there (gradle/resources.gradle.kts)
 		JsonObject root;
 		try (BufferedReader r = com.itsthejimjam.photomode.Mc.reader(file)) {
 			root = JsonParser.parseReader(r).getAsJsonObject();

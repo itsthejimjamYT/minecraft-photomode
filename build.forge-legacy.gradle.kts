@@ -67,6 +67,7 @@ extra["pm.skip"] = skipped
 sourceSets.main { skipped.forEach { java.exclude("com/itsthejimjam/photomode/mixin/$it.java") } }
 extra["pm.oldDepth"] = true
 extra["pm.triangle"] = false
+extra["pm.legacyPost"] = sc.current.parsed < "1.21.5"
 extra["pm.spirv"] = false
 // The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.2): not part of newer versions.
 if (sc.current.parsed >= "1.21.5") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }   // the GPU stand-ins serve up to 1.21.4
