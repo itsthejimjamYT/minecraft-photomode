@@ -29,9 +29,13 @@ differences sit in `impl/Mcx.java` and in `//?` lines of the harness mixins.
   - `tools/check_mixins.py <version-loader>` now also checks the test mixins and the harness mixins.
 - **Tests run:** `-Dpm.harness.tests=<class,...>` (default `com.itsthejimjam.photomode.test.PhotomodeClientTest`).
 - **Differences from Fabric's API:** no screenshot comparison, no network-sync helpers
-  (`waitForClientboundPackets` ...), `restoreDefaultGameOptions` is not there (the harness starts the game for one test
-  class; its options are still the ones it started with), the title screen panorama is not held still (tests only take
-  pictures in worlds). `TestServerConnection.getClientLevel()` / `getClientWorld()` give the waiting methods of the
+  (`waitForClientboundPackets` ...), the title screen panorama is not held still (tests only take pictures in worlds).
+  `restoreDefaultGameOptions` IS needed and runs before each test, as in Fabric: every option is kept right after the
+  Options are made (with the test values set), and put back at test start. Reason (26.2+): the game applies its
+  graphics preset ("fancy" by default) in Minecraft's constructor AFTER the options are made, which sets the render
+  distance to 16; without the restore, chunk rendering never finished in time and pictures differ. The walk uses the
+  game's own private `processOptions` through a proxy of its package-private `FieldAccess` (told apart by argument
+  types, so it works with Forge's SRG names too). Chunk wait timeout is 1200 ticks, as Fabric's. `TestServerConnection.getClientLevel()` / `getClientWorld()` give the waiting methods of the
   older API (the tests' `<26.2` / `<26.1` branches use them). `TestInput.lookAt` is not there (unused).
 - **Versions written for:** 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3, 26.4 (Fabric names; checked against each
   version's classes with javap). Boundaries used in `//?`: `>=1.20.2` GenericMessageScreen / hasRenderedAllSections,

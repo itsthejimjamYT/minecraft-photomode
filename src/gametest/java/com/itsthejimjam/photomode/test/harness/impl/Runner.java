@@ -32,6 +32,7 @@ public final class Runner {
 		Lockstep.startTestThread(() -> {
 			ClientContextImpl context = new ClientContextImpl();
 			for (FabricClientGameTest test : tests) {
+				context.restoreDefaultGameOptions();
 				test.runTest(context);
 				finish(context, test);
 			}
