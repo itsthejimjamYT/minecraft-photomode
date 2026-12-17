@@ -61,6 +61,7 @@ stonecutter parameters {
 			replace("Identifier.withDefaultNamespace(", "ResourceLocation.withDefaultNamespace(")
 			replace("Identifier.parse(", "ResourceLocation.parse(")
 		}
+		// (a value must never appear in the sources: with the group off, stonecutter turns it back into the key)
 		// Before 1.20.2 a skin was a texture and a model name (legacy/PlayerSkin.java).
 		string(current.parsed < "1.20.2") {
 			replace("net.minecraft.client.resources.PlayerSkin", "com.itsthejimjam.photomode.legacy.PlayerSkin")
@@ -73,6 +74,13 @@ stonecutter parameters {
 			replace("e.level().tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(e.level())")
 			replace("shownLevel.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(shownLevel)")
 		}
+		// Before 1.20.5 there are no stream codecs: legacy/ByteBufCodecs.java and legacy/RegistryFriendlyByteBuf.java.
+		string(current.parsed < "1.20.5") {
+			replace("net.minecraft.network.RegistryFriendlyByteBuf", "com.itsthejimjam.photomode.legacy.RegistryFriendlyByteBuf")
+			replace("net.minecraft.network.codec.ByteBufCodecs", "com.itsthejimjam.photomode.legacy.ByteBufCodecs")
+			replace("ItemStack.OPTIONAL_STREAM_CODEC", "com.itsthejimjam.photomode.legacy.ByteBufCodecs.ITEM")
+			replace("ParticleTypes.STREAM_CODEC", "com.itsthejimjam.photomode.legacy.ByteBufCodecs.PARTICLE")
+		}
 		// Before 1.21 identifiers are made with constructors.
 		string(current.parsed < "1.21") {
 			replace("Identifier.fromNamespaceAndPath(", "new ResourceLocation(")
@@ -81,6 +89,13 @@ stonecutter parameters {
 			replace("ResourceLocation.fromNamespaceAndPath(", "new ResourceLocation(")
 			replace("ResourceLocation.withDefaultNamespace(", "new ResourceLocation(")
 			replace("ResourceLocation.parse(", "new ResourceLocation(")
+			replace("EquipmentSlot.Type.HUMANOID_ARMOR", "EquipmentSlot.Type.ARMOR")
+		}
+		// Before 1.20.5 block entities were saved and loaded without the registries.
+		string(current.parsed < "1.20.5") {
+			replace("be.saveWithFullMetadata(level.registryAccess())", "be.saveWithFullMetadata()")
+			replace("be.saveWithFullMetadata(mc.level.registryAccess())", "be.saveWithFullMetadata()")
+			replace("BlockEntity.loadStatic(pos, state, nbt, l.registryAccess())", "BlockEntity.loadStatic(pos, state, nbt)")
 		}
 		string(current.parsed < "26.1") {
 			replace("GuiGraphicsExtractor", "GuiGraphics")

@@ -118,6 +118,7 @@ public final class Rig {
 		//?} else {
 		/*/^ before 1.21.2 the faces are private: the box draws them into this list instead (corners / 16 when drawn) ^/
 		List<float[]> corners = new ArrayList<>();
+		//? if >=1.21 {
 		c.compile(new com.mojang.blaze3d.vertex.PoseStack().last(), new com.mojang.blaze3d.vertex.VertexConsumer() {
 			@Override
 			public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light,
@@ -155,6 +156,57 @@ public final class Rig {
 				return this;
 			}
 		}, 0, 0, -1);
+		//?} else {
+		/^c.compile(new com.mojang.blaze3d.vertex.PoseStack().last(), new com.mojang.blaze3d.vertex.VertexConsumer() {
+			@Override
+			public void vertex(float x, float y, float z, float r, float g, float b, float a, float u, float v, int overlay,
+					int light, float nx, float ny, float nz) {
+				corners.add(new float[] {x * 16.0f, y * 16.0f, z * 16.0f, u, v});
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer vertex(double x, double y, double z) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer color(int r, int g, int b, int a) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer uv(float u, float v) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer overlayCoords(int u, int v) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer uv2(int u, int v) {
+				return this;
+			}
+
+			@Override
+			public com.mojang.blaze3d.vertex.VertexConsumer normal(float x, float y, float z) {
+				return this;
+			}
+
+			@Override
+			public void endVertex() {
+			}
+
+			@Override
+			public void defaultColor(int r, int g, int b, int a) {
+			}
+
+			@Override
+			public void unsetDefaultColor() {
+			}
+		}, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f);
+		^///?}
 		float[][][] out = new float[corners.size() / 4][4][];
 		for (int i = 0; i < corners.size(); i++) {
 			out[i / 4][i % 4] = corners.get(i);

@@ -957,7 +957,7 @@ public final class Studio {
 			s.add(EquipmentSlot.FEET);
 		}
 		for (EquipmentSlot o : McWorld.animalSlots()) {
-			if (!gearFor(e, o).isEmpty()) {
+			if (!s.contains(o) && !gearFor(e, o).isEmpty()) {
 				s.add(o);
 			}
 		}
@@ -975,8 +975,7 @@ public final class Studio {
 			String label = switch (s) {
 				case MAINHAND -> !two ? "HELD ITEM" : lefty ? "LEFT HAND" : "RIGHT HAND";
 				case OFFHAND -> lefty ? "RIGHT HAND" : "LEFT HAND";
-				case BODY -> "ARMOR";
-				default -> s.getName().toUpperCase(Locale.ROOT);
+				default -> McWorld.animalArmor(a.entity, s) ? "ARMOR" : s.getName().toUpperCase(Locale.ROOT);
 			};
 			List<ItemEntry> l = gearFor(a.entity, s);
 			String now = wants(a, s);
@@ -1465,20 +1464,39 @@ public final class Studio {
 				public void onProfileLookupSucceeded(String n, UUID u) {
 					id[0] = u;
 				}
-			//?} else {
-			/*new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(mc.getProxy()).createProfileRepository()
-					.findProfilesByNames(new String[] {name}, new com.mojang.authlib.ProfileLookupCallback() {
-				@Override
-				public void onProfileLookupSucceeded(GameProfile g) {
-					id[0] = g.getId();
-				}
-			*///?}
 
 				@Override
 				public void onProfileLookupFailed(String n, Exception e) {
 					no[0] = e;
 				}
 			});
+			//?} else if >=1.21 {
+			/*new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(mc.getProxy()).createProfileRepository()
+					.findProfilesByNames(new String[] {name}, new com.mojang.authlib.ProfileLookupCallback() {
+				@Override
+				public void onProfileLookupSucceeded(GameProfile g) {
+					id[0] = g.getId();
+				}
+
+				@Override
+				public void onProfileLookupFailed(String n, Exception e) {
+					no[0] = e;
+				}
+			});
+			*///?} else {
+			/*new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(mc.getProxy()).createProfileRepository()
+					.findProfilesByNames(new String[] {name}, com.mojang.authlib.Agent.MINECRAFT, new com.mojang.authlib.ProfileLookupCallback() {
+				@Override
+				public void onProfileLookupSucceeded(GameProfile g) {
+					id[0] = g.getId();
+				}
+
+				@Override
+				public void onProfileLookupFailed(GameProfile g, Exception e) {
+					no[0] = e;
+				}
+			});
+			*///?}
 			if (id[0] == null) {
 				//? if <26.3 {
 				if (no[0] instanceof com.mojang.authlib.yggdrasil.ProfileNotFoundException) {
@@ -1490,8 +1508,16 @@ public final class Studio {
 			}
 			//? if >=1.21.9 {
 			var r = mc.services().sessionService().fetchProfile(id[0], true);
-			//?} else
-			/*var r = mc.getMinecraftSessionService().fetchProfile(id[0], true);*/
+			//?} else if >=1.21 {
+			/*var r = mc.getMinecraftSessionService().fetchProfile(id[0], true);
+			*///?} else {
+			/*GameProfile filled = mc.getMinecraftSessionService().fillProfileProperties(new GameProfile(id[0], null), true);
+			var r = filled.getProperties().isEmpty() ? null : new Object() {
+				GameProfile profile() {
+					return filled;
+				}
+			};
+			*///?}
 			if (r == null) {
 				throw new IllegalStateException("skin lookup failed");
 			}
@@ -2646,7 +2672,10 @@ public final class Studio {
 					}
 				});
 				for (var t : McWorld.properties(a.who).get("textures")) {
+					//? if >=1.20.2 {
 					out.add("skin " + t.value() + " " + (t.signature() == null ? "-" : t.signature()));
+					//?} else
+					/*out.add("skin " + t.getValue() + " " + (t.getSignature() == null ? "-" : t.getSignature()));*/
 				}
 			}
 			out.add("pose " + a.pose);

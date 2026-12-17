@@ -98,6 +98,69 @@ public final class McWorld {
 		/*level.putNonPlayerEntity(e.getId(), e);*/
 	}
 
+	/** The thing can be on a lead (before 1.21 only mobs could). */
+	public static boolean leashable(net.minecraft.world.entity.Entity e) {
+		//? if >=1.21 {
+		return e instanceof net.minecraft.world.entity.Leashable;
+		//?} else
+		/*return e instanceof net.minecraft.world.entity.Mob;*/
+	}
+
+	/** Whom the thing's lead is tied to (null: none). */
+	public static net.minecraft.world.entity.Entity leashHolder(net.minecraft.world.entity.Entity e) {
+		//? if >=1.21 {
+		return e instanceof net.minecraft.world.entity.Leashable l ? l.getLeashHolder() : null;
+		//?} else
+		/*return e instanceof net.minecraft.world.entity.Mob m ? m.getLeashHolder() : null;*/
+	}
+
+	/** Ties the thing's lead to h, or takes it off (null); nothing is sent or dropped. */
+	public static void setLeash(net.minecraft.world.entity.Entity e, net.minecraft.world.entity.Entity h) {
+		//? if >=1.21 {
+		if (e instanceof net.minecraft.world.entity.Leashable l) {
+			if (h == null) {
+				l.setLeashData(null);
+			} else {
+				l.setLeashedTo(h, false);
+			}
+		}
+		//?} else {
+		/*if (e instanceof net.minecraft.world.entity.Mob m) {
+			if (h == null) {
+				m.dropLeash(false, false);
+			} else {
+				m.setLeashedTo(h, false);
+			}
+		}
+		*///?}
+	}
+
+	/** The block a painting, item frame or lead knot hangs on (null for anything else). */
+	public static net.minecraft.core.BlockPos attachedTo(net.minecraft.world.entity.Entity e) {
+		//? if >=1.21 {
+		return e instanceof net.minecraft.world.entity.decoration.BlockAttachedEntity b ? b.getPos() : null;
+		//?} else
+		/*return e instanceof net.minecraft.world.entity.decoration.HangingEntity b ? b.getPos() : null;*/
+	}
+
+	/** The character's size (the scale attribute; 1 before 1.21, which had none). */
+	public static float scale(LivingEntity le) {
+		//? if >=1.21 {
+		var a = net.minecraft.world.entity.ai.attributes.Attributes.SCALE;
+		return le.getAttributes().hasAttribute(a) ? (float) le.getAttributeValue(a) : 1.0f;
+		//?} else
+		/*return 1.0f;*/
+	}
+
+	public static void setScale(LivingEntity le, float scale) {
+		//? if >=1.21 {
+		var a = le.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+		if (a != null) {
+			a.setBaseValue(scale);
+		}
+		//?}
+	}
+
 	/** A player's skin as drawn now. */
 	public static PlayerSkin skin(net.minecraft.client.player.AbstractClientPlayer p) {
 		//? if >=1.20.2 {
@@ -242,7 +305,7 @@ public final class McWorld {
 		//?} else
 		/*return eq != null && eq.slot() == s && eq.canBeEquippedBy(e.getType())*/
 				&& (!animal || eq.allowedEntities().isPresent());
-		//?} else {
+		//?} else if >=1.21 {
 		/*ItemStack st = new ItemStack(i);
 		var eq = net.minecraft.world.item.Equipable.get(st);
 		if (eq == null || eq.getEquipmentSlot() != s) {
@@ -251,15 +314,33 @@ public final class McWorld {
 		/^ animal armor (horses, wolves): the animal says which it takes; worn things of people fit anyone ^/
 		return !animal ? s.getType() == EquipmentSlot.Type.HUMANOID_ARMOR
 				: e instanceof net.minecraft.world.entity.Mob m && m.isBodyArmorItem(st);
+		*///?} else {
+		/*ItemStack st = new ItemStack(i);
+		if (e instanceof net.minecraft.world.entity.animal.horse.AbstractHorse h) {
+			/^ a horse's armor is worn in its chest slot; nothing else fits a horse ^/
+			return s == EquipmentSlot.CHEST && h.canWearArmor() && h.isArmor(st);
+		}
+		var eq = net.minecraft.world.item.Equipable.get(st);
+		return eq != null && eq.getEquipmentSlot() == s && !animal;
 		*///?}
+	}
+
+	/** The slot is an animal's armor (shown as ARMOR). */
+	public static boolean animalArmor(LivingEntity e, EquipmentSlot s) {
+		//? if >=1.21 {
+		return s == EquipmentSlot.BODY;
+		//?} else
+		/*return s == EquipmentSlot.CHEST && e instanceof net.minecraft.world.entity.animal.horse.AbstractHorse;*/
 	}
 
 	/** The slots of animal gear (armor, saddle) the game has in this version. */
 	public static EquipmentSlot[] animalSlots() {
 		//? if >=1.21.2 {
 		return new EquipmentSlot[] {EquipmentSlot.BODY, EquipmentSlot.SADDLE};
-		//?} else
-		/*return new EquipmentSlot[] {EquipmentSlot.BODY};*/
+		//?} else if >=1.21 {
+		/*return new EquipmentSlot[] {EquipmentSlot.BODY};
+		*///?} else
+		/*return new EquipmentSlot[] {EquipmentSlot.CHEST};*/
 	}
 
 	// ------------------------------------------------------------------ the camera and screens

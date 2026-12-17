@@ -68,7 +68,12 @@ public final class TickRateManager {
 
 	/** As the game's: players (and what carries them) keep moving in a frozen world. */
 	public boolean isEntityFrozen(Entity e) {
-		return !runsNormally() && !(e instanceof Player) && e.countPlayerPassengers() <= 0;
+		for (Entity p : e.getIndirectPassengers()) {
+			if (p instanceof Player) {
+				return false;
+			}
+		}
+		return !runsNormally() && !(e instanceof Player);
 	}
 
 	/** Once a tick: a step asked for is used up. */

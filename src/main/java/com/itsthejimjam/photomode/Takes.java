@@ -39,10 +39,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.decoration.BlockAttachedEntity;
 import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
@@ -425,7 +423,7 @@ public final class Takes {
 		if (e instanceof LivingEntity le) {
 			t.living = true;
 			t.walkScale = McWorld.walkScale(le);
-			t.scale = le.getAttributes().hasAttribute(Attributes.SCALE) ? (float) le.getAttributeValue(Attributes.SCALE) : 1.0f;
+			t.scale = McWorld.scale(le);
 		}
 		if (e instanceof FallingBlockEntity fb) {
 			t.data = Block.getId(fb.getBlockState());
@@ -483,8 +481,8 @@ public final class Takes {
 				t.ride = ride;
 				t.rides.add(new int[] {t.count - 1, ride});
 			}
-			if (en.getKey() instanceof Leashable l) {   // the game sends leads apart from everything else
-				Entity h = l.getLeashHolder();
+			if (McWorld.leashable(en.getKey())) {   // the game sends leads apart from everything else
+				Entity h = McWorld.leashHolder(en.getKey());
 				Track ht = h == null ? null : recOf.get(h);
 				int lead = ht == null ? LEAD : LEAD - 1 - ht.index;
 				if (lead != t.lead) {
@@ -520,10 +518,11 @@ public final class Takes {
 		}
 		float[] s = t.s;
 		int o = t.rows * N;
-		if (e instanceof BlockAttachedEntity b) {   // placed by its block, not by its middle
-			s[o + X] = (float) (b.getPos().getX() - rec.ox);
-			s[o + Y] = (float) (b.getPos().getY() - rec.oy);
-			s[o + Z] = (float) (b.getPos().getZ() - rec.oz);
+		net.minecraft.core.BlockPos hung = McWorld.attachedTo(e);
+		if (hung != null) {   // placed by its block, not by its middle
+			s[o + X] = (float) (hung.getX() - rec.ox);
+			s[o + Y] = (float) (hung.getY() - rec.oy);
+			s[o + Z] = (float) (hung.getZ() - rec.oz);
 		} else {
 			s[o + X] = (float) (e.getX() - rec.ox);
 			s[o + Y] = (float) (e.getY() - rec.oy);
@@ -1139,8 +1138,8 @@ public final class Takes {
 				nextId = nextId + 32 >= ID_TO ? ID_FROM : nextId + 16;
 			} while (shownLevel.getEntity(nextId) != null);
 			g.noPhysics = true;
-			if (g instanceof LivingEntity le && t.scale != 1.0f && le.getAttribute(Attributes.SCALE) != null) {
-				le.getAttribute(Attributes.SCALE).setBaseValue(t.scale);
+			if (g instanceof LivingEntity le && t.scale != 1.0f) {
+				McWorld.setScale(le, t.scale);
 			}
 			t.ghost = g;
 			changes(t, -1, i);
@@ -1264,14 +1263,10 @@ public final class Takes {
 					}
 				}
 			}
-			if (t.ghost instanceof Leashable l) {
+			if (McWorld.leashable(t.ghost)) {
 				Entity h = lead == LEAD ? null : shown.tracks.get(LEAD - 1 - lead).ghost;
-				if (l.getLeashHolder() != h) {
-					if (h == null) {
-						l.setLeashData(null);
-					} else {
-						l.setLeashedTo(h, false);
-					}
+				if (McWorld.leashHolder(t.ghost) != h) {
+					McWorld.setLeash(t.ghost, h);
 				}
 			}
 			Entity v = ride < 0 ? null : shown.tracks.get(ride).ghost;
