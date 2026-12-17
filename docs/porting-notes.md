@@ -300,6 +300,16 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   1.20.1); 26.2's baseline folder also holds the photos under their own names (its photo folder setting pointed at
   pmtest), and their shutter differs (1/1250 vs 1/1000 here: auto exposure); day_7 / day_9 as the meter-timing note above
   (here darker: the orange sunrise glow shows instead of a blown-out sky).
+- **Test commands before 1.19.4 / 1.20.3 / 1.21.2:** no `damage` and no `ride` command before 1.19.4 (LOOK does what
+  they do on the server: `hurt(DamageSource.playerAttack(p), 2)`, `startRiding(vehicle, true)`, `stopRiding()`); a
+  primed TNT's fuse is `Fuse` before 1.20.3 (PrimedTnt reads it so in 1.20.1 / 1.19.2 / 1.18.2) and a boat is `boat` with a
+  `Type` up to 1.21.1 (`oak_boat` from 1.21.2): stonecutter replacements, so 1.20.x / 1.21.1 runs summon them too now.
+  Grep the run logs for "Unknown or incomplete command" after a new version's first runs.
+- **Before 1.20 a slime is made at the type's full size:** 1.20.1's Slime constructor calls fixupDimensions, 1.19.2's
+  does not, and a take's ghost of size 1 never gets told its size (same value as the default): Takes refreshes the
+  ghost's dimensions after its first data.
+- **REPLAY on Java 17:** `replay_mid` is taken while the camera path exports, so with Export Video greyed the picture
+  shows the live view instead (and `replay_after` the end state): Java 17's, not a replay fault.
 
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key

@@ -994,7 +994,8 @@ public final class Studio {
 			s.add(EquipmentSlot.FEET);
 		}
 		for (EquipmentSlot o : McWorld.animalSlots()) {
-			if (!s.contains(o) && !gearFor(e, o).isEmpty()) {
+			// before 1.20.5 the animal slot is the chest one, and only a horse's chest takes animal armor
+			if (!s.contains(o) && (o != EquipmentSlot.CHEST || McWorld.animalArmor(e, o)) && !gearFor(e, o).isEmpty()) {
 				s.add(o);
 			}
 		}

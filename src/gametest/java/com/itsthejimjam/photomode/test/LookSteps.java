@@ -153,6 +153,24 @@ final class LookSteps {
 	}
 	*///?}
 
+	//? if <1.19.4 {
+	/*private static void look$byPlayer(net.minecraft.server.MinecraftServer sv,
+			java.util.function.BiConsumer<net.minecraft.server.level.ServerPlayer, net.minecraft.server.level.ServerLevel> act) {
+		var p = sv.getPlayerList().getPlayers().get(0);
+		act.accept(p, (net.minecraft.server.level.ServerLevel) com.itsthejimjam.photomode.McWorld.level(p));
+	}
+
+	/^* The first entity of a kind or with a tag, as @e[..,limit=1] picks it (@e: arbitrary order, the level's own). ^/
+	private static Entity look$first(net.minecraft.server.level.ServerLevel l, String kind, String tag) {
+		for (Entity e : l.getAllEntities()) {
+			if ((kind == null || EntityType.getKey(e.getType()).getPath().equals(kind)) && (tag == null || e.entityTags().contains(tag))) {
+				return e;
+			}
+		}
+		throw new IllegalStateException("no " + kind + " / " + tag);
+	}
+	*///?}
+
 	private static boolean same(String name, Object a, Object b) {
 		if (a instanceof Number x && b instanceof Number y) {
 			double d = Math.abs(x.doubleValue() - y.doubleValue());
@@ -346,11 +364,17 @@ final class LookSteps {
 		context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 		context.waitTicks(3);
 		ms.add(moment(context, t, tag, "swing", false));
+		//? if >=1.19.4 {
 		server.runCommand("damage @e[type=cow,limit=1] 2 minecraft:player_attack by @p");
+		//?} else
+		/*server.runOnServer(sv -> look$byPlayer(sv, (p, l) -> look$first(l, "cow", null).hurt(net.minecraft.world.damagesource.DamageSource.playerAttack(p), 2.0f)));   /^ no damage command before 1.19.4: what it does (DamageCommand: hurt with the source) ^/*/
 		server.runCommand("kill @e[type=pig,limit=1,sort=furthest]");
 		context.waitTicks(6);
 		ms.add(moment(context, t, tag, "hurt", true));
+		//? if >=1.19.4 {
 		server.runCommand("ride @p mount @e[tag=mine,limit=1]");
+		//?} else
+		/*server.runOnServer(sv -> look$byPlayer(sv, (p, l) -> p.startRiding(look$first(l, null, "mine"), true)));   /^ no ride command before 1.19.4: what it does (RideCommand: startRiding forced) ^/*/
 		context.waitTicks(5);
 		context.getInput().holdKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_W));
 		context.waitTicks(8);
@@ -358,7 +382,10 @@ final class LookSteps {
 		context.waitTicks(5);
 		ms.add(moment(context, t, tag, "riding2", false));
 		context.getInput().releaseKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_W));
+		//? if >=1.19.4 {
 		server.runCommand("ride @p dismount");
+		//?} else
+		/*server.runOnServer(sv -> look$byPlayer(sv, (p, l) -> p.stopRiding()));*/
 		context.waitTicks(10);
 		ms.add(moment(context, t, tag, "off", false));
 		// far away and back
