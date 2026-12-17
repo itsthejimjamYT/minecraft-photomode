@@ -87,6 +87,8 @@ tasks.named("createMinecraftArtifacts") {
 tasks.withType<Jar>().configureEach {
 	from(rootProject.file("LICENSE")) { rename { "${it}_photomode" } }
 }
+// Forge 47 finds a mod's mixins only in its jar's manifest (the dev run names them on the command line instead)
+tasks.named<Jar>("jar") { manifest { attributes("MixinConfigs" to "photomode.mixins.json") } }
 
 // Background test client, as build.neoforge.gradle.kts (test mod photomode_test on our harness, run folder
 // build/run/clientGameTest). In the dev run the game has Mojang's names, so no refmap is needed for the test mixins.
