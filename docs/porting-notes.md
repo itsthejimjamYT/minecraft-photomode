@@ -163,6 +163,45 @@ Everything in the section above holds (same OpenGL stand-ins). What 1.20.1 adds,
 - Fabric before 1.21.2 keeps one key mapping per key: `mixin/KeyShareMixin` presses photo mode's mappings that share
   a key with the game's (P is Social Interactions there). Forge / NeoForge have their own key lookup: skip it there.
 
+## Minecraft 1.19.2 and 1.18.2 (Fabric, branch mv-legacy, 2026-12-17)
+Everything in the two sections above holds. Boundaries below were read in the 1.19.2 / 1.18.2 classes; the versions
+between 1.19.3 and 1.20 are never built, so where a boundary is put at 1.19.3 / 1.19.4 / 1.20 inside that gap it is
+the best knowledge (the old side is checked, the new side is 1.20.1's).
+- **Before 1.20: no GuiGraphics.** `legacy/GuiGraphics` wraps the PoseStack (fill / vLine / drawString / scissor via
+  GuiComponent; 1.18.2 has no GuiComponent.enableScissor: RenderSystem.enableScissor with 1.19.2's own sum).
+  Replacement key `net.minecraft.client.gui.GuiGraphicsExtractor` -> the stand-in; HUD through
+  `HudRenderCallback (PoseStack, float)`; screens' `render(PoseStack ...)` / `renderBackground(PoseStack)` make one.
+  Also `Entity.level` field (`McWorld.level(e)`), `isOnGround` (`McWorld.onGround`), no `getFps` (`Mc.fps()` reads
+  the debug text), creative tabs as `CreativeModeTab.TABS` + `fillItemList` (`McWorld.creativeTabs / tabItems`),
+  ConnectScreen.startConnecting without the transfer flag.
+- **Before 1.20, a model box always has all six faces** (`Cube(..., Set<Direction>)` came in 1.20) and 1.18.2 keeps
+  its Polygon class private: `mixin/CubeFacesMixin` gives cut boxes a mask and skips the masked faces' four vertices
+  in `Cube.compile` (faces are made in the order east, west, down, up, north, south: read in both versions).
+- **Before 1.19.4:** no display entities (Studio's Add Items is left out, `McWorld.itemDisplays()`; held / placed
+  items in old scene files are not shown), WalkAnimationState is three LivingEntity fields (`WalkAnimationAccessor`,
+  `McWorld.walk`), Create World screen without WorldCreationUiState (harness: `CreateWorldAccess`, `WorldGenAccess`,
+  flat preset through WorldGenSettingsComponent.updateSettings), screens list `Widget` not `Renderable`, armor slot
+  from `LivingEntity.getEquipmentSlotForItem`.
+- **Before 1.19.3:** Mojang's own maths, not JOML (the mod bundles `org.joml:joml:1.10.5` jar-in-jar;
+  `legacy/Joml` converts; key `PmJoml.`), registries are fields of `Registry` (`legacy/BuiltInRegistries`,
+  `legacy/Registries`), SynchedEntityData has no DataValue (`legacy/DataValue`; items by an Int2ObjectMap before
+  1.20.5: `SyncedDataAccessor` / `McWorld.dataItems`), Camera keeps a `Quaternion` (FreeCamCameraMixin),
+  `new SoundEvent(id)`, `readBlockState(nbt)`, Vector3f.ZP rotations. 1.19 .. 1.19.2: RemotePlayer / ServerPlayer
+  take a ProfilePublicKey (null).
+- **Before 1.19:** text by constructors (keys `Component.literal(` / `Component.translatable(`), Options are plain
+  fields (`Mc.fov()`, `Mc.sensitivity()`, test `TestOptions`), `ResourceManager.getResource(..).getInputStream()`
+  (`Mc.reader`), `BufferUploader.end(bb)` (`Mc.drawQuads`), no `setInitialPose` / `skipDraw` on ModelPart, no head
+  turn in ClientboundAddEntityPacket (set after), FriendlyByteBuf without writeGameProfile / writeId
+  (`legacy/ByteBufCodecs` writes the 1.19 layout itself), skins by `getInsecureSkinInformation` + `registerTexture`,
+  server block changes through `ClientLevel.setKnownState`, sounds through `playLocalSound(DDD..FFZ)`,
+  `KeyboardInput.tick(Z)`, world loading `Minecraft.loadLevel / createLevel -> doLoadLevel` (its last parameter's
+  type is package-private: the harness defers the two public callers), commands `performCommand`.
+- **Windows (checked in both jars):** the window is made in `Window.<init>` (glfwCreateWindow: the harness's
+  BackgroundWindowMixin hint keeps it hidden and moves it off-screen) and re-placed in `Window.setMode`
+  (glfwSetWindowMonitor: wrapped); neither version calls glfwShowWindow / Focus / Restore / Maximize /
+  RequestAttention. tinyfd message boxes: `Window.bootCrash` and `Minecraft.<init>` (both wrapped to print in test
+  runs before 1.20), `WorldGenSettingsComponent` (Import Settings button only). Fabric's own: `fabric.noGui`.
+
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
   mappings, HUD layers, config folder, is-mod-loaded), one Stonecutter variant per loader (`fabric`, `neoforge`,
