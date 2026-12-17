@@ -11,9 +11,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.client.gui.screens.worldselection.WorldOpenFlows;
+//? if >=1.19.3
 import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
+//? if >=1.19.3
 import net.minecraft.server.RegistryLayer;
 import net.minecraft.server.ReloadableServerResources;
 import net.minecraft.world.level.storage.LevelStorageSource;
@@ -29,9 +31,12 @@ public class LevelDataMixin {
 	private void pm$forServer(LevelStorageSource.LevelStorageAccess access, ReloadableServerResources resources,
 			LayeredRegistryAccess<RegistryLayer> registries, net.minecraft.world.level.storage.LevelDataAndDimensions.WorldDataAndGenSettings data,
 			java.util.Optional<net.minecraft.world.level.gamerules.GameRules> rules, CallbackInfo ci) {
-	//?} else {
+	//?} else if >=1.19.3 {
 	/*private void pm$forServer(LevelStorageSource.LevelStorageAccess access, ReloadableServerResources resources,
 			LayeredRegistryAccess<RegistryLayer> registries, net.minecraft.world.level.storage.WorldData data, CallbackInfo ci) {
+	*///?} else {
+	/*private void pm$forServer(LevelStorageSource.LevelStorageAccess access, ReloadableServerResources resources,
+			net.minecraft.core.RegistryAccess.Frozen registries, net.minecraft.world.level.storage.WorldData data, CallbackInfo ci) {
 	*///?}
 		Path to = WorldBuilderImpl.saveLevelDataTo;
 		if (to == null) {
@@ -53,8 +58,11 @@ public class LevelDataMixin {
 			//?} else if >=1.20.3 {
 			/*root.put("Data", data.createTag(registries.compositeAccess(), null));
 			NbtIo.writeCompressed(root, to.resolve("level.dat"));
-			*///?} else {
+			*///?} else if >=1.19.3 {
 			/*root.put("Data", data.createTag(registries.compositeAccess(), null));
+			NbtIo.writeCompressed(root, to.resolve("level.dat").toFile());
+			*///?} else {
+			/*root.put("Data", data.createTag(registries, null));
 			NbtIo.writeCompressed(root, to.resolve("level.dat").toFile());
 			*///?}
 			access.deleteLevel();

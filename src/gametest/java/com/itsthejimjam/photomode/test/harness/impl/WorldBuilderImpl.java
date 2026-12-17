@@ -19,7 +19,10 @@ import com.itsthejimjam.photomode.test.harness.world.TestWorldBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+//? if >=1.19.4 {
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+//?} else
+/*import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;*/
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
 
@@ -33,7 +36,10 @@ public final class WorldBuilderImpl implements TestWorldBuilder {
 
 	private final ClientGameTestContext context;
 	private boolean consistent = true;
+	//? if >=1.19.4 {
 	private Consumer<WorldCreationUiState> adjust = s -> {
+	//?} else
+	/*private Consumer<CreateWorldScreen> adjust = s -> {*/
 	};
 
 	public WorldBuilderImpl(ClientGameTestContext context) {
@@ -47,7 +53,10 @@ public final class WorldBuilderImpl implements TestWorldBuilder {
 	}
 
 	@Override
+	//? if >=1.19.4 {
 	public TestWorldBuilder adjustSettings(Consumer<WorldCreationUiState> settingsAdjuster) {
+	//?} else
+	/*public TestWorldBuilder adjustSettings(Consumer<CreateWorldScreen> settingsAdjuster) {*/
 		adjust = java.util.Objects.requireNonNull(settingsAdjuster, "settingsAdjuster");
 		return this;
 	}

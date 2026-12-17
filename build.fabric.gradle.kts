@@ -12,6 +12,11 @@ dependencies {
 	loomx.applyMojangMappings()
 	modImplementation("net.fabricmc:fabric-loader:${sc.properties["deps.fabric_loader"]}")
 	modImplementation("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"]}")
+	// Before 1.19.3 the game does not ship JOML (it has its own com.mojang.math): the mod brings the version 1.19.3 ships.
+	if (sc.current.parsed < "1.19.3") {
+		implementation("org.joml:joml:1.10.5")
+		include("org.joml:joml:1.10.5")
+	}
 }
 
 java {
@@ -20,6 +25,9 @@ java {
 
 // The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.2): not part of newer versions.
 if (sc.current.parsed >= "1.21.2") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }
+// Stand-ins for still older versions (see docs/porting-notes.md): GuiGraphics before 1.20, the registries before 1.19.3.
+if (sc.current.parsed >= "1.20") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/GuiGraphics.java") }
+if (sc.current.parsed >= "1.19.3") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/BuiltInRegistries.java", "com/itsthejimjam/photomode/legacy/Registries.java", "com/itsthejimjam/photomode/legacy/Joml.java", "com/itsthejimjam/photomode/legacy/DataValue.java") }
 
 tasks.withType<JavaCompile>().configureEach {
 	if (javaVersion >= 22) options.release = javaVersion

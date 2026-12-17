@@ -277,6 +277,111 @@ public final class McWorld {
 		((com.itsthejimjam.photomode.mixin.WalkAnimationAccessor) e.walkAnimation).photomode$setPositionScale(v);
 	}
 
+	// ------------------------------------------------------------------ the creative inventory's tabs
+
+	/** The game's own item tabs (categories only, not search / hotbar / inventory), filled for this world. */
+	public static java.util.List<net.minecraft.world.item.CreativeModeTab> creativeTabs() {
+		java.util.List<net.minecraft.world.item.CreativeModeTab> out = new java.util.ArrayList<>();
+		//? if >=1.20 {
+		Minecraft mc = Minecraft.getInstance();
+		net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), false, mc.level.registryAccess());
+		for (var tab : net.minecraft.world.item.CreativeModeTabs.tabs()) {
+			if (tab.getType() == net.minecraft.world.item.CreativeModeTab.Type.CATEGORY) {
+				out.add(tab);
+			}
+		}
+		//?} else {
+		/*for (var tab : net.minecraft.world.item.CreativeModeTab.TABS) {
+			if (tab != net.minecraft.world.item.CreativeModeTab.TAB_SEARCH && tab != net.minecraft.world.item.CreativeModeTab.TAB_HOTBAR
+					&& tab != net.minecraft.world.item.CreativeModeTab.TAB_INVENTORY) {
+				out.add(tab);
+			}
+		}
+		*///?}
+		return out;
+	}
+
+	/** What a tab shows. */
+	public static java.util.Collection<ItemStack> tabItems(net.minecraft.world.item.CreativeModeTab t) {
+		//? if >=1.20 {
+		return t.getDisplayItems();
+		//?} else {
+		/*net.minecraft.core.NonNullList<ItemStack> l = net.minecraft.core.NonNullList.create();
+		t.fillItemList(l);
+		return l;
+		*///?}
+	}
+
+	/** A tab by its 1.20 id ("combat", "tools_and_utilities"), or null. */
+	public static net.minecraft.world.item.CreativeModeTab creativeTab(String id) {
+		//? if >=1.20 {
+		return byId(net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace(id));
+		//?} else {
+		/*/^ before 1.20 tabs have folder names; the tools tab is "tools" ^/
+		String name = id.equals("tools_and_utilities") ? "tools" : id;
+		for (var t : net.minecraft.world.item.CreativeModeTab.TABS) {
+			if (t.getRecipeFolderName().equals(name)) {
+				return t;
+			}
+		}
+		return null;
+		*///?}
+	}
+
+	/** The world an entity is in (before 1.20 a field). */
+	public static Level level(Entity e) {
+		//? if >=1.20 {
+		return e.level();
+		//?} else
+		/*return e.level;*/
+	}
+
+	public static boolean onGround(Entity e) {
+		//? if >=1.20 {
+		return e.onGround();
+		//?} else
+		/*return e.isOnGround();*/
+	}
+
+	/** Where the legs are in their stride (before 1.19.4 fields of the entity itself: WalkAnimationAccessor). */
+	public static com.itsthejimjam.photomode.mixin.WalkAnimationAccessor walk(LivingEntity e) {
+		//? if >=1.19.4 {
+		return (com.itsthejimjam.photomode.mixin.WalkAnimationAccessor) e.walkAnimation;
+		//?} else
+		/*return (com.itsthejimjam.photomode.mixin.WalkAnimationAccessor) e;*/
+	}
+
+	/** Every synced value of an entity, by id (an array from 1.20.5, a map before). */
+	public static net.minecraft.network.syncher.SynchedEntityData.DataItem<?>[] dataItems(net.minecraft.network.syncher.SynchedEntityData d) {
+		//? if >=1.20.5 {
+		return ((com.itsthejimjam.photomode.mixin.SyncedDataAccessor) d).photomode$items();
+		//?} else {
+		/*var map = ((com.itsthejimjam.photomode.mixin.SyncedDataAccessor) d).photomode$items();
+		int n = 0;
+		for (int id : map.keySet()) {
+			n = Math.max(n, id + 1);
+		}
+		var out = new net.minecraft.network.syncher.SynchedEntityData.DataItem<?>[n];   /^ ids are numbered from 0 up with no gap ^/
+		map.forEach((id, it) -> out[id] = it);
+		return out;
+		*///?}
+	}
+
+	/** A copy of one synced value, as a packet carries it. */
+	public static net.minecraft.network.syncher.SynchedEntityData.DataValue<?> dataValue(net.minecraft.network.syncher.SynchedEntityData.DataItem<?> it) {
+		//? if >=1.19.3 {
+		return it.value();
+		//?} else
+		/*return net.minecraft.network.syncher.SynchedEntityData.DataValue.of(it);*/
+	}
+
+	public static void assignData(net.minecraft.network.syncher.SynchedEntityData d, java.util.List<net.minecraft.network.syncher.SynchedEntityData.DataValue<?>> values) {
+		//? if >=1.19.3 {
+		d.assignValues(values);
+		//?} else
+		/*net.minecraft.network.syncher.SynchedEntityData.DataValue.assign(d, values);*/
+	}
+
 	/** Every particle goes. */
 	public static void clearParticles() {
 		Minecraft mc = Minecraft.getInstance();
@@ -304,9 +409,13 @@ public final class McWorld {
 		//? if >=1.21.2 {
 		var eq = new ItemStack(i).get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
 		return eq == null ? null : eq.slot();
-		//?} else {
+		//?} else if >=1.19.4 {
 		/*var eq = net.minecraft.world.item.Equipable.get(new ItemStack(i));
 		return eq == null ? null : eq.getEquipmentSlot();
+		*///?} else {
+		/*/^ before 1.19.4 the game's own choice of slot (heads, armor, elytra, shield; else the main hand) ^/
+		EquipmentSlot s = LivingEntity.getEquipmentSlotForItem(new ItemStack(i));
+		return s == EquipmentSlot.MAINHAND ? null : s;
 		*///?}
 	}
 
@@ -334,8 +443,7 @@ public final class McWorld {
 			/^ a horse's armor is worn in its chest slot; nothing else fits a horse ^/
 			return s == EquipmentSlot.CHEST && h.canWearArmor() && h.isArmor(st);
 		}
-		var eq = net.minecraft.world.item.Equipable.get(st);
-		return eq != null && eq.getEquipmentSlot() == s && !animal;
+		return wornSlot(i) == s && !animal;
 		*///?}
 	}
 
@@ -383,22 +491,28 @@ public final class McWorld {
 	public static org.joml.Vector3fc camForward(Camera c) {
 		//? if >=1.21.2 {
 		return c.forwardVector();
-		//?} else
-		/*return c.getLookVector();*/
+		//?} else if >=1.19.3 {
+		/*return c.getLookVector();
+		*///?} else
+		/*return PmJoml.of(c.getLookVector());*/
 	}
 
 	public static org.joml.Vector3fc camUp(Camera c) {
 		//? if >=1.21.2 {
 		return c.upVector();
-		//?} else
-		/*return c.getUpVector();*/
+		//?} else if >=1.19.3 {
+		/*return c.getUpVector();
+		*///?} else
+		/*return PmJoml.of(c.getUpVector());*/
 	}
 
 	public static org.joml.Vector3fc camLeft(Camera c) {
 		//? if >=1.21.2 {
 		return c.leftVector();
-		//?} else
-		/*return c.getLeftVector();*/
+		//?} else if >=1.19.3 {
+		/*return c.getLeftVector();
+		*///?} else
+		/*return PmJoml.of(c.getLeftVector());*/
 	}
 
 	/** Opens a screen (null: closes the one open). */

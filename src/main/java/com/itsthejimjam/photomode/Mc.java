@@ -132,6 +132,22 @@ public final class Mc {
 		*///?}
 	}
 
+	/** Frames shown in the last second, as the game counts them. */
+	public static int fps() {
+		//? if >=1.20 {
+		return Minecraft.getInstance().getFps();
+		//?} else {
+		/*/^ before 1.20 the count is private; its debug text starts with it ("60 fps T: ...") ^/
+		String s = Minecraft.getInstance().fpsString;
+		int i = s.indexOf(' ');
+		try {
+			return Integer.parseInt(i < 0 ? s : s.substring(0, i));
+		} catch (NumberFormatException ex) {
+			return 0;
+		}
+		*///?}
+	}
+
 	public static void verticalLine(GuiGraphicsExtractor g, int x, int y0, int y1, int color) {
 		//? if >=26.1 {
 		g.verticalLine(x, y0, y1, color);

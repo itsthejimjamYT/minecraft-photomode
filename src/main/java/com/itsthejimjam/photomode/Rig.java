@@ -100,7 +100,23 @@ public final class Rig {
 
 	private static ModelPart.Cube box(Spec sp, int u, int v, float x, float y, float z, float w, float h, float d,
 			Set<Direction> faces) {
+		//? if >=1.20 {
 		return new ModelPart.Cube(u, v, x, y, z, w, h, d, sp.gx, sp.gy, sp.gz, sp.mirror, sp.tw, sp.th, faces);
+		//?} else {
+		/*/^ before 1.20 a box has all six faces, made in this order: east, west, down, up, north, south ^/
+		ModelPart.Cube c = new ModelPart.Cube(u, v, x, y, z, w, h, d, sp.gx, sp.gy, sp.gz, sp.mirror, sp.tw, sp.th);
+		Direction[] order = {Direction.EAST, Direction.WEST, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH};
+		var acc = (com.itsthejimjam.photomode.mixin.CubeFacesAccessor) c;
+		ModelPart.Polygon[] all = acc.photomode$polygons();
+		List<ModelPart.Polygon> keep = new ArrayList<>();
+		for (int i = 0; i < all.length; i++) {
+			if (faces.contains(order[i])) {
+				keep.add(all[i]);
+			}
+		}
+		acc.photomode$setPolygons(keep.toArray(new ModelPart.Polygon[0]));
+		return c;
+		*///?}
 	}
 
 	/** A box's faces: per face its corners as {x, y, z (px, the part's own space), u, v}. */

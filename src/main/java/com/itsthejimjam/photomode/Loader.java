@@ -67,8 +67,10 @@ public final class Loader implements ClientModInitializer {
 		/*HudElementRegistry.addLast(id, draw::accept);
 		*///?} else if >=1.21.2 {
 		HudElementRegistry.addLast(id, (gr, delta) -> draw.accept(gr));
-		//?} else
-		/*HudRenderCallback.EVENT.register((gr, delta) -> draw.accept(gr));*/
+		//?} else if >=1.20 {
+		/*HudRenderCallback.EVENT.register((gr, delta) -> draw.accept(gr));
+		*///?} else
+		/*HudRenderCallback.EVENT.register((pose, delta) -> draw.accept(new GuiGraphicsExtractor(pose)));*/
 	}
 
 	/** At the start of every client tick. */

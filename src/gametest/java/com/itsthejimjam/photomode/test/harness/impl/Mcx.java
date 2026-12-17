@@ -16,9 +16,11 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
+//? if >=1.19.4 {
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+//?} else
+/*import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;*/
 import net.minecraft.network.chat.Component;
 
 /**
@@ -58,10 +60,11 @@ public final class Mcx {
 			return false;
 		}
 		String text = Component.translatable(key).getString();
-		for (Renderable r : ((ScreenAccess) screen).pm$renderables()) {
+		for (var r : ((ScreenAccess) screen).pm$renderables()) {
 			if (r instanceof AbstractWidget w && pressIfMatches(w, text)) {
 				return true;
 			}
+			//? if >=1.19.4 {
 			if (r instanceof net.minecraft.client.gui.layouts.LayoutElement layout) {
 				boolean[] found = {false};
 				layout.visitWidgets(w -> {
@@ -73,6 +76,7 @@ public final class Mcx {
 					return true;
 				}
 			}
+			//?}
 		}
 		return false;
 	}
@@ -180,9 +184,13 @@ public final class Mcx {
 	public static void initOptions(Options o) {
 		o.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;   // messes with the consistency
 		o.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+		//? if >=1.19.3
 		o.onboardAccessibility = false;   // messes with the game starting
 		o.renderDistance().set(5);   // chunk rendering finishes sooner
+		//? if >=1.19.3 {
 		o.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MUSIC).set(0.0);
+		//?} else
+		/*o.setSoundCategoryVolume(net.minecraft.sounds.SoundSource.MUSIC, 0.0f);*/
 		//? if >=1.21.11 {
 		o.maxAnisotropyBit().set(0);
 		o.chunkSectionFadeInTime().set(0.0);
@@ -285,7 +293,10 @@ public final class Mcx {
 		net.minecraft.client.gui.screens.ConnectScreen.startConnecting(screen(mc), mc, parsed, data, false, null);
 		//?} else {
 		/*var data = new net.minecraft.client.multiplayer.ServerData("localhost", address, false);
+		//? if >=1.20 {
 		net.minecraft.client.gui.screens.ConnectScreen.startConnecting(screen(mc), mc, parsed, data, false);
+		//?} else
+		/^net.minecraft.client.gui.screens.ConnectScreen.startConnecting(screen(mc), mc, parsed, data);^/
 		*///?}
 	}
 
@@ -299,6 +310,7 @@ public final class Mcx {
 	}
 
 	/** Opens the create-world screen, sets it up, and gives back the folder the world will get. */
+	//? if >=1.19.4 {
 	public static java.nio.file.Path openCreateWorld(Minecraft mc, boolean consistent, Consumer<WorldCreationUiState> adjust) {
 		Screen old = screen(mc);
 		//? if >=1.21.9 {
@@ -330,6 +342,31 @@ public final class Mcx {
 		adjust.accept(state);
 		return mc.getLevelSource().getBaseDir().resolve(state.getTargetFolder());
 	}
+	//?} else {
+	/*/^ before 1.19.4 the screen keeps its settings itself (and in its world-type part) ^/
+	public static java.nio.file.Path openCreateWorld(Minecraft mc, boolean consistent, Consumer<CreateWorldScreen> adjust) {
+		Screen old = screen(mc);
+		CreateWorldScreen.openFresh(mc, old);
+		if (!(screen(mc) instanceof CreateWorldScreen create)) {
+			throw new AssertionError("CreateWorldScreen.openFresh did not set the current screen");
+		}
+		var access = (com.itsthejimjam.photomode.test.harness.mixin.CreateWorldAccess) create;
+		if (consistent) {
+			var gen = (com.itsthejimjam.photomode.test.harness.mixin.WorldGenAccess) create.worldGenSettingsComponent;
+			gen.pm$updateSettings((registries, settings) -> registries.registryOrThrow(net.minecraft.core.Registry.WORLD_PRESET_REGISTRY)
+					.getHolderOrThrow(net.minecraft.world.level.levelgen.presets.WorldPresets.FLAT).value()
+					.createWorldGenSettings(settings.seed(), false, false));
+			gen.pm$seedEdit().setValue("1");
+			var rules = access.pm$gameRules();
+			rules.getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, null);
+			rules.getRule(net.minecraft.world.level.GameRules.RULE_WEATHER_CYCLE).set(false, null);
+			rules.getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, null);
+			rules.getRule(net.minecraft.world.level.GameRules.RULE_SPAWN_RADIUS).set(0, null);
+		}
+		adjust.accept(create);
+		return mc.getLevelSource().getBaseDir().resolve(access.pm$resultFolder());
+	}
+	*///?}
 
 	public static boolean experimentalWarningShown(Minecraft mc) {
 		return screen(mc) instanceof net.minecraft.client.gui.screens.ConfirmScreen c

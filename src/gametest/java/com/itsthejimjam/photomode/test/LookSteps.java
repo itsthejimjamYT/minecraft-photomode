@@ -114,8 +114,13 @@ final class LookSteps {
 			d.bodyRot = net.minecraft.util.Mth.rotLerp(p, le.yBodyRotO, le.yBodyRot);
 			d.headRot = net.minecraft.util.Mth.wrapDegrees(net.minecraft.util.Mth.rotLerp(p, le.yHeadRotO, le.yHeadRot) - d.bodyRot);
 			d.scale = le.getScale();
+			//? if >=1.19.4 {
 			d.walkAnimationPos = le.walkAnimation.position(p);
 			d.walkAnimationSpeed = le.walkAnimation.speed(p);
+			//?} else {
+			/^d.walkAnimationPos = le.animationPosition - le.animationSpeed * (1.0f - p);   // as 1.19.4's WalkAnimationState
+			d.walkAnimationSpeed = net.minecraft.util.Mth.lerp(p, le.animationSpeedOld, le.animationSpeed);
+			^///?}
 			d.attackTime = le.getAttackAnim(PART);   // TakeSwingMixin moves it to the take's moment itself
 			d.swimAmount = le.getSwimAmount(p);
 			d.deathTime = le.deathTime;
@@ -299,7 +304,7 @@ final class LookSteps {
 			p.level().getAllEntities().forEach(e -> {
 				if (e instanceof net.minecraft.world.entity.animal.cow.Cow c && c.entityTags().contains("led")) {
 			//?} else {
-			/*p.serverLevel().getAllEntities().forEach(e -> {
+			/*((net.minecraft.server.level.ServerLevel) com.itsthejimjam.photomode.McWorld.level(p)).getAllEntities().forEach(e -> {
 				if (e instanceof net.minecraft.world.entity.animal.Cow c && c.entityTags().contains("led")) {
 			*///?}
 					c.setLeashedTo(p, true);

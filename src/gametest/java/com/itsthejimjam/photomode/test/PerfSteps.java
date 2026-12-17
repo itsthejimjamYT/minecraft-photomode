@@ -72,9 +72,9 @@ final class PerfSteps {
 
 	private static void measure(ClientGameTestContext context, PhotomodeClientTest t, String what) {
 		context.waitTicks(70);
-		int a = context.computeOnClient(mc -> mc.getFps());
+		int a = context.computeOnClient(mc -> com.itsthejimjam.photomode.Mc.fps());
 		context.waitTicks(25);
-		int b = context.computeOnClient(mc -> mc.getFps());
+		int b = context.computeOnClient(mc -> com.itsthejimjam.photomode.Mc.fps());
 		t.note("fps at 3840x2160, " + what + ": " + a + " / " + b);
 	}
 }

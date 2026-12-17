@@ -853,8 +853,10 @@ public final class SettingsPanelScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 	//?} else if >=1.20.2 {
 	/*public void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-	*///?} else {
+	*///?} else if >=1.20 {
 	/*public void renderBackground(GuiGraphicsExtractor graphics) {
+	*///?} else {
+	/*public void renderBackground(com.mojang.blaze3d.vertex.PoseStack pose) {
 	*///?}
 		// Deliberately empty: the picture is never dimmed.
 	}
@@ -868,8 +870,12 @@ public final class SettingsPanelScreen extends Screen {
 		int mouseX = (int) pointer.mouseHandler.getScaledXPos(pointer.getWindow()), mouseY = (int) pointer.mouseHandler.getScaledYPos(pointer.getWindow());
 	*///?} else if >=26.1 {
 	public void extractRenderState(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
-	//?} else
-	/*public void render(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {*/
+	//?} else if >=1.20 {
+	/*public void render(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
+	*///?} else {
+	/*public void render(com.mojang.blaze3d.vertex.PoseStack pose, int mouseX, int mouseY, float a) {
+		GuiGraphicsExtractor gr = new GuiGraphicsExtractor(pose);
+	*///?}
 		if (PhotoCapture.wantsBigFrame() || Photomode.cleanView()) {
 			return;   // never in a photo; hidden in Clean View
 		}
