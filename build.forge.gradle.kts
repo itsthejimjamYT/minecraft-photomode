@@ -179,7 +179,8 @@ System.getenv("PM_JAVA")?.let { home ->
 	// (it is final once the task runs: cleared when the task graph is ready)
 	tasks.withType<JavaExec>().configureEach { setExecutable("$home/bin/java.exe") }
 	gradle.taskGraph.whenReady {
-		allTasks.filterIsInstance<JavaExec>().forEach { t -> t.javaLauncher.set(null as JavaLauncher?); t.setExecutable("$home/bin/java.exe") }
+		allTasks.filterIsInstance<JavaExec>().filter { it.project == project }   // the graph holds every version's tasks
+			.forEach { t -> t.javaLauncher.set(null as JavaLauncher?); t.setExecutable("$home/bin/java.exe") }
 	}
 }
 
