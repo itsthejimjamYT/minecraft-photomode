@@ -146,6 +146,9 @@ minecraft {
 			// in a dev run the mixin lists come from here (a jar's come from its manifest)
 			args("--mixin.config=photomode.mixins.json", "--mixin.config=photomode-harness.mixins.json",
 				"--mixin.config=photomode-test.mixins.json", "--username", "Player0")
+			// no calls to Mojang's online services (26.4's friends / presence signaling got a 401 with the dev account):
+			// the game's own offline developer mode, an option from 1.21.10 on
+			if (sc.current.parsed >= "1.21.10") args("--offlineDeveloperMode")
 			systemProperty("pm.harness", "1")
 			jvmArgs("-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8")   // the test lines are read as UTF-8, as NeoForge runs write them
 			jvmArgs("-javaagent:${extra["pm.agentJar"]}")

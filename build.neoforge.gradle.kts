@@ -89,6 +89,8 @@ neoForge {
 			systemProperty("pm.harness", "1")
 			jvmArgument("-javaagent:${extra["pm.agentJar"]}")
 			programArguments.addAll("--username", "Player0")   // the name (and so the skin) Fabric's test client has
+			// no calls to Mojang's online services: the game's own offline developer mode (an option from 1.21.10 on)
+			if (sc.current.parsed >= "1.21.10") programArguments.add("--offlineDeveloperMode")
 			// NeoForge's dev runtime switches the game's GL draw validation on (SharedConstants.IS_RUNNING_IN_IDE = not
 			// production; GlRenderPass.VALIDATION). It reads 16 vertex-binding slots, and Iris's pipelines have fewer, so
 			// Iris's hand pass crashes there (ArrayIndexOutOfBounds in validateDraw). Fabric's runs and players' games
