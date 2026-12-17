@@ -660,7 +660,7 @@ final class TiltSteps {
 			Lens.reset();
 		});
 		if (cen[0] != null && cen[1] != null && want[0] != null && want[1] != null) {
-			verdict(String.format(Locale.ROOT, "light under (-2.5, %.0f, 7.5): lit patch centre %.1f, %.1f straight, %.1f, %.1f with shift "
+			verdict(String.format(Locale.ROOT, "light under (-2.5, %.0f, 7.5): lit patch (its box) centre %.1f, %.1f straight, %.1f, %.1f with shift "
 					+ "X +4 Y -2 mm; the point's place from the camera %.1f, %.1f / %.1f, %.1f", Y0, cen[0][0], cen[0][1], cen[1][0], cen[1][1],
 					want[0][0], want[0][1], want[1][0], want[1][1]),
 					Math.abs((cen[1][0] - cen[0][0]) - (want[1][0] - want[0][0])) <= 2.0
@@ -810,21 +810,37 @@ final class TiltSteps {
 
 	// ------------------------------------------------------------------ light patch
 
+	/** Centre of the box around the lit patch: pixels brightened by more than half the brightening at its top (99.5 %).
+	 *  The box, not a weighted centre: a shader pack's screen effects (vignette, exposure) weigh the patch by where
+	 *  it is on screen. */
 	private static double[] litCentre(BufferedImage off, BufferedImage on) {
-		double sx = 0, sy = 0, sw = 0;
-		for (int y = 0; y < off.getHeight(); y++) {
-			for (int x = 0; x < off.getWidth(); x++) {
+		int w = off.getWidth(), h = off.getHeight();
+		double[] d = new double[w * h];
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < w; x++) {
 				int p = off.getRGB(x, y), q = on.getRGB(x, y);
-				double d = (0.2126 * (q >> 16 & 255) + 0.7152 * (q >> 8 & 255) + 0.0722 * (q & 255))
+				d[y * w + x] = (0.2126 * (q >> 16 & 255) + 0.7152 * (q >> 8 & 255) + 0.0722 * (q & 255))
 						- (0.2126 * (p >> 16 & 255) + 0.7152 * (p >> 8 & 255) + 0.0722 * (p & 255));
-				if (d > 6.0) {
-					sx += x * d;
-					sy += y * d;
-					sw += d;
+			}
+		}
+		double[] sorted = d.clone();
+		java.util.Arrays.sort(sorted);
+		double half = 0.5 * sorted[(int) (sorted.length * 0.995)];
+		if (half < 3.0) {
+			return null;
+		}
+		int x0 = w, x1 = -1, y0 = h, y1 = -1;
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < w; x++) {
+				if (d[y * w + x] > half) {
+					x0 = Math.min(x0, x);
+					x1 = Math.max(x1, x);
+					y0 = Math.min(y0, y);
+					y1 = Math.max(y1, y);
 				}
 			}
 		}
-		return sw <= 0 ? null : new double[] {sx / sw, sy / sw};
+		return new double[] {0.5 * (x0 + x1), 0.5 * (y0 + y1)};
 	}
 
 	// ------------------------------------------------------------------ miniature
