@@ -155,6 +155,8 @@ public final class Loader {
 	private static final List<Identifier> HUD_IDS = new ArrayList<>();
 	private static final List<Consumer<GuiGraphicsExtractor>> HUDS = new ArrayList<>();
 	private static final List<Runnable> STOPPING = new ArrayList<>();
+	private static final List<Consumer<Minecraft>> TICK_START = new ArrayList<>();
+	private static final List<Consumer<Minecraft>> TICK_END = new ArrayList<>();
 
 	// As on NeoForge the start waits for the game's key mappings (Forge makes the mods on worker threads); the game's
 	// constructor fires that event on its own thread, as Fabric's start runs. Forge 26.2 has no client-stopping
@@ -165,6 +167,9 @@ public final class Loader {
 			KeyMapping.Category.register(Photomode.CATEGORY.id());   // the game sorts the Controls screen by these
 			KEYS.forEach(e::register);
 		});
+		// The tick listeners are added here: one added later (the start runs in the key event) is never called.
+		TickEvent.ClientTickEvent.Pre.BUS.addListener(e -> TICK_START.forEach(r -> r.accept(Minecraft.getInstance())));
+		TickEvent.ClientTickEvent.Post.BUS.addListener(e -> TICK_END.forEach(r -> r.accept(Minecraft.getInstance())));
 		AddGuiOverlayLayersEvent.BUS.addListener(e -> {
 			for (int i = 0; i < HUDS.size(); i++) {
 				Consumer<GuiGraphicsExtractor> draw = HUDS.get(i);
@@ -184,11 +189,11 @@ public final class Loader {
 	}
 
 	static void tickStart(Consumer<Minecraft> run) {
-		TickEvent.ClientTickEvent.Pre.BUS.addListener(e -> run.accept(Minecraft.getInstance()));
+		TICK_START.add(run);
 	}
 
 	static void tickEnd(Consumer<Minecraft> run) {
-		TickEvent.ClientTickEvent.Post.BUS.addListener(e -> run.accept(Minecraft.getInstance()));
+		TICK_END.add(run);
 	}
 
 	static void stopping(Runnable run) {
