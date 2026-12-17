@@ -61,8 +61,9 @@ java {
 }
 
 // The resource steps shared by every loader: gradle/resources.gradle.kts.
+// "java" is the mixin list's compatibility level: Forge comes with Mixin 0.8.7, which knows levels up to JAVA_21.
 extra["pm.props"] = mapOf("version" to "${sc.properties["mod.version"]}", "minecraft" to "${sc.properties["mod.mc_compat"]}",
-	"java" to "$javaVersion", "loader" to "${sc.properties["deps.forge"]}".substringBefore('.'))
+	"java" to "${minOf(javaVersion, 21)}", "loader" to "${sc.properties["deps.forge"]}".substringBefore('.'))
 extra["pm.meta"] = listOf("META-INF/mods.toml")
 extra["pm.drop"] = listOf("fabric.mod.json", "META-INF/neoforge.mods.toml")
 extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() }
