@@ -247,6 +247,22 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
 - **Camera roll before 1.21:** the camera's axes are forward +z / left +x (forward -z / left -x from 1.21), so
   FreeCamCameraMixin turns the other way about z there; the view is built from the two angles, not Camera.rotation
   (1.20.6: `Matrix4f.rotationXYZ`, 1.20.4: PoseStack after `Camera.getXRot`): CameraTileMixin adds the roll there.
+- **1.20.4 run (Java 17):** the fake second player of MP needs the channel's play-protocol attributes before 1.20.5
+  (Connection reads ATTRIBUTE_SERVERBOUND / CLIENTBOUND_PROTOCOL when sending; LongSteps sets them); FastTickMixin
+  was skipped by mistake (getTickTargetMillis(float) is there and feeds the Timer): the live world at 4x ticked 20 a
+  second, now 79.5. No video export on Java 17 (no java.lang.foreign: export button stays shut, REPLAY / TAKE export
+  nothing), as 1.20.1. Pictures named after exposure land in screenshots/ until a part sets the photo folder (Iris
+  "full" before REPLAY ran: run-order only).
+- **Compared with 26.2 after the merges (all parts exit 0):** 1.21.4, 1.20.6, 1.20.4 Fabric and their Iris FOCUS /
+  SCENE / LOOK / full: only version facts (explosion particles 35 against 481, exposure 1/3 against 1/4, registry and
+  slot numbers, fewer entity kinds, sky of the shader pack) and run order (photos with the same name paired
+  differently, camera placements left by an earlier part). TILT passes on 1.21.4 / 1.20.6 / 1.20.4 with the same
+  pixel shifts as 26.2.
+- **1.21.10 + Iris 1.9.7 OPEN:** autofocus clicks near the camera read ~1.84 m too far (gold 6.01 against 4.17,
+  camera 3 back 9.00 against 7.16; the wall at 25.80 is right); the clicked point lands at -1.66 200.71 -0.04
+  instead of -1.00 200.98 -1.86, i.e. behind the gold. The depth view (sc9_depth) is the same as 26.2's, so the
+  captured texture looks right; the probe (AutoFocus.process with the pack's depth) is the suspect. 1.21.4, 1.20.6
+  and 1.20.4 with Iris read 4.17.
 - **1.21.8 depth (was OPEN below): reads right after merging multiversion 9092702** (SCENE's depth view matches 26.2).
 - **1.21.8 was: every depth sample in the mod's post chains reads 0** (focus 0.15 m everywhere, whole picture blurred)
   while colour inputs work and exposure matches 26.2. Checked: the projection taken by CameraTileMixin is right
