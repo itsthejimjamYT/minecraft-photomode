@@ -427,10 +427,25 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   (SCENE: white floor through the backdrop). `ForgeCameraRollMixin` adds FreeCam's roll to that argument. Forge 47
   (1.20.1) rolls by the pose stack (`mulPose(ZP(roll))`) and calls `setAnglesInternal(yaw, pitch)`: the mixin is left
   out there (build.forge-legacy), roll on 1.20.1 not checked.
-- **MP on Forge:** the in-process dedicated server reads `eula.txt` and stops ("You need to agree to the EULA"): the
-  harness would have to write `eula=true` into the test run folder. Not done: accepting the EULA needs James's OK.
-  MP on NeoForge: ServerModLoader loads the mod a second time in the same process (test limit); a server in its own
-  process would avoid it (not built, also needs the EULA answer).
+- **MP (the test's dedicated server in the client's process) on Forge and NeoForge, 2026-12-17:**
+  - EULA: the server's Main stops without `eula=true` in `eula.txt`. James accepted the EULA for these local test
+    servers (2026-12-17): the harness writes the file into the test run folder right before the server starts
+    (`WorldBuilderImpl.startServer`); Fabric's runs get it from Loom (`eula = true`). Never in the released mod.
+  - Both loaders' server Main calls `ServerModLoader.load` (NeoForge `load(Z)V`, 21.1 `load()V`; Forge `load()V`),
+    which loads every mod a second time in the client's process; NeoForge fails ("Cannot register new entries to
+    DeferredRegister after RegisterEvent has been fired"). `MainMixin` skips that call: the client's mods serve.
+  - NeoForge's client applies the server's registry ids to `BuiltInRegistries` on joining
+    (`ClientPayloadHandler.handle(FrozenRegistrySyncCompletedPayload)` -> `RegistryManager.applySnapshot`: unfreeze,
+    clear, register again). In one process those are the server's registries too, so the server's block tags were
+    gone when it sent them, and the client failed on "Missing tag: 'minecraft:infiniburn_overworld'".
+    `NeoRegistrySyncMixin` (@Pseudo, so absent classes on Fabric / Forge are no problem) skips it while the test
+    server runs. A server in its own process was not needed.
+  - The server listens on 127.0.0.1 on a free port: the MP test passes `server-ip` / `server-port` to
+    `createServer(Properties)` (Fabric API's runner takes them too; before, it listened on *:25565), and the harness
+    sets the same defaults. A fixed 25565 once failed with "Address already in use" (the previous test game's server
+    still closing).
+  - netty's "Could not initialize class io.netty.channel.kqueue.Native" in Forge's log is a log appender failing on
+    netty's macOS-transport probe: harmless.
 - **Run-to-run variation, also on Fabric with the same code (not Forge's doing):** auto exposure settles at [1/3] or
   [1/4] (one step per meter reading, readings every 12 frames, so frame timing decides); the 2_f22 photo's brightness;
   GEAR once took a 4 s photo (Forge) where the base has 1 s: a rerun with the meter logged gave the same readings and
