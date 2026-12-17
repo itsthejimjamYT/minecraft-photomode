@@ -96,6 +96,8 @@ val gametest = sourceSets.create("gametest") {
 }
 dependencies {   // the test mixins use MixinExtras too (the main jar carries it only inside, jar-in-jar)
 	"gametestCompileOnly"("io.github.llamalad7:mixinextras-common:$mixinExtras")
+	// the test run's classpath is the gametest set's: MixinExtras (a Forge mod there) must be on it to start
+	"gametestRuntimeOnly"("io.github.llamalad7:mixinextras-forge:$mixinExtras")
 }
 legacyForge {
 	addModdingDependenciesTo(gametest)
