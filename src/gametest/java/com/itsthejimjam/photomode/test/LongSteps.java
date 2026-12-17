@@ -104,6 +104,11 @@ final class LongSteps {
 				var profile = new GameProfile(UUID.nameUUIDFromBytes("PMTest2".getBytes()), "PMTest2");
 				Connection con = new Connection(PacketFlow.SERVERBOUND);
 				EmbeddedChannel channel = new EmbeddedChannel(con);
+				//? if forge && <1.19 {
+				/*// Forge 40 (1.18.2) reads the connection's Forge network version from the channel (a real connection sets it in
+				// the handshake) and fails on none: the second player counts as a Forge client, as a real one on this server
+				channel.attr(io.netty.util.AttributeKey.<String>valueOf("fml:netversion")).set(net.minecraftforge.network.NetworkConstants.NETVERSION);
+				*///?}
 				//? if >=1.20.5 {
 				sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile,
 						net.minecraft.server.level.ClientInformation.createDefault()),
