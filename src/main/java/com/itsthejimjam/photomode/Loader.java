@@ -34,7 +34,6 @@ import net.neoforged.neoforge.common.NeoForge;
 *///?} else {
 /*import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -167,9 +166,6 @@ public final class Loader {
 			KeyMapping.Category.register(Photomode.CATEGORY.id());   // the game sorts the Controls screen by these
 			KEYS.forEach(e::register);
 		});
-		// The tick listeners are added here: one added later (the start runs in the key event) is never called.
-		TickEvent.ClientTickEvent.Pre.BUS.addListener(e -> TICK_START.forEach(r -> r.accept(Minecraft.getInstance())));
-		TickEvent.ClientTickEvent.Post.BUS.addListener(e -> TICK_END.forEach(r -> r.accept(Minecraft.getInstance())));
 		AddGuiOverlayLayersEvent.BUS.addListener(e -> {
 			for (int i = 0; i < HUDS.size(); i++) {
 				Consumer<GuiGraphicsExtractor> draw = HUDS.get(i);
@@ -194,6 +190,15 @@ public final class Loader {
 
 	static void tickEnd(Consumer<Minecraft> run) {
 		TICK_END.add(run);
+	}
+
+	// ForgeTickMixin: the start and end of Minecraft.tick, as Fabric's API
+	public static void tickStartNow() {
+		TICK_START.forEach(r -> r.accept(Minecraft.getInstance()));
+	}
+
+	public static void tickEndNow() {
+		TICK_END.forEach(r -> r.accept(Minecraft.getInstance()));
 	}
 
 	static void stopping(Runnable run) {

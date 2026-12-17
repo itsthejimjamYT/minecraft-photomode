@@ -72,6 +72,22 @@ extra["pm.triangle"] = sc.current.parsed >= "26.4"
 extra["pm.spirv"] = sc.current.parsed >= "26.3"
 apply(from = rootProject.file("gradle/resources.gradle.kts"))
 
+// Forge skips a mod's resources when the mod has no pack.mcmeta ("Missing metadata in pack mod:photomode": no post
+// effects, no textures). The range covers the version's resource and data pack formats (SharedConstants
+// RESOURCE_PACK_FORMAT_MAJOR / DATA_PACK_FORMAT_MAJOR, read from each version's sources).
+val packFormats = mapOf("1.21.11" to (75 to 94), "26.1.2" to (84 to 101), "26.2" to (88 to 107), "26.3" to (97 to 121), "26.4" to (104 to 129))
+val packFormat = packFormats[sc.current.version] ?: error("pack formats for ${sc.current.version} not looked up yet")
+val packMeta = layout.buildDirectory.dir("generated/packmeta")
+val writePackMeta = tasks.register("writePackMeta") {
+	inputs.property("formats", "${packFormat.first}-${packFormat.second}")
+	outputs.dir(packMeta)
+	doLast {
+		packMeta.get().file("pack.mcmeta").asFile.apply { parentFile.mkdirs() }.writeText(
+			"{\n\t\"pack\": {\n\t\t\"description\": \"Photomode\",\n\t\t\"min_format\": ${packFormat.first},\n\t\t\"max_format\": ${packFormat.second}\n\t}\n}\n")
+	}
+}
+tasks.named<ProcessResources>("processResources") { from(writePackMeta) }
+
 tasks.withType<Jar>().configureEach {
 	from(rootProject.file("LICENSE")) { rename { "${it}_photomode" } }
 	// Forge finds a mod's mixins in its jar's manifest (mods.toml has no list of them on Forge)
@@ -97,6 +113,7 @@ sourceSets.configureEach {
 	java.destinationDirectory = dir
 }
 tasks.named<ProcessResources>("processGametestResources") {
+	from(writePackMeta)   // the test mod's resources too
 	exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
 }
 minecraft {
