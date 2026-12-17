@@ -1,0 +1,43 @@
+// The resource steps every loader's jar goes through (applied by build.<loader>.gradle.kts, which sets these first):
+//   pm.props    values put into the metadata and mixin files (version, minecraft, java, ...)
+//   pm.meta     this loader's metadata file(s); pm.drop = the other loaders' (left out of the jar)
+//   pm.skip     mixins this version has no use for (stonecutter.properties.toml, mixins.skip)
+//   pm.oldDepth / pm.triangle / pm.spirv   the shader switches below (true / false, from the Minecraft version)
+@Suppress("UNCHECKED_CAST")
+val pmProps = extra["pm.props"] as Map<String, String>
+@Suppress("UNCHECKED_CAST")
+val pmMeta = extra["pm.meta"] as List<String>
+@Suppress("UNCHECKED_CAST")
+val pmDrop = extra["pm.drop"] as List<String>
+@Suppress("UNCHECKED_CAST")
+val pmSkip = extra["pm.skip"] as List<String>
+val pmOldDepth = extra["pm.oldDepth"] as Boolean
+val pmTriangle = extra["pm.triangle"] as Boolean
+val pmSpirv = extra["pm.spirv"] as Boolean
+
+tasks.named<ProcessResources>("processResources") {
+	inputs.properties(pmProps)
+	exclude(pmDrop)
+	filesMatching(pmMeta + "*.mixins.json") { expand(pmProps) }
+	// Mixins this version has no use for.
+	inputs.property("skip", pmSkip.joinToString())
+	filesMatching("photomode.mixins.json") { filter { line -> if (pmSkip.any { "\"$it\"" in line }) "" else line } }
+	// Before 26.2 the game's depth runs as a shader pack's: the same switch the shader-pack versions of these files set.
+	inputs.property("oldDepth", pmOldDepth)
+	if (pmOldDepth) filesMatching(listOf("**/post/dof.fsh", "**/post/lights.fsh")) {
+		filter { line -> if (line.startsWith("#moj_import")) "#define JIMSBETTERSCREENSHOTS_SHADERPACK_DEPTH\n#define PHOTOMODE_SHADERPACK_DEPTH\n$line" else line }
+	}
+	// The game's full-screen vertex shader got another name in 26.4.
+	inputs.property("triangle", pmTriangle)
+	if (pmTriangle) filesMatching("**/post_effect/*.json") { filter { line -> line.replace("core/screenquad", "core/screentriangle") } }
+	// 26.3 compiles shaders through SPIR-V: "#include", and what goes in and out is numbered.
+	inputs.property("spirv", pmSpirv)
+	if (pmSpirv) filesMatching(listOf("**/*.fsh", "**/*.glsl")) {
+		filter { line -> when {
+			line.startsWith("#version 330") -> "$line\n#extension GL_ARB_separate_shader_objects : require"
+			line.startsWith("#moj_import") -> line.replace("#moj_import", "#include")
+			line == "in vec2 texCoord;" || line == "out vec4 fragColor;" -> "layout(location = 0) $line"
+			else -> line
+		} }
+	}
+}

@@ -124,3 +124,60 @@ Everything in the section above holds (same OpenGL stand-ins). What 1.20.1 adds,
   `SaddleItem` (1.20.1: `Count:1b`), by replacement keys in stonecutter.gradle.kts.
 - Fabric before 1.21.2 keeps one key mapping per key: `mixin/KeyShareMixin` presses photo mode's mappings that share
   a key with the game's (P is Social Interactions there). Forge / NeoForge have their own key lookup: skip it there.
+
+## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
+- **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
+  mappings, HUD layers, config folder, is-mod-loaded), one Stonecutter variant per loader (`fabric`, `neoforge`,
+  `forge` constants). Fabric's entrypoint is now `Loader` (fabric.mod.json); the mod's start is `Photomode.init()`.
+  - NeoForge and Forge make the mod object before the game exists (NeoForge: in Main, `Minecraft.getInstance()` is
+    null; Forge: on worker threads), so `Photomode.init()` runs in the game's RegisterKeyMappingsEvent, which the
+    game's constructor fires on the render thread, as Fabric's client entrypoint runs.
+  - HUD: NeoForge `RegisterGuiLayersEvent.registerAboveAll`, Forge `AddGuiOverlayLayersEvent` (ForgeLayeredDraw.add).
+  - Client stopping: NeoForge `ClientStoppingEvent`; Forge 26.2 has no such event on the client, so
+    `mixin/ForgeStopMixin` (Forge only; the other loaders' builds skip it) calls `Loader.stoppingNow()` at the head of
+    `Minecraft.exitWorldAndClose`, the place Fabric's CLIENT_STOPPING and NeoForge's event are fired from.
+  - Key category: NeoForge `registerCategory`, Forge `KeyMapping.Category.register(id)`.
+  - Forge 26.2's `ModList.isLoaded` is static (older Forge: `ModList.get()`).
+- **Builds:** `build.neoforge.gradle.kts` (ModDevGradle 2.0.150), `build.forge.gradle.kts` (ForgeGradle 7.0.42 +
+  net.minecraftforge.jarjar 0.2.3). Why FG7: ForgeGradle 6 needs Gradle 8, this build is Gradle 9.9; FG7 needs
+  Gradle 9.3+ and supports Forge for 1.20.6+ natively (its own welcome text); 1.20.4 and older only with its
+  experimental renamer, so Forge 1.20.1 is to use ModDevGradle's `legacyforge` plugin (declared in settings).
+  FG7's "Mavenizer" makes the patched game at CONFIGURATION time of the first build after a Forge version is
+  added (about 2 minutes each, output in `<work copy>/.gradle/mavenizer`): run `./gradlew help` once after adding
+  one, or the first test run spends its time limit on it.
+- **Resource steps shared:** `gradle/resources.gradle.kts` (expand, mixins.skip, old depth, screentriangle, SPIR-V),
+  applied by all three build files with their values set in `extra["pm.*"]`. `mixins.skip` now sits in the per-version
+  tables `["26.2"]` etc. of stonecutter.properties.toml (all loaders).
+- **Metadata:** NeoForge `META-INF/neoforge.mods.toml` (no displayTest key in FML 11; a mod with no network payloads
+  does not block joining any server), `@Mod(dist = CLIENT)`. Forge `META-INF/mods.toml` with `clientSideOnly = true`
+  and `displayTest = "IGNORE_ALL_VERSION"` (both read by Forge 26.2's FML); Forge reads mixin configs from the jar
+  manifest (`MixinConfigs`), in dev runs from `--mixin.config` arguments.
+- **MixinExtras:** NeoForge ships it. Forge 26.2 also lists `mixinextras-forge` 0.5.4 among its own libraries (its
+  dependency metadata), so it is not bundled there; `deps.mixinextras` in stonecutter.properties.toml switches the
+  jar-in-jar (mixinextras-forge, starts itself) on for a Forge version that lacks it.
+- **Test runs:** run `clientGameTest` (task `runClientGameTest`, folder `build/run/clientGameTest`, `--username
+  Player0` as Fabric's test client, `-Dpm.harness=1`), test mod `photomode_test` (TestItems registers in RegisterEvent).
+  Windows: both loaders' early loading window is switched off by `config/fml.toml` (earlyWindowControl = false,
+  versionCheck = false; FMLConfig reads no system property), written before each run. NeoForge shows a Swing or
+  tinyfd message box on a fatal start error (FatalErrorReporting): the test agent `src/testagent` (-javaagent, built
+  by `gradle/testrun.gradle.kts`) rewrites those methods to print and end the process, and fixes AWT to headless.
+  Forge 26.2 has no such dialog (only the early window shows windows). The game's own window: NeoForge / Forge both
+  still create it in `Window.createGlfwWindow` (Forge through ImmediateWindowHandler's reflection) and show it in
+  Minecraft's constructor, which the test mixins catch.
+- **Per version (looked up in each version's jars):**
+  - Compiling: ModDevGradle compiles with the Java of the Minecraft version (21 for 1.21.x), where java.lang.foreign
+    is a preview: the build files use the build's Java 25 compiler with 21 bytecode there, as Loom does for Fabric.
+  - NeoForge HUD: 26.4 `RegisterHudLayersEvent` / `HudLayer.render(GuiGraphicsExtractor)` (no delta); before,
+    `RegisterGuiLayersEvent`. NeoForge before 26.1 names its HUD layer methods `render...` (`HudSuppressMixin`).
+  - Forge `ModList.isLoaded` static from 26.1 (fmlcore), `ModList.get().isLoaded` before.
+  - Forge stop hook: `Minecraft.destroy()` before 26.2 (where Fabric's lifecycle API fires CLIENT_STOPPING too),
+    `exitWorldAndClose()` from 26.2.
+  - Forge 1.21.11 .. 26.4 all list mixinextras-forge among their own libraries (their Gradle module metadata):
+    no jar-in-jar. Forge 1.20.1 (47) has none: `build.forge-legacy.gradle.kts` bundles it.
+  - Error windows: every FML loader in use (NeoForge FML 10 .. 13) has `FatalErrorReporting` and
+    `ImmediateWindowHandler.displayFatalErrorAndExit` (the agent's targets); every Forge fmlloader (1.21.11 .. 26.4)
+    has the `earlyWindowControl` key, and only its early window (off) shows dialogs.
+  - Windows from 26.3 (SDL): NeoForge and Forge create the game window through the backend's `createWindow`, so the
+    test mixin on `SDL_CreateWindow` applies; the checker checks the test mixins against each loader's game.
+- **Checker:** `tools/check_mixins.py <v>-neoforge|-forge` reads that loader's patched game. NeoForge splits the
+  vanilla `Hud.extractHotbarAndDecorations` into layers: `HudSuppressMixin` names them there.

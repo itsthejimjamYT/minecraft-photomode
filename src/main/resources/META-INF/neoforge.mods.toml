@@ -1,0 +1,30 @@
+# NeoForge's metadata (Fabric: fabric.mod.json, Forge: mods.toml); the build fills in the values.
+# Client side only (Loader: @Mod with dist CLIENT, mixins in the "client" list). It registers no network payloads, so
+# a player with it joins servers that don't have it, vanilla ones included.
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "photomode"
+version = "${version}"
+displayName = "Photomode"
+authors = "ItsTheJimJamYT"
+description = "A client-side photo mode - press a hotkey to enter. Aperture-driven depth of field with continuous autofocus, a full P/A/S/M exposure triangle, film-grade colour recipes, and a high-resolution shutter. No item, no world freeze, safe on any server."
+
+[[mixins]]
+config = "photomode.mixins.json"
+
+[[dependencies.photomode]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${loader},)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.photomode]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft}"
+ordering = "NONE"
+side = "CLIENT"

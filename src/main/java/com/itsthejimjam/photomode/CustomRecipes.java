@@ -9,7 +9,6 @@ import java.util.Locale;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
-import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * User-authored film recipes, three slots ("Custom 1..3"). Each slot mirrors a
@@ -421,7 +420,7 @@ public final class CustomRecipes {
 	}
 
 	private static Path file() {
-		return FabricLoader.getInstance().getConfigDir().resolve("photomode-recipes.json");
+		return Loader.configDir().resolve("photomode-recipes.json");
 	}
 
 	public static void load() {
