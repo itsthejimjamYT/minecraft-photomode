@@ -6,7 +6,7 @@
 # launcher's own class path and names, an offline user, quick play into the world. The test agent (src/testagent, args
 # "hide,drive") keeps every GLFW window hidden, unfocused and off-screen and drives the steps through photo mode's classes:
 # title screen / world, photo mode open, focus distance, one photo. Same lock, window guard and quiet end as bgtest.sh.
-# Pass = "[pmprod] photo saved" and no mixin errors. Report: _scratch/prod/<version-loader>/report.txt
+# Pass = "[pmprod] photo saved", the focus distance right, "[pmprod] video saved" (a 2 s export) and no mixin errors. Report: _scratch/prod/<version-loader>/report.txt
 cd "$(dirname "$0")/.."
 V="$1"; [ -n "$V" ] || { echo "usage: prodtest.sh <version-loader>"; exit 2; }
 export JAVA_HOME="/e/Claude/shared-tools/jdk/jdk-25.0.5+8" GRADLE_USER_HOME="E:/Claude/Minecraft/.gradle-home" \
@@ -20,12 +20,16 @@ JAVA="${PM_JAVA:-$J21}/bin/java.exe"
 VID=$(cd $P/versions && for d in */; do d=${d%/}; grep -q '"inheritsFrom"' "$d/$d.json" 2>/dev/null && echo "$d"; done | head -1)
 [ -n "$VID" ] || { echo "no loader version in $P/versions"; exit 2; }
 # the release jar and the agent (with ASM inside: the agent must not depend on what the game puts on the class path)
-./gradlew -q ":$V:build" ":$V:pmAgentJar" 2>&1 | grep -E 'error|FAILED' | head -5
+# the agent is built by the Forge 1.20.1 project (Java 17 bytecode; Fabric builds have no agent task of their own)
+./gradlew -q ":$V:build" ":1.20.1-forge:pmAgentJar" 2>&1 | grep -E 'error|FAILED' | head -5
 JAR=$(ls versions/$V/build/libs/*.jar | grep -vE 'sources|dev|slim' | head -1)
 [ -f "$JAR" ] || { echo "no release jar in versions/$V/build/libs"; exit 2; }
 ASM=$(find $GRADLE_USER_HOME/caches/modules-2/files-2.1/org.ow2.asm/asm/9.9.1 -name 'asm-9.9.1.jar' | head -1)
 rm -rf $P/agent; mkdir -p $P/agent/x
-(cd $P/agent/x && unzip -qo "$(cygpath -w $ASM)" -x 'META-INF/*' && unzip -qo "$(cygpath -w $OLDPWD/versions/$V/build/pmagent/pm-nodialogs.jar)" -x 'META-INF/*')
+# Fabric puts its own ASM on the class path and stops on a second copy ("duplicate ASM classes"): the agent uses
+# that one there; Forge / NeoForge keep ASM on the module path, so the agent brings its own
+case $V in *-fabric) ASM_IN=false;; *) ASM_IN=true;; esac
+(cd $P/agent/x && { $ASM_IN && unzip -qo "$(cygpath -w $ASM)" -x 'META-INF/*' || true; } && unzip -qo "$(cygpath -w $OLDPWD/versions/1.20.1-forge/build/pmagent/pm-nodialogs.jar)" -x 'META-INF/*')
 printf 'Premain-Class: com.itsthejimjam.photomode.testagent.NoDialogs\nCan-Redefine-Classes: true\n' > $P/agent/manifest.txt
 "$JAVA_HOME/bin/jar" cfm "$(cygpath -w $P/agent/agent.jar)" "$(cygpath -w $P/agent/manifest.txt)" -C "$(cygpath -w $P/agent/x)" .
 # the game folder: only our jar (+ Fabric API), the test world, quiet settings, no early window
@@ -71,4 +75,7 @@ powershell -NoProfile -c "Get-CimInstance Win32_Process -Filter \"Name='java.exe
   ls $G/screenshots 2>/dev/null | sed 's/^/photo file: /'
 } > $P/report.txt
 cat $P/report.txt
-grep -q '\[pmprod\] photo saved' "$LOG" && [ $rc = 0 ] && echo "PASS" || echo "FAIL"
+# the focus distance: within 5 % of where the + mark's ray meets the test world's floor
+FOK=$(grep -a 'focus distance: held' "$LOG" | head -1 | awk '{h=$5+0; for(i=1;i<=NF;i++) if($i=="ray") f=$(i+1)+0; print (h>0 && f>0 && (h-f)/f<0.05 && (f-h)/f<0.05) ? "ok" : "off"}')
+echo "focus: $FOK"
+grep -q '\[pmprod\] photo saved' "$LOG" && grep -q '\[pmprod\] video saved' "$LOG" && [ $rc = 0 ] && [ "$FOK" = ok ] && echo "PASS" || echo "FAIL"

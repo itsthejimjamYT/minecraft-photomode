@@ -34,4 +34,15 @@ public abstract class LegacyClientLevelTickMixin {
 		}
 	}
 	*///?}
+	//? if <1.20 {
+	/*/^* Before 1.20 a chunk that arrives is only drawn once the game rebuilds what the camera sees, which it does when the
+	 *  camera enters another chunk. A floating camera stays put while the player travels and comes back, so the chunks
+	 *  around it came back unseen (1.19.2: none drawn 80 ticks after); have it rebuild for every chunk that arrives. ^/
+	@org.spongepowered.asm.mixin.injection.Inject(method = "onChunkLoaded", at = @org.spongepowered.asm.mixin.injection.At("TAIL"))
+	private void photomode$chunkArrived(net.minecraft.world.level.ChunkPos pos, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		if (com.itsthejimjam.photomode.FreeCam.floating() || com.itsthejimjam.photomode.Takes.testCam != null) {
+			net.minecraft.client.Minecraft.getInstance().levelRenderer.needsUpdate();
+		}
+	}
+	*///?}
 }

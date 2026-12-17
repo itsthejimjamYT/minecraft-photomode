@@ -30,6 +30,7 @@
 		"DrawnGearMixin",
 		"RendererLayersAccessor",
 		"ItemDisplayInvoker",
+		"PropItemMixin",
 		"ItemInHandMixin",
 		"LevelPostMixin",
 		"EntityRenderDispatcherAccessor",

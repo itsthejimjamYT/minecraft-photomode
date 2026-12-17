@@ -15,6 +15,13 @@ for x in "$@"; do
   grep -a '\[pmtest\]' "$O/l_$x.log" | sed 's/.*pmtest\] //' > "$O/r_$x.txt"
   rm -rf "$O/p_$x"; mkdir -p "$O/p_$x"; cp "$P"/*.* "$O/p_$x/" 2>/dev/null
   line="$x: $(grep -o 'exit=.*' "$O/o_$x.txt" | head -1) lines $(wc -l < "$O/r_$x.txt") pictures $(ls "$O/p_$x" | wc -l) $(grep -aE 'Caused by|AssertionError' "$O/l_$x.log" | grep -v Realms | head -2 | cut -c1-200)"
+  # exit 0 only says nothing crashed: the numbers that must be right on every version (26.2's)
+  R="$O/r_$x.txt"; bad=
+  [ $x = FOCUS ] && { grep -q 'gold clicked: 4.17' "$R" && grep -q 'wall clicked: 25.80' "$R" || bad="$bad focus distances"; grep -q 'menu export: open true' "$R" || bad="$bad menu export"; }
+  [ $x = TILT ] && { grep -q 'ALL MEASUREMENTS PASS' "$R" || bad="$bad tilt measurements"; }
+  [ $x = REPLAY ] && grep -q 'file null' "$R" && bad="$bad no video file"
+  grep -q "CAN'T APPLY" "$R" && bad="$bad something can't apply"
+  line="$line${bad:+ WRONG:$bad}"
   touch "$O/sum.txt"; grep -v "^$x:" "$O/sum.txt" > "$O/sum.new"; echo "$line" >> "$O/sum.new"; mv "$O/sum.new" "$O/sum.txt"
 done
 cat "$O/sum.txt"

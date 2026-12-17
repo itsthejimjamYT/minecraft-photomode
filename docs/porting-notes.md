@@ -285,8 +285,14 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
 - **Before 1.20, a model box always has all six faces** (`Cube(..., Set<Direction>)` came in 1.20) and 1.18.2 keeps
   its Polygon class private: `mixin/CubeFacesMixin` gives cut boxes a mask and skips the masked faces' four vertices
   in `Cube.compile` (faces are made in the order east, west, down, up, north, south: read in both versions).
-- **Before 1.19.4:** no display entities (Studio's Add Items is left out, `McWorld.itemDisplays()`; held / placed
-  items in old scene files are not shown), WalkAnimationState is three LivingEntity fields (`WalkAnimationAccessor`,
+- **Before 1.19.4:** no display entities: a Studio item is `legacy/PropItem`, an ItemEntity of the client's world only
+  (negative id, never sent, `tick()` does nothing: no bob / spin / fall / pickup), invisible (the game draws shadows only
+  of visible entities: a display has none), `noCulling`, drawn to 64 blocks (Display's view range 1), and
+  `mixin/PropItemMixin` draws it in ItemEntityRenderer.render as 1.20.1's DisplayRenderer draws an item display with
+  Studio's transformation (Y 180 - yaw, X pitch, Z roll, size, then Y 180, ItemRenderer.renderStatic with TransformType
+  NONE, the light handed in). PropItemMixin is in mixins.skip from 1.20.1 up, PropItem.java excluded from 1.19.4 in the
+  four build files. SCENE 1.18.2: the item lines and sc1 / sc2 / sc6 / sc8 match 26.2 (placed sword and lantern, held
+  sword and pumpkin, saved and loaded). WalkAnimationState is three LivingEntity fields (`WalkAnimationAccessor`,
   `McWorld.walk`), Create World screen without WorldCreationUiState (harness: `CreateWorldAccess`, `WorldGenAccess`,
   flat preset through WorldGenSettingsComponent.updateSettings), screens list `Widget` not `Renderable`, armor slot
   from `LivingEntity.getEquipmentSlotForItem`.
@@ -320,6 +326,31 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   1.20.1); 26.2's baseline folder also holds the photos under their own names (its photo folder setting pointed at
   pmtest), and their shutter differs (1/1250 vs 1/1000 here: auto exposure); day_7 / day_9 as the meter-timing note above
   (here darker: the orange sunrise glow shows instead of a blown-out sky).
+- **Test commands before 1.19.4 / 1.20.3 / 1.21.2:** no `damage` and no `ride` command before 1.19.4 (LOOK does what
+  they do on the server: `hurt(DamageSource.playerAttack(p), 2)`, `startRiding(vehicle, true)`, `stopRiding()`); a
+  primed TNT's fuse is `Fuse` before 1.20.3 (PrimedTnt reads it so in 1.20.1 / 1.19.2 / 1.18.2) and a boat is `boat` with a
+  `Type` up to 1.21.1 (`oak_boat` from 1.21.2): stonecutter replacements, so 1.20.x / 1.21.1 runs summon them too now.
+  Grep the run logs for "Unknown or incomplete command" after a new version's first runs.
+- **Before 1.20 a slime is made at the type's full size:** 1.20.1's Slime constructor calls fixupDimensions, 1.19.2's
+  does not, and a take's ghost of size 1 never gets told its size (same value as the default): Takes refreshes the
+  ghost's dimensions after its first data.
+- **Video export on Java 17 (before 1.20.5): through JNA.** Com / VideoRecorder / the sound loopback are written with
+  java.lang.foreign (Java 21+). Before 1.20.5 a stonecutter replacement points their `java.lang.foreign.` imports at
+  `legacy/foreign`: small stand-ins (Arena = malloc / free, MemorySegment = an address or a Java array, Linker = JNA
+  `Function.invokeInt` / `Callback`s of 1..3 pointers, SymbolLookup = `NativeLibrary`) on the JNA every one of these
+  Minecraft versions ships (version json: 1.18.2 / 1.19.2 5.10.0, 1.20.1 5.12.1, 1.20.4 5.13.0). The Media Foundation
+  code is the same file on every version; from 1.20.5 `legacy/foreign/**` is excluded in all four build files and the
+  real API is used. `VideoGrab.FOREIGN` is true before 1.20.5 (so the Export Video row is never greyed there).
+  Checked on Java 17: 1.19.2 and 1.20.1 REPLAY exported a file (98 frames 852x480 H.264 + an AAC track of 3.3 s, as
+  26.2's 96 / 3.3 s; frames looked at), TAKE exported (771 / 769 frames drawn) with "closing in an export: exporting
+  true" and "closed: ... screen null", FOCUS "menu export: open true"; the lines are 26.2's. The sound track is there
+  but near silent (-91 dB): the test game is muted, as on 26.2.
+- **Before 1.20 a floating camera did not see chunks that arrive** (LOOK: the player went 600 blocks away and back,
+  the camera stayed: 0 of 2904 sections drawn 80 ticks later, sky only). The game rebuilds what the camera sees when
+  the camera enters another chunk; 1.20.1 draws them. LegacyClientLevelTickMixin asks for a rebuild on every chunk
+  that arrives while the camera floats (27 drawn after; pictures as 26.2).
+- **TIME before 1.20.3:** "frozen, two steps: 495 -> 495 -> 497" on 1.19.2 (26.2: 505 -> 506 -> 507): the first step
+  does not move the client world; mv-old has the fix.
 
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
@@ -431,7 +462,10 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   Forge 1.21.11 61.1.0 does NOT compile: `ForgeLayeredDraw.ITEM_HOTBAR` and the other hotbar layer names come with
   61.1.12 ("Split hotbar rendering into components", #10868, Forge changelog); 61.1.12 compiles, 0 problems.
   Forge 26.1.2 64.1.0, 26.2 65.1.0, 26.3 66.1.0, 26.4 67.0.0: compile, 0 problems. NeoForge 21.11.42, 26.1.2.71,
-  26.3.0.76: compile, 0 problems. A test run against a lower build: `env 'ORG_GRADLE_PROJECT_pm.loader.<node>=<build>'
+  26.2.0.57, 26.3.0.76: compile, 0 problems. These minimums are checked by compiling and check_mixins only, NOT by
+  running the game on them (spot check 2026-12-17: FOCUS on Forge 65.1.0 and NeoForge 26.2.0.57 for 26.2, run with
+  `env 'ORG_GRADLE_PROJECT_pm.loader.<node>=<build>'`: same lines and pictures as the reference). Both 26.4
+  lines keep the compiled build: only betas exist there. A test run against a lower build: `env 'ORG_GRADLE_PROJECT_pm.loader.<node>=<build>'
   bash tools/suite.sh <node> ...` (Gradle takes project properties from such variables; the harness is unchanged).
 - check_mixins loads only the patched jar of the build in use: ModDevGradle keeps the jars of every build it was
   pointed at in `build/moddev/artifacts`, and mixing them hid which build was checked.
@@ -490,8 +524,48 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
 - **Forge 47 HUD:** drawn by ForgeGui's overlays (Gui.render is not called): Loader cancels RenderGuiEvent.Pre during a
   big photo and RenderGuiOverlayEvent.Pre for the vanilla parts Fabric hides; HudSuppressMixin is skipped there.
   Mod-loading events on `FMLJavaModLoadingContext.get().getModEventBus()` (no-argument mod constructors).
-- **MP on Forge / NeoForge:** the in-process test server stops at Minecraft's EULA: "not tested (EULA)" until James
-  agrees (never write eula=true without that).
+- **MP on Forge / NeoForge:** James agreed to eula=true for the local test servers (test run folders only); MP passes on
+  1.21.1 NeoForge and 1.20.1 Forge, recording counts equal to base_26.2_steady ([4, 0, 0, 13, 0, 0, 1, ...]).
+- **Forge 47 runs with SRG names in a real install; its refmap has no lambdas.** OutlineDepthMixin named the lambda
+  `lambda$static$0` (the dev name): the release jar crashed at start. Forge before 1.20.2 lists both names
+  (`m_285705_`, read from the installed client-srg jar). check_mixins accepts an `m_NNNN_` name listed beside a
+  Mojang one. Which loaders run SRG names in production (from the production universal jars' bytecode): Forge 1.20.1
+  yes (2087 SRG names); NeoForge 20.4 .. 26.4 no (0); Forge 26.x no. Forge 1.21.4 .. 1.21.11: only the userdev's
+  `universal-srg` is cached, which points to a Mojang-named production jar: NOT proven in a real install.
+- **Oculus + Embeddium on Forge 1.20.1 (Complementary):** FOCUS, SCENE, LOOK, full: pictures equal to 1.21.1 Fabric
+  with Iris (mean difference 0 in every part). Oculus / Embeddium have SRG names: bgtest copies them to
+  `run/clientGameTest/mods_srg`, the build remaps each with a RemapJar task (createRemappingConfiguration refuses
+  file dependencies); Oculus reads `config/oculus.properties`. The release jar needs pack.mcmeta (pack_format 15) and
+  `MixinConfigs` in its manifest (Forge 47 reads mixin configs only from there).
+- **Before 1.20.3, frame step:** the tick-rate stand-in (legacy/TickRateManager) decides once a tick whether the world
+  runs (as the game's runGameElements), at ClientLevel.tickEntities on the client (Minecraft.tick calls it once a tick
+  while not paused, before ClientLevel.tick) and at the head of tickServer. TIME: 466 -> 467 -> 468 -> 468. FB's
+  "released: +1 in 20 ticks" is the client clock catching up with the server's (server 371 -> 371, client 370 -> 371).
+- **Studio gear before 1.20.5:** an animal's armor slot is CHEST, whose type is the people's armor type: "animal" is
+  decided by the renderer (no HumanoidArmorLayer), so a cow gets no Chest row.
+- **st6_night_rain (1.21.1 and older):** dark shadow ovals = the game: before 1.21.2 the client computes skyDarken only
+  when the level is made (ClientLevel's constructor), and entity shadows use it, so a world loaded by day keeps day
+  shadows at night. The warmer, less blue night is the version's light map: the same without photo mode's point light
+  (actors 6.6 / 6.5 / 22.1 against 6.4 / 6.4 / 21.6 with it).
+
+## Release-jar smoke test (tools/prodtest.sh, 2026-12-17)
+- `bash tools/prodtest.sh <version-loader>` starts the RELEASE jar in a real install under `_scratch/prod/<v>`: only
+  our jar in mods (plus Fabric API), an offline user, quick play into a copy of the dev test world (`PM_WORLD`), the
+  launcher's class path from the installer's version json (`tools/prodlaunch.py`; vanilla files and libraries from
+  the Gradle cache; anything fetched is listed in `fetched.txt`), the shared lock, the window guard, the quiet end.
+- Installs: Forge / NeoForge by their own installers (`--installClient` / `--install-client`, headless; James's OK
+  2026-12-17 for Forge 1.20.1 and 26.2, NeoForge 1.21.1 and 26.2 only); Fabric made from the Gradle cache by
+  `tools/prodfabric.py` (no installer). A version that inherits runs the game jar as `versions/<id>/<id>.jar`
+  (Forge's ignoreList names that file).
+- The test agent (`src/testagent`, args `hide,drive`): `hide` rewrites GLFW (windows hidden, unfocused, at -20000;
+  show / focus / attention / iconify / restore / maximize do nothing) and LWJGL's tinyfd dialogs (answer at once);
+  no-op methods get a whole new body (a return in front of the old one fails verification); a failed rewrite ends the
+  JVM (98). Checked by verifying and initialising the rewritten classes of LWJGL 3.3.1 .. 3.4.1 in a plain JVM.
+  `drive` reaches photo mode's classes by reflection (Loader.tickStart callback; on Forge / NeoForge the mod's module
+  is opened to the agent): world, FilterSession.enter, FreeCam.goTo, the focus distance against where the + mark's ray
+  meets the world's floor (within 5 %), PhotoCapture.request, the saved file. Fabric before 26.1 is looked at by
+  intermediary class names (class_638 ClientLevel, class_746 LocalPlayer, class_442 TitleScreen).
+- Quick play skips the title screen: "reached a world" stands for it.
 
 ### NeoForge and Forge for 1.21.10, 1.21.8, 1.21.4, 1.20.6, 1.20.4 (mv-between, 2026-12-17)
 - **Builds (newest on maven, 2026-12-17; also each `_min`):** NeoForge 21.10.64, 21.8.57, 21.4.161, 20.6.144, 20.4.253;

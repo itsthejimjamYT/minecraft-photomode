@@ -209,10 +209,8 @@ final class SceneSteps {
 		context.runOnClient(mc -> Studio.testPose(1, "Action: Point Ahead"));
 
 		// items: a sword placed, then in the copy's right hand; a pumpkin on its head
-		// (placed items are display entities: the game has them from 1.19.4, the Studio leaves the section out before)
-		if (!com.itsthejimjam.photomode.McWorld.itemDisplays()) {
-			t.note("items: CAN'T APPLY on this version (no display entities before 1.19.4)");
-		} else {
+		// (placed items are display entities from 1.19.4; before, the Studio's own stand-in, legacy/PropItem)
+		{
 			context.runOnClient(mc -> {
 				Studio.addItem("minecraft:diamond_sword");
 				Studio.setSection(0);
