@@ -67,6 +67,8 @@ for f, listed in files:
             for w in re.findall(r'"([^"]*)"', ms.group(1)):
                 name, d = (w.split('(', 1) + [None])[:2]; name = name.split(';')[-1]
                 hit = [k for k in m if (name == '*' or k[0] == name) and (d is None or k[1] == '(' + d)]   # "*" = every method
+                if not hit and re.fullmatch(r'm_\d+_', name) and len(re.findall(r'"([^"]*)"', ms.group(1))) > 1:
+                    print(f'  srg {n}: {c}.{name} (the game\'s SRG name on Forge 47, next to the Mojang one)'); continue
                 if not hit:
                     print(f'!! {n}: {c}.{w} missing; there: ' + '; '.join(k[0] + k[1] for k in m if k[0] == name)[:500]); bad += 1; continue
                 if not any('Code:' in m[k] for k in hit):   # abstract / native: no body to inject into (fails at start only)
