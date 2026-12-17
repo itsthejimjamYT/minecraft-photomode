@@ -14,7 +14,7 @@ jars = sys.argv[2:] or patched or [p for p in glob.glob('E:/Claude/Minecraft/.gr
     or glob.glob('E:/Claude/Minecraft/.gradle-home/caches/fabric-loom/' + mc + '/**/minecraft-merged*.jar', recursive=True)
 gen = f'{root}/versions/{ver}/build/generated/stonecutter/main/java'
 src = gen if os.path.isdir(gen) else root + '/src/main/java'
-skip = open(root + '/versions/' + ver + '/build/resources/main/photomode.mixins.json', encoding='utf-8').read()
+skip = open(next(p for p in (f'{root}/versions/{ver}/build/resources/main/photomode.mixins.json', f'{root}/versions/{ver}/build/sourceSets/main/photomode.mixins.json') if os.path.exists(p)), encoding='utf-8').read()   # Forge: one folder per source set
 cache = {}
 def load(cls):
     """{(name, desc): code} of a class, None when missing"""
@@ -66,6 +66,8 @@ for f, listed in files:
                     print(f'!! {n}: {c}.{w} missing; there: ' + '; '.join(k[0] + k[1] for k in m if k[0] == name)[:500]); bad += 1; continue
                 if not any('Code:' in m[k] for k in hit):   # abstract / native: no body to inject into (fails at start only)
                     print(f'!! {n}: {c}.{w} has no body there (abstract)'); bad += 1; continue
+                if d is None and name != '*' and len(hit) > 1:   # Mixin then takes one of them: say which (NeoForge / Forge add overloads)
+                    print(f'!! {n}: {c}.{name} is overloaded there, name it with its descriptor: ' + '; '.join(k[1] for k in hit)); bad += 1
                 for t in body_t:
                     q = re.match(r'L([^;]+);([^(:]+)[:]?(.*)', t)
                     if not q: continue

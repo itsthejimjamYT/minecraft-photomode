@@ -61,6 +61,9 @@ public class OptionsMixin implements OptionsHooks {
 				};
 			}
 			String key = (String) a[0];
+			if (restore && !PM_DEFAULTS.containsKey(key)) {   // added after the game made its options (Forge's mod keys)
+				return a.length == 2 && a[1] instanceof OptionInstance<?> ? null : a[1];
+			}
 			if (a.length == 2 && a[1] instanceof OptionInstance<?> option) {
 				if (restore) {
 					((OptionInstance<Object>) option).set(PM_DEFAULTS.get(key));

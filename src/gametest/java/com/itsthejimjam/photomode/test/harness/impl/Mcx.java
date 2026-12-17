@@ -186,6 +186,9 @@ public final class Mcx {
 		//? if >=1.21.11 {
 		o.maxAnisotropyBit().set(0);
 		o.chunkSectionFadeInTime().set(0.0);
+		// the preset saved in options.txt ("fancy" in a new run folder) is applied by Minecraft's constructor and again
+		// when the options are restored, raising the render distance to 16: "custom" keeps the values above
+		o.graphicsPreset().set(net.minecraft.client.GraphicsPreset.CUSTOM);
 		//?}
 	}
 
