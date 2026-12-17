@@ -17,6 +17,7 @@
 		"KeyShareMixin",
 		"LegacyChunkTickMixin",
 		"LegacyClientLevelTickMixin",
+		"ClockTickMixin",
 		"LegacyServerLevelTickMixin",
 		"LegacyServerTickMixin",
 		"LegacyTimerMixin",
