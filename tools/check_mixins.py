@@ -64,6 +64,8 @@ for f, listed in files:
                 hit = [k for k in m if k[0] == name and (d is None or k[1] == '(' + d)]
                 if not hit:
                     print(f'!! {n}: {c}.{w} missing; there: ' + '; '.join(k[0] + k[1] for k in m if k[0] == name)[:500]); bad += 1; continue
+                if d is None and len(hit) > 1:   # Mixin then takes one of them: say which (NeoForge / Forge add overloads)
+                    print(f'!! {n}: {c}.{name} is overloaded there, name it with its descriptor: ' + '; '.join(k[1] for k in hit)); bad += 1
                 for t in body_t:
                     q = re.match(r'L([^;]+);([^(:]+)[:]?(.*)', t)
                     if not q: continue
