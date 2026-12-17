@@ -207,7 +207,7 @@ public final class AutoFocus {
 			return;
 		}
 		pushProbe(c);
-		float[] map = depthMapping(true);
+		float[] map = depthMapping(!ShaderPackCompat.packDepthReversed());
 		probeWanted = false;
 		probeInFlight = true;
 		FrameGraphBuilder frame = new FrameGraphBuilder();
@@ -217,7 +217,7 @@ public final class AutoFocus {
 		readBack(map);
 	}
 
-	/** A, B and the kind of depth: distance = B / (t + A), t = depth (game) or 1 - depth (shader pack). */
+	/** A, B and the kind of depth: distance = B / (t + A), t = depth (1 near) or 1 - depth (0 near: older games, most shader packs). */
 	private static float[] depthMapping(boolean pack) {
 		Matrix4f proj = Mc.projection();
 		boolean glKind = proj.m32() < 0.0f;
