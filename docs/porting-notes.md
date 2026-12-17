@@ -344,13 +344,41 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
   Checked on Java 17: 1.19.2 and 1.20.1 REPLAY exported a file (98 frames 852x480 H.264 + an AAC track of 3.3 s, as
   26.2's 96 / 3.3 s; frames looked at), TAKE exported (771 / 769 frames drawn) with "closing in an export: exporting
   true" and "closed: ... screen null", FOCUS "menu export: open true"; the lines are 26.2's. The sound track is there
-  but near silent (-91 dB): the test game is muted, as on 26.2.
+  but near silent (mean -91 dB, peak -84.3 dB): the test game is muted. 26.2's own test mp4s (harness and neoforge
+  copies, REPLAY / TAKE) measure exactly the same (-91.0 / -84.3 dB), so the loopback path behaves as on 26.2; real
+  game sound through JNA is NOT heard by anyone yet.
 - **Before 1.20 a floating camera did not see chunks that arrive** (LOOK: the player went 600 blocks away and back,
   the camera stayed: 0 of 2904 sections drawn 80 ticks later, sky only). The game rebuilds what the camera sees when
   the camera enters another chunk; 1.20.1 draws them. LegacyClientLevelTickMixin asks for a rebuild on every chunk
   that arrives while the camera floats (27 drawn after; pictures as 26.2).
 - **TIME before 1.20.3:** "frozen, two steps: 495 -> 495 -> 497" on 1.19.2 (26.2: 505 -> 506 -> 507): the first step
-  does not move the client world; mv-old has the fix.
+  does not move the client world; mv-old's fix, merged here: TIME now matches 26.2 on 1.19.2 and 1.18.2.
+- **MP before 1.19 (harness):** a dedicated-server world is not deferred (1.18.2 said "Server is already running").
+- **GEAR before 1.20.5:** the head slot keeps the people's list (heads, helmets, pumpkins are drawn by the head layer,
+  as on a villager); mv-old's `animal = !drawsArmor(e)` left a villager's head row empty (0 vs 26.2's 17). The chest
+  slot lists only what the game draws there. Horse chest and item counts differ from 26.2 by the game's own lists.
+- **FOCUS "auto exposure, Realistic Exposure off: [1/2] DIFFERENT"** (1.18.2, 1.19.2, also 1.20.1): the game's own
+  picture is darker here (0_plain brightness 158 vs 26.2's 166). With Realistic Exposure on, auto exposure settles
+  from the rendered picture, whose meter moves ~0.13 stops a shutter step near the target, so it needs about 3 more
+  steps (1/1); off, it uses the modeled 0.33 stops a step and stays at 1/2. The test's "the same" only holds when the
+  game's picture is as bright as 26.2's: not a port bug. EXPO the same way: each view settles 1..2 steps longer.
+
+### Forge 1.19.2 (43.5.2) and 1.18.2 (40.3.12), legacy Forge build (2026-12-17)
+- `build.forge-legacy.gradle.kts`: pack formats 1.18.2 8, 1.19.2 9 (version.json); before 1.19.3 JOML 1.10.5 is
+  `implementation` + `jarJar` + `additionalRuntimeClasspath` (+ gametestCompileOnly).
+- Loader: Forge 43 = 47's events with `IGuiOverlay.render(ForgeGui, PoseStack, ...)` (`registerAboveAll`). Forge 40:
+  keys by `ClientRegistry.registerKeyBinding` and the HUD by `OverlayRegistry.registerOverlayTop` inside
+  FMLClientSetupEvent.enqueueWork; the big-photo frame cancels `RenderGameOverlayEvent.Pre` ALL; game HUD parts by
+  `RenderGameOverlayEvent.PreLayer` (`ForgeIngameGui.*_ELEMENT`). Test items on Forge 40: `RegistryEvent.Register<Item>`.
+- **Keys:** Forge 40 / 43 `KeyMapping.click` gives the press to the first active mapping of its lookup (a hash set's
+  order on 43: the test's P went to Social Interactions, "photo mode did not open on key P"); `set` reaches all.
+  KeyShareMixin (`forge && <1.20`) gives the press to photo mode's mappings on that key too, as on old Fabric.
+- **Windows (read in the MDG-made Forge jars):** no early window before 1.20 (fmlloader's EarlyProgressVisualization
+  is NoVisualization); the patched `Window.<init>` calls `EarlyProgressVisualization.handOffWindow`, which ends in
+  forge's `NoVizFallback` glfwCreateWindow: BackgroundWindowMixin (`forge && <1.20`) wraps handOffWindow with the hidden
+  hints and moves the window off-screen. Other GLFW / tinyfd callers in those jars: Window (setWindowMonitor,
+  bootCrash), Minecraft.<init>, WorldGenSettingsComponent, as on Fabric. No glfwShowWindow / Focus anywhere.
+
 
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
