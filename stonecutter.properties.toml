@@ -6,20 +6,20 @@ loomx.loom_version = "1.20.2"
 [fabric."1.21.11"]
 mod.mc_compat = "1.21.11"
 deps.fabric_api = "0.141.7+1.21.11"
-mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor"
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor PostPassFormatMixin"
 
 [fabric."26.1.2"]
 mod.mc_compat = "~26.1"
 deps.fabric_api = "0.155.5+26.1.2"
-mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor"
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor PostPassFormatMixin"
 
 [fabric."26.2"]
-mixins.skip = "LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor"
+mixins.skip = "LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor PostPassFormatMixin"
 mod.mc_compat = "~26.2"
 deps.fabric_api = "0.158.0+26.2"
 
 [fabric."26.3"]
-mixins.skip = "GlTextureAccessor"
+mixins.skip = "GlTextureAccessor PostPassFormatMixin"
 mod.mc_compat = "~26.3"
 deps.fabric_api = "0.169.4+26.3"
 

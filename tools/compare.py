@@ -6,12 +6,14 @@ from PIL import Image, ImageDraw
 import numpy as np
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/versions/'
 v = sys.argv[1]; s = 'suite_iris' if 'iris' in sys.argv[2:] else 'suite'
+s += '_' + os.environ['PM_GFX'] if os.environ.get('PM_GFX') else ''
 base = os.environ.get('PM_BASE', R + '26.2-fabric/build/' + s); cur = R + v + '/build/' + s
 num = re.compile(r'-?\d+(?:\.\d+)?')
 DROP = re.compile(r'\bfps\b|\d ms\b|frames \d+, longest|\d{4}-\d\d-\d\d|\bMB\b')
 
 def key(l): return num.sub('#', re.sub(r'\S+\.(png|mp4|jpg|json)', 'FILE', l))
-def lines(p): return [l.rstrip('\n') for l in open(p, encoding='utf-8', errors='replace')]
+NOISE = re.compile(r'@[0-9a-f]{6,8}\b|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|game tick \d+')
+def lines(p): return [NOISE.sub('ID', l.rstrip('\n')) for l in open(p, encoding='utf-8', errors='replace')]
 def name(f): return re.sub(r"\d{8}_\d{6}|\d{4}-\d\d-\d\d_[\d.]+", "T", os.path.basename(f))
 def pics(d): return {name(f) + "#" + str(i): f for i, f in seq(d)}
 def seq(d):
