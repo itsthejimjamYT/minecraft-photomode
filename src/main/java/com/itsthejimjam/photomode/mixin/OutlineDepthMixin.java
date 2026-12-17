@@ -59,9 +59,14 @@ public abstract class OutlineDepthMixin extends net.minecraft.client.renderer.Re
 	}
 
 	/^ the outline type is made by a lambda of the class's static OUTLINE function (its name as the game files have it:
-	   Fabric's intermediary name, NeoForge's / Forge's Mojang name; Forge 47's refmap turns that into SRG m_285705_) ^/
+	   Fabric's intermediary name, NeoForge's / Forge's Mojang name). Forge 47 runs with SRG names and its refmap has no
+	   entry for a lambda (the release jar failed: "could not find any targets matching lambda$static$0"), so both names
+	   are given there: the Mojang one for the test run, SRG m_285705_ (read from Forge 47.4.29's client-srg jar:
+	   (ResourceLocation, CullStateShard) -> RenderType, the OUTLINE function) for the game ^/
 	//? if fabric {
 	@org.spongepowered.asm.mixin.injection.Redirect(method = "method_34844", at = @At(value = "FIELD",
+	//?} else if forge && <1.20.2 {
+	/^@org.spongepowered.asm.mixin.injection.Redirect(method = {"lambda$static$0", "m_285705_"}, at = @At(value = "FIELD",^/
 	//?} else
 	/^@org.spongepowered.asm.mixin.injection.Redirect(method = "lambda$static$0", at = @At(value = "FIELD",^/
 			target = "Lnet/minecraft/client/renderer/RenderType$CompositeRenderType;NO_DEPTH_TEST:Lnet/minecraft/client/renderer/RenderStateShard$DepthTestStateShard;"))

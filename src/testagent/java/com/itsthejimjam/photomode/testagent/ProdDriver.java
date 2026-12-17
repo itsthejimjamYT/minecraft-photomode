@@ -1,0 +1,189 @@
+package com.itsthejimjam.photomode.testagent;
+
+import java.lang.instrument.Instrumentation;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+
+/**
+ * Release-jar smoke test (tools/prodtest.sh, agent argument "drive"): the game runs with only the released mod, so the
+ * steps are driven from here, through photo mode's own classes by reflection (their names are the same in every
+ * production jar; the game's own members are not, so the game is only looked at by class names and field types, with
+ * Fabric's intermediary class names before 26.1: class_638 ClientLevel, class_746 LocalPlayer, class_442 TitleScreen,
+ * read from Loom's 1.20.1 mappings).
+ * Steps: the title screen and a world are seen, photo mode opens, the camera goes to a set place, the focus distance is
+ * read, one photo is taken and saved; then the game ends. Every step says "[pmprod] ..." in the log.
+ */
+final class ProdDriver {
+	private static final String PM = "com.itsthejimjam.photomode.";
+	private static Instrumentation inst;
+	private static ClassLoader modLoader;
+	private static int state, wait, ticks;
+	private static String lastScreen = "";
+	private static boolean titleSeen;
+	private static java.io.File photoBefore;
+	private static double[] pose;
+
+	private ProdDriver() {
+	}
+
+	static void start(Instrumentation instrumentation, String args) {
+		inst = instrumentation;
+		pose = new double[] {0.5, 201.6, -6.0, 0.0, 4.0};   // as FOCUS's focus-point step (FocusSteps)
+		for (String a : args.split(",")) {
+			if (a.startsWith("pose=")) {
+				String[] p = a.substring(5).split(":");
+				for (int i = 0; i < p.length && i < 5; i++) {
+					pose[i] = Double.parseDouble(p[i]);
+				}
+			}
+		}
+		Thread t = new Thread(ProdDriver::attach, "pmprod-attach");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void say(String s) {
+		System.out.println("[pmprod] " + s);
+	}
+
+	/** Waits for photo mode's Loader class, opens its package to this agent and adds a tick callback through it. */
+	private static void attach() {
+		try {
+			Class<?> loaderClass = null;
+			while (loaderClass == null) {
+				Thread.sleep(500);
+				for (Class<?> c : inst.getAllLoadedClasses()) {
+					if (c.getName().equals(PM + "Photomode") && c.getClassLoader() != null) {
+						loaderClass = Class.forName(PM + "Loader", false, c.getClassLoader());
+						break;
+					}
+				}
+			}
+			modLoader = loaderClass.getClassLoader();
+			Module mod = loaderClass.getModule();
+			if (mod.isNamed()) {   // Forge / NeoForge: the mod is a module; its packages opened to this agent only
+				Module me = ProdDriver.class.getModule();
+				for (String pkg : new String[] {"com.itsthejimjam.photomode"}) {
+					inst.redefineModule(mod, Set.of(), Map.of(), Map.of(pkg, Set.of(me)), Set.of(), Map.of());
+				}
+			}
+			say("photo mode's classes found (" + (mod.isNamed() ? "module " + mod.getName() : "class path") + ")");
+			// Photomode.init() has added its own callbacks by the time its class is used; ours comes after them
+			Thread.sleep(2000);
+			Method tickStart = loaderClass.getDeclaredMethod("tickStart", Consumer.class);
+			tickStart.setAccessible(true);
+			Consumer<Object> tick = ProdDriver::tick;
+			tickStart.invoke(null, tick);
+			say("tick callback added");
+		} catch (Throwable e) {
+			say("FAIL: could not attach: " + e);
+			e.printStackTrace();
+		}
+	}
+
+	private static Object call(String cls, String name, Object... args) throws Exception {
+		Class<?> c = Class.forName(PM + cls, true, modLoader);
+		for (Method m : c.getDeclaredMethods()) {
+			if (m.getName().equals(name) && m.getParameterCount() == args.length) {
+				m.setAccessible(true);
+				return m.invoke(null, args);
+			}
+		}
+		throw new NoSuchMethodException(cls + "." + name + "/" + args.length);
+	}
+
+	private static Object field(String cls, String name) throws Exception {
+		Field f = Class.forName(PM + cls, true, modLoader).getDeclaredField(name);
+		f.setAccessible(true);
+		return f.get(null);
+	}
+
+	/** The Minecraft object's field whose type is the named game class (names of the game's members differ by loader). */
+	private static Object byType(Object mc, String... typeNames) throws Exception {
+		java.util.List<String> names = java.util.List.of(typeNames);
+		for (Class<?> c = mc.getClass(); c != null; c = c.getSuperclass()) {
+			for (Field f : c.getDeclaredFields()) {
+				if (names.contains(f.getType().getName())) {
+					f.setAccessible(true);
+					return f.get(mc);
+				}
+			}
+		}
+		throw new NoSuchFieldException("a field of type " + names);
+	}
+
+	private static void tick(Object mc) {
+		ticks++;
+		try {
+			Object screen = call("Mc", "screen");
+			String name = screen == null ? "none" : screen.getClass().getName();
+			if (!name.equals(lastScreen)) {
+				say("screen: " + name);
+				lastScreen = name;
+				titleSeen |= name.endsWith(".TitleScreen") || name.equals("net.minecraft.class_442");   // Fabric before 26.1: intermediary names
+			}
+			if (wait > 0) {
+				wait--;
+				return;
+			}
+			switch (state) {
+				case 0 -> {   // a world: the game's level and player are there
+					if (byType(mc, "net.minecraft.client.multiplayer.ClientLevel", "net.minecraft.class_638") != null
+							&& byType(mc, "net.minecraft.client.player.LocalPlayer", "net.minecraft.class_746") != null && screen == null) {
+						say("in a world after " + ticks + " ticks; title screen seen " + titleSeen);
+						state = 1;
+						wait = 60;
+					}
+				}
+				case 1 -> {
+					call("FilterSession", "enter");
+					say("photo mode open: " + call("FilterSession", "isActive"));
+					call("FreeCam", "goTo", pose[0], pose[1], pose[2], (float) pose[3], (float) pose[4], 0.0f);
+					state = 2;
+					wait = 60;
+				}
+				case 2 -> {
+					say(String.format(java.util.Locale.ROOT, "focus distance: held %.2f, last measured %.2f",
+							((Number) call("AutoFocus", "held")).floatValue(), ((Number) field("AutoFocus", "lastMeasured")).floatValue()));
+					photoBefore = (java.io.File) call("PhotoCapture", "lastSavedFile");
+					call("PhotoCapture", "request");
+					state = 3;
+					wait = 0;
+				}
+				case 3 -> {
+					java.io.File f = (java.io.File) call("PhotoCapture", "lastSavedFile");
+					if (f != null && !f.equals(photoBefore) && f.isFile() && f.length() > 0) {
+						say("photo saved: " + f.getName() + " (" + f.length() + " bytes)");
+						end(0);
+					} else if (ticks > 20 * 60 * 6) {
+						say("FAIL: no photo saved");
+						end(1);
+					}
+				}
+				default -> {
+				}
+			}
+		} catch (Throwable e) {
+			say("FAIL: " + e);
+			e.printStackTrace();
+			end(1);
+		}
+	}
+
+	private static void end(int code) {
+		state = 99;
+		say("done, ending the game (" + code + ")");
+		Thread t = new Thread(() -> {
+			try {
+				Thread.sleep(1500);
+			} catch (InterruptedException e) {
+				// ends anyway
+			}
+			Runtime.getRuntime().halt(code);   // test-only end: no world save needed (a copy)
+		}, "pmprod-end");
+		t.start();
+	}
+}

@@ -70,6 +70,9 @@ extra["pm.triangle"] = false
 extra["pm.spirv"] = false
 // The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.2): not part of newer versions.
 if (sc.current.parsed >= "1.21.5") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }   // the GPU stand-ins serve up to 1.21.4
+// Stand-ins for still older versions (see docs/porting-notes.md): GuiGraphics before 1.20, the registries before 1.19.3.
+if (sc.current.parsed >= "1.20") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/GuiGraphics.java") }
+if (sc.current.parsed >= "1.19.3") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/BuiltInRegistries.java", "com/itsthejimjam/photomode/legacy/Registries.java", "com/itsthejimjam/photomode/legacy/Joml.java", "com/itsthejimjam/photomode/legacy/DataValue.java") }
 
 apply(from = rootProject.file("gradle/resources.gradle.kts"))
 // the refmap is named in the mixin list (Mixin finds it only that way)
@@ -87,6 +90,8 @@ tasks.named("createMinecraftArtifacts") {
 tasks.withType<Jar>().configureEach {
 	from(rootProject.file("LICENSE")) { rename { "${it}_photomode" } }
 }
+// Forge 47 finds a mod's mixins only in its jar's manifest (the dev run names them on the command line instead)
+tasks.named<Jar>("jar") { manifest { attributes("MixinConfigs" to "photomode.mixins.json") } }
 
 // Background test client, as build.neoforge.gradle.kts (test mod photomode_test on our harness, run folder
 // build/run/clientGameTest). In the dev run the game has Mojang's names, so no refmap is needed for the test mixins.
@@ -95,8 +100,24 @@ val gametest = sourceSets.create("gametest") {
 	compileClasspath += sourceSets.main.get().output
 	runtimeClasspath += sourceSets.main.get().output
 }
+// Shader-mod test runs (tools/bgtest.sh iris): other Forge mods (Oculus, Embeddium) ship with SRG names and the dev run
+// has Mojang's, so their jars, put in build/run/clientGameTest/mods_srg, join the test run remapped by ModDevGradle
+val srgMods = file("build/run/clientGameTest/mods_srg")
+// (ModDevGradle 2.0.150's remapping configuration refuses plain files, so each jar is remapped by its RemapJar task)
+srgMods.listFiles { f -> f.name.endsWith(".jar") }?.sortedBy { it.name }?.forEach { jar ->
+	val remap = tasks.register<net.neoforged.moddevgradle.legacyforge.tasks.RemapJar>("remapSrgMod_" + jar.nameWithoutExtension.replace(Regex("[^A-Za-z0-9]"), "_")) {
+		input.set(jar)
+		obfuscation.configureSrgToNamedOperation(remapOperation)
+		libraries.from(configurations["gametestCompileClasspath"])
+		destinationDirectory.set(layout.buildDirectory.dir("mods_named"))
+		archiveFileName.set(jar.name)
+	}
+	dependencies { "gametestRuntimeOnly"(files(remap.flatMap { it.archiveFile })) }
+}
 dependencies {   // the test mixins use MixinExtras too (the main jar carries it only inside, jar-in-jar)
 	"gametestCompileOnly"("io.github.llamalad7:mixinextras-common:$mixinExtras")
+	// the test run's classpath is the gametest set's: MixinExtras (a Forge mod there) must be on it to start
+	"gametestRuntimeOnly"("io.github.llamalad7:mixinextras-forge:$mixinExtras")
 }
 legacyForge {
 	addModdingDependenciesTo(gametest)
@@ -131,9 +152,25 @@ tasks.named("runClientGameTest") {
 tasks.named<ProcessResources>("processGametestResources") {
 	exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
 }
+// Forge 47 leaves a mod's assets out without a pack.mcmeta ("Missing metadata in pack mod:photomode"): one per mod, with
+// the game's own pack format (1.20.1's version.json: resource 15, data 15)
+val packFormat = mapOf("1.20.1" to 15)[sc.current.version] ?: error("pack format of ${sc.current.version} not looked up")
+for ((task, desc) in listOf("processResources" to "Photo Mode", "processGametestResources" to "Photo Mode tests")) {
+	val dir = layout.buildDirectory.dir("pack-mcmeta/$task")
+	val write = tasks.register("${task}PackMeta") {
+		outputs.dir(dir)
+		doLast {
+			val f = dir.get().file("pack.mcmeta").asFile
+			f.parentFile.mkdirs()
+			f.writeText("{\"pack\": {\"description\": \"$desc\", \"pack_format\": $packFormat}}\n")
+		}
+	}
+	tasks.named<ProcessResources>(task) { from(write) }
+}
 
 System.getenv("PM_JAVA")?.let { home ->
-	tasks.withType<JavaExec>().configureEach { setExecutable("$home/bin/java.exe") }
+	// ModDevGradle gives the run a Java 17 launcher: cleared, or Gradle refuses the two together
+	tasks.withType<JavaExec>().configureEach { javaLauncher.set(null as JavaLauncher?); setExecutable("$home/bin/java.exe") }
 }
 
 // Every version's jar in build/libs/<mod version>: the remapped jar with MixinExtras inside.

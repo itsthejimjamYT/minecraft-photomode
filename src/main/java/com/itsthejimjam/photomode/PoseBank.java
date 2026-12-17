@@ -235,7 +235,10 @@ public final class PoseBank {
 		if (mc.player != null && level != null) {
 			EntityRenderer pr = mc.getEntityRenderDispatcher().getRenderer(mc.player);
 			net.minecraft.world.entity.LivingEntity pe = new net.minecraft.client.player.RemotePlayer(level,
-					new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Pose")) {
+					new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Pose")
+					//? if >=1.19 && <1.19.3
+					/^, null^/
+					) {
 				@Override
 				public int getTicksUsingItem() {
 					return probe.ticksUsing;
@@ -269,8 +272,9 @@ public final class PoseBank {
 			arm(out, src, pr, pe, "Crossbow Charge", HumanoidModel.ArmPose.CROSSBOW_CHARGE, 12);
 			arm(out, src, pr, pe, "Crossbow Aim", HumanoidModel.ArmPose.CROSSBOW_HOLD, 0);
 			arm(out, src, pr, pe, "Spyglass", HumanoidModel.ArmPose.SPYGLASS, 0);
-			arm(out, src, pr, pe, "Horn", HumanoidModel.ArmPose.TOOT_HORN, 0);
-			arm(out, src, pr, pe, "Brush", HumanoidModel.ArmPose.BRUSH, 10);
+			/^ the horn came in 1.19, the brush in 1.20: by name, left out where the game has none ^/
+			arm(out, src, pr, pe, "Horn", armPose("TOOT_HORN"), 0);
+			arm(out, src, pr, pe, "Brush", armPose("BRUSH"), 10);
 		}
 		Map<EntityType<?>, EntityRenderer<?>> renderers = ((EntityRenderDispatcherAccessor) mc.getEntityRenderDispatcher())
 				.photomode$renderers();
@@ -340,8 +344,21 @@ public final class PoseBank {
 		s.walkSpeed = 1.0f;
 	}
 
+	/^ The arm pose of that name, or null where this version of the game has none. ^/
+	private static HumanoidModel.ArmPose armPose(String name) {
+		for (HumanoidModel.ArmPose p : HumanoidModel.ArmPose.values()) {
+			if (p.name().equals(name)) {
+				return p;
+			}
+		}
+		return null;
+	}
+
 	private static void arm(List<Entry> out, String src, EntityRenderer<?> r, net.minecraft.world.entity.LivingEntity e,
 			String label, HumanoidModel.ArmPose pose, int ticks) {
+		if (pose == null) {
+			return;
+		}
 		add(out, src, r, e, label, s -> {
 			s.rightArmPose = pose;
 			s.ticksUsing = ticks;

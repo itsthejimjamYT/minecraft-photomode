@@ -59,8 +59,11 @@ public class TestItems {
 		/*// Before 1.21.2 an item's looks come from its id (the models in assets/othermod/models/item, whose parents are the
 		// golden sword's and helmet's), and only an ArmorItem is worn on the head and drawn there: one of gold's material.
 		add.accept(sword, () -> new Item(new Item.Properties()));
+		//? if >=1.19.4 {
 		add.accept(helmet, () -> new net.minecraft.world.item.ArmorItem(net.minecraft.world.item.ArmorMaterials.GOLD,
 				net.minecraft.world.item.ArmorItem.Type.HELMET, new Item.Properties()));
+		//?} else
+		/^add.accept(helmet, () -> new net.minecraft.world.item.ArmorItem(net.minecraft.world.item.ArmorMaterials.GOLD, net.minecraft.world.entity.EquipmentSlot.HEAD, new Item.Properties()));^/
 		*///?}
 	}
 

@@ -47,6 +47,9 @@ extra["pm.triangle"] = sc.current.parsed >= "26.4"
 extra["pm.spirv"] = sc.current.parsed >= "26.3"
 // The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.2): not part of newer versions.
 if (sc.current.parsed >= "1.21.5") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }   // the GPU stand-ins serve up to 1.21.4
+// Stand-ins for still older versions (see docs/porting-notes.md): GuiGraphics before 1.20, the registries before 1.19.3.
+if (sc.current.parsed >= "1.20") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/GuiGraphics.java") }
+if (sc.current.parsed >= "1.19.3") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/BuiltInRegistries.java", "com/itsthejimjam/photomode/legacy/Registries.java", "com/itsthejimjam/photomode/legacy/Joml.java", "com/itsthejimjam/photomode/legacy/DataValue.java") }
 
 apply(from = rootProject.file("gradle/resources.gradle.kts"))
 
@@ -102,6 +105,11 @@ tasks.named("runClientGameTest") {
 }
 tasks.named<ProcessResources>("processGametestResources") {
 	exclude("fabric.mod.json", "META-INF/mods.toml")
+}
+// NeoForge 20.4's loader (FML 2) reads META-INF/mods.toml, with the same keys ([[mixins]], type = "required" read
+// in its ModFileParser / ModInfo); neoforge.mods.toml from 20.5
+if (sc.current.parsed < "1.20.5") listOf("processResources", "processGametestResources").forEach { t ->
+	tasks.named<ProcessResources>(t) { rename("neoforge\\.mods\\.toml", "mods.toml") }
 }
 
 // PM_JAVA=<java folder>: the test client runs on that Java (what players of the version have).
