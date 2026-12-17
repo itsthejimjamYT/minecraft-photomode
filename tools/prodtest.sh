@@ -14,7 +14,8 @@ export JAVA_HOME="/e/Claude/shared-tools/jdk/jdk-25.0.5+8" GRADLE_USER_HOME="E:/
 PY=/e/Claude/shared-tools/python312/python.exe
 P=/e/Claude/Minecraft/_scratch/prod/$V; G=$P/game
 [ -d $P/versions ] || { echo "not installed: $P (run the loader's installer there first)"; exit 2; }
-JAVA="${PM_JAVA:-C:/Program Files/Eclipse Adoptium/jdk-21.0.12.8-hotspot}/bin/java.exe"
+J21="C:/Program Files/Eclipse Adoptium/jdk-21.0.12.8-hotspot"; case $V in 26.*) J21=E:/Claude/shared-tools/jdk/jdk-25.0.5+8 ;; esac   # 26.x needs Java 25
+JAVA="${PM_JAVA:-$J21}/bin/java.exe"
 # the version the installer made: the one that inherits from the plain game (Fabric / Forge / NeoForge)
 VID=$(cd $P/versions && for d in */; do d=${d%/}; grep -q '"inheritsFrom"' "$d/$d.json" 2>/dev/null && echo "$d"; done | head -1)
 [ -n "$VID" ] || { echo "no loader version in $P/versions"; exit 2; }
@@ -32,13 +33,12 @@ mkdir -p $G/mods $G/config $G/saves; rm -f $G/mods/*.jar; rm -rf $G/screenshots 
 case $V in *-fabric) FAPI=$(grep -A3 "^\[fabric.\"${V%-fabric}\"\]" stonecutter.properties.toml | grep -oE 'deps.fabric_api = "[^"]+"' | cut -d'"' -f2)
   F=$(find $GRADLE_USER_HOME/caches/modules-2/files-2.1/net.fabricmc.fabric-api/fabric-api/$FAPI -name "fabric-api-$FAPI.jar" | head -1)
   [ -f "$F" ] || { echo "Fabric API $FAPI not in the Gradle cache"; exit 2; }; cp "$F" $G/mods/ ;; esac
-cp -r "versions/$V/build/run/clientGameTest/saves/New World" "$G/saves/pmprod" || { echo "no dev test world for $V"; exit 2; }
+W=${PM_WORLD:-versions/$V/build/run/clientGameTest/saves/New World}; cp -r "$W" "$G/saves/pmprod" || { echo "no dev test world for $V"; exit 2; }
 rm -f "$G/saves/pmprod/session.lock"
-printf 'earlyWindowControl = false\n' > $G/config/fml.toml   # Forge / NeoForge: their own early window off
+printf 'earlyWindowControl = false\nversionCheck = false\n' > $G/config/fml.toml   # Forge / NeoForge: their own early window off
 printf 'soundCategory_master:0.0\nonboardAccessibility:false\npauseOnLostFocus:false\nfullscreen:false\nnarrator:0\njoinedFirstServer:true\nskipMultiplayerWarning:true\ntutorialStep:none\n' > $G/options.txt
 rm -f $P/fetched.txt
 ASSETS=$(cygpath -m $GRADLE_USER_HOME/caches/neoformruntime/assets)
-case $V in *-fabric) ASSETS=$(cygpath -m $GRADLE_USER_HOME/caches/fabric-loom/assets) ;; esac
 MAIN=$($PY tools/prodlaunch.py "$(cygpath -m $P)" "$VID" "$(cygpath -m $G)" "$ASSETS" "$JAVA" "$(cygpath -m $P/agent/agent.jar)" \
   "hide,drive" "$(cygpath -m $P/args.txt)" --quickPlaySingleplayer pmprod) || exit 2
 [ -f $P/fetched.txt ] && { echo "files fetched for the launch:"; cat $P/fetched.txt; }
