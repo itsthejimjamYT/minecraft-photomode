@@ -15,6 +15,7 @@ layout(std140) uniform DofConfig {
     float UseLocked;
     float Quality;         // share of the blur samples taken: 1 in a photo, less in the live view
     vec4  Tilt;            // unused here (tilt lens) — kept so the block matches the DoF pass
+    vec4 DepthMap;
 };
 
 in vec2 texCoord;
