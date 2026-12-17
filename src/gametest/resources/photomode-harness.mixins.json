@@ -15,6 +15,7 @@
 		"LevelDataMixin",
 		"MainMixin",
 		"MouseAccess",
+		"NeoRegistrySyncMixin",
 		"OptionsMixin",
 		"ScreenAccess",
 		"ServerMixin",
