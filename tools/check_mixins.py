@@ -14,7 +14,7 @@ jars = sys.argv[2:] or patched or [p for p in glob.glob('E:/Claude/Minecraft/.gr
     or glob.glob('E:/Claude/Minecraft/.gradle-home/caches/fabric-loom/' + mc + '/**/minecraft-merged*.jar', recursive=True)
 gen = f'{root}/versions/{ver}/build/generated/stonecutter/main/java'
 src = gen if os.path.isdir(gen) else root + '/src/main/java'
-skip = open(root + '/versions/' + ver + '/build/resources/main/photomode.mixins.json', encoding='utf-8').read()
+skip = open(next(p for p in (f'{root}/versions/{ver}/build/resources/main/photomode.mixins.json', f'{root}/versions/{ver}/build/sourceSets/main/photomode.mixins.json') if os.path.exists(p)), encoding='utf-8').read()   # Forge: one folder per source set
 cache = {}
 def load(cls):
     """{(name, desc): code} of a class, None when missing"""

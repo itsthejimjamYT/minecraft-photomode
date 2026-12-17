@@ -89,6 +89,13 @@ val gametest = sourceSets.create("gametest") {
 // source set's classpath: so the test run is runGametestClient, and Mixin finds the test lists on its classpath.
 // (FG7 refuses a second minecraft.dependency, so the gametest configuration extends main's.)
 configurations["gametestImplementation"].extendsFrom(configurations.implementation.get())
+// Forge finds a dev mod by the mods.toml in a classpath folder and takes only that folder: classes and resources of
+// a source set go into one folder (as the FG7 MDK does), or the classes load outside the game's layer.
+sourceSets.configureEach {
+	val dir = layout.buildDirectory.dir("sourceSets/$name")
+	output.setResourcesDir(dir)
+	java.destinationDirectory = dir
+}
 tasks.named<ProcessResources>("processGametestResources") {
 	exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
 }
