@@ -97,6 +97,20 @@ val gametest = sourceSets.create("gametest") {
 	compileClasspath += sourceSets.main.get().output
 	runtimeClasspath += sourceSets.main.get().output
 }
+// Shader-mod test runs (tools/bgtest.sh iris): other Forge mods (Oculus, Embeddium) ship with SRG names and the dev run
+// has Mojang's, so their jars, put in build/run/clientGameTest/mods_srg, join the test run remapped by ModDevGradle
+val srgMods = file("build/run/clientGameTest/mods_srg")
+// (ModDevGradle 2.0.150's remapping configuration refuses plain files, so each jar is remapped by its RemapJar task)
+srgMods.listFiles { f -> f.name.endsWith(".jar") }?.sortedBy { it.name }?.forEach { jar ->
+	val remap = tasks.register<net.neoforged.moddevgradle.legacyforge.tasks.RemapJar>("remapSrgMod_" + jar.nameWithoutExtension.replace(Regex("[^A-Za-z0-9]"), "_")) {
+		input.set(jar)
+		obfuscation.configureSrgToNamedOperation(remapOperation)
+		libraries.from(configurations["gametestCompileClasspath"])
+		destinationDirectory.set(layout.buildDirectory.dir("mods_named"))
+		archiveFileName.set(jar.name)
+	}
+	dependencies { "gametestRuntimeOnly"(files(remap.flatMap { it.archiveFile })) }
+}
 dependencies {   // the test mixins use MixinExtras too (the main jar carries it only inside, jar-in-jar)
 	"gametestCompileOnly"("io.github.llamalad7:mixinextras-common:$mixinExtras")
 	// the test run's classpath is the gametest set's: MixinExtras (a Forge mod there) must be on it to start
