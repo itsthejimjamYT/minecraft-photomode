@@ -26,7 +26,10 @@ JAR=$(ls versions/$V/build/libs/*.jar | grep -vE 'sources|dev|slim' | head -1)
 [ -f "$JAR" ] || { echo "no release jar in versions/$V/build/libs"; exit 2; }
 ASM=$(find $GRADLE_USER_HOME/caches/modules-2/files-2.1/org.ow2.asm/asm/9.9.1 -name 'asm-9.9.1.jar' | head -1)
 rm -rf $P/agent; mkdir -p $P/agent/x
-(cd $P/agent/x && unzip -qo "$(cygpath -w $ASM)" -x 'META-INF/*' && unzip -qo "$(cygpath -w $OLDPWD/versions/1.20.1-forge/build/pmagent/pm-nodialogs.jar)" -x 'META-INF/*')
+# Fabric puts its own ASM on the class path and stops on a second copy ("duplicate ASM classes"): the agent uses
+# that one there; Forge / NeoForge keep ASM on the module path, so the agent brings its own
+case $V in *-fabric) ASM_IN=false;; *) ASM_IN=true;; esac
+(cd $P/agent/x && { $ASM_IN && unzip -qo "$(cygpath -w $ASM)" -x 'META-INF/*' || true; } && unzip -qo "$(cygpath -w $OLDPWD/versions/1.20.1-forge/build/pmagent/pm-nodialogs.jar)" -x 'META-INF/*')
 printf 'Premain-Class: com.itsthejimjam.photomode.testagent.NoDialogs\nCan-Redefine-Classes: true\n' > $P/agent/manifest.txt
 "$JAVA_HOME/bin/jar" cfm "$(cygpath -w $P/agent/agent.jar)" "$(cygpath -w $P/agent/manifest.txt)" -C "$(cygpath -w $P/agent/x)" .
 # the game folder: only our jar (+ Fabric API), the test world, quiet settings, no early window
