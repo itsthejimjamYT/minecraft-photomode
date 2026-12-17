@@ -190,6 +190,19 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   authlib 6 (`fetchProfile`, no `Agent`; 1.20.1 authlib 4), `ServerData.Type`, `checkForBackupAndLoad`,
   `disconnect(Screen)` (no clearLevel). Window: all five create the window only through `glfwCreateWindow` in Window
   (no show / focus calls in the jars), so BackgroundWindowMixin covers them.
+- **Found in runs:** LivingEntity.getItemBySlot is abstract before 1.21.5 (DrawnGearMixin failed at start on 1.21.4;
+  check_mixins now reports injections into methods with no body). KeyMapping.MAP holds ONE mapping per key up to
+  1.21.8 (a list in 1.21.10): KeyShareMixin is on for Fabric below 1.21.10, else P (Social Interactions) never opens
+  photo mode. 1.21.5 .. 1.21.9 name the full-screen vertex shader `minecraft:post/screenquad` (a quad with the
+  SamplerInfo block, drawIndexed); `core/screenquad` (a triangle) from 1.21.10: the post_effect files are rewritten
+  at build time (`pm.postQuad`, gradle/resources.gradle.kts). 1.21.8's `copyTextureToBuffer` with a region rejects a
+  buffer smaller than the whole texture.
+- **1.21.8 OPEN: every depth sample in the mod's post chains reads 0** (focus 0.15 m everywhere, whole picture blurred)
+  while colour inputs work and exposure matches 26.2. Checked: the projection taken by CameraTileMixin is right
+  (ordinal 0 is the drawn one; the second getProjectionMatrix is the culling one); PostPass / TargetInput / sampler
+  naming / texture creation / copyTextureToBuffer are the same bytecode as 1.21.10, where depth works. Not checked
+  yet: whether the main depth is attached to the framebuffer of a pass that samples it (post/screenquad writes z
+  0.2), and the depth format of the main target in 1.21.8.
 
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
