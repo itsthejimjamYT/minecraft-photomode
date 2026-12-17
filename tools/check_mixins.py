@@ -87,12 +87,12 @@ for f, listed in files:
                 if want != got: print(f'!! {n}: field {c}.{nm} is a {want} there, not {got}'); bad += 1
             ok = nm in fields if isfield else nm == '<init>' or any(k[0] == nm for k in m)
             if not ok: print(f'!! {n}: {kind} {"field" if isfield else "method"} {c}.{nm} missing'); bad += 1
-        # handler parameters of @Inject with no captured locals: the target's own, then the callback
-        for a in re.finditer(r'@(?:[\w.]+\.)?Inject\((.*?)\)\s*\n\s*(?:private|public|protected|static)[^(]*\((.*?)\)\s*\{', s, re.S):
+        # handler parameters of @Inject (no captured locals) and @WrapMethod: the target's own, then the callback
+        for a in re.finditer(r'@(?:[\w.]+\.)?(?:Inject|WrapMethod)\((.*?)\)\s*\n\s*(?:private|public|protected|static)[^(]*\((.*?)\)\s*\{', s, re.S):
             ps = [x.strip() for x in re.sub(r'@\w+(\([^)]*\))?\s*', '@', re.sub(r'<[^<>]*(<[^<>]*>)?[^<>]*>', '', a.group(2))).split(',')]
             ps = [x for x in ps if x and not x.startswith('@')]; own = []
             for x in ps:
-                if 'CallbackInfo' in x: break
+                if 'CallbackInfo' in x or re.search(r'\bOperation\b', x): break
                 own.append(x.split()[-2].split('.')[-1])
             if not own: continue
             w = re.search(r'method\s*=\s*\{?\s*"([^"]*)"', a.group(1), re.S).group(1); name = w.split('(')[0]

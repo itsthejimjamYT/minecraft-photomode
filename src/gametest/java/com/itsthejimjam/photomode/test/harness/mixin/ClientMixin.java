@@ -91,7 +91,7 @@ public class ClientMixin {
 			java.util.Optional<net.minecraft.world.level.gamerules.GameRules> rules, boolean newWorld, Operation<Void> original) {
 		pm$deferInTask(() -> original.call(access, packs, stem, rules, newWorld));
 	}
-	//?} else if >=1.21 {
+	//?} else if >=1.20.4 {
 	/*@WrapMethod(method = "doWorldLoad")
 	private void pm$deferWorldLoad(net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess access,
 			net.minecraft.server.packs.repository.PackRepository packs, net.minecraft.server.WorldStem stem, boolean newWorld,
