@@ -24,6 +24,9 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+//? if >=26.4 {
+/^import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
+^///?} else
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent;
@@ -101,12 +104,18 @@ public final class Loader {
 			e.registerCategory(Photomode.CATEGORY);
 			KEYS.forEach(e::register);
 		});
+		//? if >=26.4 {
+		/^modBus.addListener(RegisterHudLayersEvent.class, e -> {   // 26.4: HudLayer.render(graphics), no delta
+			for (int i = 0; i < HUDS.size(); i++) e.registerAboveAll(HUD_IDS.get(i), HUDS.get(i)::accept);
+		});
+		^///?} else {
 		modBus.addListener(RegisterGuiLayersEvent.class, e -> {
 			for (int i = 0; i < HUDS.size(); i++) {
 				Consumer<GuiGraphicsExtractor> draw = HUDS.get(i);
 				e.registerAboveAll(HUD_IDS.get(i), (gr, delta) -> draw.accept(gr));
 			}
 		});
+		//?}
 	}
 
 	static KeyMapping key(KeyMapping mapping) {
