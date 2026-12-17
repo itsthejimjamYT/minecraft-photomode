@@ -10,7 +10,7 @@ val javaVersion = if (sc.current.parsed >= "26.1") 25 else if (sc.current.parsed
 // Loom puts LWJGL 3.3.2 on the class path when Gradle's own Java is 19 or later and the game's LWJGL is older (1.20.1:
 // 3.3.1). The real game runs 3.3.1 (the launcher gives it Java 17), and Sodium 0.5.13 refuses any other LWJGL at start
 // (a message box). Loom reads the Java it plans for from this property: 17, as the launcher.
-if (sc.current.parsed >= "1.20" && sc.current.parsed < "1.20.2") extra["fabric.loom.runtimeJavaCompatibilityVersion"] = "17"
+if (sc.current.parsed < "1.20.2") extra["fabric.loom.runtimeJavaCompatibilityVersion"] = "17"
 
 dependencies {
 	minecraft("com.mojang:minecraft:${sc.current.version}")
