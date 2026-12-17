@@ -286,6 +286,11 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   It must be cleared in `gradle.taskGraph.whenReady` (in doFirst it is final already), and only for the Forge
   project's own tasks: the graph holds every version's tasks, and touching Fabric's (Loom finalizes it) failed every
   Fabric run ("Failed to notify task execution graph listener").
+- **Dark first photos (1.21.8 SWING twice, 1.21.4 GEAR once; brightness 112 / 99 against 138 / 157): not the
+  mod.** The game's own picture with photo mode off (0_plain) already has the brick wall and the floor before it
+  black with a hard edge: the sky light of the area buildScene fills had not reached the client. PhotomodeClientTest
+  now waits (up to 600 ticks) until six open-sky points read sky light 15, logs "[pmtest-setup] sky light ... after N
+  more ticks" when it had to wait, and notes it in the report only if it never came.
 - **Iris 6.01 instead of 4.17 on 1.21.8 / 1.21.10 (the OPEN item above): found on multiversion** (new textures are
   AddressMode.REPEAT on 1.21.5 .. 1.21.10, so the click at u = 1.0 read the left edge of our depth copy; Mc.edges()).
   1.21.8 Iris FOCUS after the merge: gold 4.17.
