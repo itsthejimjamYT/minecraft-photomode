@@ -98,6 +98,7 @@ public final class WorldBuilderImpl implements TestWorldBuilder {
 		Properties p = new Properties();
 		p.setProperty("online-mode", "false");   // connections from localhost without a login
 		p.setProperty("server-ip", "127.0.0.1");   // this computer only (no other network, no firewall question)
+		p.setProperty("white-list", "false");   // 26.3 turned the allow list on by default; the test player is on no list
 		// a free port, not 25565: another test game's server may still be closing there, or a real server running
 		try (java.net.ServerSocket free = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
 			p.setProperty("server-port", String.valueOf(free.getLocalPort()));
