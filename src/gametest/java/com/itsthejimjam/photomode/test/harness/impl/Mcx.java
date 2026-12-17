@@ -252,10 +252,21 @@ public final class Mcx {
 		mc.gameRenderer.render(delta, true);
 		mc.getMainRenderTarget().unbindWrite();
 		done.accept(net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget()));
-		*///?} else {
+		*///?} else if >=1.20.5 {
 		/*mc.getMainRenderTarget().bindWrite(true);
 		mc.gameRenderer.render(partial, net.minecraft.Util.getNanos(), true);
 		mc.getMainRenderTarget().unbindWrite();
+		done.accept(net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget()));
+		*///?} else {
+		/*/^ as Minecraft.runTick: the frame is drawn on a pushed model-view stack (the game's render leaves the stack
+		   moved back 2000 for the GUI; kept, it would push every entity and particle of later frames out of sight) ^/
+		com.mojang.blaze3d.systems.RenderSystem.getModelViewStack().pushPose();
+		com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
+		mc.getMainRenderTarget().bindWrite(true);
+		mc.gameRenderer.render(partial, net.minecraft.Util.getNanos(), true);
+		mc.getMainRenderTarget().unbindWrite();
+		com.mojang.blaze3d.systems.RenderSystem.getModelViewStack().popPose();
+		com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
 		done.accept(net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget()));
 		*///?}
 	}
