@@ -126,6 +126,7 @@ minecraft {
 			args("--mixin.config=photomode.mixins.json", "--mixin.config=photomode-harness.mixins.json",
 				"--mixin.config=photomode-test.mixins.json", "--username", "Player0")
 			systemProperty("pm.harness", "1")
+			jvmArgs("-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8")   // the test lines are read as UTF-8, as NeoForge runs write them
 			jvmArgs("-javaagent:${extra["pm.agentJar"]}")
 			mods {
 				register("photomode") { source(sourceSets.main.get()) }
