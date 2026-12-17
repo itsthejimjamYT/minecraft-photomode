@@ -41,7 +41,7 @@ public class BackgroundWindowMixin {
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_X, -20000);
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_Y, -20000);
 	}
-	//?} else if neoforge && <1.21.11 {
+	//?} else if neoforge && <1.21.10 {
 	/*// NeoForge 21.1: Window's constructor hands the creation to FML (ImmediateWindowHandler.setupMinecraftWindow); with
 	// the early window off that is NeoForge's NoVizFallback, whose glfwCreateWindow takes the hints set here
 	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "<init>", at = @At(value = "INVOKE",
@@ -56,8 +56,8 @@ public class BackgroundWindowMixin {
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_Y, -20000);
 		return original.call(w, h, title, monitor);
 	}
-	*///?} else if forge && <1.20.2 {
-	/*// Forge 47: the same hand-off (its own NoVizFallback); GLFW 3.3 of 1.20.1 has no position hints
+	*///?} else if forge {
+	/*// Forge before 26.1 (47, 60, 61 read): the same hand-off (its own NoVizFallback); GLFW 3.3 of 1.20.1 has no position hints
 	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "<init>", at = @At(value = "INVOKE",
 			target = "Lnet/minecraftforge/fml/loading/ImmediateWindowHandler;setupMinecraftWindow(Ljava/util/function/IntSupplier;Ljava/util/function/IntSupplier;Ljava/util/function/Supplier;Ljava/util/function/LongSupplier;)J"))
 	private long photomodeTest$background(java.util.function.IntSupplier w, java.util.function.IntSupplier h,

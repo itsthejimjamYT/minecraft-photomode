@@ -78,15 +78,18 @@ apply(from = rootProject.file("gradle/resources.gradle.kts"))
 // Forge skips a mod's resources when the mod has no pack.mcmeta ("Missing metadata in pack mod:photomode": no post
 // effects, no textures). The range covers the version's resource and data pack formats (SharedConstants
 // RESOURCE_PACK_FORMAT_MAJOR / DATA_PACK_FORMAT_MAJOR, read from each version's sources).
-val packFormats = mapOf("1.21.11" to (75 to 94), "26.1.2" to (84 to 101), "26.2" to (88 to 107), "26.3" to (97 to 121), "26.4" to (104 to 129))
+val packFormats = mapOf("1.21.4" to (46 to 61), "1.21.8" to (64 to 81), "1.21.10" to (69 to 88), "1.21.11" to (75 to 94), "26.1.2" to (84 to 101), "26.2" to (88 to 107), "26.3" to (97 to 121), "26.4" to (104 to 129))
 val packFormat = packFormats[sc.current.version] ?: error("pack formats for ${sc.current.version} not looked up yet")
 val packMeta = layout.buildDirectory.dir("generated/packmeta")
 val writePackMeta = tasks.register("writePackMeta") {
 	inputs.property("formats", "${packFormat.first}-${packFormat.second}")
 	outputs.dir(packMeta)
 	doLast {
+		// min_format / max_format from 1.21.9; before that one pack_format and a supported_formats range
+		val range = if (sc.current.parsed >= "1.21.9") "\"min_format\": ${packFormat.first},\n\t\t\"max_format\": ${packFormat.second}"
+			else "\"pack_format\": ${packFormat.first},\n\t\t\"supported_formats\": [${packFormat.first}, ${packFormat.second}]"
 		packMeta.get().file("pack.mcmeta").asFile.apply { parentFile.mkdirs() }.writeText(
-			"{\n\t\"pack\": {\n\t\t\"description\": \"Photomode\",\n\t\t\"min_format\": ${packFormat.first},\n\t\t\"max_format\": ${packFormat.second}\n\t}\n}\n")
+			"{\n\t\"pack\": {\n\t\t\"description\": \"Photomode\",\n\t\t$range\n\t}\n}\n")
 	}
 }
 tasks.named<ProcessResources>("processResources") { from(writePackMeta) }

@@ -93,6 +93,10 @@ deps.fabric_api = "0.169.4+26.4.1"
 mod.mc_compat = "[1.21.1,1.21.2)"
 deps.neoforge = "21.1.268"
 
+[neoforge."1.21.10"]
+mod.mc_compat = "[1.21.10,1.21.11)"
+deps.neoforge = "21.10.64"
+
 [neoforge."1.21.11"]
 mod.mc_compat = "[1.21.11,1.22)"
 deps.neoforge = "21.11.48"
@@ -121,6 +125,10 @@ deps.forge = "47.4.29"
 [forge."1.21.1"]
 mod.mc_compat = "[1.21.1,1.21.2)"
 deps.forge = "52.1.21"
+
+[forge."1.21.10"]
+mod.mc_compat = "[1.21.10,1.21.11)"
+deps.forge = "60.1.18"
 
 [forge."1.21.11"]
 mod.mc_compat = "[1.21.11,1.22)"
