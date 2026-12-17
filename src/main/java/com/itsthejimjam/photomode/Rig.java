@@ -90,6 +90,11 @@ public final class Rig {
 
 	// ------------------------------------------------------------------ cutting an arm or leg in two
 
+	/** Before 1.20: a box told which of its six faces it leaves out (bit i, in the order made; mixin/CubeFacesMixin). */
+	public interface Faces {
+		void photomode$skipFaces(int mask);
+	}
+
 	/** How a box was declared: texture offset and size, how much it is drawn bigger than its numbers, mirrored. */
 	private record Spec(int u, int v, float tw, float th, float gx, float gy, float gz, boolean mirror) {
 	}
@@ -100,7 +105,19 @@ public final class Rig {
 
 	private static ModelPart.Cube box(Spec sp, int u, int v, float x, float y, float z, float w, float h, float d,
 			Set<Direction> faces) {
+		//? if >=1.20 {
 		return new ModelPart.Cube(u, v, x, y, z, w, h, d, sp.gx, sp.gy, sp.gz, sp.mirror, sp.tw, sp.th, faces);
+		//?} else {
+		/*/^ before 1.20 a box has all six faces, made in this order: east, west, down, up, north, south (CubeFacesMixin) ^/
+		ModelPart.Cube c = new ModelPart.Cube(u, v, x, y, z, w, h, d, sp.gx, sp.gy, sp.gz, sp.mirror, sp.tw, sp.th);
+		Direction[] order = {Direction.EAST, Direction.WEST, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH};
+		int skip = 0;
+		for (int i = 0; i < order.length; i++) {
+			skip |= faces.contains(order[i]) ? 0 : 1 << i;
+		}
+		((Faces) c).photomode$skipFaces(skip);
+		return c;
+		*///?}
 	}
 
 	/** A box's faces: per face its corners as {x, y, z (px, the part's own space), u, v}. */
@@ -370,7 +387,8 @@ public final class Rig {
 				acc(limb).photomode$setCubes(own.get(0));
 				lw.part = new ModelPart(own.get(1), lowerKids);
 				lw.part.setPos(cx, s, cz);
-				lw.part.setInitialPose(PartPose.offset(cx, s, cz));
+				//? if >=1.19
+				lw.part.setInitialPose(PartPose.offset(cx, s, cz));   // (1.18.2 has no initial pose)
 				Map<String, ModelPart> kids = new LinkedHashMap<>(acc(limb).photomode$children());
 				kids.put(lw.name, lw.part);
 				acc(limb).photomode$setChildren(kids);
@@ -470,7 +488,8 @@ public final class Rig {
 			lw.part.setRotation(0.0f, 0.0f, 0.0f);
 			for (ModelPart[] pair : lw.layers) {
 				pair[1].visible = pair[0].visible;
-				pair[1].skipDraw = pair[0].skipDraw;
+				//? if >=1.19
+				pair[1].skipDraw = pair[0].skipDraw;   // (1.18.2 has no skipDraw)
 			}
 		}
 		if (joints == null) {

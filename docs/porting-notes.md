@@ -244,12 +244,66 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   folders is in their `breaks`). `tools/iris_descriptors.py` found no selector without a descriptor in any of the
   1.21.4 / 1.20.6 / 1.20.4 jars (the copies equal the originals, kept in `originals/`). Sodium's nested jars carry a Windows message box (`MessageBox`, `LaunchWarn`) for
   start-up warnings: an Iris run must make sure none can show.
-- **1.21.8 OPEN: every depth sample in the mod's post chains reads 0** (focus 0.15 m everywhere, whole picture blurred)
+- **Camera roll before 1.21:** the camera's axes are forward +z / left +x (forward -z / left -x from 1.21), so
+  FreeCamCameraMixin turns the other way about z there; the view is built from the two angles, not Camera.rotation
+  (1.20.6: `Matrix4f.rotationXYZ`, 1.20.4: PoseStack after `Camera.getXRot`): CameraTileMixin adds the roll there.
+- **1.21.8 depth (was OPEN below): reads right after merging multiversion 9092702** (SCENE's depth view matches 26.2).
+- **1.21.8 was: every depth sample in the mod's post chains reads 0** (focus 0.15 m everywhere, whole picture blurred)
   while colour inputs work and exposure matches 26.2. Checked: the projection taken by CameraTileMixin is right
   (ordinal 0 is the drawn one; the second getProjectionMatrix is the culling one); PostPass / TargetInput / sampler
   naming / texture creation / copyTextureToBuffer are the same bytecode as 1.21.10, where depth works. Not checked
   yet: whether the main depth is attached to the framebuffer of a pass that samples it (post/screenquad writes z
   0.2), and the depth format of the main target in 1.21.8.
+
+## Minecraft 1.19.2 and 1.18.2 (Fabric, branch mv-legacy, 2026-12-17)
+Everything in the two sections above holds. Boundaries below were read in the 1.19.2 / 1.18.2 classes; the versions
+between 1.19.3 and 1.20 are never built, so where a boundary is put at 1.19.3 / 1.19.4 / 1.20 inside that gap it is
+the best knowledge (the old side is checked, the new side is 1.20.1's).
+- **Before 1.20: no GuiGraphics.** `legacy/GuiGraphics` wraps the PoseStack (fill / vLine / drawString / scissor via
+  GuiComponent; 1.18.2 has no GuiComponent.enableScissor: RenderSystem.enableScissor with 1.19.2's own sum).
+  Replacement key `net.minecraft.client.gui.GuiGraphicsExtractor` -> the stand-in; HUD through
+  `HudRenderCallback (PoseStack, float)`; screens' `render(PoseStack ...)` / `renderBackground(PoseStack)` make one.
+  Also `Entity.level` field (`McWorld.level(e)`), `isOnGround` (`McWorld.onGround`), no `getFps` (`Mc.fps()` reads
+  the debug text), creative tabs as `CreativeModeTab.TABS` + `fillItemList` (`McWorld.creativeTabs / tabItems`),
+  ConnectScreen.startConnecting without the transfer flag.
+- **Before 1.20, a model box always has all six faces** (`Cube(..., Set<Direction>)` came in 1.20) and 1.18.2 keeps
+  its Polygon class private: `mixin/CubeFacesMixin` gives cut boxes a mask and skips the masked faces' four vertices
+  in `Cube.compile` (faces are made in the order east, west, down, up, north, south: read in both versions).
+- **Before 1.19.4:** no display entities (Studio's Add Items is left out, `McWorld.itemDisplays()`; held / placed
+  items in old scene files are not shown), WalkAnimationState is three LivingEntity fields (`WalkAnimationAccessor`,
+  `McWorld.walk`), Create World screen without WorldCreationUiState (harness: `CreateWorldAccess`, `WorldGenAccess`,
+  flat preset through WorldGenSettingsComponent.updateSettings), screens list `Widget` not `Renderable`, armor slot
+  from `LivingEntity.getEquipmentSlotForItem`.
+- **Before 1.19.3:** Mojang's own maths, not JOML (the mod bundles `org.joml:joml:1.10.5` jar-in-jar;
+  `legacy/Joml` converts; key `PmJoml.`), registries are fields of `Registry` (`legacy/BuiltInRegistries`,
+  `legacy/Registries`), SynchedEntityData has no DataValue (`legacy/DataValue`; items by an Int2ObjectMap before
+  1.20.5: `SyncedDataAccessor` / `Takes.syncedItems`), Camera keeps a `Quaternion` (FreeCamCameraMixin; its axes as
+  1.20.x: forward +z, left +x, so roll is `mul(ZP(-roll))`; the view's roll goes onto the pose stack as 1.20.4),
+  `new SoundEvent(id)`, `readBlockState(nbt)`, Vector3f.ZP rotations. 1.19 .. 1.19.2: RemotePlayer / ServerPlayer
+  take a ProfilePublicKey (null).
+- **Before 1.19:** text by constructors (keys `Component.literal(` / `Component.translatable(`), Options are plain
+  fields (`Mc.fov()`, `Mc.sensitivity()`, test `TestOptions`), `ResourceManager.getResource(..).getInputStream()`
+  (`Mc.reader`), `BufferUploader.end(bb)` (`Mc.drawQuads`), no `setInitialPose` / `skipDraw` on ModelPart, no head
+  turn in ClientboundAddEntityPacket (set after), FriendlyByteBuf without writeGameProfile / writeId
+  (`legacy/ByteBufCodecs` writes the 1.19 layout itself), skins by `getInsecureSkinInformation` + `registerTexture`,
+  server block changes through `ClientLevel.setKnownState`, sounds through `playLocalSound(DDD..FFZ)`,
+  `KeyboardInput.tick(Z)`, world loading `Minecraft.loadLevel / createLevel -> doLoadLevel` (its last parameter's
+  type is package-private: the harness defers the two public callers), commands `performCommand`.
+- **Windows (checked in both jars):** the window is made in `Window.<init>` (glfwCreateWindow: the harness's
+  BackgroundWindowMixin hint keeps it hidden and moves it off-screen) and re-placed in `Window.setMode`
+  (glfwSetWindowMonitor: wrapped); neither version calls glfwShowWindow / Focus / Restore / Maximize /
+  RequestAttention. tinyfd message boxes: `Window.bootCrash` and `Minecraft.<init>` (both wrapped to print in test
+  runs before 1.20), `WorldGenSettingsComponent` (Import Settings button only). Fabric's own: `fabric.noGui`.
+- **Test harness before 1.20.5:** `Minecraft.runTick` draws each frame on a pushed model-view stack (GameRenderer.render
+  leaves it moved back 2000 for the GUI). The harness's screenshot frame now pushes / pops it the same way; without that
+  every entity and particle was pushed out of sight after the first screenshot (the blocks set their own model view).
+  Tests run on Java 17 (`PM_JAVA`), what the launcher gives these versions.
+- **Run results (FOCUS on both, after the 3cb62d9 merge):** focus 4.17 / 25.80 as 26.2. The game's, not the mod's:
+  the player is Steve (1.18.2 / 1.19.2 DefaultPlayerSkin has only steve.png / alex.png; 26.2 picks one of its nine for
+  the UUID); `menu export: open false` = Export Video is greyed on Java 17 (VideoGrab needs Java 21's foreign API, as
+  1.20.1); 26.2's baseline folder also holds the photos under their own names (its photo folder setting pointed at
+  pmtest), and their shutter differs (1/1250 vs 1/1000 here: auto exposure); day_7 / day_9 as the meter-timing note above
+  (here darker: the orange sunrise glow shows instead of a blown-out sky).
 
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
@@ -347,7 +401,7 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
 
 ### Lowest loader builds and release jars (2026-12-17)
 - The metadata's loader range starts at `deps.<loader>_min` (stonecutter.properties.toml), not the line's major
-  version: it must be a build this version was compiled and checked against. `-Ppm.loader=<build>` builds against
+  version: it must be a build this version was compiled and checked against. `-Ppm.loader.<node>=<build>` builds against
   another build (`PM_LOADER=<build>` for `tools/check_mixins.py`, which otherwise reads the toml's build).
 - First stable builds (maven-metadata / promotions, read 2026-12-17). NeoForge: 21.11.42, 26.1.2.71, 26.2.0.57,
   26.3.0.76; 26.4 has only -beta builds. Forge builds are betas until x.1.0: 61.1.0, 64.1.0, 65.1.0, 66.1.0; 26.4 has
@@ -357,6 +411,50 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   reads it (Fabric json, NeoForge / Forge `[[mixins]]`, Forge also the manifest's MixinConfigs), every listed mixin
   in the jar, the refmap when named (Forge 1.20.1: SRG names), no test / harness files, and prints the ranges.
   NeoForge jars carry no pack.mcmeta (NeoForge makes one); Forge's need theirs.
+- Tried against the first stable build (compile main + tests, then check_mixins with that build's patched game):
+  Forge 1.21.11 61.1.0 does NOT compile: `ForgeLayeredDraw.ITEM_HOTBAR` and the other hotbar layer names come with
+  61.1.12 ("Split hotbar rendering into components", #10868, Forge changelog); 61.1.12 compiles, 0 problems.
+  Forge 26.1.2 64.1.0, 26.2 65.1.0, 26.3 66.1.0, 26.4 67.0.0: compile, 0 problems. NeoForge 21.11.42, 26.1.2.71,
+  26.3.0.76: compile, 0 problems. A test run against a lower build: `env 'ORG_GRADLE_PROJECT_pm.loader.<node>=<build>'
+  bash tools/suite.sh <node> ...` (Gradle takes project properties from such variables; the harness is unchanged).
+- check_mixins loads only the patched jar of the build in use: ModDevGradle keeps the jars of every build it was
+  pointed at in `build/moddev/artifacts`, and mixing them hid which build was checked.
+
+### Forge game facts found in the 26.2 test runs (2026-12-17)
+- **Camera roll:** Forge's GameRenderer sets the camera rotation a second time from `ViewportEvent.ComputeCameraAngles`
+  (`mainCamera.setRotation(yaw, pitch, event.getRoll())`; `renderLevel` up to 26.2, `update` and `extractCamera` from
+  26.3), and that roll starts at 0, so the world dropped the floating camera's roll while the mod's own passes kept it
+  (SCENE: white floor through the backdrop). `ForgeCameraRollMixin` adds FreeCam's roll to that argument. Forge 47
+  (1.20.1) rolls by the pose stack (`mulPose(ZP(roll))`) and calls `setAnglesInternal(yaw, pitch)`: the mixin is left
+  out there (build.forge-legacy), roll on 1.20.1 not checked.
+- **MP (the test's dedicated server in the client's process) on Forge and NeoForge, 2026-12-17:**
+  - EULA: the server's Main stops without `eula=true` in `eula.txt`. James accepted the EULA for these local test
+    servers (2026-12-17): the harness writes the file into the test run folder right before the server starts
+    (`WorldBuilderImpl.startServer`); Fabric's runs get it from Loom (`eula = true`). Never in the released mod.
+  - Both loaders' server Main calls `ServerModLoader.load` (NeoForge `load(Z)V`, 21.1 `load()V`; Forge `load()V`),
+    which loads every mod a second time in the client's process; NeoForge fails ("Cannot register new entries to
+    DeferredRegister after RegisterEvent has been fired"). `MainMixin` skips that call: the client's mods serve.
+  - NeoForge's client applies the server's registry ids to `BuiltInRegistries` on joining
+    (`ClientPayloadHandler.handle(FrozenRegistrySyncCompletedPayload)` -> `RegistryManager.applySnapshot`: unfreeze,
+    clear, register again). In one process those are the server's registries too, so the server's block tags were
+    gone when it sent them, and the client failed on "Missing tag: 'minecraft:infiniburn_overworld'".
+    `NeoRegistrySyncMixin` (@Pseudo, so absent classes on Fabric / Forge are no problem) skips it while the test
+    server runs. A server in its own process was not needed.
+  - The server listens on 127.0.0.1 on a free port: the MP test passes `server-ip` / `server-port` to
+    `createServer(Properties)` (Fabric API's runner takes them too; before, it listened on *:25565), and the harness
+    sets the same defaults. A fixed 25565 once failed with "Address already in use" (the previous test game's server
+    still closing).
+  - netty's "Could not initialize class io.netty.channel.kqueue.Native" in Forge's log is a log appender failing on
+    netty's macOS-transport probe: harmless.
+- **Run-to-run variation, also on Fabric with the same code (not Forge's doing):** auto exposure settles at [1/3] or
+  [1/4] (one step per meter reading, readings every 12 frames, so frame timing decides); the 2_f22 photo's brightness;
+  GEAR once took a 4 s photo (Forge) where the base has 1 s: a rerun with the meter logged gave the same readings and
+  steps on Forge and Fabric and a 1 s photo; TAKE zombie rows / stand-ins (515 / 529, 4 / 5) and SWING rows (37 / 72)
+  differ between the two Fabric bases as well.
+- **Old nodes from multiversion:** OutlineDepthMixin's pre-1.21.5 branch names the outline lambda `lambda$static$0`
+  on NeoForge / Forge (`method_34844` is Fabric's intermediary; Forge 47's refmap turns it into SRG `m_285705_`).
+  Forge 1.21.11 makes its window through FML's `ImmediateWindowHandler.setupMinecraftWindow` like Forge 47, so
+  BackgroundWindowMixin's hand-off branch covers forge < 26.1.
 
 ### NeoForge 1.21.1 and Forge 1.20.1 (mv-old, 2026-12-17)
 - **NeoForge 21.1.268 / FML 4.0.45:** no ClientStoppingEvent (ForgeStopMixin at the head of Minecraft.destroy, as on
@@ -378,6 +476,35 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   Mod-loading events on `FMLJavaModLoadingContext.get().getModEventBus()` (no-argument mod constructors).
 - **MP on Forge / NeoForge:** the in-process test server stops at Minecraft's EULA: "not tested (EULA)" until James
   agrees (never write eula=true without that).
+
+### NeoForge and Forge for 1.21.10, 1.21.8, 1.21.4, 1.20.6, 1.20.4 (mv-between, 2026-12-17)
+- **Builds (newest on maven, 2026-12-17; also each `_min`):** NeoForge 21.10.64, 21.8.57, 21.4.161, 20.6.144, 20.4.253;
+  Forge 60.1.18, 58.1.26, 54.1.22 (no Forge for 1.20.4 / 1.20.6 in our list). FML loader: NeoForge 20.4 = 2.0.17,
+  20.6 = 3.0.45, 21.4 = 6.0.18, 21.8 = 9.0.18, 21.10 = 10.0.32. All compile (main + tests), check_mixins 0.
+- **Forge pack.mcmeta:** 1.21.4 resource 46 / data 61, 1.21.8 64 / 81, 1.21.10 69 / 88 (SharedConstants);
+  `min_format` / `max_format` from 1.21.9, before that `pack_format` + `supported_formats` (build.forge.gradle.kts).
+- **Forge event buses (read):** 54 = EventBus 6, `FMLJavaModLoadingContext.get().getModEventBus()` as Forge 47;
+  58 = EventBus 7 with a bus group (`getModBusGroup()`, `IModBusEvent.getBus(group, X.class)`,
+  `AddGuiOverlayLayersEvent.getBus(group)`); 60 = static `X.BUS`. Forge 54 / 58 draw the hotbar layer through
+  `Gui.renderHotbarAndDecorations` (HudSuppressMixin's list cancels it); Forge 60 splits it into its own sub-layers
+  (Loader adds conditions to them). Forge 54 / 58 do not come with MixinExtras (their library lists), 60 has 0.5.3:
+  `deps.mixinextras = "0.5.3"` puts it into our jar (jarJar must be registered before the dependencies that use it).
+  Forge's camera-roll call (`GameRenderer.renderLevel` -> `Camera.setRotation(FFF)`, ForgeCameraRollMixin) is there in
+  54, 58 and 60.
+- **Windows in test runs:** Forge 54 / 58 / 60 / 61 hand the window to `ImmediateWindowHandler.setupMinecraftWindow`
+  (BackgroundWindowMixin's Forge branch now covers all Forge before 26.1, so 1.21.11-forge too); NeoForge 20.4 .. 21.4
+  do the same through FML (NoVizFallback with the early window off; 20.4's read: glfwCreateWindow with the hints set
+  before), NeoForge 21.8 / 21.10 call glfwCreateWindow in Window.<init> as 1.21.11. NeoForge 20.4 / 20.6 (GLFW before
+  3.4): the window is moved off-screen after it is made. `earlyWindowControl` is in every FML from 2.0.17 to 13.0.0
+  and in Forge 54 / 58 / 60's defaultfmlconfig. Message boxes in the loaders' jars: only the early displays'
+  DisplayWindow (not loaded with the early window off) and FML 10's `net/neoforged/fml/startup/FatalErrorReporting`
+  (21.10; NoDialogs already shuts it); FML 2 .. 9 have none.
+- **NeoForge 20.4 (read):** `@Mod` has no `dist` (20.5); `TickEvent.ClientTickEvent` with START / END phases; Forge
+  47's overlays (`RegisterGuiOverlaysEvent`, `RenderGuiEvent.Pre`, `RenderGuiOverlayEvent.Pre`, `VanillaGuiOverlay`;
+  ExtendedGui draws them, Gui.render is not called); HudSuppressMixin uses Fabric's pre-1.20.5 list but its Gui has a
+  second `renderSelectedItemName(GuiGraphics, int)`, so both are named with descriptors; FML 2 reads
+  `META-INF/mods.toml` (same keys, `[[mixins]]` and `type`): the build renames neoforge.mods.toml for it.
+- **NeoForge HUD lists:** 20.6 .. 21.4 have 21.1's layer methods (`maybeRender*`), 21.8 and 21.10 have 21.11's.
 
 ## Tilt-shift lens (feature-tiltshift, 2026-12-16)
 Everything lives in `Lens.java` plus a few lines in each place that turns the projection into positions.

@@ -4,8 +4,14 @@ deps.fabric_loader = "0.19.5"
 loomx.loom_version = "1.20.2"
 
 # Per Minecraft version, every loader: mixins this version has no use for.
+["1.18.2"]
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin FastTickMixin DisplayInvoker ItemDisplayInvoker"
+
+["1.19.2"]
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin FastTickMixin DisplayInvoker ItemDisplayInvoker"
+
 ["1.20.1"]
-mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin FastTickMixin"
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin FastTickMixin CubeFacesMixin"
 
 ["1.20.4"]
 mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin FastTickMixin"
@@ -14,7 +20,7 @@ mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor Sw
 mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
 
 ["1.21.1"]
-mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin CubeFacesMixin"
 
 ["1.21.4"]
 mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker ModelBakeMixin StudioCopyMixin PostPassFormatMixin PostPassInputMixin PostPassAccessor PostChainAccessor LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
@@ -26,18 +32,26 @@ mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor Sw
 mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
 
 ["1.21.11"]
-mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin CubeFacesMixin"
 
 ["26.1.2"]
-mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin ClockTickMixin"
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin ClockTickMixin CubeFacesMixin"
 
 ["26.2"]
-mixins.skip = "LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin ClockTickMixin"
+mixins.skip = "LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin ClockTickMixin CubeFacesMixin"
 
 ["26.3"]
-mixins.skip = "GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin ClockTickMixin"
+mixins.skip = "GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin ClockTickMixin CubeFacesMixin"
 ["26.4"]
-mixins.skip = "ModelBakeMixin StudioCopyMixin TakeParticleAddMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin ClockTickMixin"
+mixins.skip = "ModelBakeMixin StudioCopyMixin TakeParticleAddMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin ClockTickMixin CubeFacesMixin"
+
+[fabric."1.18.2"]
+mod.mc_compat = "1.18.2"
+deps.fabric_api = "0.77.0+1.18.2"
+
+[fabric."1.19.2"]
+mod.mc_compat = "1.19.2"
+deps.fabric_api = "0.77.0+1.19.2"
 
 [fabric."1.20.1"]
 mod.mc_compat = "1.20.1"
@@ -90,21 +104,46 @@ deps.fabric_api = "0.169.4+26.4.1"
 
 # NeoForge: newest build per Minecraft version (maven.neoforged.net, 2026-12-16). mod.mc_compat = the mods.toml range.
 # deps.<loader>_min = the lowest loader build the metadata accepts: one this version was compiled and checked against
-# (try another with -Ppm.loader=<build>; docs/porting-notes.md "Lowest loader builds").
+# (try another with -Ppm.loader.<node>=<build>; docs/porting-notes.md "Lowest loader builds").
 [neoforge."1.21.1"]
 mod.mc_compat = "[1.21.1,1.21.2)"
 deps.neoforge = "21.1.268"
 deps.neoforge_min = "21.1.268"
 
+[neoforge."1.20.4"]
+mod.mc_compat = "[1.20.4,1.20.5)"
+deps.neoforge = "20.4.253"
+deps.neoforge_min = "20.4.253"
+
+[neoforge."1.20.6"]
+mod.mc_compat = "[1.20.6,1.20.7)"
+deps.neoforge = "20.6.144"
+deps.neoforge_min = "20.6.144"
+
+[neoforge."1.21.4"]
+mod.mc_compat = "[1.21.4,1.21.5)"
+deps.neoforge = "21.4.161"
+deps.neoforge_min = "21.4.161"
+
+[neoforge."1.21.8"]
+mod.mc_compat = "[1.21.8,1.21.9)"
+deps.neoforge = "21.8.57"
+deps.neoforge_min = "21.8.57"
+
+[neoforge."1.21.10"]
+mod.mc_compat = "[1.21.10,1.21.11)"
+deps.neoforge = "21.10.64"
+deps.neoforge_min = "21.10.64"
+
 [neoforge."1.21.11"]
 mod.mc_compat = "[1.21.11,1.22)"
 deps.neoforge = "21.11.48"
-deps.neoforge_min = "21.11.48"
+deps.neoforge_min = "21.11.42"
 
 [neoforge."26.1.2"]
 mod.mc_compat = "[26.1,26.2)"
 deps.neoforge = "26.1.2.130"
-deps.neoforge_min = "26.1.2.130"
+deps.neoforge_min = "26.1.2.71"
 
 [neoforge."26.2"]
 mod.mc_compat = "[26.2,26.3)"
@@ -114,7 +153,7 @@ deps.neoforge_min = "26.2.0.95"
 [neoforge."26.3"]
 mod.mc_compat = "[26.3,26.4)"
 deps.neoforge = "26.3.0.119"
-deps.neoforge_min = "26.3.0.119"
+deps.neoforge_min = "26.3.0.76"
 
 [neoforge."26.4"]
 mod.mc_compat = "[26.4,26.5)"
@@ -132,25 +171,44 @@ mod.mc_compat = "[1.21.1,1.21.2)"
 deps.forge = "52.1.21"
 deps.forge_min = "52.1.21"
 
+[forge."1.21.4"]
+mod.mc_compat = "[1.21.4,1.21.5)"
+deps.forge = "54.1.22"
+deps.forge_min = "54.1.22"
+# Forge 54 / 58 do not come with MixinExtras (their library list; Forge 60 has 0.5.3): put in our jar
+deps.mixinextras = "0.5.3"
+
+[forge."1.21.8"]
+mod.mc_compat = "[1.21.8,1.21.9)"
+deps.forge = "58.1.26"
+deps.forge_min = "58.1.26"
+# Forge 54 / 58 do not come with MixinExtras (their library list; Forge 60 has 0.5.3): put in our jar
+deps.mixinextras = "0.5.3"
+
+[forge."1.21.10"]
+mod.mc_compat = "[1.21.10,1.21.11)"
+deps.forge = "60.1.18"
+deps.forge_min = "60.1.18"
+
 [forge."1.21.11"]
 mod.mc_compat = "[1.21.11,1.22)"
 deps.forge = "61.2.5"
-deps.forge_min = "61.2.5"
+deps.forge_min = "61.1.12"
 
 [forge."26.1.2"]
 mod.mc_compat = "[26.1,26.2)"
 deps.forge = "64.1.7"
-deps.forge_min = "64.1.7"
+deps.forge_min = "64.1.0"
 
 [forge."26.2"]
 mod.mc_compat = "[26.2,26.3)"
 deps.forge = "65.1.9"
-deps.forge_min = "65.1.9"
+deps.forge_min = "65.1.0"
 
 [forge."26.3"]
 mod.mc_compat = "[26.3,26.4)"
 deps.forge = "66.1.12"
-deps.forge_min = "66.1.12"
+deps.forge_min = "66.1.0"
 
 [forge."26.4"]
 mod.mc_compat = "[26.4,26.5)"

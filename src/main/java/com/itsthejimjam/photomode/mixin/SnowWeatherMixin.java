@@ -45,6 +45,7 @@ import org.spongepowered.asm.mixin.injection.At;
  ^/
 @Mixin(LevelRenderer.class)
 public abstract class SnowWeatherMixin {
+	//? if >=1.19.4 {
 	@WrapOperation(method = "renderSnowAndRain", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/biome/Biome;hasPrecipitation()Z"))
 	private boolean photomode$any(Biome biome, Operation<Boolean> original) {
 		return TimeWeather.forceSnow() || original.call(biome);
@@ -55,5 +56,19 @@ public abstract class SnowWeatherMixin {
 	private Biome.Precipitation photomode$snow(Biome biome, BlockPos pos, Operation<Biome.Precipitation> original) {
 		return TimeWeather.forceSnow() ? Biome.Precipitation.SNOW : original.call(biome, pos);
 	}
+	//?} else {
+	/^// before 1.19.4: the biome's one kind of weather, then rain where it is warm enough, else snow
+	@WrapOperation(method = {"renderSnowAndRain", "tickRain"}, at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/world/level/biome/Biome;getPrecipitation()Lnet/minecraft/world/level/biome/Biome$Precipitation;"))
+	private Biome.Precipitation photomode$snow(Biome biome, Operation<Biome.Precipitation> original) {
+		return TimeWeather.forceSnow() ? Biome.Precipitation.SNOW : original.call(biome);
+	}
+
+	@WrapOperation(method = "renderSnowAndRain", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/world/level/biome/Biome;warmEnoughToRain(Lnet/minecraft/core/BlockPos;)Z"))
+	private boolean photomode$cold(Biome biome, BlockPos pos, Operation<Boolean> original) {
+		return !TimeWeather.forceSnow() && original.call(biome, pos);
+	}
+	^///?}
 }
 *///?}

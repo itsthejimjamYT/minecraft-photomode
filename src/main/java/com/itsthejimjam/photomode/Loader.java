@@ -26,11 +26,20 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
+//? if >=1.20.5 {
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+//?}
 //? if >=26.4 {
 /^import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
-^///?} else
+^///?} else if >=1.20.5 {
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+//?} else {
+/^import net.neoforged.neoforge.client.event.RegisterGuiOverlaysEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderGuiOverlayEvent;
+import net.neoforged.neoforge.client.gui.overlay.VanillaGuiOverlay;
+import net.neoforged.neoforge.event.TickEvent;
+^///?}
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 //? if >=1.21.11 {
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent;
@@ -80,12 +89,18 @@ public final class Loader implements ClientModInitializer {
 		/*HudElementRegistry.addLast(id, draw::accept);
 		*///?} else if >=1.21.6 {
 		HudElementRegistry.addLast(id, (gr, delta) -> draw.accept(gr));
-		//?} else {
-		/*// the callback runs inside Gui.render, which before 1.21.6 runs even with the HUD hidden (F1, the test's
-		// screenshots): hideGui is checked in each of the game's layers, so it is checked here too (1.21.4 read)
+		//?} else if >=1.20 {
+		/*/^ the callback runs inside Gui.render, which before 1.21.6 runs even with the HUD hidden (F1, the test's
+		   screenshots): hideGui is checked in each of the game's layers, so it is checked here too (1.21.4 read) ^/
 		HudRenderCallback.EVENT.register((gr, delta) -> {
 			if (!Minecraft.getInstance().options.hideGui) {
 				draw.accept(gr);
+			}
+		});
+		*///?} else {
+		/*HudRenderCallback.EVENT.register((pose, delta) -> {
+			if (!Minecraft.getInstance().options.hideGui) {
+				draw.accept(new GuiGraphicsExtractor(pose));
 			}
 		});
 		*///?}
@@ -115,7 +130,11 @@ public final class Loader implements ClientModInitializer {
 	}
 }
 //?} else if neoforge {
-/*@Mod(value = Photomode.MOD_ID, dist = Dist.CLIENT)
+/*// NeoForge 20.4's @Mod has only the id (dist came in 20.5)
+//? if >=1.20.5 {
+@Mod(value = Photomode.MOD_ID, dist = Dist.CLIENT)
+//?} else
+/^@Mod(Photomode.MOD_ID)^/
 public final class Loader {
 	private static final List<KeyMapping> KEYS = new ArrayList<>();
 	private static final List<Identifier> HUD_IDS = new ArrayList<>();
@@ -135,14 +154,35 @@ public final class Loader {
 		/^modBus.addListener(RegisterHudLayersEvent.class, e -> {   // 26.4: HudLayer.render(graphics), no delta
 			for (int i = 0; i < HUDS.size(); i++) e.registerAboveAll(HUD_IDS.get(i), HUDS.get(i)::accept);
 		});
-		^///?} else {
+		^///?} else if >=1.20.5 {
 		modBus.addListener(RegisterGuiLayersEvent.class, e -> {
 			for (int i = 0; i < HUDS.size(); i++) {
 				Consumer<GuiGraphicsExtractor> draw = HUDS.get(i);
 				e.registerAboveAll(HUD_IDS.get(i), (gr, delta) -> draw.accept(gr));
 			}
 		});
-		//?}
+		//?} else {
+		/^// NeoForge 20.4 has Forge 47's overlays (20.4 read): one overlay draws whatever the list holds by then, and as
+		// its ExtendedGui draws them one at a time (Gui.render, where HudSuppressMixin hides the HUD on Fabric, is not
+		// called), the whole HUD goes during a big photo and the parts Fabric's list hides go by name
+		modBus.addListener(RegisterGuiOverlaysEvent.class, e -> e.registerAboveAll(Photomode.id("hud"),
+				(gui, gr, delta, w, h) -> HUDS.forEach(d -> d.accept(gr))));
+		NeoForge.EVENT_BUS.addListener(RenderGuiEvent.Pre.class, e -> {
+			if (FilterSession.isActive() && PhotoCapture.wantsBigFrame() && !PhotoCapture.showProgressThisFrame()) {
+				e.setCanceled(true);
+			}
+		});
+		List<Identifier> parts = List.of(VanillaGuiOverlay.CROSSHAIR.id(), VanillaGuiOverlay.HOTBAR.id(), VanillaGuiOverlay.JUMP_BAR.id(),
+				VanillaGuiOverlay.EXPERIENCE_BAR.id(), VanillaGuiOverlay.PLAYER_HEALTH.id(), VanillaGuiOverlay.ARMOR_LEVEL.id(),
+				VanillaGuiOverlay.FOOD_LEVEL.id(), VanillaGuiOverlay.AIR_LEVEL.id(), VanillaGuiOverlay.MOUNT_HEALTH.id(),
+				VanillaGuiOverlay.ITEM_NAME.id(), VanillaGuiOverlay.POTION_ICONS.id());
+		NeoForge.EVENT_BUS.addListener(RenderGuiOverlayEvent.Pre.class, e -> {
+			if (parts.contains(e.getOverlay().id()) && FilterSession.isActive()
+					&& (!FilterSession.gameHudShown() || PhotoCapture.wantsBigFrame())) {
+				e.setCanceled(true);
+			}
+		});
+		^///?}
 	}
 
 	static KeyMapping key(KeyMapping mapping) {
@@ -156,11 +196,27 @@ public final class Loader {
 	}
 
 	static void tickStart(Consumer<Minecraft> run) {
+		//? if >=1.20.5 {
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Pre.class, e -> run.accept(Minecraft.getInstance()));
+		//?} else {
+		/^NeoForge.EVENT_BUS.addListener(TickEvent.ClientTickEvent.class, e -> {
+			if (e.phase == TickEvent.Phase.START) {
+				run.accept(Minecraft.getInstance());
+			}
+		});
+		^///?}
 	}
 
 	static void tickEnd(Consumer<Minecraft> run) {
+		//? if >=1.20.5 {
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, e -> run.accept(Minecraft.getInstance()));
+		//?} else {
+		/^NeoForge.EVENT_BUS.addListener(TickEvent.ClientTickEvent.class, e -> {
+			if (e.phase == TickEvent.Phase.END) {
+				run.accept(Minecraft.getInstance());
+			}
+		});
+		^///?}
 	}
 
 	private static final List<Runnable> STOPPING = new ArrayList<>();
@@ -198,7 +254,7 @@ public final class Loader {
 	// constructor fires that event on its own thread, as Fabric's start runs. Forge 26.2 has no client-stopping
 	// event: ForgeStopMixin calls stoppingNow() where Fabric and NeoForge fire theirs (Minecraft.exitWorldAndClose).
 	public Loader() {
-		//? if >=1.20.2 {
+		//? if >=1.21.10 {
 		RegisterKeyMappingsEvent.BUS.addListener(e -> {
 			Photomode.init();
 			KeyMapping.Category.register(Photomode.CATEGORY.id());   // the game sorts the Controls screen by these
@@ -216,6 +272,27 @@ public final class Loader {
 					ForgeLayeredDraw.CONTEXTUAL_INFO, ForgeLayeredDraw.SELECTED_ITEM_NAME, ForgeLayeredDraw.SPECTATOR_ACTION))
 				e.getLayeredDraw().addConditionTo(ForgeLayeredDraw.HOTBAR_AND_DECOS, layer, shown);
 		});
+		//?} else if >=1.21.8 {
+		/^// Forge 58: the events are on the mod's bus group (no static BUS yet); its hotbar layer still calls
+		// Gui.renderHotbarAndDecorations, which HudSuppressMixin cancels (58 read), so only our layer is added
+		var group = net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModBusGroup();
+		net.minecraftforge.fml.event.IModBusEvent.getBus(group, RegisterKeyMappingsEvent.class).addListener(e -> {
+			Photomode.init();
+			KEYS.forEach(e::register);
+		});
+		AddGuiOverlayLayersEvent.getBus(group).addListener(e ->
+				e.getLayeredDraw().add(Photomode.id("hud"), (gr, delta) -> HUDS.forEach(h -> h.accept(gr))));
+		^/
+		//?} else if >=1.20.2 {
+		/^// Forge 54: the mod's own event bus, as Forge 47; the hotbar layer calls Gui.renderHotbarAndDecorations (54 read)
+		var modBus = net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus();
+		modBus.addListener((RegisterKeyMappingsEvent e) -> {
+			Photomode.init();
+			KEYS.forEach(e::register);
+		});
+		modBus.addListener((AddGuiOverlayLayersEvent e) ->
+				e.getLayeredDraw().add(Photomode.id("hud"), (gr, delta) -> HUDS.forEach(h -> h.accept(gr))));
+		^/
 		//?} else {
 		/^// Forge 47: the mod-loading events come on the mod's own event bus; the key category is a name in each mapping
 		var modBus = FMLJavaModLoadingContext.get().getModEventBus();

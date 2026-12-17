@@ -134,6 +134,60 @@ public final class Mc {
 		*///?}
 	}
 
+	/** Frames shown in the last second, as the game counts them. */
+	public static int fps() {
+		//? if >=1.20 {
+		return Minecraft.getInstance().getFps();
+		//?} else {
+		/*/^ before 1.20 the count is private; its debug text starts with it ("60 fps T: ...") ^/
+		String s = Minecraft.getInstance().fpsString;
+		int i = s.indexOf(' ');
+		try {
+			return Integer.parseInt(i < 0 ? s : s.substring(0, i));
+		} catch (NumberFormatException ex) {
+			return 0;
+		}
+		*///?}
+	}
+
+	/** The game's field of view setting, degrees. */
+	public static double fov() {
+		//? if >=1.19 {
+		return Minecraft.getInstance().options.fov().get();
+		//?} else
+		/*return Minecraft.getInstance().options.fov;*/
+	}
+
+	/** The game's mouse sensitivity setting, 0 .. 1. */
+	public static double sensitivity() {
+		//? if >=1.19 {
+		return Minecraft.getInstance().options.sensitivity().get();
+		//?} else
+		/*return Minecraft.getInstance().options.sensitivity;*/
+	}
+
+	/** A text file of the game's resources. */
+	public static java.io.BufferedReader reader(Identifier file) throws java.io.IOException {
+		//? if >=1.19 {
+		return Minecraft.getInstance().getResourceManager().openAsReader(file);
+		//?} else {
+		/*return new java.io.BufferedReader(new java.io.InputStreamReader(
+				Minecraft.getInstance().getResourceManager().getResource(file).getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
+		*///?}
+	}
+
+	//? if <1.21 {
+	/*/^* Draws the quads begun in bb with the shader set. ^/
+	public static void drawQuads(com.mojang.blaze3d.vertex.BufferBuilder bb) {
+		//? if >=1.19 {
+		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.end());
+		//?} else {
+		/^bb.end();
+		com.mojang.blaze3d.vertex.BufferUploader.end(bb);
+		^///?}
+	}
+	*///?}
+
 	public static void verticalLine(GuiGraphicsExtractor g, int x, int y0, int y1, int color) {
 		//? if >=26.1 {
 		g.verticalLine(x, y0, y1, color);

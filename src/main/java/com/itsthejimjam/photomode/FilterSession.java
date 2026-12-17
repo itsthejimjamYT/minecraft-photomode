@@ -371,7 +371,7 @@ public final class FilterSession {
 	/** Mouse look slows down when zoomed in, as in the Zelda build:
 	 *  clamp(sqrt(tan(half FOV) / tan(the game's half FOV)), 0.25, 1). */
 	public static double lookZoomFactor() {
-		double game = Math.toRadians(net.minecraft.client.Minecraft.getInstance().options.fov().get() * 0.5);
+		double game = Math.toRadians(Mc.fov() * 0.5);
 		double ours = Math.toRadians(effectiveFov() * 0.5);
 		return Mc.clamp(Math.sqrt(Math.tan(ours) / Math.tan(game)), 0.25, 1.0);
 	}
@@ -902,6 +902,10 @@ public final class FilterSession {
 
 	// ------------------------------------------------------------------ auto exposure (P/A/S + Auto ISO)
 
+	/** Auto exposure holds (it crossed the target); the way its last step went (1 darker, -1 brighter, 0 none). */
+	private static boolean exposureSettled;
+	private static int exposureDir;
+
 	/**
 	 * Walk the camera-controlled dials toward a neutral meter reading (offset by the
 	 * exposure-comp dial). Shutter/aperture are driven in P/A/S; ISO is driven when
@@ -921,13 +925,26 @@ public final class FilterSession {
 					getExposureComp(), ndStops()) - getExposureComp();
 		}
 		float delta = reading - getExposureComp();                  // + = the shot is too bright
-		if (Math.abs(delta) < 0.34f) {
-			return;                                                 // within ~1/3 stop: hold
+		int dir = delta > 0 ? 1 : -1;
+		if (exposureSettled && Math.abs(delta) < 0.2f) {
+			return;
 		}
+		exposureSettled = false;
 		int steps = Math.round(delta * 3.0f * 0.7f);               // 1/3-stop steps, eased in
-		if (steps == 0) {
-			steps = delta > 0 ? 1 : -1;
+		if (Math.abs(delta) < 0.34f) {
+			// Near the target: one step at a time until the reading crosses it, then hold. The tone curve flattens
+			// bright pictures (a step moves the reading by 0.05 to 0.2 stops, measured), so holding anywhere within a
+			// third of a stop left the same view up to 2 stops apart, by whether it was reached from bright or dark.
+			if (Math.abs(delta) < 0.03f || exposureDir != 0 && dir != exposureDir) {
+				exposureSettled = true;
+				exposureDir = 0;
+				return;
+			}
+			steps = dir;
+		} else if (steps == 0) {
+			steps = dir;
 		}
+		exposureDir = dir;
 		int shFloor = autoIso ? AUTO_SHUTTER_FLOOR : SHUTTER_S.length - 1;
 		int absorbed = 0;
 

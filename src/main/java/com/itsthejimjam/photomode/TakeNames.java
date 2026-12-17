@@ -69,8 +69,10 @@ final class TakeNames {
 		public void extractBackground(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
 		//?} else if >=1.20.2 {
 		/*public void renderBackground(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
-		*///?} else {
+		*///?} else if >=1.20 {
 		/*public void renderBackground(GuiGraphicsExtractor gr) {
+		*///?} else {
+		/*public void renderBackground(com.mojang.blaze3d.vertex.PoseStack pose) {
 		*///?}
 			// the picture is not dimmed
 		}
@@ -80,8 +82,12 @@ final class TakeNames {
 		/*public void extractRenderState(GuiGraphicsExtractor gr) {
 		*///?} else if >=26.1 {
 		public void extractRenderState(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
-		//?} else
-		/*public void render(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {*/
+		//?} else if >=1.20 {
+		/*public void render(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
+		*///?} else {
+		/*public void render(com.mojang.blaze3d.vertex.PoseStack pose, int mouseX, int mouseY, float a) {
+			GuiGraphicsExtractor gr = new GuiGraphicsExtractor(pose);
+		*///?}
 			Ui.begin(gr);
 			try {
 				TakeNames.draw(gr);

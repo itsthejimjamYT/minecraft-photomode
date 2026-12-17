@@ -268,7 +268,7 @@ final class TakeSteps {
 			double[] a = context.computeOnClient(mc -> new double[] {System.nanoTime() * 1e-9, Timeline.head});
 			context.waitTicks(20);
 			double[] b = context.computeOnClient(mc -> new double[] {System.nanoTime() * 1e-9, Timeline.head});
-			t.note("take: frames " + context.computeOnClient(mc -> Takes.testFrames + ", longest " + Takes.testLongest / 1000000 + " ms, fps " + mc.getFps()));
+			t.note("take: frames " + context.computeOnClient(mc -> Takes.testFrames + ", longest " + Takes.testLongest / 1000000 + " ms, fps " + Mc.fps()));
 			t.note(String.format(Locale.ROOT, "take: speed %.2f / play length %.0f: %.2f timeline seconds in %.2f s (rate %.2f), playing %s", sp[0],
 					sp[1], b[1] - a[1], b[0] - a[0], (double) context.<Double, RuntimeException>computeOnClient(mc -> Timeline.rate()),
 					context.computeOnClient(mc -> Timeline.playing)));

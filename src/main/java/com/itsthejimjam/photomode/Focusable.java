@@ -25,11 +25,11 @@ final class Focusable {
 			if (e != self && self != null && e.getUUID().equals(self.getUUID())) {
 				e = self;   // you, after a respawn
 			}
-			if (e.isRemoved() || Takes.hides(e) || e.level() != Minecraft.getInstance().level) {
+			if (e.isRemoved() || Takes.hides(e) || McWorld.level(e) != Minecraft.getInstance().level) {
 				return null;
 			}
 			Vec3 p = e.getEyePosition(McWorld.partialTick(
-					!e.level().tickRateManager().isEntityFrozen(e)));
+					!McWorld.level(e).tickRateManager().isEntityFrozen(e)));
 			return new double[] {p.x, p.y, p.z};
 		}
 		return o == null ? null : Studio.centreOf(o);

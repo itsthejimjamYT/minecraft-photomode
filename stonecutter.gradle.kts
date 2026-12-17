@@ -75,7 +75,7 @@ stonecutter parameters {
 			replace("PmTickRate.", "com.itsthejimjam.photomode.legacy.TickRateManager.")
 			replace("server.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(server)")
 			replace("mc.level.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(mc.level)")
-			replace("e.level().tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(e.level())")
+			replace("McWorld.level(e).tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(McWorld.level(e))")
 			replace("shownLevel.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(shownLevel)")
 			replace("sv.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(sv)")   // the test code
 		}
@@ -97,6 +97,14 @@ stonecutter parameters {
 			replace("""{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}""", """{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}""")
 			replace("""equipment:{saddle:{id:\"minecraft:saddle\",count:1}}""", """SaddleItem:{id:\"minecraft:saddle\",count:1}""")
 		}
+		// one boat entity with a Type before 1.21.2 (oak_boat in 1.21.4, boat + Type in 1.21.1 and older: EntityType read)
+		string(current.parsed < "1.21.2") {
+			replace("""summon minecraft:oak_boat -8.5 200 -22.5 {""", """summon minecraft:boat -8.5 200 -22.5 {Type:\"oak\",""")
+		}
+		// a primed TNT's fuse is "Fuse" before 1.20.3 (PrimedTnt: 1.20.1 Fuse, 1.20.4 fuse)
+		string(current.parsed < "1.20.3") {
+			replace("{fuse:15}", "{Fuse:15s}")
+		}
 		string(current.parsed < "1.20.5") {
 			replace("""{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}""", """{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",Count:1b}]}""")
 			replace("""equipment:{saddle:{id:\"minecraft:saddle\",count:1}}""", """SaddleItem:{id:\"minecraft:saddle\",Count:1b}""")
@@ -117,6 +125,23 @@ stonecutter parameters {
 			replace("be.saveWithFullMetadata(level.registryAccess())", "be.saveWithFullMetadata()")
 			replace("be.saveWithFullMetadata(mc.level.registryAccess())", "be.saveWithFullMetadata()")
 			replace("BlockEntity.loadStatic(pos, state, nbt, l.registryAccess())", "BlockEntity.loadStatic(pos, state, nbt)")
+		}
+		// Before 1.20 there is no GuiGraphics (GuiComponent + PoseStack): legacy/GuiGraphics.java stands in for it.
+		// (the longest key wins even in a group that is off: 1.20 .. 26.0 need the long key too)
+		string(current.parsed < "1.20") { replace("net.minecraft.client.gui.GuiGraphicsExtractor", "com.itsthejimjam.photomode.legacy.GuiGraphics") }
+		string(current.parsed >= "1.20" && current.parsed < "26.1") { replace("net.minecraft.client.gui.GuiGraphicsExtractor", "net.minecraft.client.gui.GuiGraphics") }
+		// Before 1.19.3 the registries are fields of Registry: legacy/BuiltInRegistries.java, legacy/Registries.java.
+		string(current.parsed < "1.19.3") {
+			replace("net.minecraft.core.registries.BuiltInRegistries", "com.itsthejimjam.photomode.legacy.BuiltInRegistries")
+			replace("net.minecraft.core.registries.Registries", "com.itsthejimjam.photomode.legacy.Registries")
+			replace("net.minecraft.network.syncher.SynchedEntityData.DataValue", "com.itsthejimjam.photomode.legacy.DataValue")
+			replace("SynchedEntityData.DataValue", "com.itsthejimjam.photomode.legacy.DataValue")
+			replace("PmJoml.", "com.itsthejimjam.photomode.legacy.Joml.")   // (as PmTickRate: the package name never stands in the sources)
+		}
+		// Before 1.19 text is made with constructors.
+		string(current.parsed < "1.19") {
+			replace("Component.literal(", "new net.minecraft.network.chat.TextComponent(")
+			replace("Component.translatable(", "new net.minecraft.network.chat.TranslatableComponent(")
 		}
 		string(current.parsed < "26.1") {
 			replace("GuiGraphicsExtractor", "GuiGraphics")

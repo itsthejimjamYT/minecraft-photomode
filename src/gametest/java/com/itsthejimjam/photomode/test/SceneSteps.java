@@ -209,22 +209,27 @@ final class SceneSteps {
 		context.runOnClient(mc -> Studio.testPose(1, "Action: Point Ahead"));
 
 		// items: a sword placed, then in the copy's right hand; a pumpkin on its head
-		context.runOnClient(mc -> {
-			Studio.addItem("minecraft:diamond_sword");
-			Studio.setSection(0);
-		});
-		context.waitTicks(6);
-		t.shot(context, "sc1_item_placed");
-		context.runOnClient(mc -> {
-			Studio.testHold(2, 1, EquipmentSlot.MAINHAND);
-			Studio.addItem("minecraft:carved_pumpkin");
-			Studio.testHold(3, 1, EquipmentSlot.HEAD);
-			Studio.addItem("minecraft:lantern");
-			Studio.setSection(0);
-		});
-		context.waitTicks(8);
-		t.shot(context, "sc2_items_held");
-		t.note("items: " + context.computeOnClient(mc -> Studio.describeScene()));
+		// (placed items are display entities: the game has them from 1.19.4, the Studio leaves the section out before)
+		if (!com.itsthejimjam.photomode.McWorld.itemDisplays()) {
+			t.note("items: CAN'T APPLY on this version (no display entities before 1.19.4)");
+		} else {
+			context.runOnClient(mc -> {
+				Studio.addItem("minecraft:diamond_sword");
+				Studio.setSection(0);
+			});
+			context.waitTicks(6);
+			t.shot(context, "sc1_item_placed");
+			context.runOnClient(mc -> {
+				Studio.testHold(2, 1, EquipmentSlot.MAINHAND);
+				Studio.addItem("minecraft:carved_pumpkin");
+				Studio.testHold(3, 1, EquipmentSlot.HEAD);
+				Studio.addItem("minecraft:lantern");
+				Studio.setSection(0);
+			});
+			context.waitTicks(8);
+			t.shot(context, "sc2_items_held");
+			t.note("items: " + context.computeOnClient(mc -> Studio.describeScene()));
+		}
 
 		// backdrop: grey sweep behind the copy, then with a light on it
 		context.runOnClient(mc -> Studio.testBackdrop(1, 3, 1));

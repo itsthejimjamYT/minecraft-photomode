@@ -98,7 +98,7 @@ public final class SettingsOverlay {
 
 		if (FilterSession.fpsCounter) {
 			// spec 4: "{fps} FPS", top-left of the frame, 8 in; green from 55, amber from 35, else red
-			int fps = net.minecraft.client.Minecraft.getInstance().getFps();
+			int fps = Mc.fps();
 			double pm = GpuTimer.ms();
 			String t = pm >= 0 ? String.format(Locale.ROOT, "%d FPS  ·  PM %.1f ms", fps, pm) : fps + " FPS";
 			boolean histHere = FilterSession.histogramOn() && (FilterSession.hudAnchor() == 1

@@ -6,6 +6,7 @@
 		"ChunkCacheMixin",
 		"ClientLevelAccess",
 		"ClientMixin",
+		"CreateWorldAccess",
 		"CycleButtonAccess",
 		"DedicatedServerMixin",
 		"GameRulesAccess",
@@ -15,10 +16,13 @@
 		"LevelDataMixin",
 		"MainMixin",
 		"MouseAccess",
+		"NeoRegistrySyncMixin",
 		"OptionsMixin",
 		"ScreenAccess",
 		"ServerMixin",
-		"WindowMixin"
+		"WindowMixin",
+		"WorldGenAccess",
+		"WorldPresetAccess"
 	],
 	"injectors": {
 		"defaultRequire": 1

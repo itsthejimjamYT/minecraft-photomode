@@ -19,7 +19,10 @@ import com.itsthejimjam.photomode.test.harness.world.TestWorldBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+//? if >=1.19.4 {
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+//?} else
+/*import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;*/
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
 
@@ -33,7 +36,10 @@ public final class WorldBuilderImpl implements TestWorldBuilder {
 
 	private final ClientGameTestContext context;
 	private boolean consistent = true;
+	//? if >=1.19.4 {
 	private Consumer<WorldCreationUiState> adjust = s -> {
+	//?} else
+	/*private Consumer<CreateWorldScreen> adjust = s -> {*/
 	};
 
 	public WorldBuilderImpl(ClientGameTestContext context) {
@@ -47,7 +53,10 @@ public final class WorldBuilderImpl implements TestWorldBuilder {
 	}
 
 	@Override
+	//? if >=1.19.4 {
 	public TestWorldBuilder adjustSettings(Consumer<WorldCreationUiState> settingsAdjuster) {
+	//?} else
+	/*public TestWorldBuilder adjustSettings(Consumer<CreateWorldScreen> settingsAdjuster) {*/
 		adjust = java.util.Objects.requireNonNull(settingsAdjuster, "settingsAdjuster");
 		return this;
 	}
@@ -88,6 +97,13 @@ public final class WorldBuilderImpl implements TestWorldBuilder {
 	private DedicatedServer startServer(Properties custom) {
 		Properties p = new Properties();
 		p.setProperty("online-mode", "false");   // connections from localhost without a login
+		p.setProperty("server-ip", "127.0.0.1");   // this computer only (no other network, no firewall question)
+		// a free port, not 25565: another test game's server may still be closing there, or a real server running
+		try (java.net.ServerSocket free = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+			p.setProperty("server-port", String.valueOf(free.getLocalPort()));
+		} catch (IOException e) {
+			LOG.error("No free port found, using the default", e);
+		}
 		p.setProperty("sync-chunk-writes", String.valueOf(System.getProperty("os.name", "").startsWith("Windows")));
 		p.setProperty("spawn-protection", "0");
 		p.setProperty("max-players", "1");
@@ -96,6 +112,13 @@ public final class WorldBuilderImpl implements TestWorldBuilder {
 			p.store(w, null);
 		} catch (IOException e) {
 			LOG.error("Failed to write server properties", e);
+		}
+		// James accepted Minecraft's EULA for these local test servers (2026-12-17). Written here, in the test run
+		// folder only, right before the server starts (Fabric's run gets the same file from Loom's eula = true).
+		try {
+			Files.writeString(Path.of("eula.txt"), "#Written by the photomode test harness for its local test server.\neula=true\n");
+		} catch (IOException e) {
+			LOG.error("Failed to write eula.txt", e);
 		}
 		serverFuture = new CompletableFuture<>();
 		new Thread(() -> {

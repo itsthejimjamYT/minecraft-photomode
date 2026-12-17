@@ -32,6 +32,9 @@ side, "unless we can get it working entirely as client side"). Wish: Fabric, For
   1.20.4), `legacy` mv-legacy (Fabric 1.19.2, 1.18.2, just begun), `test` (queues, detached), `tilt` (merged, free).
 - **Installed in James's profile 2026-12-17:** cd5a96e (tilt-shift, exposure, shader depth and blur distance fixes); the one before: `_scratch/installed-backup/photomode-0.1.0_9c8a782.jar`.
 - Blur distance (cd5a96e): TILT 30/30 on 26.2 and 1.21.11, 29/29 on 26.2 with Iris. mv-neoforge merged (e.g. Loader.java), not yet rerun in the game on Fabric.
+- **James's OK, 2026-12-17 ("yeah go ahead"):** eula=true for the local test servers (test run folders only, never in the mod); the official Forge 1.20.1 / 26.2 and NeoForge 1.21.1 / 26.2 installers for the release-jar test in `_scratch/prod`. Nothing more.
+- **Dev runs hide release faults:** the Forge 1.20.1 jar named no mixin list in its manifest (would have done nothing); run `tools/check_jar.py` on every release jar. All 24 pass on the merge of ad5daa9.
+- Merged here 2026-12-17: mv-neoforge, mv-between, mv-old (one source, 24 builds). Forge 26.2 passes all but MP; results per version are in the work copies' `build/suite*`.
 - **James wants a public release** (2026-12-17), "widely available".
 - Next: review + merge those branches here, rerun every version x loader x shaders on the merged code, NeoForge / Forge for
   the versions before 1.21.11, `collect` the jars, then James tests.
