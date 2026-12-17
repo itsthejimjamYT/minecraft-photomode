@@ -9,6 +9,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import org.lwjgl.glfw.GLFW;
+//? if >=1.21.9
+import net.minecraft.client.input.KeyEvent;
 
 /**
  * NAME THIS TAKE, as in the Zelda build (CameraUi.cpp DrawTakeName): asked in the game as soon as a recording is
@@ -45,7 +47,7 @@ final class TakeNames {
 	static void ask() {
 		typed = "";
 		if (!WAITING.isEmpty()) {
-			Minecraft.getInstance().setScreenAndShow(new Ask());
+			McWorld.setScreen(new Ask());
 		}
 	}
 
@@ -65,8 +67,11 @@ final class TakeNames {
 		/*public void extractBackground(GuiGraphicsExtractor gr) {
 		*///?} else if >=26.1 {
 		public void extractBackground(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
-		//?} else
-		/*public void renderBackground(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {*/
+		//?} else if >=1.20.2 {
+		/*public void renderBackground(GuiGraphicsExtractor gr, int mouseX, int mouseY, float a) {
+		*///?} else {
+		/*public void renderBackground(GuiGraphicsExtractor gr) {
+		*///?}
 			// the picture is not dimmed
 		}
 
@@ -86,16 +91,26 @@ final class TakeNames {
 		}
 
 		@Override
+		//? if >=1.21.9 {
 		public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
 			type(event.codepoint());
+		//?} else {
+		/*public boolean charTyped(char c, int mods) {
+			type(c);
+		*///?}
 			return true;
 		}
 
 		@Override
+		//? if >=1.21.9 {
 		public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		//?} else {
+		/*public boolean keyPressed(int k, int scan, int mods) {
+			KeyEvent event = new KeyEvent(k, scan, mods);
+		*///?}
 			key(event);
 			if (!TakeNames.open()) {
-				Minecraft.getInstance().setScreenAndShow(null);
+				McWorld.setScreen(null);
 			}
 			return true;
 		}
@@ -107,7 +122,7 @@ final class TakeNames {
 		}
 	}
 
-	static void key(net.minecraft.client.input.KeyEvent e) {
+	static void key(KeyEvent e) {
 		if (e.isEscape()) {
 			next();
 		} else if (Input.key(e) == GLFW.GLFW_KEY_BACKSPACE) {
@@ -126,7 +141,7 @@ final class TakeNames {
 	static void testSkip() {
 		WAITING.clear();
 		if (Mc.screen() instanceof Ask) {
-			Minecraft.getInstance().setScreenAndShow(null);
+			McWorld.setScreen(null);
 		}
 	}
 

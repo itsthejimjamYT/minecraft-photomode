@@ -18,6 +18,9 @@ java {
 	withSourcesJar()
 }
 
+// The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.5): not part of newer versions.
+if (sc.current.parsed >= "1.21.5") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }
+
 tasks.withType<JavaCompile>().configureEach {
 	if (javaVersion >= 22) options.release = javaVersion
 	else {   // java.lang.foreign (video recording) is a preview in Java 21: there, but only "release" builds refuse it
@@ -34,6 +37,7 @@ extra["pm.drop"] = listOf("META-INF/neoforge.mods.toml", "META-INF/mods.toml")
 extra["pm.skip"] = (sc.properties.getOrNull("mixins.skip") ?: "").split(' ').filter { it.isNotEmpty() } + "ForgeStopMixin" + "ForgeTickMixin"   // Forge only
 extra["pm.oldDepth"] = sc.current.parsed < "26.2"
 extra["pm.triangle"] = sc.current.parsed >= "26.4"
+extra["pm.postQuad"] = sc.current.parsed >= "1.21.5" && sc.current.parsed < "1.21.10"
 extra["pm.spirv"] = sc.current.parsed >= "26.3"
 apply(from = rootProject.file("gradle/resources.gradle.kts"))
 
@@ -43,8 +47,7 @@ tasks.withType<Jar>().configureEach {
 
 // The test client runs on Fabric's own client game test API, or on our copy of it (the "harness", see
 // docs/porting-notes.md) when PM_HARNESS is set; the copy's sources and mixins only go in then.
-// Before 1.21.4 Fabric has no such API: there the harness is always used.
-val harness = System.getenv("PM_HARNESS") != null || sc.current.parsed < "1.21.4"
+val harness = System.getenv("PM_HARNESS") != null || sc.current.parsed < "1.21.4"   // Fabric API has the client game test API since 1.21.4
 
 // Background test client (never part of the shipped jar), see CLAUDE.md "Testing".
 fabricApi {
@@ -106,7 +109,8 @@ System.getenv("PM_JAVA")?.let { home ->
 		options.isFork = true
 		options.forkOptions.executable = "$home/bin/javac.exe"
 		options.release = javaVersion
-		options.compilerArgs.addAll(listOf("--enable-preview", "-Xlint:-preview"))
+		// (Java 21's foreign-function API is a preview there; a Java 17 release has no preview to switch on)
+		if (javaVersion == 21) options.compilerArgs.addAll(listOf("--enable-preview", "-Xlint:-preview"))
 	}
 }
 

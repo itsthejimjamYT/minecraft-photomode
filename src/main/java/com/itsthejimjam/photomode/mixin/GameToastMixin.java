@@ -1,3 +1,4 @@
+//? if >=1.21.2 {
 package com.itsthejimjam.photomode.mixin;
 
 import com.itsthejimjam.photomode.FilterSession;
@@ -22,3 +23,27 @@ public abstract class GameToastMixin {
 		}
 	}
 }
+//?} else {
+/*package com.itsthejimjam.photomode.mixin;
+
+import com.itsthejimjam.photomode.FilterSession;
+
+import net.minecraft.client.gui.components.toasts.ToastComponent;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/^* The game's own pop-ups (recipes, advancements, server notes) were saved into photos: they wait until photo mode
+ *  closes. (Before 1.21.2 one method moves and draws them; their time starts when they are first drawn.) ^/
+@Mixin(ToastComponent.class)
+public abstract class GameToastMixin {
+	@Inject(method = "render", at = @At("HEAD"), cancellable = true)
+	private void photomode$wait(CallbackInfo ci) {
+		if (FilterSession.isActive()) {
+			ci.cancel();
+		}
+	}
+}
+*///?}

@@ -3,6 +3,7 @@ package com.itsthejimjam.photomode.mixin;
 import com.itsthejimjam.photomode.PhotoCapture;
 
 import net.minecraft.client.Camera;
+//? if >=26.1
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 
 import org.joml.Matrix4f;
@@ -51,7 +52,7 @@ public class CameraTileMixin {
 		return com.itsthejimjam.photomode.Lens.shiftCulling(projection);
 	}
 	//?}
-	//?} else {
+	//?} else if >=1.21.2 {
 	/*@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 0,
 			target = "Lnet/minecraft/client/renderer/GameRenderer;getProjectionMatrix(F)Lorg/joml/Matrix4f;"))
 	private Matrix4f photomode$tile(Matrix4f projection) {
@@ -64,7 +65,36 @@ public class CameraTileMixin {
 		return projection;
 	}
 
-	@com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "getProjectionMatrixForCulling", at = @At("RETURN"))
+	/^ the culling projection: its own method from 1.21.10, before that the second getProjectionMatrix in renderLevel
+	   (handed to LevelRenderer.prepareCullFrustum; read in 1.21.4 and 1.21.8) ^/
+	//? if >=1.21.10 {
+	/^@com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "getProjectionMatrixForCulling", at = @At("RETURN"))
+	private Matrix4f photomode$shiftCulling(Matrix4f projection) {
+		return com.itsthejimjam.photomode.Lens.shiftCulling(projection);
+	}
+	^///?} else {
+	/^@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 1,
+			target = "Lnet/minecraft/client/renderer/GameRenderer;getProjectionMatrix(F)Lorg/joml/Matrix4f;"))
+	private Matrix4f photomode$shiftCulling(Matrix4f projection) {
+		return com.itsthejimjam.photomode.Lens.shiftCulling(projection);
+	}
+	^///?}
+	*///?} else {
+	/*/^ before 1.21.2 renderLevel asks for the projection twice: first the one drawn with, then (wider) the one culled with ^/
+	@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 0,
+			target = "Lnet/minecraft/client/renderer/GameRenderer;getProjectionMatrix(D)Lorg/joml/Matrix4f;"))
+	private Matrix4f photomode$tile(Matrix4f projection) {
+		com.itsthejimjam.photomode.Lens.shift(projection);
+		Matrix4f t = PhotoCapture.tileMatrix();
+		if (t != null) {
+			projection.mulLocal(t);
+		}
+		com.itsthejimjam.photomode.Mc.PROJECTION.set(projection);
+		return projection;
+	}
+
+	@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 1,
+			target = "Lnet/minecraft/client/renderer/GameRenderer;getProjectionMatrix(D)Lorg/joml/Matrix4f;"))
 	private Matrix4f photomode$shiftCulling(Matrix4f projection) {
 		return com.itsthejimjam.photomode.Lens.shiftCulling(projection);
 	}

@@ -4,11 +4,12 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 //? if >=26.1
 import com.mojang.blaze3d.pipeline.DepthStencilState;
+//? if >=1.21.5
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 
 //? if >=26.4 {
 /*import net.minecraft.client.renderer.pipeline.RenderPipelines;
-*///?} else
+*///?} else if >=1.21.5
 import net.minecraft.client.renderer.RenderPipelines;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,7 +31,7 @@ public abstract class OutlineDepthMixin {
 		return "core/rendertype_outline".equals(shader) ? b.withDepthStencilState(DepthStencilState.DEFAULT) : b;
 	}
 }
-//?} else {
+//?} else if >=1.21.5 {
 /*@Mixin(RenderPipeline.Builder.class)
 public abstract class OutlineDepthMixin {
 	@org.spongepowered.asm.mixin.Shadow
@@ -48,6 +49,20 @@ public abstract class OutlineDepthMixin {
 			depthTestFunction = java.util.Optional.of(com.mojang.blaze3d.platform.DepthTestFunction.LEQUAL_DEPTH_TEST);
 			writeDepth = java.util.Optional.of(true);
 		}
+	}
+}
+*///?} else {
+/*@Mixin(targets = "net.minecraft.client.renderer.RenderType$CompositeRenderType")
+public abstract class OutlineDepthMixin extends net.minecraft.client.renderer.RenderType {
+	private OutlineDepthMixin() {
+		super(null, null, null, 0, false, false, null, null);
+	}
+
+	/^ the outline type is made by a lambda of the class's static OUTLINE function (its name as the game files have it) ^/
+	@org.spongepowered.asm.mixin.injection.Redirect(method = "method_34844", at = @At(value = "FIELD",
+			target = "Lnet/minecraft/client/renderer/RenderType$CompositeRenderType;NO_DEPTH_TEST:Lnet/minecraft/client/renderer/RenderStateShard$DepthTestStateShard;"))
+	private static net.minecraft.client.renderer.RenderStateShard.DepthTestStateShard photomode$outlineDepth() {
+		return LEQUAL_DEPTH_TEST;
 	}
 }
 *///?}

@@ -58,8 +58,8 @@ final class StudioSteps {
 		t.note("studio: camera " + at + ": " + context.computeOnClient(mc -> {
 			var c = Mc.camera();
 			return String.format(Locale.ROOT, "pos %.2f %.2f %.2f forward %.2f %.2f %.2f fov %.1f, player %.2f %.2f %.2f",
-					c.position().x, c.position().y, c.position().z, c.forwardVector().x(), c.forwardVector().y(),
-					c.forwardVector().z(), FilterSession.effectiveFov(), mc.player.getX(), mc.player.getY(), mc.player.getZ());
+					com.itsthejimjam.photomode.McWorld.camPos(c).x, com.itsthejimjam.photomode.McWorld.camPos(c).y, com.itsthejimjam.photomode.McWorld.camPos(c).z, com.itsthejimjam.photomode.McWorld.camForward(c).x(), com.itsthejimjam.photomode.McWorld.camForward(c).y(),
+					com.itsthejimjam.photomode.McWorld.camForward(c).z(), FilterSession.effectiveFov(), mc.player.getX(), mc.player.getY(), mc.player.getZ());
 		}));
 	}
 
@@ -107,7 +107,7 @@ final class StudioSteps {
 		context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_Z));
 		context.getInput().releaseKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_LEFT_CONTROL));
 		context.waitTicks(3);
-		t.note(String.format(Locale.ROOT, "studio: camera height after the Shift-drag: %.2f (201.62 before)", context.<Double, RuntimeException>computeOnClient(mc -> Mc.camera().position().y)));
+		t.note(String.format(Locale.ROOT, "studio: camera height after the Shift-drag: %.2f (201.62 before)", context.<Double, RuntimeException>computeOnClient(mc -> com.itsthejimjam.photomode.McWorld.camPos(Mc.camera()).y)));
 		t.note(String.format(Locale.ROOT, "studio: Ctrl+Z: turn is back to %.1f (was %.1f before the turn)",
 				context.computeOnClient(mc -> (double) Studio.get(1).yaw), after[3]));
 

@@ -63,7 +63,7 @@ public final class ExposureStack {
 		int i = 0;
 		for (int y = 0; y < height; y++) {
 			for (int x = 0; x < width; x++) {
-				int p = image.getPixel(x, y);
+				int p = Mc.pixel(image, x, y);
 				int r = (p >> 16) & 0xFF;
 				int g = (p >> 8) & 0xFF;
 				int b = p & 0xFF;
@@ -136,7 +136,7 @@ public final class ExposureStack {
 				int r = starRecover(sum[i], starSignal, i, denom, strength);
 				int g = starRecover(sum[i + 1], starSignal, i + 1, denom, strength);
 				int b = starRecover(sum[i + 2], starSignal, i + 2, denom, strength);
-				out.setPixel(x, outY, 0xFF000000 | (r << 16) | (g << 8) | b);
+				Mc.setPixel(out, x, outY, 0xFF000000 | (r << 16) | (g << 8) | b);
 				i += 3;
 			}
 		}

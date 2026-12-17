@@ -177,7 +177,7 @@ public final class Effects {
 			String now = sig();
 			if (!now.equals(developed)) {
 				developed = now;
-				mc.particleEngine.clearParticles();
+				McWorld.clearParticles();
 				for (Fx f : LIST) {
 					f.rngFor = Float.NaN;   // the same pattern develops the same picture
 				}

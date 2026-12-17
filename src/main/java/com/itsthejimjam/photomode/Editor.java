@@ -531,7 +531,7 @@ public final class Editor {
 						if (!plain) {
 							grade(L, curve, c, hsl);
 						}
-						table.setPixel(b * N + r, li * N + g, 0xFF000000 | Math.round(c[0] * 255.0f) << 16
+						Mc.setPixel(table, b * N + r, li * N + g, 0xFF000000 | Math.round(c[0] * 255.0f) << 16
 								| Math.round(c[1] * 255.0f) << 8 | Math.round(c[2] * 255.0f));
 					}
 				}
@@ -605,7 +605,7 @@ public final class Editor {
 					return true;
 				}
 				if (buffer == null) {
-					buffer = RenderSystem.getDevice().createBuffer(() -> "photomode EditConfig",
+					buffer = Mc.buffer(() -> "photomode EditConfig",
 							GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, (long) SIZE);
 				}
 				uniforms.put(BLOCK, buffer);

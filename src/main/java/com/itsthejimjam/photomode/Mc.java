@@ -19,6 +19,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.PostChain;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 
@@ -67,8 +68,12 @@ public final class Mc {
 		/*return new TextureTarget(name, w, h, GpuFormat.RGBA8_UNORM, depth ? GpuFormat.D32_FLOAT : null);
 		*///?} else if >=26.2 {
 		return new TextureTarget(name, w, h, depth, GpuFormat.RGBA8_UNORM);
-		//?} else
-		/*return new TextureTarget(name, w, h, depth);*/
+		//?} else if >=1.21.5 {
+		/*return new TextureTarget(name, w, h, depth);
+		*///?} else if >=1.21.2 {
+		/*return new TextureTarget(w, h, depth);
+		*///?} else
+		/*return new TextureTarget(w, h, depth, Minecraft.ON_OSX);*/
 	}
 
 	/** An 8-bit texture. */
@@ -140,8 +145,10 @@ public final class Mc {
 	public static RenderTarget outlineTarget() {
 		//? if >=26.3 {
 		/*return ((com.itsthejimjam.photomode.mixin.LevelRendererAccessor) Minecraft.getInstance().levelRenderer).photomode$outlineTarget();
-		*///?} else
+		*///?} else if >=1.21.2 {
 		return Minecraft.getInstance().levelRenderer.entityOutlineTarget();
+		//?} else
+		/*return Minecraft.getInstance().levelRenderer.entityTarget();*/
 	}
 
 	public static boolean fullscreen(com.mojang.blaze3d.platform.Window w) {
@@ -156,6 +163,106 @@ public final class Mc {
 		/*com.mojang.blaze3d.Blaze3D.openPath(dir.toPath());
 		*///?} else
 		net.minecraft.util.Util.getPlatform().openFile(dir);
+	}
+
+	/** A pixel of a picture as ARGB. */
+	public static int pixel(NativeImage img, int x, int y) {
+		//? if >=1.21.2 {
+		return img.getPixel(x, y);
+		//?} else
+		/*return abgr(img.getPixelRGBA(x, y));*/
+	}
+
+	/** Sets a pixel of a picture from ARGB. */
+	public static void setPixel(NativeImage img, int x, int y, int argb) {
+		//? if >=1.21.2 {
+		img.setPixel(x, y, argb);
+		//?} else
+		/*img.setPixelRGBA(x, y, abgr(argb));*/
+	}
+
+	/** ARGB <-> ABGR (red and blue swapped). */
+	static int abgr(int c) {
+		return c & 0xFF00FF00 | (c >> 16) & 0xFF | (c & 0xFF) << 16;
+	}
+
+	/** The colour texture of one of the game's pictures. */
+	public static GpuTexture colorTexture(RenderTarget t) {
+		//? if >=1.21.5 {
+		return t.getColorTexture();
+		//?} else
+		/*return com.mojang.blaze3d.opengl.GlTexture.of(t.getColorTextureId(), "color");*/
+	}
+
+	/** The depth texture of one of the game's pictures (null if it has none). */
+	public static GpuTexture depthTexture(RenderTarget t) {
+		//? if >=1.21.5 {
+		return t.getDepthTexture();
+		//?} else
+		/*return t.useDepth ? com.mojang.blaze3d.opengl.GlTexture.of(t.getDepthTextureId(), "depth") : null;*/
+	}
+
+	public static com.mojang.blaze3d.textures.GpuTextureView depthView(RenderTarget t) {
+		//? if >=1.21.5 {
+		return t.getDepthTextureView();
+		//?} else
+		/*return t.useDepth ? RenderSystem.getDevice().createTextureView(depthTexture(t)) : null;*/
+	}
+
+	/** One of the mod's effect chains (assets/photomode/post_effect). */
+	public static PostChain postChain(Identifier id, java.util.Set<Identifier> targets) throws Exception {
+		//? if >=1.21.5 {
+		return Minecraft.getInstance().getShaderManager().getPostChain(id, targets);
+		//?} else
+		/*return PostChain.get(id);*/
+	}
+
+	/** A picture of a target, made smaller by a whole factor (the mean of each block of pixels), handed over on the render thread. */
+	public static void screenshot(RenderTarget target, int downscale, Consumer<NativeImage> done) {
+		//? if >=1.21.5 {
+		net.minecraft.client.Screenshot.takeScreenshot(target, downscale, done);
+		//?} else {
+		/*// as the newer game's Screenshot.takeScreenshot(target, factor, consumer) does it
+		int w = target.width, h = target.height;
+		if (w % downscale != 0 || h % downscale != 0) {
+			throw new IllegalArgumentException("Image size is not divisible by downscale factor");
+		}
+		GpuTexture tex = colorTexture(target);
+		var buffer = RenderSystem.getDevice().createBuffer(() -> "screenshot",
+				com.mojang.blaze3d.buffers.GpuBuffer.USAGE_MAP_READ | com.mojang.blaze3d.buffers.GpuBuffer.USAGE_COPY_DST,
+				(long) w * h * tex.getFormat().blockSize());
+		copyToBuffer(tex, buffer, () -> {
+			try {
+				read(buffer, data -> {
+					int ow = w / downscale, oh = h / downscale;
+					NativeImage img = new NativeImage(ow, oh, false);
+					int bs = tex.getFormat().blockSize();
+					for (int y = 0; y < oh; y++) {
+						for (int x = 0; x < ow; x++) {
+							if (downscale == 1) {
+								setPixel(img, x, oh - y - 1, abgr(data.getInt((x + y * w) * bs) | 0xFF000000));   // (the bytes as read are ABGR)
+								continue;
+							}
+							int r = 0, g = 0, b = 0;
+							for (int dy = 0; dy < downscale; dy++) {
+								for (int dx = 0; dx < downscale; dx++) {
+									int v = data.getInt(((x * downscale + dx) + (y * downscale + dy) * w) * bs);
+									r += (v >> 16) & 0xFF;
+									g += (v >> 8) & 0xFF;
+									b += v & 0xFF;
+								}
+							}
+							int n = downscale * downscale;
+							setPixel(img, x, oh - y - 1, abgr(0xFF000000 | (r / n) << 16 | (g / n) << 8 | b / n));
+						}
+					}
+					done.accept(img);
+				});
+			} finally {
+				buffer.close();
+			}
+		});
+		*///?}
 	}
 
 	// 26.4 has no Mth.clamp any more
@@ -180,13 +287,23 @@ public final class Mc {
 		return ((com.itsthejimjam.photomode.mixin.MouseHandlerAccessor) Minecraft.getInstance().mouseHandler).photomode$ypos();
 	}
 
+	/** A GPU buffer (its size is an int before 1.21.11). */
+	public static com.mojang.blaze3d.buffers.GpuBuffer buffer(java.util.function.Supplier<String> name, int usage, long size) {
+		//? if >=1.21.11 || <1.21.5 {
+		return RenderSystem.getDevice().createBuffer(name, usage, size);
+		//?} else
+		/*return RenderSystem.getDevice().createBuffer(name, usage, Math.toIntExact(size));*/
+	}
+
 	/** Copies a texture into a buffer; done runs on the render thread once the GPU is through with it. */
 	public static void copyToBuffer(GpuTexture t, GpuBuffer buffer, Runnable done) {
 		//? if >=26.4 {
 		/*RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t, buffer, 0L, 0);
 		RenderSystem.queueFencedTask(done);
-		*///?} else
+		*///?} else if >=1.21.11 || <1.21.5 {
 		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t, buffer, 0L, done, 0);
+		//?} else
+		/*RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t, buffer, 0, done, 0);*/
 	}
 
 	public static void upload(GpuTexture t, NativeImage img) {
@@ -201,10 +318,13 @@ public final class Mc {
 		//? if >=26.4 {
 		/*var t = Minecraft.getInstance().getTextureManager().getTexture(id);
 		return t == null || t.textureView() == null ? null : t.textureView().texture();
-		*///?} else {
+		*///?} else if >=1.21.5 {
 		var t = Minecraft.getInstance().getTextureManager().getTexture(id);
 		return t == null ? null : t.getTexture();
-		//?}
+		//?} else {
+		/*var t = Minecraft.getInstance().getTextureManager().getTexture(id);
+		return t == null ? null : com.mojang.blaze3d.opengl.GlTexture.of(t.getId(), id.toString());
+		*///?}
 	}
 
 	/** Makes a texture of a picture, to be drawn under that name; the picture is closed with it (or right away). */
@@ -239,10 +359,25 @@ public final class Mc {
 	*///?} else {
 	private static final class OwnTexture extends net.minecraft.client.renderer.texture.DynamicTexture {
 		OwnTexture(String name, NativeImage img, boolean smooth) {
+			//? if >=1.21.5 {
 			super(() -> name, img);
 			if (smooth) {
+				//? if >=1.21.11 {
 				this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+				//?} else {
+				/*setClamp(true);
+				setFilter(true, false);
+				*///?}
 			}
+			//?} else {
+			/*super(img);
+			if (smooth) {
+				setFilter(true, false);
+				bind();
+				org.lwjgl.opengl.GL11.glTexParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL11.GL_TEXTURE_WRAP_S, org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE);
+				org.lwjgl.opengl.GL11.glTexParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL11.GL_TEXTURE_WRAP_T, org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE);
+			}
+			*///?}
 		}
 	}
 	//?}

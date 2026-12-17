@@ -3,10 +3,8 @@ package com.itsthejimjam.photomode.mixin;
 import java.util.Map;
 
 import com.itsthejimjam.photomode.FilterSession;
-import com.itsthejimjam.photomode.Photomode;
 import com.mojang.blaze3d.textures.GpuTextureView;
 
-import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.PostPass;
 import net.minecraft.resources.Identifier;
 
@@ -40,28 +38,9 @@ public class PostPassInputMixin {
 
 	@Inject(method = "texture", at = @At("RETURN"), cancellable = true)
 	private void photomode$overrideInput(Map<?, ?> targets, CallbackInfoReturnable<GpuTextureView> cir) {
-		if ("Mask".equals(this.samplerName)) {
-			// Lights > LIGHTS: the characters' depth (CharMask); else the picture's own (the shader is told it has none)
-			GpuTextureView mask = com.itsthejimjam.photomode.CharMask.view();
-			if (mask != null) {
-				cir.setReturnValue(mask);
-				return;
-			}
-		}
-		if (this.depthBuffer) {
-			GpuTextureView depth = FilterSession.depthViewOverride();
-			if (depth != null) {
-				if (!FilterSession.depthSwapLogged) {
-					FilterSession.depthSwapLogged = true;
-					Photomode.LOGGER.info("[Photomode] depth input -> shader-pack texture");
-				}
-				cir.setReturnValue(depth);
-			}
-			return;
-		}
-		GpuTextureView color = FilterSession.colorViewOverride();
-		if (color != null && PostChain.MAIN_TARGET_ID.equals(this.targetId)) {
-			cir.setReturnValue(color);
+		GpuTextureView v = FilterSession.inputOverride(this.samplerName, this.depthBuffer, this.targetId);
+		if (v != null) {
+			cir.setReturnValue(v);
 		}
 	}
 }

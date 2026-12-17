@@ -187,7 +187,7 @@ public final class FreeCam {
 			if (down(w, GLFW.GLFW_KEY_A)) r -= 1;
 			if (down(w, GLFW.GLFW_KEY_E) || down(w, GLFW.GLFW_KEY_SPACE)) u += 1;
 			boolean leftMouse = menuLeftHeld
-					|| GLFW.glfwGetMouseButton(w.handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+					|| GLFW.glfwGetMouseButton(Input.window(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
 			if (down(w, GLFW.GLFW_KEY_Q) || (!leftMouse
 					&& (down(w, GLFW.GLFW_KEY_LEFT_SHIFT) || down(w, GLFW.GLFW_KEY_RIGHT_SHIFT)))) u -= 1;
 			if (!ctrl) {
@@ -224,7 +224,10 @@ public final class FreeCam {
 			var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(from, to,
 					net.minecraft.world.level.ClipContext.Block.COLLIDER,
 					net.minecraft.world.level.ClipContext.Fluid.NONE,
+					//? if >=1.21 {
 					net.minecraft.world.phys.shapes.CollisionContext.empty()));
+					//?} else
+					/*mc.player));*/
 			if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
 				double free = Math.max(0.0, hit.getLocation().distanceTo(from) - COLLIDE_GAP);
 				nx = x + step.x / len * free;

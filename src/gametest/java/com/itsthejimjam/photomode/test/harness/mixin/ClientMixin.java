@@ -91,7 +91,7 @@ public class ClientMixin {
 			java.util.Optional<net.minecraft.world.level.gamerules.GameRules> rules, boolean newWorld, Operation<Void> original) {
 		pm$deferInTask(() -> original.call(access, packs, stem, rules, newWorld));
 	}
-	//?} else if >=1.21 {
+	//?} else if >=1.20.4 {
 	/*@WrapMethod(method = "doWorldLoad")
 	private void pm$deferWorldLoad(net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess access,
 			net.minecraft.server.packs.repository.PackRepository packs, net.minecraft.server.WorldStem stem, boolean newWorld,
@@ -117,7 +117,7 @@ public class ClientMixin {
 
 	// ---- leaving a singleplayer world: the same ----
 
-	//? if >=1.21 {
+	//? if >=1.20.5 {
 	@WrapMethod(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V")
 	private void pm$deferDisconnect(net.minecraft.client.gui.screens.Screen screen, boolean transferring, Operation<Void> original) {
 		if (Mcx.hasSingleplayerServer((Minecraft) (Object) this)) {
@@ -126,7 +126,16 @@ public class ClientMixin {
 			original.call(screen, transferring);
 		}
 	}
-	//?} else {
+	//?} else if >=1.20.4 {
+	/*@WrapMethod(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;)V")
+	private void pm$deferDisconnect(net.minecraft.client.gui.screens.Screen screen, Operation<Void> original) {
+		if (Mcx.hasSingleplayerServer((Minecraft) (Object) this)) {
+			pm$deferInTask(() -> original.call(screen));
+		} else {
+			original.call(screen);
+		}
+	}
+	*///?} else {
 	/*@WrapMethod(method = "clearLevel(Lnet/minecraft/client/gui/screens/Screen;)V")
 	private void pm$deferDisconnect(net.minecraft.client.gui.screens.Screen screen, Operation<Void> original) {
 		if (Mcx.hasSingleplayerServer((Minecraft) (Object) this)) {
@@ -140,11 +149,14 @@ public class ClientMixin {
 	//? if >=26.1 {
 	@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;renderFrame(Z)V", shift = At.Shift.AFTER))
-	//?} else if >=1.21.9 {
+	//?} else if >=1.21.11 {
 	/*@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))
-	*///?} else if >=1.21 {
+	*///?} else if >=1.20.5 {
 	/*@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))
+	*///?} else if >=1.20.4 {
+	/*@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))
 	*///?} else
 	/*@Inject(method = "clearLevel(Lnet/minecraft/client/gui/screens/Screen;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))*/

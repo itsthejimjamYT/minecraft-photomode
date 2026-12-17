@@ -33,7 +33,12 @@ stonecutter {
 			version("$version-$loader", version).buildscript("build.$loader-legacy.gradle.kts")
 		}
 		match("1.20.1", "fabric")
+		match("1.20.4", "fabric")
+		match("1.20.6", "fabric")
 		match("1.21.1", "fabric")
+		match("1.21.4", "fabric")
+		match("1.21.8", "fabric")
+		match("1.21.10", "fabric")
 		match("1.21.11", "fabric", "neoforge", "forge")
 		match("26.1.2", "fabric", "neoforge", "forge")
 		match("26.2", "fabric", "neoforge", "forge")

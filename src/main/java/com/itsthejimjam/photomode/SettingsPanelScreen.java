@@ -14,8 +14,10 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+//? if >=1.21.9 {
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+//?}
 import net.minecraft.network.chat.Component;
 
 import org.lwjgl.glfw.GLFW;
@@ -164,8 +166,10 @@ public final class SettingsPanelScreen extends Screen {
 			double y = mc.getWindow().getScreenHeight() * 0.55;
 			//? if >=26.3 {
 			/*com.mojang.blaze3d.platform.InputConstants.releaseMouse(mc.getWindow(), x, y);
-			*///?} else
+			*///?} else if >=1.21.9 {
 			com.mojang.blaze3d.platform.InputConstants.grabOrReleaseMouse(mc.getWindow(), 212993, x, y);
+			//?} else
+			/*com.mojang.blaze3d.platform.InputConstants.grabOrReleaseMouse(Input.window(), 212993, x, y);*/
 			((com.itsthejimjam.photomode.mixin.MouseHandlerAccessor) mc.mouseHandler).photomode$setXpos(x);
 			((com.itsthejimjam.photomode.mixin.MouseHandlerAccessor) mc.mouseHandler).photomode$setYpos(y);
 		}
@@ -639,7 +643,7 @@ public final class SettingsPanelScreen extends Screen {
 				activeTab = i;
 			}
 		}
-		Minecraft.getInstance().setScreenAndShow(sc);
+		McWorld.setScreen(sc);
 	}
 
 	private boolean isTab(String name) {
@@ -847,8 +851,11 @@ public final class SettingsPanelScreen extends Screen {
 	/*public void extractBackground(GuiGraphicsExtractor graphics) {
 	*///?} else if >=26.1 {
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-	//?} else
-	/*public void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {*/
+	//?} else if >=1.20.2 {
+	/*public void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	*///?} else {
+	/*public void renderBackground(GuiGraphicsExtractor graphics) {
+	*///?}
 		// Deliberately empty: the picture is never dimmed.
 	}
 
@@ -1102,8 +1109,16 @@ public final class SettingsPanelScreen extends Screen {
 
 	// ------------------------------------------------------------------ mouse
 
+	//? if >=1.21.9 {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+	//?} else {
+	/*@Override
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		boolean[] dc = new boolean[1];
+		MouseButtonEvent event = Input.press(this, mouseX, mouseY, button, dc);
+		boolean doubleClick = dc[0];
+	*///?}
 		Ui.measure();
 		float mx = Ui.fromGui(event.x());
 		float my = Ui.fromGui(event.y());
@@ -1235,7 +1250,10 @@ public final class SettingsPanelScreen extends Screen {
 			}
 			return true;
 		}
+		//? if >=1.21.9 {
 		return super.mouseClicked(event, doubleClick);
+		//?} else
+		/*return super.mouseClicked(event.x(), event.y(), event.button());*/
 	}
 
 	private void pressCell(Cell hit, Cell wasOpen) {
@@ -1251,8 +1269,14 @@ public final class SettingsPanelScreen extends Screen {
 		commitEdits();
 	}
 
+	//? if >=1.21.9 {
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
+	//?} else {
+	/*@Override
+	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+		MouseButtonEvent event = Input.button(mouseX, mouseY, button);
+	*///?}
 		if (replayFront && TimelineUi.mouseReleased()) {
 			FreeCam.menuLeftHeld = false;
 			return true;
@@ -1273,11 +1297,20 @@ public final class SettingsPanelScreen extends Screen {
 			Studio.release();
 			leftHeldOnPicture = false;
 		}
+		//? if >=1.21.9 {
 		return super.mouseReleased(event);
+		//?} else
+		/*return super.mouseReleased(event.x(), event.y(), event.button());*/
 	}
 
+	//? if >=1.21.9 {
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+	//?} else {
+	/*@Override
+	public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+		MouseButtonEvent event = Input.button(mouseX, mouseY, button);
+	*///?}
 		shift = shiftKey || event.hasShiftDown();
 		shiftHeld = shift;
 		if (Input.button(event) == 1 && FreeCam.floating()) {
@@ -1313,11 +1346,19 @@ public final class SettingsPanelScreen extends Screen {
 				return true;
 			}
 		}
+		//? if >=1.21.9 {
 		return super.mouseDragged(event, dx, dy);
+		//?} else
+		/*return super.mouseDragged(event.x(), event.y(), event.button(), dx, dy);*/
 	}
 
 	@Override
+	//? if >=1.20.2 {
 	public boolean mouseScrolled(double gx, double gy, double sx, double sy) {
+	//?} else {
+	/*public boolean mouseScrolled(double gx, double gy, double sy) {
+		double sx = 0;
+	*///?}
 		if (sy == 0) {
 			return false;
 		}
@@ -1388,8 +1429,14 @@ public final class SettingsPanelScreen extends Screen {
 
 	// ------------------------------------------------------------------ keys
 
+	//? if >=1.21.9 {
 	@Override
 	public boolean keyReleased(KeyEvent event) {
+	//?} else {
+	/*@Override
+	public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+		KeyEvent event = new KeyEvent(keyCode, scanCode, modifiers);
+	*///?}
 		if (Input.key(event) == GLFW.GLFW_KEY_LEFT_SHIFT || Input.key(event) == GLFW.GLFW_KEY_RIGHT_SHIFT) {
 			shift = false;
 			shiftKey = false;
@@ -1398,11 +1445,20 @@ public final class SettingsPanelScreen extends Screen {
 		if (Input.key(event) == GLFW.GLFW_KEY_LEFT_CONTROL || Input.key(event) == GLFW.GLFW_KEY_RIGHT_CONTROL) {
 			ctrl = false;
 		}
+		//? if >=1.21.9 {
 		return super.keyReleased(event);
+		//?} else
+		/*return super.keyReleased(event.key(), event.scancode(), event.modifiers());*/
 	}
 
+	//? if >=1.21.9 {
 	@Override
 	public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+	//?} else {
+	/*@Override
+	public boolean charTyped(char chr, int modifiers) {
+		CharacterEvent event = new CharacterEvent(chr);
+	*///?}
 		if (TakeNames.open() && !Keys.isOpen()) {
 			TakeNames.type(event.codepoint());
 			return true;
@@ -1411,11 +1467,20 @@ public final class SettingsPanelScreen extends Screen {
 			Studio.nameChar(event.codepoint());
 			return true;
 		}
+		//? if >=1.21.9 {
 		return super.charTyped(event);
+		//?} else
+		/*return super.charTyped((char) event.codepoint(), 0);*/
 	}
 
+	//? if >=1.21.9 {
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+	//?} else {
+	/*@Override
+	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		KeyEvent event = new KeyEvent(keyCode, scanCode, modifiers);
+	*///?}
 		int key = Input.key(event);
 		if (key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT) {
 			shift = true;
@@ -1478,7 +1543,7 @@ public final class SettingsPanelScreen extends Screen {
 			return true;
 		}
 		KeyMapping open = Photomode.panelKey();
-		if (open != null && open.matches(event)) {
+		if (open != null && Input.matches(open, event)) {
 			this.onClose();
 			return true;
 		}
@@ -1526,7 +1591,10 @@ public final class SettingsPanelScreen extends Screen {
 		if (Photomode.menuKey(event)) {
 			return true;
 		}
+		//? if >=1.21.9 {
 		return super.keyPressed(event);
+		//?} else
+		/*return super.keyPressed(event.key(), event.scancode(), event.modifiers());*/
 	}
 
 	/** Left / Right pick a cell (past the end: next page), Up / Down step it, Enter presses / flips / opens. */

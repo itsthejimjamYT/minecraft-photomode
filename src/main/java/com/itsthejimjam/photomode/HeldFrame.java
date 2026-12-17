@@ -24,7 +24,7 @@ public final class HeldFrame {
 		release();
 		try {
 			var main = Mc.main();
-			GpuTexture src = main == null ? null : main.getColorTexture();
+			GpuTexture src = main == null ? null : Mc.colorTexture(main);
 			if (src == null) {
 				return;
 			}
@@ -57,6 +57,35 @@ public final class HeldFrame {
 		testSize = tex.getWidth(0) + "x" + tex.getHeight(0);
 		return view;
 	}
+
+	//? if >=1.21.2 && <1.21.5 {
+	/*private static int fbo;
+
+	/^* 1.21.2 .. 1.21.4: the kept frame copied to the window (w x h), as the game copies its own picture; false: none. ^/
+	public static boolean blitShown(int w, int h) {
+		GpuTextureView v = shown();
+		if (v == null) {
+			return false;
+		}
+		if (fbo == 0) {
+			fbo = org.lwjgl.opengl.GL30.glGenFramebuffers();
+		}
+		int oldRead = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER_BINDING);
+		int oldDraw = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+		org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, fbo);
+		org.lwjgl.opengl.GL30.glFramebufferTexture2D(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, org.lwjgl.opengl.GL30.GL_COLOR_ATTACHMENT0,
+				org.lwjgl.opengl.GL11.GL_TEXTURE_2D, v.texture().glId(), 0);
+		org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER, 0);
+		int tw = tex.getWidth(0), th = tex.getHeight(0);
+		org.lwjgl.opengl.GL30.glBlitFramebuffer(0, 0, tw, th, 0, 0, w, h, org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT,
+				tw == w && th == h ? org.lwjgl.opengl.GL11.GL_NEAREST : org.lwjgl.opengl.GL11.GL_LINEAR);
+		org.lwjgl.opengl.GL30.glFramebufferTexture2D(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, org.lwjgl.opengl.GL30.GL_COLOR_ATTACHMENT0,
+				org.lwjgl.opengl.GL11.GL_TEXTURE_2D, 0, 0);
+		org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, oldRead);
+		org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER, oldDraw);
+		return true;
+	}
+	*///?}
 
 	public static void release() {
 		if (view != null) {
