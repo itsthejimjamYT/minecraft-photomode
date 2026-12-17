@@ -25,6 +25,8 @@ final class ProdDriver {
 	private static boolean titleSeen;
 	private static java.io.File photoBefore;
 	private static double[] pose;
+	private static java.io.File videoBefore;
+	private static int exportAt;
 
 	private ProdDriver() {
 	}
@@ -101,6 +103,12 @@ final class ProdDriver {
 		return f.get(null);
 	}
 
+	private static void setField(String cls, String name, Object value) throws Exception {
+		Field f = Class.forName(PM + cls, true, modLoader).getDeclaredField(name);
+		f.setAccessible(true);
+		f.set(null, value);
+	}
+
 	/** The Minecraft object's field whose type is the named game class (names of the game's members differ by loader). */
 	private static Object byType(Object mc, String... typeNames) throws Exception {
 		java.util.List<String> names = java.util.List.of(typeNames);
@@ -160,7 +168,36 @@ final class ProdDriver {
 					java.io.File f = (java.io.File) call("PhotoCapture", "lastSavedFile");
 					if (f != null && !f.equals(photoBefore) && f.isFile() && f.length() > 0) {
 						say("photo saved: " + f.getName() + " (" + f.length() + " bytes)");
+						// a 2 s camera move, exported at 30 frames a second (the recorder: Media Foundation, through
+						// java.lang.foreign, or Minecraft's JNA before 1.20.5)
+						say("video export supported: " + call("VideoGrab", "supported"));
+						videoBefore = (java.io.File) call("VideoGrab", "lastFile");
+						setField("Timeline", "head", 0.0);
+						call("Timeline", "testCameraKey");
+						call("FreeCam", "goTo", pose[0] + 2.0, pose[1], pose[2], (float) pose[3] + 20.0f, (float) pose[4], 0.0f);
+						setField("Timeline", "head", 2.0);
+						call("Timeline", "testCameraKey");
+						call("Timeline", "testSpeed", 1.0, 2.0);
+						call("Timeline", "export", 30);
+						exportAt = ticks;
+						state = 4;
+						wait = 20;
+					} else if (ticks > 20 * 60 * 6) {
+						say("FAIL: no photo saved");
+						end(1);
+					}
+				}
+				case 4 -> {
+					java.io.File f = (java.io.File) call("VideoGrab", "lastFile");
+					if (!(Boolean) call("Timeline", "busy") && f != null && !f.equals(videoBefore) && f.isFile() && f.length() > 0) {
+						say("video saved: " + f.getName() + " (" + f.length() + " bytes)");
 						end(0);
+					} else if (!(Boolean) call("Timeline", "busy") && ticks - exportAt > 20 * 20) {
+						say("FAIL: export ended without a file");
+						end(1);
+					} else if (ticks - exportAt > 20 * 60 * 3) {
+						say("FAIL: no video after 3 minutes");
+						end(1);
 					} else if (ticks > 20 * 60 * 6) {
 						say("FAIL: no photo saved");
 						end(1);
