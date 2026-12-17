@@ -67,8 +67,8 @@ public class ShaderPackEffectMixin {
 				PostChain all = null;
 				try {
 					all = com.itsthejimjam.photomode.Photo16.wantedNow()
-							? com.itsthejimjam.photomode.Photo16.chain(withPack ? "dof_shaderpack" : "dof")
-							: client.getShaderManager().getPostChain(Photomode.id(withPack ? "dof_shaderpack" : "dof"),
+							? com.itsthejimjam.photomode.Photo16.chain(withPack ? ShaderPackCompat.chainName() : "dof")
+							: client.getShaderManager().getPostChain(Photomode.id(withPack ? ShaderPackCompat.chainName() : "dof"),
 									LevelTargetBundle.MAIN_TARGETS);
 				} catch (Throwable t) {
 					Photomode.LOGGER.error("[Photomode] effect chain failed to load for the tiled photo", t);
@@ -91,8 +91,8 @@ public class ShaderPackEffectMixin {
 		PostChain chain;
 		boolean sixteen = com.itsthejimjam.photomode.Photo16.wantedNow();
 		try {
-			chain = sixteen ? com.itsthejimjam.photomode.Photo16.chain("dof_shaderpack") : mc.getShaderManager()
-					.getPostChain(Photomode.id("dof_shaderpack"), LevelTargetBundle.MAIN_TARGETS);
+			chain = sixteen ? com.itsthejimjam.photomode.Photo16.chain(ShaderPackCompat.chainName()) : mc.getShaderManager()
+					.getPostChain(Photomode.id(ShaderPackCompat.chainName()), LevelTargetBundle.MAIN_TARGETS);
 		} catch (Throwable t) {
 			if (!FilterSession.shaderPathLogged) {
 				FilterSession.shaderPathLogged = true;
