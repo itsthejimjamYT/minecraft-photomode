@@ -1148,6 +1148,9 @@ public final class FilterSession {
 		if (s >= 1.0) {
 			return (s == Math.rint(s) ? Integer.toString((int) s) : String.valueOf(s)) + "\"";
 		}
+		if (s >= 0.35) {
+			return s + "\"";   // 0.4", 0.5", 0.6", 0.8" like a camera, as Zelda's ShutterLabel (they all read 1/2 or 1/1)
+		}
 		return "1/" + Math.round(1.0 / s);
 	}
 
