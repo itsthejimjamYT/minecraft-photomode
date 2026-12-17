@@ -433,7 +433,12 @@ public final class Mcx {
 				if (!net.minecraft.server.level.ChunkTrackingView.isInViewDistance(cx, cz, dist, cx + dx, cz + dz)) {
 					continue;
 				}
-				//?}
+				//?} else {
+				/*// before 1.20.2 the server's own test (ChunkMap.isChunkInRange: a rounded square, corners left out)
+				if (!net.minecraft.server.level.ChunkMap.isChunkInRange(cx, cz, cx + dx, cz + dz, dist)) {
+					continue;
+				}
+				*///?}
 				if (level.getChunk(cx + dx, cz + dz, full, false) == null) {
 					return false;
 				}
@@ -454,7 +459,11 @@ public final class Mcx {
 				if (!net.minecraft.server.level.ChunkTrackingView.isInViewDistance(viewCenterX, viewCenterZ, dist, viewCenterX + dx, viewCenterZ + dz)) {
 					continue;
 				}
-				//?}
+				//?} else {
+				/*if (!net.minecraft.server.level.ChunkMap.isChunkInRange(viewCenterX, viewCenterZ, viewCenterX + dx, viewCenterZ + dz, dist)) {
+					continue;
+				}
+				*///?}
 				//? if >=1.20.5 {
 				var full = net.minecraft.world.level.chunk.status.ChunkStatus.FULL;
 				//?} else
