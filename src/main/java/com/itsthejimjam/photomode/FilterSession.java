@@ -946,6 +946,7 @@ public final class FilterSession {
 		if (autoIso && leftover != 0) {
 			isoIndex = Mc.clamp(isoIndex - leftover, ISO_BASE, ISO_AUTO_CEIL);
 		}
+		Histogram.stepped();
 	}
 
 	// ------------------------------------------------------------------ render-facing getters

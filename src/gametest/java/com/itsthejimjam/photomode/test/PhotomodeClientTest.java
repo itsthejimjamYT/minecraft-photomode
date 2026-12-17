@@ -99,6 +99,12 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			// 4. the same view stopped down: the sharp reference
 			context.runOnClient(mc -> FilterSession.setApertureIndex(24));
 			context.waitTicks(80);
+			java.util.Set<String> shutters = new java.util.TreeSet<>();
+			for (int i = 0; i < 20; i++) {
+				shutters.add(context.computeOnClient(mc -> FilterSession.getShutterLabel()));
+				context.waitTick();
+			}
+			note("auto exposure after 80 ticks: " + shutters + (shutters.size() == 1 ? " steady" : " SWINGS"));
 			photo(context, "2_f22");
 
 			// PM_CHAR=1: only the character checks (focus on a character, a light on a character), with both of a
@@ -687,7 +693,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 						org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT, org.lwjgl.glfw.GLFW.GLFW_KEY_C, org.lwjgl.glfw.GLFW.GLFW_KEY_V,
 						org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE, org.lwjgl.glfw.GLFW.GLFW_KEY_Y}) {
 					String a = context.computeOnClient(mc -> com.itsthejimjam.photomode.FreeCam.testPose());
-					context.getInput().holdKeyFor(k, 10);
+					context.getInput().holdKeyFor(com.itsthejimjam.photomode.Input.game(k), 10);
 					context.waitTicks(10);
 					note("replay: key " + k + " held, no mouse: " + a + " -> " + context.computeOnClient(mc ->
 							com.itsthejimjam.photomode.FreeCam.testPose() + " playing " + com.itsthejimjam.photomode.Timeline.playing));
