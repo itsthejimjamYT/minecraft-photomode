@@ -211,10 +211,25 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   `Minecraft.doWorldLoad` has no level-name String from 1.20.4 (1.20.4 / 1.20.6 read). check_mixins missed both: it
   skipped fully qualified annotations (`@com.llamalad7...WrapOperation`) and never compared @WrapMethod handler
   parameters; both are checked now, and `method = "*"` is understood.
+- **Found in the 1.21.4 run (2026-12-17):** `EntityRenderDispatcher.render(E, x, y, z, ...)` (1.21.2 .. 1.21.8) draws at
+  the x / y / z handed in, not at the render state's position: the posed own character in FB / studio was missing
+  (only its gizmo) until TakeDrawMixin adds `Studio.ownOffset` there. No saddle slot before 1.21.5 (the saddle is in
+  the horse's own inventory), no body slot before 1.20.5 (horse armor is the chest slot): GearSteps. Fabric's
+  `HudRenderCallback` (before 1.21.6) runs inside `Gui.render` even with the HUD hidden, so the take's REC badge was in
+  the test's screenshots: `Loader.hud` checks `options.hideGui` there.
+- **Found in the 1.20.4 run:** `SynchedEntityData.itemsById` is an `Int2ObjectMap` before 1.20.5 (1.20.1 / 1.20.4
+  read; an array in 1.20.6): `SyncedDataAccessor` per version, `Takes.syncedItems` turns the map into the array; the
+  game did not start. check_mixins now compares the types of Accessor getters too.
+- **1.21.4 compared with 26.2 (all parts but TILT, exit 0 except GEAR before its fix):** FOCUS numbers identical;
+  REPLAY, TIME, MP numbers identical; TAKE: explosions give 35 block particles against 481 (the game sends fewer);
+  SCENE / SWING: auto exposure 1/3 against 1/4 (steady); LOOK: other entity kinds (178 tracks against 214); MP:
+  the copy's gear slots carry other item counts (version's registry). Differences in pictures: the version's own
+  textures / mobs. "full": camera placements 1 against 2 (TILT before it leaves a saved placement in 26.2's run).
 - **Shader mods for Iris runs (Modrinth, sha1 checked, in `_scratch/pm_iris/<v>-fabric/mods`):** 1.21.10 Iris 1.9.7 +
   Sodium 0.7.3; 1.21.8 Iris 1.9.6 + Sodium 0.7.3; 1.21.4 Iris 1.8.8 + Sodium 0.6.13; 1.20.6 Iris 1.7.2 + Sodium
   0.5.11; 1.20.4 Iris 1.7.2 + Sodium 0.5.8 (Iris's own `depends` lists those Sodium versions; nothing in the run
-  folders is in their `breaks`). Sodium's nested jars carry a Windows message box (`MessageBox`, `LaunchWarn`) for
+  folders is in their `breaks`). `tools/iris_descriptors.py` found no selector without a descriptor in any of the
+  1.21.4 / 1.20.6 / 1.20.4 jars (the copies equal the originals, kept in `originals/`). Sodium's nested jars carry a Windows message box (`MessageBox`, `LaunchWarn`) for
   start-up warnings: an Iris run must make sure none can show.
 - **1.21.8 OPEN: every depth sample in the mod's post chains reads 0** (focus 0.15 m everywhere, whole picture blurred)
   while colour inputs work and exposure matches 26.2. Checked: the projection taken by CameraTileMixin is right
