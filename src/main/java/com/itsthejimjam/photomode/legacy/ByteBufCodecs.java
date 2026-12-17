@@ -18,8 +18,17 @@ public final class ByteBufCodecs {
 	}
 
 	public static final Codec<GameProfile> GAME_PROFILE = new Codec<>() {
+		//? if >=1.19 {
 		public void encode(FriendlyByteBuf b, GameProfile p) {
-			/^ as the game's own writeGameProfile from 1.19 (not there before): id, name, properties ^/
+			b.writeGameProfile(p);
+		}
+
+		public GameProfile decode(FriendlyByteBuf b) {
+			return b.readGameProfile();
+		}
+		//?} else {
+		/^// as the game's own writeGameProfile from 1.19: id, name, properties
+		public void encode(FriendlyByteBuf b, GameProfile p) {
 			b.writeUUID(p.getId());
 			b.writeUtf(p.getName());
 			b.writeVarInt(p.getProperties().size());
@@ -43,6 +52,7 @@ public final class ByteBufCodecs {
 			}
 			return p;
 		}
+		^///?}
 	};
 
 	/^* An item stack, empty ones too. ^/
