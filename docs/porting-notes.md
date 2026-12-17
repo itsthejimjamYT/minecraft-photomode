@@ -779,6 +779,27 @@ Parts: FOCUS TAKE FB REPLAY TIME SCENE LOOK GEAR MP SWING full TILT, compared wi
 - **Iris on 1.21.1 NeoForge:** FOCUS day_7 / day_9 (dawn, 3 ticks after a jump from night) are much darker than
   base / Fabric (white there); game day tick and shader clock equal. Likely the pack easing its light over frames
   (timing); NOT proven.
+### mv-between: test state at the wrap-up (2026-12-17 18:10, code 32cf8c2 + merges)
+Compared with tools/compare.py against base_26.2_ae / base_26.2_iris_ae and the pictures looked at. "Current" = run
+after the probe fix 32cf8c2 (15:11) where it matters (1.21.5 .. 1.21.9 only), after the edges merge for Iris.
+- **1.21.8-fabric:** plain FOCUS (17:44) numbers right (4.17 / 25.80) but it hit the sky-light flake (dark pictures,
+  rerun); TAKE (17:55) matches except 35 particles instead of 469 (1.21.4 has 35 too: version) and 64.6 instead of
+  119 game ticks a second at 12x (1.21.4 / 1.21.10 reach 118: rerun before judging); FB (18:03) numbers right,
+  pictures within 16. OPEN on current code: REPLAY TIME SCENE LOOK GEAR MP SWING TILT full, FOCUS again. FLAT (15:07)
+  0 of 150 flat. Iris FOCUS SCENE LOOK full TILT (12:26 .. 12:48) match but were run before 32cf8c2: rerun FOCUS SCENE.
+- **1.21.10-fabric:** all 12 plain parts and Iris FOCUS SCENE LOOK full TILT match (not touched by 32cf8c2).
+- **1.21.4-fabric:** all 12 plain parts match; Iris FOCUS (17:46) and SCENE (18:05) match; Iris LOOK / full are from
+  05:45 (before the pm_post_effect move and the exposure fix): rerun.
+- **NeoForge:** 1.21.10 all parts done (10:11 .. 10:37), TILT to rerun for the 2x2 tiles; 1.21.8 only FOCUS / TILT,
+  before 32cf8c2: all parts open; 1.21.4, 1.20.6, 1.20.4 all parts done and matching. MP on NeoForge / Forge: not
+  tested (EULA).
+- **Forge 1.21.10 / 1.21.8 / 1.21.4:** compile, check_mixins 0, but no successful run on current code (the FOCUS runs
+  of 10:11 / 12:06 / 10:15 came before the launcher fix 2ce03d0): all parts open.
+- **Fabric 1.20.6 / 1.20.4:** all parts ran 04:37 .. 08:04 (before the sky-light wait, pm_post_effect and the later
+  merges); rerun all (1.20.4 with Java 17).
+- **Flake still open:** the test world's sky light sometimes never reaches the floor and wall (600-tick wait does not
+  help when it happens; 2 of the last ~6 runs today). The run notes "the sky light never reached the floor and the
+  wall": such a run is NOT a pass, rerun it. Cause not found (light engine on blocks made by /fill at y 199..212).
 
 ## Tilt-shift lens (feature-tiltshift, 2026-12-16)
 Everything lives in `Lens.java` plus a few lines in each place that turns the projection into positions.
