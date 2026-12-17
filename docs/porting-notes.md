@@ -142,6 +142,43 @@ Everything in the section above holds (same OpenGL stand-ins). What 1.20.1 adds,
 - Fabric before 1.21.2 keeps one key mapping per key: `mixin/KeyShareMixin` presses photo mode's mappings that share
   a key with the game's (P is Social Interactions there). Forge / NeoForge have their own key lookup: skip it there.
 
+## Minecraft 1.21.4, 1.21.8, 1.21.10, 1.20.4, 1.20.6 (Fabric, branch mv-between, 2026-12-16)
+Fabric API: 1.21.4 0.119.4, 1.21.8 0.136.1, 1.21.10 0.138.4, 1.20.4 0.97.3, 1.20.6 0.100.8 (newest for each in
+Fabric's maven metadata, read with a throwaway Gradle project). Java: 17 for 1.20.4, 21 for 1.20.6 .. 1.21.10.
+Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 1.20.6, 1.21.4, 1.21.8, 1.21.10,
+1.21.11. **Boundaries at 1.20.5, 1.21.5, 1.21.6 and 1.21.8 were set from those versions only** (1.20.5, 1.21.5,
+1.21.6, 1.21.7, 1.21.9 were not read): a later port of such a version must check them.
+- **GPU layer, three eras.** Up to 1.21.4: no GpuDevice / CommandEncoder / `com.mojang.blaze3d.textures`; 1.21.4 has a
+  frame graph, LevelTargetBundle and the 1.21.2 PostChain format, but the game's PostChain can't run the mod's
+  uniform-block shaders, so **1.21.4 uses the legacy stand-ins for the whole GPU layer, frame graph and PostChain
+  included** (stonecutter group and the build files' legacy exclusion are `< 1.21.5` now, every loader). 1.21.8 /
+  1.21.10: GpuDevice etc. exist but `createBuffer(.., int size)`, `copyTextureToBuffer(.., int offset, ..)`, no timer
+  queries (GpuTimer uses its own GL query there), no sampler cache (`setClamp` / `setFilter`). Helpers: `Mc.buffer`,
+  `Mc.copyToBuffer`, `Mc.target`.
+- **Entities 1.21.2 .. 1.21.8:** render states, but drawn at once (no submit queue): EntityRenderDispatcher.render ->
+  `createRenderState(E, F)`, `LivingEntityRenderer.render(state, ..)` calls `setupAnim(EntityRenderState)` then
+  `renderToBuffer`; Model is not generic, `root()` / `allParts()`. Poses / joint edits: StudioTagMixin wraps that
+  setupAnim, StudioPoseMixin (Model.renderToBuffer HEAD / RETURN) puts edits on layer models (Studio.layerIn / Out).
+  No outline colour in the states before 1.21.9: CharMaskGlowMixin (Minecraft.shouldEntityAppearGlowing).
+  1.21.9 brought: `handle()` (was `getWindow()`), `startRiding(.., boolean, boolean)`, `setScreenAndShow`,
+  `ModelPart.Vertex.x()` (was `pos()`), `getPlayerRenderer`, outline colour, the submit queue, LevelRenderer particle
+  invoker. 1.21.11 brought: `net.minecraft.util.Util` (was `net.minecraft.Util`), Camera `yRot()` etc. (were
+  `getYRot()` ..), `ArmPose.SPEAR` / `THROW_TRIDENT` (was `THROW_SPEAR`), `attackTime` on the avatar state.
+- **1.21.4 only (vs 1.21.8):** `Entity.moveTo` (not snapTo), no `EquipmentSlot.SADDLE`, `Camera.getPosition()`,
+  ClientInput `leftImpulse` / `forwardImpulse` (no moveVector), NativeImage `setPixelRGBA` (ABGR), equipment NBT
+  `ArmorItems` / `SaddleItem` (stonecutter test group `< 1.21.5`), no HudElementRegistry / `GuiGraphics.nextStratum`
+  (HudRenderCallback, `Loader.hud`; boundary 1.21.6), GUI blits with `RenderType::guiTextured`.
+  Hooks: effect chain at the end of renderLevel (as 1.21.1), shader-pack path / video frames at the first
+  `RenderSystem.clear(I)` in GameRenderer.render, held frame = cancel `RenderTarget.blitToScreen(II)` of the main
+  target and glBlitFramebuffer the kept frame, outline: the 1.21.1 CompositeRenderType lambda (NO_DEPTH_TEST ->
+  LEQUAL) and CharMaskChainMixin (the outline `PostChain.addToFrame` adds nothing while the mask needs the outlines).
+- **1.20.4 / 1.20.6 vs 1.20.1:** 1.20.5 brought body armor (`EquipmentSlot.BODY`, `Mob.isBodyArmorItem`; slot type
+  still `ARMOR`, `HUMANOID_ARMOR` from 1.21), `Gui.renderHotbarAndDecorations`, `Minecraft.disconnect(Screen,
+  boolean)`, `GenericMessageScreen`, `CommonListenerCookie.createInitial(profile, boolean)`, `openWorld`. 1.20.4 has
+  authlib 6 (`fetchProfile`, no `Agent`; 1.20.1 authlib 4), `ServerData.Type`, `checkForBackupAndLoad`,
+  `disconnect(Screen)` (no clearLevel). Window: all five create the window only through `glfwCreateWindow` in Window
+  (no show / focus calls in the jars), so BackgroundWindowMixin covers them.
+
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
   mappings, HUD layers, config folder, is-mod-loaded), one Stonecutter variant per loader (`fabric`, `neoforge`,
