@@ -82,6 +82,21 @@ stonecutter parameters {
 			replace("ItemStack.OPTIONAL_STREAM_CODEC", "com.itsthejimjam.photomode.legacy.ByteBufCodecs.ITEM")
 			replace("ParticleTypes.STREAM_CODEC", "com.itsthejimjam.photomode.legacy.ByteBufCodecs.PARTICLE")
 		}
+		// The test code's commands: game rule names before 1.21.11, worn things before equipment NBT (1.21.2 and older)
+		string(current.parsed < "1.21.11") {
+			replace("gamerule spawn_mobs", "gamerule doMobSpawning")
+			replace("gamerule advance_time", "gamerule doDaylightCycle")
+			replace("gamerule advance_weather", "gamerule doWeatherCycle")
+			replace("gamerule natural_health_regeneration", "gamerule naturalRegeneration")
+		}
+		string(current.parsed >= "1.20.5" && current.parsed < "1.21.2") {
+			replace("""{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}""", """{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}""")
+			replace("""equipment:{saddle:{id:\"minecraft:saddle\",count:1}}""", """SaddleItem:{id:\"minecraft:saddle\",count:1}""")
+		}
+		string(current.parsed < "1.20.5") {
+			replace("""{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}""", """{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",Count:1b}]}""")
+			replace("""equipment:{saddle:{id:\"minecraft:saddle\",count:1}}""", """SaddleItem:{id:\"minecraft:saddle\",Count:1b}""")
+		}
 		// Before 1.21 identifiers are made with constructors.
 		string(current.parsed < "1.21") {
 			replace("Identifier.fromNamespaceAndPath(", "new ResourceLocation(")
