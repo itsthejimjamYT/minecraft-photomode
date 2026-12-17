@@ -194,6 +194,11 @@ public final class AutoFocus {
 		float[] map = depthMapping(!Mc.reversedDepth());
 		probeWanted = false;
 		probeInFlight = true;
+		// 1.21.5 .. 1.21.9 draw with post/screenquad, placed by an orthographic matrix of the size given here: the
+		// probe's 1x1 picture needs 1 x 1 (with the window's size the quad covers a corner and the pixel stays 0).
+		//? if >=1.21.5 && <1.21.10 {
+		/*c.addToFrame(frame, 1, 1, bundle(frame, main));
+		*///?} else
 		c.addToFrame(frame, w, h, bundle(frame, main));
 		com.mojang.blaze3d.framegraph.FramePass read = frame.addPass("photomode_af_read");
 		read.disableCulling();
@@ -212,6 +217,11 @@ public final class AutoFocus {
 		probeInFlight = true;
 		FrameGraphBuilder frame = new FrameGraphBuilder();
 		PostChain.TargetBundle main = PostChain.TargetBundle.of(PostChain.MAIN_TARGET_ID, frame.importExternal("main", mainTarget));
+		// 1.21.5 .. 1.21.9 draw with post/screenquad, placed by an orthographic matrix of the size given here: the
+		// probe's 1x1 picture needs 1 x 1 (with the window's size the quad covers a corner and the pixel stays 0).
+		//? if >=1.21.5 && <1.21.10 {
+		/*c.addToFrame(frame, 1, 1, bundle(frame, main));
+		*///?} else
 		c.addToFrame(frame, mainTarget.width, mainTarget.height, bundle(frame, main));
 		frame.execute(alloc);
 		readBack(map);
