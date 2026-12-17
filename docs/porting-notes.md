@@ -84,3 +84,37 @@ for the GPU part, and 1.20.1 can reuse it as is.
   `com.itsthejimjam.photomode.legacy.` literally in shared code (going back it is ambiguous): use the 26.2 name.
 - **Tests:** the harness (1.21.1 variant merged from mv-harness); only the chunks the server really sends (a circle,
   `ChunkTrackingView`) are waited for.
+
+## Minecraft 1.20.1 (Fabric) on top of the 1.21.1 port
+Everything in the section above holds (same OpenGL stand-ins). What 1.20.1 adds, all checked in its classes:
+- **No tick rate manager** (/tick came in 1.20.3): `legacy/TickRateManager` (SERVER and CLIENT, what the server is
+  set to reaches the client as the game's packet would) + `mixin/Legacy*TickMixin` / `LegacyTimerMixin` make the game
+  follow it the way 1.20.3 does: frozen = no time, weather, world border, block / fluid ticks, raids, block events,
+  block entities, random ticks or spawning, and only players (and what carries them) tick; the server's 50 ms steps
+  and the client timer's `msPerTick` follow the rate (the client's also the Replay timeline above 1x, as FastTickMixin).
+  Mapped by replacement keys (`server.tickRateManager()` -> `TickRateManager.of(server)` ...).
+- **Skins** were a texture + model name: `legacy/PlayerSkin` record; the player copies override
+  `getSkinTextureLocation` / `getModelName`; `McWorld.skin(...)`, `skinLookup` (SkinManager.getInsecureSkinLocation).
+- **No stream codecs / registry buffers** (1.20.5): `legacy/ByteBufCodecs` (GAME_PROFILE, ITEM, PARTICLE from the
+  buffer's own calls) and `legacy/RegistryFriendlyByteBuf` (a plain FriendlyByteBuf). So take files of 1.20.1 are
+  not readable by newer versions (and the other way).
+- Identifiers by constructor (`new ResourceLocation(..)`), `EquipmentSlot.Type.ARMOR`, no BODY slot (a horse's armor
+  is its CHEST slot: `McWorld.wearable / animalArmor / animalSlots`), no scale attribute (`McWorld.scale` = 1), leads
+  only on mobs (`McWorld.leashable / leashHolder / setLeash`), HangingEntity for things on a block
+  (`McWorld.attachedTo`), `ClientLevel.putNonPlayerEntity` (`McWorld.addEntity`), BufferBuilder `vertex().endVertex()`,
+  `renderBackground(GuiGraphics)`, `mouseScrolled(x, y, delta)`, `HudRenderCallback (GuiGraphics, float)`,
+  `GameRenderer.render(FJZ)V`, model `renderToBuffer(... IIFFFF)`, Gui has no `renderHotbarAndDecorations` (its parts
+  are hidden one by one), authlib 4 (`findProfilesByNames(names, Agent.MINECRAFT, cb)`, `fillProfileProperties`).
+- **Java 17:** players of 1.20.1 often run Java 17, which has no `java.lang.foreign`: video recording (Com /
+  VideoRecorder) is then switched off (`VideoGrab.supported()`; the recorder's classes are never loaded). With
+  `-Pcheck21` (javac 21, `--release 17`) only those two files fail, as expected. No Java 17 runtime is installed here:
+  a run on Java 17 is NOT checked.
+- GLFW 3.3 (LWJGL of 1.20.1) has no window position hints: the test's BackgroundWindowMixin moves the hidden window
+  off-screen with glfwSetWindowPos instead. 1.20.1 has no glfwShowWindow / Focus / Restore calls (checked).
+- **Stonecutter rule learned the hard way:** a replacement's VALUE must never appear in the sources: with the group
+  off, stonecutter turns it back into the key (an `instanceof Mob` became `instanceof Leashable` on 1.21.1). Version
+  differences that would need such a value go into a helper (McWorld) instead.
+- Test commands: game rules have their old names before 1.21.11 (`doMobSpawning` ...); worn things are `ArmorItems` /
+  `SaddleItem` (1.20.1: `Count:1b`), by replacement keys in stonecutter.gradle.kts.
+- Fabric before 1.21.2 keeps one key mapping per key: `mixin/KeyShareMixin` presses photo mode's mappings that share
+  a key with the game's (P is Social Interactions there). Forge / NeoForge have their own key lookup: skip it there.
