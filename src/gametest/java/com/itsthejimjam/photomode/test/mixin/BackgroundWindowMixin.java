@@ -41,8 +41,8 @@ public class BackgroundWindowMixin {
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_X, -20000);
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_Y, -20000);
 	}
-	//?} else if neoforge && <1.21.11 {
-	/*// NeoForge 21.1: Window's constructor hands the creation to FML (ImmediateWindowHandler.setupMinecraftWindow); with
+	//?} else if neoforge && <1.21.8 {
+	/*// NeoForge 20.4 .. 21.4 (21.1 first): Window's constructor hands the creation to FML (ImmediateWindowHandler.setupMinecraftWindow); with
 	// the early window off that is NeoForge's NoVizFallback, whose glfwCreateWindow takes the hints set here
 	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "<init>", at = @At(value = "INVOKE",
 			target = "Lnet/neoforged/fml/loading/ImmediateWindowHandler;setupMinecraftWindow(Ljava/util/function/IntSupplier;Ljava/util/function/IntSupplier;Ljava/util/function/Supplier;Ljava/util/function/LongSupplier;)J"))
@@ -52,9 +52,15 @@ public class BackgroundWindowMixin {
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUSED, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUS_ON_SHOW, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
+		//? if >=1.21 {
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_X, -20000);
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_Y, -20000);
 		return original.call(w, h, title, monitor);
+		//?} else {
+		/^long window = original.call(w, h, title, monitor);
+		GLFW.glfwSetWindowPos(window, -20000, -20000);   // NeoForge 20.4 / 20.6: placed after, as Fabric before 1.21
+		return window;
+		^///?}
 	}
 	*///?} else if forge && <26.1 {
 	/*// Forge before 26.1 (47 .. 61): the same hand-off; GLFW 3.3 of 1.20.1 has no position hints

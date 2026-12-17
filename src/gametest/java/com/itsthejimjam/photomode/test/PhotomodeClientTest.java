@@ -52,6 +52,9 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			throw new RuntimeException(e);
 		}
 
+		// the folder is kept in the mod's settings, so without this it depended on which part ran before
+		context.runOnClient(mc -> PhotoCapture.setSaveDir(outDir.toFile()));
+
 		// PM_MP=1: gameplay takes on a server
 		if (System.getenv("PM_MP") != null) {
 			LongSteps.multiplayer(context, this);
@@ -869,6 +872,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				note("auto exposure, Realistic Exposure off: " + off + (off.equals(shutters) ? " the same" : " DIFFERENT"));
 				context.runOnClient(mc -> FilterSession.setRealisticIndex(1));
 				FocusSteps.run(context, server, this);
+				return;
+			}
+			// PM_EXPO=1: where auto exposure settles, from both sides
+			if (System.getenv("PM_EXPO") != null) {
+				ExpoSteps.run(context, this);
 				return;
 			}
 			// PM_SWING=1: your arm in a take while mining and placing

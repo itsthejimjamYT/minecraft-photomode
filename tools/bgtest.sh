@@ -20,11 +20,15 @@ sleep 3   # the guard must be up before the game
 V="${PM_MC:-26.2-fabric}"   # PM_MC=26.1.2-fabric: that version (stonecutter.properties.toml)
 RUN=versions/$V/build/run/clientGameTest; SRC=/e/Claude/Minecraft/_scratch/pm_iris; [ "$V" = 26.2-fabric ] || SRC="$SRC/$V"; SRC=${PM_IRISDIR:-$SRC}
 mkdir -p $RUN/mods $RUN/shaderpacks $RUN/config
-rm -f $RUN/mods/iris-*.jar $RUN/mods/sodium-*.jar
+rm -f $RUN/mods/iris-*.jar $RUN/mods/sodium-*.jar $RUN/mods/oculus-*.jar $RUN/mods/embeddium-*.jar; rm -rf $RUN/mods_srg
+# Forge before 1.20.2 (ModDevGradle legacyforge): Oculus + Embeddium have SRG names; build.forge-legacy.gradle.kts remaps
+# the jars in mods_srg onto the test run's classpath. Oculus reads config/oculus.properties.
+MODS=$RUN/mods; grep -q "legacy(\"${V%-forge}\", \"forge\")" settings.gradle.kts && MODS=$RUN/mods_srg
 if [ "$1" = iris ]; then
   PACK="${2:-ComplementaryUnbound_r5.9.3.zip}"
-  cp $SRC/mods/*.jar $RUN/mods/; cp "/e/Claude/Minecraft/_scratch/pm_iris/shaderpacks/$PACK" $RUN/shaderpacks/
+  mkdir -p $MODS; cp $SRC/mods/*.jar $MODS/; cp "/e/Claude/Minecraft/_scratch/pm_iris/shaderpacks/$PACK" $RUN/shaderpacks/
   printf 'enableShaders=true\nshaderPack=%s\ndisableUpdateMessage=true\n' "$PACK" > $RUN/config/iris.properties
+  cp $RUN/config/iris.properties $RUN/config/oculus.properties
   echo "with Iris, pack $PACK"
 fi
 # PM_EMF=1: also Entity Model Features + Entity Texture Features + Not Enough Animations with the Fresh Animations
