@@ -312,8 +312,17 @@ the best knowledge (the old side is checked, the new side is 1.20.1's).
 - **Before 1.20 a slime is made at the type's full size:** 1.20.1's Slime constructor calls fixupDimensions, 1.19.2's
   does not, and a take's ghost of size 1 never gets told its size (same value as the default): Takes refreshes the
   ghost's dimensions after its first data.
-- **REPLAY on Java 17:** `replay_mid` is taken while the camera path exports, so with Export Video greyed the picture
-  shows the live view instead (and `replay_after` the end state): Java 17's, not a replay fault.
+- **Video export needs Java 21** (VideoGrab / VideoRecorder / Com use java.lang.foreign; `FOREIGN` is false on 17): on
+  Java 17, what the launcher gives 1.18.2 .. 1.20.4, Export Video is greyed, REPLAY's `replay_mid` shows the live view
+  and TAKE exports nothing. 1.19.2 on Java 21 (`PM_JAVA`): REPLAY exported a file and matches 26.2's pictures, TAKE
+  exported 742 frames, FOCUS's menu line as 26.2. A Java 17 path would need another native bridge: every Java 17
+  Minecraft has JNA (1.18.2 / 1.19.2: 5.10.0, 1.20.1: 5.12.1, Mojang's version json), not built.
+- **Before 1.20 a floating camera did not see chunks that arrive** (LOOK: the player went 600 blocks away and back,
+  the camera stayed: 0 of 2904 sections drawn 80 ticks later, sky only). The game rebuilds what the camera sees when
+  the camera enters another chunk; 1.20.1 draws them. LegacyClientLevelTickMixin asks for a rebuild on every chunk
+  that arrives while the camera floats (27 drawn after; pictures as 26.2).
+- **TIME before 1.20.3:** "frozen, two steps: 495 -> 495 -> 497" on 1.19.2 (26.2: 505 -> 506 -> 507): the first step
+  does not move the client world; mv-old has the fix.
 
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
