@@ -283,6 +283,12 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
 - **ForgeGradle 7 + PM_JAVA:** the run task has both a toolchain launcher and our `executable`; Gradle refuses
   ("Toolchain from `executable` property does not match toolchain from `javaLauncher` property"). With PM_JAVA the
   launcher is cleared (build.forge.gradle.kts). That is why every Forge 1.21.x FOCUS run in mv-between failed at once.
+  It must be cleared in `gradle.taskGraph.whenReady` (in doFirst it is final already), and only for the Forge
+  project's own tasks: the graph holds every version's tasks, and touching Fabric's (Loom finalizes it) failed every
+  Fabric run ("Failed to notify task execution graph listener").
+- **Iris 6.01 instead of 4.17 on 1.21.8 / 1.21.10 (the OPEN item above): found on multiversion** (new textures are
+  AddressMode.REPEAT on 1.21.5 .. 1.21.10, so the click at u = 1.0 read the left edge of our depth copy; Mc.edges()).
+  1.21.8 Iris FOCUS after the merge: gold 4.17.
 - **1.21.8 was: every depth sample in the mod's post chains reads 0** (focus 0.15 m everywhere, whole picture blurred)
   while colour inputs work and exposure matches 26.2. Checked: the projection taken by CameraTileMixin is right
   (ordinal 0 is the drawn one; the second getProjectionMatrix is the culling one); PostPass / TargetInput / sampler
