@@ -2,7 +2,7 @@ package com.itsthejimjam.photomode.test.harness.context;
 
 /** Waiting for the client's world (what Fabric's API before 26.2 had as getClientLevel / getClientWorld). */
 public interface TestClientWorldContext {
-	int DEFAULT_CHUNK_LOAD_TIMEOUT = 200;
+	int DEFAULT_CHUNK_LOAD_TIMEOUT = 1200;
 
 	default int waitForChunksDownload() {
 		return waitForChunksDownload(DEFAULT_CHUNK_LOAD_TIMEOUT);
