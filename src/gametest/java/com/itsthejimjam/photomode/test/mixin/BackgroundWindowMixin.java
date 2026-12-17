@@ -41,7 +41,7 @@ public class BackgroundWindowMixin {
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_X, -20000);
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_Y, -20000);
 	}
-	//?} else if neoforge && <1.21.10 {
+	//?} else if neoforge && <1.21.8 {
 	/*// NeoForge 21.1: Window's constructor hands the creation to FML (ImmediateWindowHandler.setupMinecraftWindow); with
 	// the early window off that is NeoForge's NoVizFallback, whose glfwCreateWindow takes the hints set here
 	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "<init>", at = @At(value = "INVOKE",

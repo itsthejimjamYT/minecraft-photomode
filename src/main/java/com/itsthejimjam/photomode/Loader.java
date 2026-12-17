@@ -198,7 +198,7 @@ public final class Loader {
 	// constructor fires that event on its own thread, as Fabric's start runs. Forge 26.2 has no client-stopping
 	// event: ForgeStopMixin calls stoppingNow() where Fabric and NeoForge fire theirs (Minecraft.exitWorldAndClose).
 	public Loader() {
-		//? if >=1.20.2 {
+		//? if >=1.21.10 {
 		RegisterKeyMappingsEvent.BUS.addListener(e -> {
 			Photomode.init();
 			KeyMapping.Category.register(Photomode.CATEGORY.id());   // the game sorts the Controls screen by these
@@ -216,6 +216,27 @@ public final class Loader {
 					ForgeLayeredDraw.CONTEXTUAL_INFO, ForgeLayeredDraw.SELECTED_ITEM_NAME, ForgeLayeredDraw.SPECTATOR_ACTION))
 				e.getLayeredDraw().addConditionTo(ForgeLayeredDraw.HOTBAR_AND_DECOS, layer, shown);
 		});
+		//?} else if >=1.21.8 {
+		/^// Forge 58: the events are on the mod's bus group (no static BUS yet); its hotbar layer still calls
+		// Gui.renderHotbarAndDecorations, which HudSuppressMixin cancels (58 read), so only our layer is added
+		var group = net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModBusGroup();
+		net.minecraftforge.fml.event.IModBusEvent.getBus(group, RegisterKeyMappingsEvent.class).addListener(e -> {
+			Photomode.init();
+			KEYS.forEach(e::register);
+		});
+		AddGuiOverlayLayersEvent.getBus(group).addListener(e ->
+				e.getLayeredDraw().add(Photomode.id("hud"), (gr, delta) -> HUDS.forEach(h -> h.accept(gr))));
+		^/
+		//?} else if >=1.20.2 {
+		/^// Forge 54: the mod's own event bus, as Forge 47; the hotbar layer calls Gui.renderHotbarAndDecorations (54 read)
+		var modBus = net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus();
+		modBus.addListener((RegisterKeyMappingsEvent e) -> {
+			Photomode.init();
+			KEYS.forEach(e::register);
+		});
+		modBus.addListener((AddGuiOverlayLayersEvent e) ->
+				e.getLayeredDraw().add(Photomode.id("hud"), (gr, delta) -> HUDS.forEach(h -> h.accept(gr))));
+		^/
 		//?} else {
 		/^// Forge 47: the mod-loading events come on the mod's own event bus; the key category is a name in each mapping
 		var modBus = FMLJavaModLoadingContext.get().getModEventBus();

@@ -28,6 +28,12 @@ repositories {
 	mavenCentral()
 }
 
+// (registered before the dependencies: it makes the "jarJar" configuration they use)
+if (sc.properties.getOrNull("deps.mixinextras") != null) {
+	jarJar.register { archiveClassifier = null }
+	tasks.named<Jar>("jar") { archiveClassifier = "slim" }
+}
+
 dependencies {
 	implementation(minecraft.dependency("net.minecraftforge:forge:$forgeVersion"))
 	// MixinExtras (WrapOperation ...): put inside our jar where this Forge doesn't come with it (stonecutter.properties.toml,
@@ -38,10 +44,6 @@ dependencies {
 		"jarJar"("io.github.llamalad7:mixinextras-forge:$me")
 		runtimeOnly("io.github.llamalad7:mixinextras-forge:$me")
 	}
-}
-if (sc.properties.getOrNull("deps.mixinextras") != null) {
-	jarJar.register { archiveClassifier = null }
-	tasks.named<Jar>("jar") { archiveClassifier = "slim" }
 }
 
 tasks.withType<JavaCompile>().configureEach {
