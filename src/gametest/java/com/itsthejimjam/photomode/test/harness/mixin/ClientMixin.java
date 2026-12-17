@@ -140,7 +140,7 @@ public class ClientMixin {
 	//? if >=26.1 {
 	@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;renderFrame(Z)V", shift = At.Shift.AFTER))
-	//?} else if >=1.21.9 {
+	//?} else if >=1.21.11 {
 	/*@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))
 	*///?} else if >=1.21 {

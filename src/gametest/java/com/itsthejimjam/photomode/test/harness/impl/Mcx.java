@@ -228,7 +228,7 @@ public final class Mcx {
 		mc.gameRenderer.extract(delta, true);
 		mc.gameRenderer.render(delta, true);
 		net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget(), done);
-		*///?} else if >=1.21.9 {
+		*///?} else if >=1.21.8 {
 		/*mc.gameRenderer.render(delta, true);
 		net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget(), done);
 		*///?} else if >=1.21 {
@@ -245,7 +245,7 @@ public final class Mcx {
 		mc.getWindow().setHeight(h);
 		//? if >=26.2 {
 		mc.gameRenderer.mainRenderTarget().resize(w, h);
-		//?} else if >=1.21.9 {
+		//?} else if >=1.21.2 {
 		/*mc.getMainRenderTarget().resize(w, h);
 		*///?} else
 		/*mc.getMainRenderTarget().resize(w, h, Minecraft.ON_OSX);*/
@@ -359,7 +359,7 @@ public final class Mcx {
 
 	public static void saveAndLeave(Minecraft mc) {
 		Screen saving = savingScreen();
-		//? if >=1.21.9 {
+		//? if >=1.21.8 {
 		mc.level.disconnect(Component.translatable("menu.savingLevel"));
 		mc.disconnect(saving, false);
 		//?} else if >=1.21 {
@@ -372,7 +372,7 @@ public final class Mcx {
 	}
 
 	public static void leaveServer(Minecraft mc) {
-		//? if >=1.21.9 {
+		//? if >=1.21.8 {
 		mc.level.disconnect(Component.literal("Disconnecting"));
 		mc.disconnectWithSavingScreen();
 		//?} else if >=1.21 {

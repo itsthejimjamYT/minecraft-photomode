@@ -35,6 +35,10 @@ stonecutter parameters {
 			replace("com/mojang/blaze3d/pipeline/RenderPipeline", "com/mojang/renderpearl/api/pipeline/RenderPipeline")
 		}
 		string(current.parsed < "1.21.11") { replace("Identifier", "ResourceLocation") }
+		string(current.parsed < "1.21.11") {   // Util moved in 1.21.11
+			replace("net.minecraft.util.Util.", "net.minecraft.Util.")
+			replace("net.minecraft.util.Util;", "net.minecraft.Util;")
+		}
 		// Before 1.21.2 there is no GPU layer, frame graph or new post chain: the mod's own OpenGL stand-ins
 		// (src/main/java/.../legacy, compiled only for those versions) take the same names. See docs/porting-notes.md.
 		string(current.parsed < "1.21.2") {
@@ -50,8 +54,6 @@ stonecutter parameters {
 			replace("net.minecraft.client.renderer.PostPass;", "com.itsthejimjam.photomode.legacy.PostPass;")
 			replace("net.minecraft.client.renderer.LevelTargetBundle", "com.itsthejimjam.photomode.legacy.LevelTargetBundle")
 			replace("com.mojang.blaze3d.opengl.", "com.itsthejimjam.photomode.legacy.")   // (only GlTexture is used)
-			replace("net.minecraft.util.Util.", "net.minecraft.Util.")
-			replace("net.minecraft.util.Util;", "net.minecraft.Util;")
 			replace("photomode.mixin.PostChainAccessor", "photomode.legacy.PostChainAccessor")   // (a mixin package class is never loaded as a plain one)
 			replace("photomode.mixin.PostPassAccessor", "photomode.legacy.PostPassAccessor")
 		}

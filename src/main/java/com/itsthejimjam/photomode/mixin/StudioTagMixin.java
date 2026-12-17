@@ -22,15 +22,34 @@ public abstract class StudioTagMixin {
 			at = @At("TAIL"))
 	private void photomode$tag(LivingEntity entity, LivingEntityRenderState state, float partialTick, CallbackInfo ci) {
 		Studio.tag(entity, state);
+		//? if >=1.21.9
 		com.itsthejimjam.photomode.CharMask.tag(entity, state);
 	}
 
+	//? if >=1.21.9 {
 	@WrapOperation(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Ljava/lang/Object;)V"))
 	private void photomode$pose(EntityModel<?> model, Object state, Operation<Void> original) {
 		original.call(model, state);
 		Studio.applyPose(model, state, true);
 	}
+	//?} else {
+	/*/^ 1.21.2 .. 1.21.8: the character is drawn straight away; its layers' models are posed as they are drawn
+	   (StudioPoseMixin), so which character is being drawn is told for the whole of render ^/
+	@WrapOperation(method = "render(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;)V"))
+	private void photomode$pose(EntityModel<?> model, net.minecraft.client.renderer.entity.state.EntityRenderState state, Operation<Void> original) {
+		original.call(model, state);
+		Studio.applyPose(model, state, true);
+		Studio.drawing(state, model);
+	}
+
+	@Inject(method = "render(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+			at = @At("RETURN"))
+	private void photomode$drawn(CallbackInfo ci) {
+		Studio.drawing(null, null);
+	}
+	*///?}
 }
 //?} else {
 /*package com.itsthejimjam.photomode.mixin;

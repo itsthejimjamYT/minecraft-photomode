@@ -22,6 +22,9 @@ stonecutter {
 		}
 		match("1.20.1", "fabric")
 		match("1.21.1", "fabric")
+		match("1.21.4", "fabric")
+		match("1.21.8", "fabric")
+		match("1.21.10", "fabric")
 		match("1.21.11", "fabric")
 		match("26.1.2", "fabric")
 		match("26.2", "fabric")

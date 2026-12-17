@@ -6,7 +6,7 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 
 import net.minecraft.client.Minecraft;
-//? if >=1.21.2
+//? if >=1.21.9
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -48,7 +48,7 @@ public final class CharMask {
 		return !ShaderPackCompat.shaderPackActive();
 	}
 
-	//? if >=1.21.2 {
+	//? if >=1.21.9 {
 	/** From the render-state extraction of every entity. */
 	public static void tag(Entity entity, EntityRenderState state) {
 		if (state.outlineColor != 0) {

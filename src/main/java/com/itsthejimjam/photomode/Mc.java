@@ -285,13 +285,23 @@ public final class Mc {
 		return ((com.itsthejimjam.photomode.mixin.MouseHandlerAccessor) Minecraft.getInstance().mouseHandler).photomode$ypos();
 	}
 
+	/** A GPU buffer (its size is an int before 1.21.11). */
+	public static com.mojang.blaze3d.buffers.GpuBuffer buffer(java.util.function.Supplier<String> name, int usage, long size) {
+		//? if >=1.21.11 || <1.21.2 {
+		return RenderSystem.getDevice().createBuffer(name, usage, size);
+		//?} else
+		/*return RenderSystem.getDevice().createBuffer(name, usage, Math.toIntExact(size));*/
+	}
+
 	/** Copies a texture into a buffer; done runs on the render thread once the GPU is through with it. */
 	public static void copyToBuffer(GpuTexture t, GpuBuffer buffer, Runnable done) {
 		//? if >=26.4 {
 		/*RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t, buffer, 0L, 0);
 		RenderSystem.queueFencedTask(done);
-		*///?} else
+		*///?} else if >=1.21.11 || <1.21.2 {
 		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t, buffer, 0L, done, 0);
+		//?} else
+		/*RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(t, buffer, 0, done, 0);*/
 	}
 
 	public static void upload(GpuTexture t, NativeImage img) {
@@ -350,7 +360,12 @@ public final class Mc {
 			//? if >=1.21.2 {
 			super(() -> name, img);
 			if (smooth) {
+				//? if >=1.21.11 {
 				this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+				//?} else {
+				/*setClamp(true);
+				setFilter(true, false);
+				*///?}
 			}
 			//?} else {
 			/*super(img);

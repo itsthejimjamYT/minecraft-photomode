@@ -1288,12 +1288,50 @@ public final class Studio {
 		return e.getId() <= -7_000_000;
 	}
 
+	//? if >=1.21.2 && <1.21.9 {
+	/*// 1.21.2 .. 1.21.8: the character being drawn now (StudioTagMixin) and its own model; the models of its layers are
+	// posed while they are drawn and put back after (StudioPoseMixin), as a layer may draw one model several times.
+	private static Object drawState;
+	private static Model drawMain;
+
+	public static void drawing(Object state, Model main) {
+		drawState = state;
+		drawMain = main;
+	}
+
+	/^* A model is about to be drawn: its joints as they were, or null when nothing was changed. ^/
+	public static net.minecraft.client.model.geom.PartPose[] layerIn(Model model) {
+		if (drawState == null || model == drawMain || TAGS.isEmpty() || !TAGS.containsKey(drawState)) {
+			return null;
+		}
+		List<ModelPart> parts = model.allParts();
+		net.minecraft.client.model.geom.PartPose[] before = new net.minecraft.client.model.geom.PartPose[parts.size()];
+		for (int i = 0; i < before.length; i++) {
+			before[i] = parts.get(i).storePose();
+		}
+		applyPose(model, drawState, false);
+		return before;
+	}
+
+	public static void layerOut(Model model, net.minecraft.client.model.geom.PartPose[] before) {
+		List<ModelPart> parts = model.allParts();
+		for (int i = 0; i < before.length && i < parts.size(); i++) {
+			parts.get(i).loadPose(before[i]);
+		}
+		Rig.apply(model.root(), null, null, null, null);   // bent elbows and knees straight again
+	}
+	*///?}
+
 	/** @param mainModel the character's own model (not a layer's: armour, held things) */
-	//? if >=1.21.2 {
+	//? if >=1.21.9 {
 	public static void applyPose(Model<?> model, Object state, boolean mainModel) {
 		Actor a = TAGS.get(state);
 		ModelPart root = model.root();
-	//?} else {
+	//?} else if >=1.21.2 {
+	/*public static void applyPose(Model model, Object state, boolean mainModel) {
+		Actor a = TAGS.get(state);
+		ModelPart root = model.root();
+	*///?} else {
 	/*public static void applyPose(Model model, Object state, boolean mainModel) {
 		Actor a = TAGS.get(state);
 		ModelPart root = McWorld.root(model);

@@ -141,7 +141,7 @@ public final class ExposureParams {
 					return true;
 				}
 				if (buffer == null) {
-					buffer = RenderSystem.getDevice().createBuffer(
+					buffer = Mc.buffer(
 							() -> "photomode FilmConfig",
 							GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
 							(long) SIZE);

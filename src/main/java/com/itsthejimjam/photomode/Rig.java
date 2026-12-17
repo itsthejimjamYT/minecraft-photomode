@@ -111,7 +111,10 @@ public final class Rig {
 			ModelPart.Vertex[] vs = c.polygons[i].vertices();
 			out[i] = new float[vs.length][];
 			for (int k = 0; k < vs.length; k++) {
+				//? if >=1.21.9 {
 				out[i][k] = new float[] {vs[k].x(), vs[k].y(), vs[k].z(), vs[k].u(), vs[k].v()};
+				//?} else
+				/*out[i][k] = new float[] {vs[k].pos().x(), vs[k].pos().y(), vs[k].pos().z(), vs[k].u(), vs[k].v()};*/
 			}
 		}
 		return out;

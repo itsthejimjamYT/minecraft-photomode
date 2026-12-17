@@ -351,7 +351,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 					com.itsthejimjam.photomode.Ui.measure();
 					double[] h = com.itsthejimjam.photomode.View.hit(com.itsthejimjam.photomode.Ui.w() / 2, com.itsthejimjam.photomode.Ui.h() / 2, 60);
 					var cam = Mc.camera();
-					//? if >=1.21.2 {
+					//? if >=1.21.11 {
 					var husk = mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.zombie.Husk.class,
 					//?} else
 					/*var husk = mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Husk.class,*/
