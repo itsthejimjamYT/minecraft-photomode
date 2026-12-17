@@ -9,6 +9,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 *///?} else {
 /*import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+//? if >=1.19
 import net.minecraftforge.registries.RegisterEvent;
 *///?}
 
@@ -91,13 +92,18 @@ public class TestItems {
 			}
 		});
 	}
-	//?} else {
+	//?} else if >=1.19 {
 	/^public TestItems() {   // Forge 47: no-argument constructor, the mod's own event bus from the loading context
 		FMLJavaModLoadingContext.get().getModEventBus().addListener((RegisterEvent e) -> {
 			if (e.getRegistryKey().equals(Registries.ITEM)) {
 				addAll((id, item) -> e.register(Registries.ITEM, id, item));
 			}
 		});
+	}
+	^///?} else {
+	/^public TestItems() {   // Forge 40 (1.18.2): RegistryEvent.Register of the item registry; an entry carries its own name
+		FMLJavaModLoadingContext.get().getModEventBus().addGenericListener(Item.class,
+				(net.minecraftforge.event.RegistryEvent.Register<Item> e) -> addAll((id, item) -> e.getRegistry().register(item.get().setRegistryName(id))));
 	}
 	^///?}
 	*///?}
