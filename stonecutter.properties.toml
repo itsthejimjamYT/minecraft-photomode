@@ -8,7 +8,7 @@ loomx.loom_version = "1.20.2"
 mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin FastTickMixin"
 
 ["1.20.4"]
-mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin FastTickMixin"
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin"
 
 ["1.20.6"]
 mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
