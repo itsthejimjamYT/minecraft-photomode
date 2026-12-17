@@ -123,7 +123,44 @@ final class ProdDriver {
 		throw new NoSuchFieldException("a field of type " + names);
 	}
 
+	private static boolean opened;
+
+	/** The game's own "load this world", found by its shape (the names differ per loader): 1.19's
+	 *  Minecraft.createWorldOpenFlows().loadLevel(Screen, String), 1.18's Minecraft.loadLevel(String). */
+	private static String openWorld(Object mc, Object screen) throws Exception {
+		Class<?> game = mc.getClass();
+		for (var m : game.getDeclaredMethods()) {
+			if (m.getParameterCount() != 0 || m.getReturnType().isPrimitive() || !java.lang.reflect.Modifier.isPublic(m.getModifiers())) {
+				continue;
+			}
+			for (var o : m.getReturnType().getDeclaredMethods()) {
+				Class<?>[] p = o.getParameterTypes();
+				if (java.lang.reflect.Modifier.isPublic(o.getModifiers()) && o.getReturnType() == void.class && p.length == 2 && p[1] == String.class
+						&& p[0] != Object.class && p[0].isInstance(screen) && p[0].getPackageName().startsWith("net.minecraft")) {
+					o.invoke(m.invoke(mc), screen, "pmprod");
+					return m.getName() + "()." + o.getName();
+				}
+			}
+		}
+		for (var m : game.getDeclaredMethods()) {
+			int mod = m.getModifiers();
+			if (java.lang.reflect.Modifier.isPublic(mod) && !java.lang.reflect.Modifier.isStatic(mod) && m.getReturnType() == void.class
+					&& m.getParameterCount() == 1 && m.getParameterTypes()[0] == String.class) {
+				m.invoke(mc, "pmprod");
+				return m.getName();
+			}
+		}
+		return "no such method found";
+	}
+
+	/** Env, for finding where an exit code comes from: PM_PROD_STOP=world / photo ends there (before photo mode / before the
+	 *  video); It ends as a player does (Minecraft.stop); PM_PROD_HALT=1 cuts the game off
+	 *  instead, which gives 0xC0000409 on 1.20.4 .. 1.21.8 Fabric also without photo mode ever opened. */
+	private static final String STOP = String.valueOf(System.getenv("PM_PROD_STOP"));
+	private static Object game;
+
 	private static void tick(Object mc) {
+		game = mc;
 		ticks++;
 		try {
 			Object screen = call("Mc", "screen");
@@ -144,9 +181,16 @@ final class ProdDriver {
 						say("in a world after " + ticks + " ticks; title screen seen " + titleSeen);
 						state = 1;
 						wait = 60;
+					} else if (!opened && (name.endsWith(".TitleScreen") || name.equals("net.minecraft.class_442")) && ticks > 100) {
+						opened = true;   // before 1.20 the game has no quick play option: the test opens the world itself
+						say("opening the world from the title screen: " + openWorld(mc, screen));
 					}
 				}
 				case 1 -> {
+					if (STOP.equals("world")) {
+						end(0);
+						return;
+					}
 					call("FilterSession", "enter");
 					say("photo mode open: " + call("FilterSession", "isActive"));
 					call("FreeCam", "goTo", pose[0], pose[1], pose[2], (float) pose[3], (float) pose[4], 0.0f);
@@ -168,6 +212,10 @@ final class ProdDriver {
 					java.io.File f = (java.io.File) call("PhotoCapture", "lastSavedFile");
 					if (f != null && !f.equals(photoBefore) && f.isFile() && f.length() > 0) {
 						say("photo saved: " + f.getName() + " (" + f.length() + " bytes)");
+						if (STOP.equals("photo")) {
+							end(0);
+							return;
+						}
 						// a 2 s camera move, exported at 30 frames a second (the recorder: Media Foundation, through
 						// java.lang.foreign, or Minecraft's JNA before 1.20.5)
 						say("video export supported: " + call("VideoGrab", "supported"));
@@ -216,6 +264,18 @@ final class ProdDriver {
 	private static void end(int code) {
 		state = 99;
 		say("done, ending the game (" + code + ")");
+		if (code == 0 && System.getenv("PM_PROD_HALT") == null) {
+			for (String n : new String[] {"stop", "method_1592"}) {
+				try {
+					game.getClass().getMethod(n).invoke(game);
+					say("quit as a player does");
+					return;
+				} catch (ReflectiveOperationException e) {
+					// the other name
+				}
+			}
+			say("no stop method");
+		}
 		Thread t = new Thread(() -> {
 			try {
 				Thread.sleep(1500);

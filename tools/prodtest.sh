@@ -36,12 +36,19 @@ printf 'Premain-Class: com.itsthejimjam.photomode.testagent.NoDialogs\nCan-Redef
 mkdir -p $G/mods $G/config $G/saves; rm -f $G/mods/*.jar; rm -rf $G/screenshots "$G/saves/pmprod"; cp "$JAR" $G/mods/
 case $V in *-fabric) FAPI=$(grep -A3 "^\[fabric.\"${V%-fabric}\"\]" stonecutter.properties.toml | grep -oE 'deps.fabric_api = "[^"]+"' | cut -d'"' -f2)
   F=$(find $GRADLE_USER_HOME/caches/modules-2/files-2.1/net.fabricmc.fabric-api/fabric-api/$FAPI -name "fabric-api-$FAPI.jar" | head -1)
-  [ -f "$F" ] || { echo "Fabric API $FAPI not in the Gradle cache"; exit 2; }; cp "$F" $G/mods/ ;; esac
+  [ -f "$F" ] || { echo "Fabric API $FAPI not in the Gradle cache"; exit 2; }; cp "$F" $G/mods/
+  # 1.18.2's file in the cache is an empty shell without its modules (players' download has them inside): add the modules
+  if [ $(stat -c %s "$F") -lt 100000 ]; then
+    find $GRADLE_USER_HOME/caches/modules-2/files-2.1/net.fabricmc.fabric-api/fabric-api/$FAPI -name '*.pom' | head -1 | xargs cat | tr -d ' \n\r' | grep -oE '<dependency>.*' |
+      grep -oE '<artifactId>[^<]+</artifactId><version>[^<]+' | sed -E 's/<artifactId>([^<]+)<.*<version>(.*)/\1 \2/' | while read a ver; do
+        m=$(find $GRADLE_USER_HOME/caches/modules-2/files-2.1/net.fabricmc.fabric-api/$a/$ver -name "$a-$ver.jar" 2>/dev/null | head -1)
+        [ -f "$m" ] && cp "$m" $G/mods/ || echo "Fabric API module not in the cache: $a $ver"; done
+  fi ;; esac
 W=${PM_WORLD:-versions/$V/build/run/clientGameTest/saves/New World}; cp -r "$W" "$G/saves/pmprod" || { echo "no dev test world for $V"; exit 2; }
 rm -f "$G/saves/pmprod/session.lock"
 printf 'earlyWindowControl = false\nversionCheck = false\n' > $G/config/fml.toml   # Forge / NeoForge: their own early window off
 printf 'soundCategory_master:0.0\nonboardAccessibility:false\npauseOnLostFocus:false\nfullscreen:false\nnarrator:0\njoinedFirstServer:true\nskipMultiplayerWarning:true\ntutorialStep:none\n' > $G/options.txt
-rm -f $P/fetched.txt
+rm -f $P/fetched.txt $P/rc.txt
 ASSETS=$(cygpath -m $GRADLE_USER_HOME/caches/neoformruntime/assets)
 MAIN=$($PY tools/prodlaunch.py "$(cygpath -m $P)" "$VID" "$(cygpath -m $G)" "$ASSETS" "$JAVA" "$(cygpath -m $P/agent/agent.jar)" \
   "hide,drive" "$(cygpath -m $P/args.txt)" --quickPlaySingleplayer pmprod) || exit 2
@@ -53,13 +60,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/window_guard.ps1 "$(cy
 trap 'rm -f $GUARD; unlock_game' EXIT
 sleep 3
 LOG=$P/game.log
-(cd $G && timeout ${PM_TIMEOUT:-420} "$JAVA" "@$(cygpath -w $P/args.txt)" > "$LOG" 2>&1) &
+(cd $G && timeout ${PM_TIMEOUT:-420} $PY -I -c "import subprocess,sys; r=subprocess.call(sys.argv[2:]); open(sys.argv[1],'w').write(str(r))" "$(cygpath -m $P/rc.txt)" "$JAVA" "@$(cygpath -w $P/args.txt)" > "$LOG" 2>&1) &   # Python reads Windows' own exit code (bash showed 127)
 GP=$!; QUIET=
 while kill -0 $GP 2>/dev/null; do
   sleep 2
   if [ $(( $(date +%s) - $(stat -c %Y "$LOG") )) -gt ${PM_QUIET:-90} ]; then QUIET=1; echo "no word for ${PM_QUIET:-90} s: ended"; kill $GP; break; fi
 done
-wait $GP; rc=$?; [ -n "$QUIET" ] && rc=124
+wait $GP; rc=$(cat $P/rc.txt 2>/dev/null || echo 124);
+ [ -n "$QUIET" ] && rc=124
 [ -f $GUARD.txt ] && { cat $GUARD.txt; rm -f $GUARD.txt; rc=99; }
 # a timeout kills the shell, not java: end only the java of this run (its command line names this install's args file)
 powershell -NoProfile -c "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | ? { \$_.CommandLine -like '*prod*$V*args.txt*' } | % { Stop-Process -Id \$_.ProcessId -Force }" 2>/dev/null
