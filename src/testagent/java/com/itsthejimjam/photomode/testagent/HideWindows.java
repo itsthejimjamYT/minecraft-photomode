@@ -48,6 +48,29 @@ final class HideWindows {
 	 * The method's whole body becomes "return nothing / 0 / null" (the old body is dropped: code left after a return
 	 * would need stack map frames, and the class would fail verification). Returns null: the original body is skipped.
 	 */
+	/**
+	 * Sodium's and Embeddium's own Windows message box (`.../client/platform/MessageBox.showMessageBox`, used by their
+	 * start-up checks, e.g. "Unsupported LWJGL"): it answers at once; the check's text is in the log already (they log it
+	 * first) and the mod then ends the game itself.
+	 */
+	static boolean isModMessageBox(String name) {
+		return name.endsWith("/sodium/client/platform/MessageBox");
+	}
+
+	static byte[] rewriteModMessageBox(byte[] bytes, String cls) {
+		ClassReader reader = new ClassReader(bytes);
+		ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
+		reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+			@Override
+			public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] exc) {
+				MethodVisitor mv = super.visitMethod(access, name, desc, sig, exc);
+				return name.equals("showMessageBox") && (access & Opcodes.ACC_ABSTRACT) == 0 ? answerAtOnce(mv, desc) : mv;
+			}
+		}, 0);
+		System.out.println("[pmtest-agent] message box of " + cls + " kept shut");
+		return writer.toByteArray();
+	}
+
 	private static MethodVisitor answerAtOnce(MethodVisitor mv, String desc) {
 		mv.visitCode();
 		switch (org.objectweb.asm.Type.getReturnType(desc).getSort()) {

@@ -60,6 +60,14 @@ public final class NoDialogs {
 						Runtime.getRuntime().halt(98);
 					}
 				}
+				if (name != null && HideWindows.isModMessageBox(name)) {
+					try {
+						return dump(name, HideWindows.rewriteModMessageBox(bytes, name));
+					} catch (Throwable e) {
+						System.out.println("[pmtest-agent] FAIL: could not rewrite " + name + ": " + e);
+						Runtime.getRuntime().halt(98);
+					}
+				}
 				Set<String> methods = name == null ? null : TARGETS.get(name);
 				if (methods == null) {
 					return null;

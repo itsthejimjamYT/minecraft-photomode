@@ -1,4 +1,4 @@
-// Test-run pieces shared by the NeoForge and Forge builds (applied by build.<loader>.gradle.kts):
+// Test-run pieces shared by the Fabric, NeoForge and Forge builds (applied by build.<loader>.gradle.kts):
 // the agent that keeps the loader's own error windows shut (src/testagent, never in the shipped jar).
 val pmAgentAsm = configurations.create("pmAgentAsm")
 dependencies { add("pmAgentAsm", "org.ow2.asm:asm:9.9.1") }
