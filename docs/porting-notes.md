@@ -197,6 +197,16 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   SamplerInfo block, drawIndexed); `core/screenquad` (a triangle) from 1.21.10: the post_effect files are rewritten
   at build time (`pm.postQuad`, gradle/resources.gradle.kts). 1.21.8's `copyTextureToBuffer` with a region rejects a
   buffer smaller than the whole texture.
+- **More boundaries found in runs:** `ClientLevel.tickTime` reads the day time through `ClientLevel$ClientLevelData`
+  from 1.21.4 (read 1.21.4 / 1.21.8 / 1.21.10; `WritableLevelData` in 1.20.4 / 1.20.6), ClockTickMixin; the harness's
+  `Minecraft.doWorldLoad` has no level-name String from 1.20.4 (1.20.4 / 1.20.6 read). check_mixins missed both: it
+  skipped fully qualified annotations (`@com.llamalad7...WrapOperation`) and never compared @WrapMethod handler
+  parameters; both are checked now, and `method = "*"` is understood.
+- **Shader mods for Iris runs (Modrinth, sha1 checked, in `_scratch/pm_iris/<v>-fabric/mods`):** 1.21.10 Iris 1.9.7 +
+  Sodium 0.7.3; 1.21.8 Iris 1.9.6 + Sodium 0.7.3; 1.21.4 Iris 1.8.8 + Sodium 0.6.13; 1.20.6 Iris 1.7.2 + Sodium
+  0.5.11; 1.20.4 Iris 1.7.2 + Sodium 0.5.8 (Iris's own `depends` lists those Sodium versions; nothing in the run
+  folders is in their `breaks`). Sodium's nested jars carry a Windows message box (`MessageBox`, `LaunchWarn`) for
+  start-up warnings: an Iris run must make sure none can show.
 - **1.21.8 OPEN: every depth sample in the mod's post chains reads 0** (focus 0.15 m everywhere, whole picture blurred)
   while colour inputs work and exposure matches 26.2. Checked: the projection taken by CameraTileMixin is right
   (ordinal 0 is the drawn one; the second getProjectionMatrix is the culling one); PostPass / TargetInput / sampler
