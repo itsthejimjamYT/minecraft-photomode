@@ -94,7 +94,11 @@ for lib in v['libraries']:
         continue
     seen.add(lib['name'])
     cp.append(path)
-cp.append(os.path.join(inst, 'versions', v['_jar'], v['_jar'] + '.jar'))
+# As the official launcher: a version that inherits runs the game jar under its own name (Forge's ignoreList names it so)
+own = os.path.join(inst, 'versions', vid, vid + '.jar')
+if not os.path.isfile(own):
+    shutil.copyfile(os.path.join(inst, 'versions', v['_jar'], v['_jar'] + '.jar'), own)
+cp.append(own)
 
 values = {
     'auth_player_name': 'Player0', 'version_name': vid, 'game_directory': gamedir, 'assets_root': assets,
