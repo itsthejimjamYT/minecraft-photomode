@@ -71,7 +71,7 @@ final class LookSteps {
 			}
 		}
 		Entity v = e.getVehicle();
-		Entity h = e instanceof net.minecraft.world.entity.Leashable l ? l.getLeashHolder() : null;
+		Entity h = com.itsthejimjam.photomode.McWorld.leashHolder(e);
 		m.put("(lead)", h == null ? "-" : EntityType.getKey(h.getType()).getPath());
 		m.put("(rides)", v == null ? "-" : EntityType.getKey(v.getType()).getPath());
 		return m;

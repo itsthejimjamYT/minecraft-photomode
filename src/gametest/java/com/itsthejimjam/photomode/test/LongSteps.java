@@ -28,9 +28,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -92,8 +90,12 @@ final class LongSteps {
 				var profile = new GameProfile(UUID.nameUUIDFromBytes("PMTest2".getBytes()), "PMTest2");
 				Connection con = new Connection(PacketFlow.SERVERBOUND);
 				new EmbeddedChannel(con);
-				sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile, ClientInformation.createDefault()),
-						CommonListenerCookie.createInitial(profile, false));
+				//? if >=1.20.2 {
+				sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile,
+						net.minecraft.server.level.ClientInformation.createDefault()),
+						net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
+				//?} else
+				/*sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile));*/
 			});
 			server.runCommand("gamemode creative PMTest2");
 			server.runCommand("tp PMTest2 -3.5 200 6.5 0 0");

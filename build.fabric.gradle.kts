@@ -126,7 +126,8 @@ System.getenv("PM_JAVA")?.let { home ->
 		options.isFork = true
 		options.forkOptions.executable = "$home/bin/javac.exe"
 		options.release = javaVersion
-		options.compilerArgs.addAll(listOf("--enable-preview", "-Xlint:-preview"))
+		// (Java 21's foreign-function API is a preview there; a Java 17 release has no preview to switch on)
+		if (javaVersion == 21) options.compilerArgs.addAll(listOf("--enable-preview", "-Xlint:-preview"))
 	}
 }
 

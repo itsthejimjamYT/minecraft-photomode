@@ -73,6 +73,7 @@ stonecutter parameters {
 			replace("mc.level.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(mc.level)")
 			replace("e.level().tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(e.level())")
 			replace("shownLevel.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(shownLevel)")
+			replace("sv.tickRateManager()", "com.itsthejimjam.photomode.legacy.TickRateManager.of(sv)")   // the test code
 		}
 		// Before 1.20.5 there are no stream codecs: legacy/ByteBufCodecs.java and legacy/RegistryFriendlyByteBuf.java.
 		string(current.parsed < "1.20.5") {

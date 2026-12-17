@@ -265,7 +265,7 @@ public final class TimelineUi {
 		Ui.text(gr, read, bx + 4, y0 + 4 + (BTN_H - fb) / 2 - 1, fb, VALUE, false);
 		bx += Ui.textW(read, fb) + 14;
 		bx = button(gr, "+ TRACK", "track", bx, mx, my, !play, false) + 3;
-		bx = button(gr, "EXPORT VIDEO", "export", bx, mx, my, !play && VideoRecorder.supported(), false) + 3;
+		bx = button(gr, "EXPORT VIDEO", "export", bx, mx, my, !play && VideoGrab.supported(), false) + 3;
 		bx = button(gr, "...", "more", bx, mx, my, !play, false) + 3;
 		String hint = dragHead && !ctrlDown() ? "hold Ctrl to see the keyed camera, Shift snaps to keys"
 				: "WASD: move   right mouse: look   " + Photomode.keyName("play") + ": play   I / O: range   wheel on the time: zoom   wheel on the tracks: scroll   Ctrl+Z: undo";

@@ -49,9 +49,15 @@ public class BackgroundWindowMixin {
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUSED, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_FOCUS_ON_SHOW, GLFW.GLFW_FALSE);
 		GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
+		//? if >=1.21 {
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_X, -20000);
 		GLFW.glfwWindowHint(GLFW.GLFW_POSITION_Y, -20000);
 		return original.call(w, h, title, monitor, share);
+		//?} else {
+		/^long window = original.call(w, h, title, monitor, share);
+		GLFW.glfwSetWindowPos(window, -20000, -20000);   // (GLFW 3.3 of 1.20.1 has no position hints)
+		return window;
+		^///?}
 	}
 	*///?}
 
