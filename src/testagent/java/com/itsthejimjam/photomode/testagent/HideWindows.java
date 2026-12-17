@@ -34,24 +34,30 @@ final class HideWindows {
 				if (!(name.startsWith("tinyfd_") || name.startsWith("ntinyfd_")) || (access & Opcodes.ACC_NATIVE) != 0) {
 					return mv;
 				}
-				return new MethodVisitor(Opcodes.ASM9, mv) {
-					@Override
-					public void visitCode() {
-						super.visitCode();
-						switch (org.objectweb.asm.Type.getReturnType(desc).getSort()) {
-							case org.objectweb.asm.Type.VOID -> super.visitInsn(Opcodes.RETURN);
-							case org.objectweb.asm.Type.LONG -> { super.visitInsn(Opcodes.LCONST_0); super.visitInsn(Opcodes.LRETURN); }
-							case org.objectweb.asm.Type.FLOAT -> { super.visitInsn(Opcodes.FCONST_0); super.visitInsn(Opcodes.FRETURN); }
-							case org.objectweb.asm.Type.DOUBLE -> { super.visitInsn(Opcodes.DCONST_0); super.visitInsn(Opcodes.DRETURN); }
-							case org.objectweb.asm.Type.OBJECT, org.objectweb.asm.Type.ARRAY -> { super.visitInsn(Opcodes.ACONST_NULL); super.visitInsn(Opcodes.ARETURN); }
-							default -> { super.visitInsn(Opcodes.ICONST_0); super.visitInsn(Opcodes.IRETURN); }
-						}
-					}
-				};
+				return answerAtOnce(mv, desc);
 			}
 		}, 0);
 		System.out.println("[pmtest-agent] tinyfd dialogs kept shut");
 		return writer.toByteArray();
+	}
+
+	/**
+	 * The method's whole body becomes "return nothing / 0 / null" (the old body is dropped: code left after a return
+	 * would need stack map frames, and the class would fail verification). Returns null: the original body is skipped.
+	 */
+	private static MethodVisitor answerAtOnce(MethodVisitor mv, String desc) {
+		mv.visitCode();
+		switch (org.objectweb.asm.Type.getReturnType(desc).getSort()) {
+			case org.objectweb.asm.Type.VOID -> mv.visitInsn(Opcodes.RETURN);
+			case org.objectweb.asm.Type.LONG -> { mv.visitInsn(Opcodes.LCONST_0); mv.visitInsn(Opcodes.LRETURN); }
+			case org.objectweb.asm.Type.FLOAT -> { mv.visitInsn(Opcodes.FCONST_0); mv.visitInsn(Opcodes.FRETURN); }
+			case org.objectweb.asm.Type.DOUBLE -> { mv.visitInsn(Opcodes.DCONST_0); mv.visitInsn(Opcodes.DRETURN); }
+			case org.objectweb.asm.Type.OBJECT, org.objectweb.asm.Type.ARRAY -> { mv.visitInsn(Opcodes.ACONST_NULL); mv.visitInsn(Opcodes.ARETURN); }
+			default -> { mv.visitInsn(Opcodes.ICONST_0); mv.visitInsn(Opcodes.IRETURN); }
+		}
+		mv.visitMaxs(0, 0);
+		mv.visitEnd();
+		return null;
 	}
 
 	static byte[] rewrite(byte[] bytes) {
@@ -62,13 +68,7 @@ final class HideWindows {
 			public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] exc) {
 				MethodVisitor mv = super.visitMethod(access, name, desc, sig, exc);
 				if (NO_OPS.contains(name) && desc.equals("(J)V")) {
-					return new MethodVisitor(Opcodes.ASM9, mv) {
-						@Override
-						public void visitCode() {
-							super.visitCode();
-							super.visitInsn(Opcodes.RETURN);   // the original body follows, never reached
-						}
-					};
+					return answerAtOnce(mv, desc);
 				}
 				if (name.equals("glfwCreateWindow") && desc.endsWith(")J")) {
 					return new MethodVisitor(Opcodes.ASM9, mv) {
