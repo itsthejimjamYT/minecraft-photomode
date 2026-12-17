@@ -8,14 +8,10 @@ export JAVA_HOME="/e/Claude/shared-tools/jdk/jdk-25.0.5+8" GRADLE_USER_HOME="E:/
 # without "iris" they are taken out of the run folder again.
 LOG="${PM_LOG:-/e/Claude/Minecraft/_scratch/pm_gametest.log}"   # each work copy of the repo gives its own
 # One game at a time on this PC, whichever work copy starts it: the others wait here.
-LOCK=/e/Claude/Minecraft/_scratch/game.lock
-until mkdir $LOCK 2>/dev/null; do
-  [ -n "$(find $LOCK -maxdepth 0 -mmin +12 2>/dev/null)" ] && rmdir $LOCK 2>/dev/null   # left by a run that was killed
-  sleep 5
-done
+. tools/gamelock.sh; lock_game
 GUARD=/e/Claude/Minecraft/_scratch/guard_$$; touch $GUARD; rm -f $GUARD.txt
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/window_guard.ps1 "$(cygpath -w $GUARD)" "$(cygpath -w $GUARD.txt)" > /dev/null 2>&1 &
-trap 'rm -f $GUARD; rmdir $LOCK 2>/dev/null' EXIT
+trap 'rm -f $GUARD; unlock_game' EXIT
 sleep 3   # the guard must be up before the game
 V="${PM_MC:-26.2-fabric}"   # PM_MC=26.1.2-fabric: that version (stonecutter.properties.toml)
 RUN=versions/$V/build/run/clientGameTest; SRC=/e/Claude/Minecraft/_scratch/pm_iris; [ "$V" = 26.2-fabric ] || SRC="$SRC/$V"; SRC=${PM_IRISDIR:-$SRC}
