@@ -89,13 +89,17 @@ final class LongSteps {
 			server.runOnServer(sv -> {
 				var profile = new GameProfile(UUID.nameUUIDFromBytes("PMTest2".getBytes()), "PMTest2");
 				Connection con = new Connection(PacketFlow.SERVERBOUND);
-				new EmbeddedChannel(con);
+				EmbeddedChannel channel = new EmbeddedChannel(con);
 				//? if >=1.20.5 {
 				sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile,
 						net.minecraft.server.level.ClientInformation.createDefault()),
 						net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
 				//?} else if >=1.20.2 {
-				/*sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile,
+				/*// 1.20.2 .. 1.20.4: Connection reads the protocol of each packet it sends from the channel's attributes,
+				// which only a real connection sets (1.20.4 read: ATTRIBUTE_SERVERBOUND / CLIENTBOUND_PROTOCOL)
+				channel.attr(Connection.ATTRIBUTE_SERVERBOUND_PROTOCOL).set(net.minecraft.network.ConnectionProtocol.PLAY.codec(PacketFlow.SERVERBOUND));
+				channel.attr(Connection.ATTRIBUTE_CLIENTBOUND_PROTOCOL).set(net.minecraft.network.ConnectionProtocol.PLAY.codec(PacketFlow.CLIENTBOUND));
+				sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile,
 						net.minecraft.server.level.ClientInformation.createDefault()),
 						net.minecraft.server.network.CommonListenerCookie.createInitial(profile));
 				*///?} else
