@@ -32,6 +32,8 @@ stonecutter {
 		fun legacy(version: String, loader: String) {
 			version("$version-$loader", version).buildscript("build.$loader-legacy.gradle.kts")
 		}
+		match("1.18.2", "fabric")
+		match("1.19.2", "fabric")
 		match("1.20.1", "fabric")
 		legacy("1.20.1", "forge")
 		match("1.20.4", "fabric", "neoforge")

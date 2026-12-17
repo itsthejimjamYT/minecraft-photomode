@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+//? if >=1.19
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 
@@ -33,6 +34,16 @@ public class OptionsMixin implements OptionsHooks {
 		Mcx.initOptions((Options) (Object) this);
 		pm$walk(false);
 	}
+
+	//? if <1.19.3 {
+	/*@org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final
+	private it.unimi.dsi.fastutil.objects.Object2FloatMap<net.minecraft.sounds.SoundSource> sourceVolumes;
+
+	@Override
+	public void pm$setVolume(net.minecraft.sounds.SoundSource source, float volume) {
+		sourceVolumes.put(source, volume);
+	}
+	*///?}
 
 	@Override
 	public void pm$restoreDefaults() {
@@ -62,8 +73,12 @@ public class OptionsMixin implements OptionsHooks {
 			}
 			String key = (String) a[0];
 			if (restore && !PM_DEFAULTS.containsKey(key)) {   // added after the game made its options (Forge's mod keys)
+				//? if >=1.19 {
 				return a.length == 2 && a[1] instanceof OptionInstance<?> ? null : a[1];
+				//?} else
+				/*return a[1];*/
 			}
+			//? if >=1.19 {
 			if (a.length == 2 && a[1] instanceof OptionInstance<?> option) {
 				if (restore) {
 					((OptionInstance<Object>) option).set(PM_DEFAULTS.get(key));
@@ -72,6 +87,7 @@ public class OptionsMixin implements OptionsHooks {
 				}
 				return null;
 			}
+			//?}
 			if (restore) {
 				return PM_DEFAULTS.get(key);
 			}

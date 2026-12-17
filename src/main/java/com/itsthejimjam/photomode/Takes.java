@@ -534,11 +534,11 @@ public final class Takes {
 		s[o + DX] = (float) v.x;
 		s[o + DY] = (float) v.y;
 		s[o + DZ] = (float) v.z;
-		int flags = e.onGround() ? GROUND : 0;
+		int flags = McWorld.onGround(e) ? GROUND : 0;
 		if (e instanceof LivingEntity le) {
 			s[o + BODY] = le.yBodyRot;
 			s[o + HEAD] = le.yHeadRot;
-			WalkAnimationAccessor w = (WalkAnimationAccessor) le.walkAnimation;
+			WalkAnimationAccessor w = McWorld.walk(le);
 			s[o + WALK] = w.photomode$position();
 			s[o + WALKV] = w.photomode$speed();
 			s[o + SWING] = Swings.at(le);
@@ -566,7 +566,7 @@ public final class Takes {
 		}
 		for (int k = 0; k < items.length; k++) {
 			if (i == 0 || !same(items[k].getValue(), t.last[k])) {
-				SynchedEntityData.DataValue<?> dv = items[k].value();   // a copy of its own
+				SynchedEntityData.DataValue<?> dv = McWorld.dataValue(items[k]);   // a copy of its own
 				t.last[k] = dv.value();
 				t.changes.add(new Change(i, dv, -1, null));
 			}
@@ -1071,6 +1071,9 @@ public final class Takes {
 		private final Track track;
 
 		TakePlayer(ClientLevel level, Track t) {
+			//? if >=1.19 && <1.19.3 {
+			/*super(level, t.profile, null);
+			*///?} else
 			super(level, t.profile);
 			track = t;
 		}
@@ -1132,8 +1135,15 @@ public final class Takes {
 				t.bad = true;
 				return;
 			}
+			//? if >=1.19 {
 			g.recreateFromPacket(new ClientboundAddEntityPacket(nextId, UUID.randomUUID(), shown.ox + t.v(i, X), shown.oy + t.v(i, Y),
 					shown.oz + t.v(i, Z), t.v(i, XROT), t.v(i, YROT), t.type, t.data, Vec3.ZERO, t.v(i, HEAD)));
+			//?} else {
+			/*// before 1.19 the packet has no head turn: set as its own packet would
+			g.recreateFromPacket(new ClientboundAddEntityPacket(nextId, UUID.randomUUID(), shown.ox + t.v(i, X), shown.oy + t.v(i, Y),
+					shown.oz + t.v(i, Z), t.v(i, XROT), t.v(i, YROT), t.type, t.data, Vec3.ZERO));
+			g.setYHeadRot(t.v(i, HEAD));
+			*///?}
 			do {   // an ender dragon's parts take the ids after its own; round again in a long session
 				nextId = nextId + 32 >= ID_TO ? ID_FROM : nextId + 16;
 			} while (shownLevel.getEntity(nextId) != null);
@@ -1203,7 +1213,7 @@ public final class Takes {
 				var items = syncedItems(t.ghost.getEntityData());
 				data.values().removeIf(d -> d.id() < items.length && same(items[d.id()].getValue(), d.value()));
 				if (!data.isEmpty()) {
-					t.ghost.getEntityData().assignValues(new ArrayList<>(data.values()));
+					McWorld.assignData(t.ghost.getEntityData(), new ArrayList<>(data.values()));
 				}
 			}
 		} finally {
@@ -1232,7 +1242,7 @@ public final class Takes {
 			le.yBodyRot = near(t.v(j, BODY), le.yBodyRotO);
 			le.yHeadRotO = t.v(i, HEAD);
 			le.yHeadRot = near(t.v(j, HEAD), le.yHeadRotO);
-			WalkAnimationAccessor w = (WalkAnimationAccessor) le.walkAnimation;
+			WalkAnimationAccessor w = McWorld.walk(le);
 			McWorld.setWalkScale(le, t.walkScale);
 			w.photomode$setSpeedOld(t.v(i, WALKV));
 			w.photomode$setSpeed(t.v(j, WALKV));

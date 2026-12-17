@@ -15,8 +15,7 @@ final class PerfSteps {
 	static void run(ClientGameTestContext context, PhotomodeClientTest t) {
 		context.getInput().resizeWindow(3840, 2160);
 		context.runOnClient(mc -> {
-			mc.options.framerateLimit().set(260);
-			mc.options.enableVsync().set(false);
+			TestOptions.frameLimit(mc.options, 260, false);
 		});
 		context.waitTicks(100);
 		measure(context, t, "photo mode off");
@@ -72,9 +71,9 @@ final class PerfSteps {
 
 	private static void measure(ClientGameTestContext context, PhotomodeClientTest t, String what) {
 		context.waitTicks(70);
-		int a = context.computeOnClient(mc -> mc.getFps());
+		int a = context.computeOnClient(mc -> com.itsthejimjam.photomode.Mc.fps());
 		context.waitTicks(25);
-		int b = context.computeOnClient(mc -> mc.getFps());
+		int b = context.computeOnClient(mc -> com.itsthejimjam.photomode.Mc.fps());
 		t.note("fps at 3840x2160, " + what + ": " + a + " / " + b);
 	}
 }

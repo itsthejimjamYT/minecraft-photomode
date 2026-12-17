@@ -111,8 +111,10 @@ final class LongSteps {
 				/*sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile,
 						net.minecraft.server.level.ClientInformation.createDefault()),
 						net.minecraft.server.network.CommonListenerCookie.createInitial(profile));
+				*///?} else if >=1.19.3 || <1.19 {
+				/*sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile));
 				*///?} else
-				/*sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile));*/
+				/*sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile, null));*/
 			});
 			server.runCommand("gamemode creative PMTest2");
 			server.runCommand("tp PMTest2 -3.5 200 6.5 0 0");
@@ -139,7 +141,7 @@ final class LongSteps {
 						/*p.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
 						*///?} else
 						p.swing(InteractionHand.MAIN_HAND, true);
-						p.level().setBlockAndUpdate(new BlockPos(-3 + k / 15, 200, 9), Blocks.GOLD_BLOCK.defaultBlockState());
+						com.itsthejimjam.photomode.McWorld.level(p).setBlockAndUpdate(new BlockPos(-3 + k / 15, 200, 9), Blocks.GOLD_BLOCK.defaultBlockState());
 					}
 				});
 				context.waitTick();

@@ -10,8 +10,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
+//? if >=1.19.4 {
 import com.itsthejimjam.photomode.mixin.DisplayInvoker;
 import com.itsthejimjam.photomode.mixin.ItemDisplayInvoker;
+//?}
 import com.mojang.math.Transformation;
 import com.mojang.authlib.GameProfile;
 
@@ -31,6 +33,7 @@ import com.itsthejimjam.photomode.McWorld.LivingEntityRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
 import net.minecraft.resources.Identifier;
+//? if >=1.19.4
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -99,7 +102,10 @@ public final class Studio {
 		String pose = "Default";
 		/** Not null: a placed item (the game's id of it), not a character. */
 		String item;
+		//? if >=1.19.4 {
 		Display.ItemDisplay prop;
+		//?} else
+		/*Entity prop;   /^ never set: no display entities before 1.19.4 ^/*/
 		String propSig = "";
 		float pitch, roll, size = 1.0f;   // items only
 		Actor holder;                     // items: the character that holds it
@@ -147,6 +153,9 @@ public final class Studio {
 	/** A copy of the player: own skin and skin layers, its own identity in the world. */
 	private static final class SelfCopy extends RemotePlayer {
 		SelfCopy(ClientLevel level, GameProfile profile) {
+			//? if >=1.19 && <1.19.3 {
+			/*super(level, profile, null);
+			*///?} else
 			super(level, profile);
 		}
 
@@ -183,6 +192,9 @@ public final class Studio {
 		private java.util.function.Supplier<PlayerSkin> skin;
 
 		PlayerCopy(ClientLevel level, Actor a) {
+			//? if >=1.19 && <1.19.3 {
+			/*super(level, a.who, null);
+			*///?} else
 			super(level, a.who);
 			this.a = a;
 		}
@@ -466,6 +478,9 @@ public final class Studio {
 
 	/** A placed item, by the game's id of it ("minecraft:diamond_sword"): at the focus point, half a block up. */
 	public static boolean addItem(String id) {
+		if (!McWorld.itemDisplays()) {
+			return false;
+		}
 		if (LIST.size() >= MAX) {
 			Toast.show("32 characters is the most");
 			return false;
@@ -605,7 +620,10 @@ public final class Studio {
 		Minecraft mc = Minecraft.getInstance();
 		Map<UUID, GameProfile> all = new LinkedHashMap<>();
 		if (mc.getConnection() != null) {
+			//? if >=1.19.3 {
 			mc.getConnection().getListedOnlinePlayers().forEach(i -> all.put(McWorld.id(i.getProfile()), i.getProfile()));
+			//?} else
+			/*mc.getConnection().getOnlinePlayers().forEach(i -> all.put(McWorld.id(i.getProfile()), i.getProfile()));*/
 		}
 		if (mc.level != null) {
 			mc.level.players().forEach(p -> {
@@ -813,6 +831,8 @@ public final class Studio {
 	}
 
 	private static void spawnItem(Actor a, Minecraft mc) {
+		// (before 1.19.4 there are no display entities: an item is only seen when a character wears or holds it)
+		//? if >=1.19.4 {
 		try {
 			Display.ItemDisplay d = McWorld.create(net.minecraft.world.entity.EntityTypes.ITEM_DISPLAY, mc.level, false);
 			if (d == null) {
@@ -828,10 +848,12 @@ public final class Studio {
 			Photomode.LOGGER.warn("studio: could not place {}", a.name, ex);
 			a.prop = null;
 		}
+		//?}
 	}
 
 	/** A placed item: its place, and its turn and size (kept in the display's own transformation). */
 	private static void placeItem(Actor a) {
+		//? if >=1.19.4 {
 		Display.ItemDisplay d = a.prop;
 		McWorld.snapTo(d, a.x, a.y, a.z, 0.0f, 0.0f);
 		d.setOldPosAndRot();
@@ -844,6 +866,7 @@ public final class Studio {
 					new Vector3f(a.size, a.size, a.size), new Quaternionf()));
 		}
 		d.tick();   // the display takes its new values in its own tick (which a frozen world would not run)
+		//?}
 	}
 
 	/** What a character has in a slot: the item "put on" it, else its page's pick ("" = nothing); null = what it came with. */
@@ -901,9 +924,9 @@ public final class Studio {
 				itemTypes();   // has the game fill its tabs
 				java.util.Set<Item> in = new java.util.LinkedHashSet<>();
 				for (String tab : new String[] {"combat", "tools_and_utilities"}) {
-					var t = McWorld.byId(BuiltInRegistries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace(tab));
+					var t = McWorld.creativeTab(tab);
 					if (t != null) {
-						t.getDisplayItems().forEach(i -> in.add(i.getItem()));
+						McWorld.tabItems(t).forEach(i -> in.add(i.getItem()));
 					}
 				}
 				for (Item i : in) {
@@ -1406,6 +1429,11 @@ public final class Studio {
 	private static int section;
 	private static final float[] sectionX = new float[SECTIONS.length * 3];   // x0, x1, line of each tab
 
+	/** Placed items are display entities, which the game has from 1.19.4: before that the section is left out. */
+	private static boolean sectionShown(int i) {
+		return i != 2 || McWorld.itemDisplays();
+	}
+
 	private static String sectionLabel(int i) {
 		return i == 0 ? "Scene (" + LIST.size() + "/" + MAX + ")" : SECTIONS[i];
 	}
@@ -1414,6 +1442,9 @@ public final class Studio {
 			float my) {
 		float x = x0, line = 0;
 		for (int i = 0; i < SECTIONS.length; i++) {
+			if (!sectionShown(i)) {
+				continue;
+			}
 			String t = sectionLabel(i);
 			float fs = Ui.TEXT * 0.85f;   // fits inside its 13-unit box (the full size ran over its edges)
 			float w = Ui.textW(t, fs) + 12.0f;
@@ -1441,7 +1472,7 @@ public final class Studio {
 			return;
 		}
 		for (int i = 0; i < SECTIONS.length; i++) {
-			if (mx >= sectionX[i * 3] && mx < sectionX[i * 3 + 1] && my >= sectionX[i * 3 + 2]
+			if (sectionShown(i) && mx >= sectionX[i * 3] && mx < sectionX[i * 3 + 1] && my >= sectionX[i * 3 + 2]
 					&& my < sectionX[i * 3 + 2] + 15.0f) {
 				section = i;
 			}
@@ -1451,6 +1482,7 @@ public final class Studio {
 	/** For the background test. */
 	public static void setSection(int i) {
 		section = Mc.clamp(i, 0, SECTIONS.length - 1);
+		section = sectionShown(section) ? section : 0;
 		page = false;
 	}
 
@@ -1674,16 +1706,15 @@ public final class Studio {
 		var mc = Minecraft.getInstance();
 		if (itemTabs == null && mc.level != null && mc.player != null) {
 			try {
-				net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), false,
-						mc.level.registryAccess());
 				List<net.minecraft.world.item.CreativeModeTab> tabs = new ArrayList<>();
 				List<java.util.Set<String>> ids = new ArrayList<>();
-				for (var tab : net.minecraft.world.item.CreativeModeTabs.tabs()) {
-					if (tab.getType() != net.minecraft.world.item.CreativeModeTab.Type.CATEGORY || tab.getDisplayItems().isEmpty()) {
+				for (var tab : McWorld.creativeTabs()) {
+					var shown = McWorld.tabItems(tab);
+					if (shown.isEmpty()) {
 						continue;
 					}
 					java.util.Set<String> in = new java.util.HashSet<>();
-					for (ItemStack s : tab.getDisplayItems()) {
+					for (ItemStack s : shown) {
 						in.add(BuiltInRegistries.ITEM.getKey(s.getItem()).toString());
 					}
 					tabs.add(tab);

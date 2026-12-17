@@ -15,7 +15,7 @@ public abstract class TakePushMixin {
 	@Inject(method = "pushEntities", at = @At("HEAD"), cancellable = true)
 	private void photomode$noPush(CallbackInfo ci) {
 		LivingEntity e = (LivingEntity) (Object) this;
-		if (Takes.shown() && e.level().isClientSide()) {
+		if (Takes.shown() && com.itsthejimjam.photomode.McWorld.level(e).isClientSide()) {
 			ci.cancel();
 		}
 	}

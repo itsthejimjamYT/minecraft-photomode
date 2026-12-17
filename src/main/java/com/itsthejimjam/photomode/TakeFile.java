@@ -342,7 +342,10 @@ final class TakeFile {
 			RegistryFriendlyByteBuf b = next(in, regs);
 			BlockState[] st = new BlockState[b.readVarInt()];
 			for (int i = 0; i < st.length; i++) {
+				//? if >=1.19.3 {
 				st[i] = NbtUtils.readBlockState(regs.lookupOrThrow(Registries.BLOCK), b.readNbt());
+				//?} else
+				/*st[i] = NbtUtils.readBlockState(b.readNbt());*/
 			}
 			t.ox = b.readDouble();
 			t.oy = b.readDouble();
@@ -467,7 +470,10 @@ final class TakeFile {
 				}
 				Identifier id = b.readIdentifier();
 				SoundEvent s = McWorld.byId(BuiltInRegistries.SOUND_EVENT, id);
+				//? if >=1.19.3 {
 				e.a = s != null ? s : SoundEvent.createVariableRangeEvent(id);
+				//?} else
+				/*e.a = s != null ? s : new SoundEvent(id);*/
 				e.b = b.readEnum(SoundSource.class);
 			}
 			case Takes.BREAKING, Takes.CRACK -> {

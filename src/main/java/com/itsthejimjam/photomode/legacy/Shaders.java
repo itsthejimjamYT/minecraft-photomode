@@ -72,7 +72,7 @@ final class Shaders {
 	/** A shader file with its #moj_import lines replaced by the files they name (shaders/include/...). */
 	private static String read(ResourceLocation file) throws IOException {
 		StringBuilder out = new StringBuilder();
-		try (BufferedReader r = Minecraft.getInstance().getResourceManager().openAsReader(file)) {
+		try (BufferedReader r = com.itsthejimjam.photomode.Mc.reader(file)) {
 			String line;
 			while ((line = r.readLine()) != null) {
 				Matcher m = IMPORT.matcher(line);

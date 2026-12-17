@@ -255,6 +255,56 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   yet: whether the main depth is attached to the framebuffer of a pass that samples it (post/screenquad writes z
   0.2), and the depth format of the main target in 1.21.8.
 
+## Minecraft 1.19.2 and 1.18.2 (Fabric, branch mv-legacy, 2026-12-17)
+Everything in the two sections above holds. Boundaries below were read in the 1.19.2 / 1.18.2 classes; the versions
+between 1.19.3 and 1.20 are never built, so where a boundary is put at 1.19.3 / 1.19.4 / 1.20 inside that gap it is
+the best knowledge (the old side is checked, the new side is 1.20.1's).
+- **Before 1.20: no GuiGraphics.** `legacy/GuiGraphics` wraps the PoseStack (fill / vLine / drawString / scissor via
+  GuiComponent; 1.18.2 has no GuiComponent.enableScissor: RenderSystem.enableScissor with 1.19.2's own sum).
+  Replacement key `net.minecraft.client.gui.GuiGraphicsExtractor` -> the stand-in; HUD through
+  `HudRenderCallback (PoseStack, float)`; screens' `render(PoseStack ...)` / `renderBackground(PoseStack)` make one.
+  Also `Entity.level` field (`McWorld.level(e)`), `isOnGround` (`McWorld.onGround`), no `getFps` (`Mc.fps()` reads
+  the debug text), creative tabs as `CreativeModeTab.TABS` + `fillItemList` (`McWorld.creativeTabs / tabItems`),
+  ConnectScreen.startConnecting without the transfer flag.
+- **Before 1.20, a model box always has all six faces** (`Cube(..., Set<Direction>)` came in 1.20) and 1.18.2 keeps
+  its Polygon class private: `mixin/CubeFacesMixin` gives cut boxes a mask and skips the masked faces' four vertices
+  in `Cube.compile` (faces are made in the order east, west, down, up, north, south: read in both versions).
+- **Before 1.19.4:** no display entities (Studio's Add Items is left out, `McWorld.itemDisplays()`; held / placed
+  items in old scene files are not shown), WalkAnimationState is three LivingEntity fields (`WalkAnimationAccessor`,
+  `McWorld.walk`), Create World screen without WorldCreationUiState (harness: `CreateWorldAccess`, `WorldGenAccess`,
+  flat preset through WorldGenSettingsComponent.updateSettings), screens list `Widget` not `Renderable`, armor slot
+  from `LivingEntity.getEquipmentSlotForItem`.
+- **Before 1.19.3:** Mojang's own maths, not JOML (the mod bundles `org.joml:joml:1.10.5` jar-in-jar;
+  `legacy/Joml` converts; key `PmJoml.`), registries are fields of `Registry` (`legacy/BuiltInRegistries`,
+  `legacy/Registries`), SynchedEntityData has no DataValue (`legacy/DataValue`; items by an Int2ObjectMap before
+  1.20.5: `SyncedDataAccessor` / `Takes.syncedItems`), Camera keeps a `Quaternion` (FreeCamCameraMixin; its axes as
+  1.20.x: forward +z, left +x, so roll is `mul(ZP(-roll))`; the view's roll goes onto the pose stack as 1.20.4),
+  `new SoundEvent(id)`, `readBlockState(nbt)`, Vector3f.ZP rotations. 1.19 .. 1.19.2: RemotePlayer / ServerPlayer
+  take a ProfilePublicKey (null).
+- **Before 1.19:** text by constructors (keys `Component.literal(` / `Component.translatable(`), Options are plain
+  fields (`Mc.fov()`, `Mc.sensitivity()`, test `TestOptions`), `ResourceManager.getResource(..).getInputStream()`
+  (`Mc.reader`), `BufferUploader.end(bb)` (`Mc.drawQuads`), no `setInitialPose` / `skipDraw` on ModelPart, no head
+  turn in ClientboundAddEntityPacket (set after), FriendlyByteBuf without writeGameProfile / writeId
+  (`legacy/ByteBufCodecs` writes the 1.19 layout itself), skins by `getInsecureSkinInformation` + `registerTexture`,
+  server block changes through `ClientLevel.setKnownState`, sounds through `playLocalSound(DDD..FFZ)`,
+  `KeyboardInput.tick(Z)`, world loading `Minecraft.loadLevel / createLevel -> doLoadLevel` (its last parameter's
+  type is package-private: the harness defers the two public callers), commands `performCommand`.
+- **Windows (checked in both jars):** the window is made in `Window.<init>` (glfwCreateWindow: the harness's
+  BackgroundWindowMixin hint keeps it hidden and moves it off-screen) and re-placed in `Window.setMode`
+  (glfwSetWindowMonitor: wrapped); neither version calls glfwShowWindow / Focus / Restore / Maximize /
+  RequestAttention. tinyfd message boxes: `Window.bootCrash` and `Minecraft.<init>` (both wrapped to print in test
+  runs before 1.20), `WorldGenSettingsComponent` (Import Settings button only). Fabric's own: `fabric.noGui`.
+- **Test harness before 1.20.5:** `Minecraft.runTick` draws each frame on a pushed model-view stack (GameRenderer.render
+  leaves it moved back 2000 for the GUI). The harness's screenshot frame now pushes / pops it the same way; without that
+  every entity and particle was pushed out of sight after the first screenshot (the blocks set their own model view).
+  Tests run on Java 17 (`PM_JAVA`), what the launcher gives these versions.
+- **Run results (FOCUS on both, after the 3cb62d9 merge):** focus 4.17 / 25.80 as 26.2. The game's, not the mod's:
+  the player is Steve (1.18.2 / 1.19.2 DefaultPlayerSkin has only steve.png / alex.png; 26.2 picks one of its nine for
+  the UUID); `menu export: open false` = Export Video is greyed on Java 17 (VideoGrab needs Java 21's foreign API, as
+  1.20.1); 26.2's baseline folder also holds the photos under their own names (its photo folder setting pointed at
+  pmtest), and their shutter differs (1/1250 vs 1/1000 here: auto exposure); day_7 / day_9 as the meter-timing note above
+  (here darker: the orange sunrise glow shows instead of a blown-out sky).
+
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
   mappings, HUD layers, config folder, is-mod-loaded), one Stonecutter variant per loader (`fabric`, `neoforge`,

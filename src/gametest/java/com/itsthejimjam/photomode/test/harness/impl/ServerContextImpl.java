@@ -20,7 +20,10 @@ public class ServerContextImpl implements TestServerContext {
 	@Override
 	public void runCommand(String command) {
 		Lockstep.checkTestThread("runCommand");
+		//? if >=1.19 {
 		runOnServer(s -> s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), command));
+		//?} else
+		/*runOnServer(s -> s.getCommands().performCommand(s.createCommandSourceStack(), command));*/
 	}
 
 	@Override
