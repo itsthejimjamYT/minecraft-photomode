@@ -20,12 +20,13 @@ JAVA="${PM_JAVA:-$J21}/bin/java.exe"
 VID=$(cd $P/versions && for d in */; do d=${d%/}; grep -q '"inheritsFrom"' "$d/$d.json" 2>/dev/null && echo "$d"; done | head -1)
 [ -n "$VID" ] || { echo "no loader version in $P/versions"; exit 2; }
 # the release jar and the agent (with ASM inside: the agent must not depend on what the game puts on the class path)
-./gradlew -q ":$V:build" ":$V:pmAgentJar" 2>&1 | grep -E 'error|FAILED' | head -5
+# the agent is built by the Forge 1.20.1 project (Java 17 bytecode; Fabric builds have no agent task of their own)
+./gradlew -q ":$V:build" ":1.20.1-forge:pmAgentJar" 2>&1 | grep -E 'error|FAILED' | head -5
 JAR=$(ls versions/$V/build/libs/*.jar | grep -vE 'sources|dev|slim' | head -1)
 [ -f "$JAR" ] || { echo "no release jar in versions/$V/build/libs"; exit 2; }
 ASM=$(find $GRADLE_USER_HOME/caches/modules-2/files-2.1/org.ow2.asm/asm/9.9.1 -name 'asm-9.9.1.jar' | head -1)
 rm -rf $P/agent; mkdir -p $P/agent/x
-(cd $P/agent/x && unzip -qo "$(cygpath -w $ASM)" -x 'META-INF/*' && unzip -qo "$(cygpath -w $OLDPWD/versions/$V/build/pmagent/pm-nodialogs.jar)" -x 'META-INF/*')
+(cd $P/agent/x && unzip -qo "$(cygpath -w $ASM)" -x 'META-INF/*' && unzip -qo "$(cygpath -w $OLDPWD/versions/1.20.1-forge/build/pmagent/pm-nodialogs.jar)" -x 'META-INF/*')
 printf 'Premain-Class: com.itsthejimjam.photomode.testagent.NoDialogs\nCan-Redefine-Classes: true\n' > $P/agent/manifest.txt
 "$JAVA_HOME/bin/jar" cfm "$(cygpath -w $P/agent/agent.jar)" "$(cygpath -w $P/agent/manifest.txt)" -C "$(cygpath -w $P/agent/x)" .
 # the game folder: only our jar (+ Fabric API), the test world, quiet settings, no early window
