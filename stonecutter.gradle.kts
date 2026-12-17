@@ -97,6 +97,14 @@ stonecutter parameters {
 			replace("""{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}""", """{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}""")
 			replace("""equipment:{saddle:{id:\"minecraft:saddle\",count:1}}""", """SaddleItem:{id:\"minecraft:saddle\",count:1}""")
 		}
+		// one boat entity with a Type before 1.21.2 (oak_boat in 1.21.4, boat + Type in 1.21.1 and older: EntityType read)
+		string(current.parsed < "1.21.2") {
+			replace("""summon minecraft:oak_boat -8.5 200 -22.5 {""", """summon minecraft:boat -8.5 200 -22.5 {Type:\"oak\",""")
+		}
+		// a primed TNT's fuse is "Fuse" before 1.20.3 (PrimedTnt: 1.20.1 Fuse, 1.20.4 fuse)
+		string(current.parsed < "1.20.3") {
+			replace("{fuse:15}", "{Fuse:15s}")
+		}
 		string(current.parsed < "1.20.5") {
 			replace("""{equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}""", """{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",Count:1b}]}""")
 			replace("""equipment:{saddle:{id:\"minecraft:saddle\",count:1}}""", """SaddleItem:{id:\"minecraft:saddle\",Count:1b}""")
