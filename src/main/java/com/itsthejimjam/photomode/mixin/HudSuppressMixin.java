@@ -44,15 +44,20 @@ public class HudSuppressMixin {
 			method = {"extractCrosshair", "extractEffects", "extractHotbar", "extractHealthLevel", "extractArmorLevel",
 					"extractFoodLevel", "extractVehicleHealth", "extractAirLevel", "extractContextualInfoBarBackground",
 					"extractExperienceLevel", "extractContextualInfoBar", "maybeExtractSelectedItemName", "maybeExtractSpectatorTooltip"},
-			*///?} else if neoforge && <1.21.8 {
+			*///?} else if neoforge && >=1.20.5 && <1.21.8 {
 			/*// NeoForge 21.1: the layers before the contextual info bar (VanillaGuiLayers in Gui's constructor)
 			method = {"renderCrosshair", "renderEffects", "renderHotbar", "renderHealthLevel", "renderArmorLevel",
 					"renderFoodLevel", "maybeRenderVehicleHealth", "renderAirLevel", "maybeRenderJumpMeter",
 					"maybeRenderExperienceBar", "renderExperienceLevel", "maybeRenderSelectedItemName", "maybeRenderSpectatorTooltip"},
-			*///?} else if neoforge {
+			*///?} else if neoforge && >=1.20.5 {
 			/*method = {"renderCrosshair", "renderEffects", "renderHotbar", "renderHealthLevel", "renderArmorLevel",
 					"renderFoodLevel", "renderVehicleHealth", "renderAirLevel", "renderContextualInfoBarBackground",
 					"renderExperienceLevel", "renderContextualInfoBar", "maybeRenderSelectedItemName", "maybeRenderSpectatorTooltip"},
+			*///?} else if neoforge && <1.20.5 {
+			/*// NeoForge 20.4: Fabric's list before 1.20.5, but its Gui has a second renderSelectedItemName (with a shift)
+			method = {"renderCrosshair", "renderHotbar", "renderJumpMeter", "renderExperienceBar", "renderPlayerHealth",
+					"renderVehicleHealth", "renderSelectedItemName(Lnet/minecraft/client/gui/GuiGraphics;)V",
+					"renderSelectedItemName(Lnet/minecraft/client/gui/GuiGraphics;I)V", "renderEffects"},
 			*///?} else if >=26.1 {
 			method = {"extractCrosshair", "extractHotbarAndDecorations", "extractEffects"},
 			//?} else if >=1.20.5 {

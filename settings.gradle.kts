@@ -34,8 +34,8 @@ stonecutter {
 		}
 		match("1.20.1", "fabric")
 		legacy("1.20.1", "forge")
-		match("1.20.4", "fabric")
-		match("1.20.6", "fabric")
+		match("1.20.4", "fabric", "neoforge")
+		match("1.20.6", "fabric", "neoforge")
 		match("1.21.1", "fabric", "neoforge")
 		match("1.21.4", "fabric", "neoforge", "forge")
 		match("1.21.8", "fabric", "neoforge", "forge")

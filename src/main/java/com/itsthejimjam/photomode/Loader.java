@@ -26,11 +26,20 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
+//? if >=1.20.5 {
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+//?}
 //? if >=26.4 {
 /^import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
-^///?} else
+^///?} else if >=1.20.5 {
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+//?} else {
+/^import net.neoforged.neoforge.client.event.RegisterGuiOverlaysEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderGuiOverlayEvent;
+import net.neoforged.neoforge.client.gui.overlay.VanillaGuiOverlay;
+import net.neoforged.neoforge.event.TickEvent;
+^///?}
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 //? if >=1.21.11 {
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent;
@@ -115,7 +124,11 @@ public final class Loader implements ClientModInitializer {
 	}
 }
 //?} else if neoforge {
-/*@Mod(value = Photomode.MOD_ID, dist = Dist.CLIENT)
+/*// NeoForge 20.4's @Mod has only the id (dist came in 20.5)
+//? if >=1.20.5 {
+@Mod(value = Photomode.MOD_ID, dist = Dist.CLIENT)
+//?} else
+/^@Mod(Photomode.MOD_ID)^/
 public final class Loader {
 	private static final List<KeyMapping> KEYS = new ArrayList<>();
 	private static final List<Identifier> HUD_IDS = new ArrayList<>();
@@ -135,14 +148,35 @@ public final class Loader {
 		/^modBus.addListener(RegisterHudLayersEvent.class, e -> {   // 26.4: HudLayer.render(graphics), no delta
 			for (int i = 0; i < HUDS.size(); i++) e.registerAboveAll(HUD_IDS.get(i), HUDS.get(i)::accept);
 		});
-		^///?} else {
+		^///?} else if >=1.20.5 {
 		modBus.addListener(RegisterGuiLayersEvent.class, e -> {
 			for (int i = 0; i < HUDS.size(); i++) {
 				Consumer<GuiGraphicsExtractor> draw = HUDS.get(i);
 				e.registerAboveAll(HUD_IDS.get(i), (gr, delta) -> draw.accept(gr));
 			}
 		});
-		//?}
+		//?} else {
+		/^// NeoForge 20.4 has Forge 47's overlays (20.4 read): one overlay draws whatever the list holds by then, and as
+		// its ExtendedGui draws them one at a time (Gui.render, where HudSuppressMixin hides the HUD on Fabric, is not
+		// called), the whole HUD goes during a big photo and the parts Fabric's list hides go by name
+		modBus.addListener(RegisterGuiOverlaysEvent.class, e -> e.registerAboveAll(Photomode.id("hud"),
+				(gui, gr, delta, w, h) -> HUDS.forEach(d -> d.accept(gr))));
+		NeoForge.EVENT_BUS.addListener(RenderGuiEvent.Pre.class, e -> {
+			if (FilterSession.isActive() && PhotoCapture.wantsBigFrame() && !PhotoCapture.showProgressThisFrame()) {
+				e.setCanceled(true);
+			}
+		});
+		List<Identifier> parts = List.of(VanillaGuiOverlay.CROSSHAIR.id(), VanillaGuiOverlay.HOTBAR.id(), VanillaGuiOverlay.JUMP_BAR.id(),
+				VanillaGuiOverlay.EXPERIENCE_BAR.id(), VanillaGuiOverlay.PLAYER_HEALTH.id(), VanillaGuiOverlay.ARMOR_LEVEL.id(),
+				VanillaGuiOverlay.FOOD_LEVEL.id(), VanillaGuiOverlay.AIR_LEVEL.id(), VanillaGuiOverlay.MOUNT_HEALTH.id(),
+				VanillaGuiOverlay.ITEM_NAME.id(), VanillaGuiOverlay.POTION_ICONS.id());
+		NeoForge.EVENT_BUS.addListener(RenderGuiOverlayEvent.Pre.class, e -> {
+			if (parts.contains(e.getOverlay().id()) && FilterSession.isActive()
+					&& (!FilterSession.gameHudShown() || PhotoCapture.wantsBigFrame())) {
+				e.setCanceled(true);
+			}
+		});
+		^///?}
 	}
 
 	static KeyMapping key(KeyMapping mapping) {
@@ -156,11 +190,27 @@ public final class Loader {
 	}
 
 	static void tickStart(Consumer<Minecraft> run) {
+		//? if >=1.20.5 {
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Pre.class, e -> run.accept(Minecraft.getInstance()));
+		//?} else {
+		/^NeoForge.EVENT_BUS.addListener(TickEvent.ClientTickEvent.class, e -> {
+			if (e.phase == TickEvent.Phase.START) {
+				run.accept(Minecraft.getInstance());
+			}
+		});
+		^///?}
 	}
 
 	static void tickEnd(Consumer<Minecraft> run) {
+		//? if >=1.20.5 {
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, e -> run.accept(Minecraft.getInstance()));
+		//?} else {
+		/^NeoForge.EVENT_BUS.addListener(TickEvent.ClientTickEvent.class, e -> {
+			if (e.phase == TickEvent.Phase.END) {
+				run.accept(Minecraft.getInstance());
+			}
+		});
+		^///?}
 	}
 
 	private static final List<Runnable> STOPPING = new ArrayList<>();
