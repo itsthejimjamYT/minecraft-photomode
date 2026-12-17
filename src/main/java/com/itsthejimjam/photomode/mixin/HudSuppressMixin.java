@@ -41,8 +41,12 @@ public class HudSuppressMixin {
 	@Inject(
 			//? if >=26.1 {
 			method = {"extractCrosshair", "extractHotbarAndDecorations", "extractEffects"},
-			//?} else
-			/*method = {"renderCrosshair", "renderHotbarAndDecorations", "renderEffects"},*/
+			//?} else if >=1.21 {
+			/*method = {"renderCrosshair", "renderHotbarAndDecorations", "renderEffects"},
+			*///?} else {
+			/*method = {"renderCrosshair", "renderHotbar", "renderJumpMeter", "renderExperienceBar", "renderPlayerHealth",
+					"renderVehicleHealth", "renderSelectedItemName", "renderEffects"},
+			*///?}
 			at = @At("HEAD"),
 			cancellable = true)
 	private void photomode$suppressVanillaHud(CallbackInfo ci) {

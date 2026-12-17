@@ -6,30 +6,30 @@ loomx.loom_version = "1.20.2"
 [fabric."1.20.1"]
 mod.mc_compat = "1.20.1"
 deps.fabric_api = "0.92.6+1.20.1"
-mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin"
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin FastTickMixin"
 
 [fabric."1.21.1"]
 mod.mc_compat = "1.21.1"
 deps.fabric_api = "0.116.19+1.21.1"
-mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin"
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor LevelParticleInvoker PostPassFormatMixin PostChainAccessor PostPassAccessor PostPassInputMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
 
 [fabric."1.21.11"]
 mod.mc_compat = "1.21.11"
 deps.fabric_api = "0.141.7+1.21.11"
-mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin"
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
 
 [fabric."26.1.2"]
 mod.mc_compat = "~26.1"
 deps.fabric_api = "0.155.5+26.1.2"
-mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin"
+mixins.skip = "PostChainFormatMixin LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
 
 [fabric."26.2"]
-mixins.skip = "LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin"
+mixins.skip = "LevelRendererAccessor LivingSwingAccessor SwingStateAccessor GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
 mod.mc_compat = "~26.2"
 deps.fabric_api = "0.158.0+26.2"
 
 [fabric."26.3"]
-mixins.skip = "GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin"
+mixins.skip = "GlTextureAccessor ModelBakeMixin StudioCopyMixin TakeParticleAddMixin PostPassFormatMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
 mod.mc_compat = "~26.3"
 deps.fabric_api = "0.169.4+26.3"
 
@@ -37,5 +37,5 @@ deps.fabric_api = "0.169.4+26.3"
 deps.fabric_loader = "0.20.1"
 mod.mc_compat = "~26.4"
 deps.fabric_api = "0.169.4+26.4.1"
-mixins.skip = "ModelBakeMixin StudioCopyMixin TakeParticleAddMixin CharMaskGlowMixin KeyShareMixin"
+mixins.skip = "ModelBakeMixin StudioCopyMixin TakeParticleAddMixin CharMaskGlowMixin KeyShareMixin LegacyChunkTickMixin LegacyClientLevelTickMixin LegacyServerLevelTickMixin LegacyServerTickMixin LegacyTimerMixin"
 

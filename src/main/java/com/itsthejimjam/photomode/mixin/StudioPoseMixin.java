@@ -46,7 +46,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  ^/
 @Mixin({AgeableListModel.class, HierarchicalModel.class, ListModel.class})
 public abstract class StudioPoseMixin {
+	//? if >=1.21 {
 	@Inject(method = "renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V", at = @At("HEAD"))
+	//?} else
+	/^@Inject(method = "renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V", at = @At("HEAD"))^/
 	private void photomode$pose(CallbackInfo ci) {
 		McWorld.layer((Model) (Object) this);
 	}

@@ -90,6 +90,7 @@ stonecutter parameters {
 			replace("ResourceLocation.withDefaultNamespace(", "new ResourceLocation(")
 			replace("ResourceLocation.parse(", "new ResourceLocation(")
 			replace("EquipmentSlot.Type.HUMANOID_ARMOR", "EquipmentSlot.Type.ARMOR")
+			replace("\"render(Lnet/minecraft/client/DeltaTracker;Z)V\"", "\"render(FJZ)V\"")   // GameRenderer.render
 		}
 		// Before 1.20.5 block entities were saved and loaded without the registries.
 		string(current.parsed < "1.20.5") {
