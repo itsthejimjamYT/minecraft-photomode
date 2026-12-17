@@ -883,6 +883,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				FeedbackSteps.run(context, world, this);
 				return;
 			}
+			// PM_TILT=1: the tilt-shift lens, measured in the photos
+			if (System.getenv("PM_TILT") != null) {
+				TiltSteps.run(context, world, this);
+				return;
+			}
 			// PM_SCENE=1: only the scene steps (poses, items, backdrop, effects, saved scenes)
 			if (System.getenv("PM_SCENE") != null) {
 				if (!context.computeOnClient(mc -> FilterSession.isActive())) {
