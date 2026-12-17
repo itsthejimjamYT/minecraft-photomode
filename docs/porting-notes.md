@@ -636,6 +636,27 @@ first wave of 90 errors (javac stops attributing after these; more will follow).
   @Pseudo, require 2) skips both calls; a miss crashes at class load, before the show. Forge 26.3 has no
   SDL_ShowWindow in its sources (vanilla path, covered).
 
+### Test status, NeoForge / Forge 1.21.11 .. 26.4 (end of 2026-12-17)
+Parts: FOCUS TAKE FB REPLAY TIME SCENE LOOK GEAR MP SWING full TILT, compared with `_scratch/base_26.2_ae`
+(tools/compare.py; TILT also in shooting order with `_scratch/ordercmp.py`; flat pictures with `_scratch/flatcheck.py`).
+- **All 12 pass:** 1.21.11 NeoForge and Forge, 26.1.2 NeoForge and Forge, 26.2 NeoForge and Forge, 26.3 NeoForge and
+  Forge, 26.4 NeoForge. The 1.21.11 NeoForge TILT pass is from after the validation-layer fix (89d1288); 26.3 NeoForge
+  MP from after the white-list fix (71db3d6). Runs before 1d66b11 (`--offlineDeveloperMode`) and ef67d3c (shutter
+  labels) were not repeated: those change no test result.
+- **26.4 Forge: FOCUS TAKE FB REPLAY TIME SCENE ran (exit 0, not yet compared); LOOK was the last run; GEAR MP SWING
+  full TILT open.**
+- **Shaders (Iris + Sodium, NeoForge):** 26.2 FOCUS + SCENE ran on 2026-12-17 07:47, BEFORE the auto exposure fix
+  reached this branch: shader-pack depth line and focus 4.17 / 25.80 right, exposure differs from
+  `base_26.2_iris_ae` (1/1 vs 1.6"): rerun needed. Open: FOCUS SCENE full on NeoForge 1.21.11, 26.1.2, 26.2, 26.3
+  (Iris jars in `_scratch/pm_iris/<v>-neoforge`; 26.4 has Sodium only, no Iris). Forge has no Iris build.
+- **Not run:** Forge 1.20.1 / 1.21.1 and NeoForge 1.21.1 builds from mv-old here; minimum loader builds checked by
+  compiling + check_mixins, with FOCUS on 26.2 only (Forge 65.1.0, NeoForge 26.2.0.57).
+- Known run-to-run variation, not faults: auto exposure step timing (Forge TIME's time_window once at 1.6" vs 1/2 on
+  26.1.2 and 1.21.11, both reruns clean), zombie path / burning, TNT knockback in TAKE (replay always equals the
+  recording), LOOK mob random states, SWING animation frame, SCENE / full camera-placement leftovers. Since ef67d3c
+  shutters 0.4 .. 0.8 s read 0.4" .. 0.8" where base_26.2_ae says 1/2: the same.
+- 26.3 changed the server default `white-list` to true: the test server sets it false (71db3d6).
+
 ### NeoForge 1.21.1 and Forge 1.20.1 (mv-old, 2026-12-17)
 - **NeoForge 21.1.268 / FML 4.0.45:** no ClientStoppingEvent (ForgeStopMixin at the head of Minecraft.destroy, as on
   Forge); key categories are names in each mapping before 1.21.9; HUD parts are VanillaGuiLayers method handles in
