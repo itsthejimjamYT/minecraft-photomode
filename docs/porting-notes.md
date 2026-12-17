@@ -91,5 +91,20 @@ Nothing may show on screen. See the brief: hidden window (GLFW_VISIBLE false / S
   Forge 26.2 has no such dialog (only the early window shows windows). The game's own window: NeoForge / Forge both
   still create it in `Window.createGlfwWindow` (Forge through ImmediateWindowHandler's reflection) and show it in
   Minecraft's constructor, which the test mixins catch.
+- **Per version (looked up in each version's jars):**
+  - Compiling: ModDevGradle compiles with the Java of the Minecraft version (21 for 1.21.x), where java.lang.foreign
+    is a preview: the build files use the build's Java 25 compiler with 21 bytecode there, as Loom does for Fabric.
+  - NeoForge HUD: 26.4 `RegisterHudLayersEvent` / `HudLayer.render(GuiGraphicsExtractor)` (no delta); before,
+    `RegisterGuiLayersEvent`. NeoForge before 26.1 names its HUD layer methods `render...` (`HudSuppressMixin`).
+  - Forge `ModList.isLoaded` static from 26.1 (fmlcore), `ModList.get().isLoaded` before.
+  - Forge stop hook: `Minecraft.destroy()` before 26.2 (where Fabric's lifecycle API fires CLIENT_STOPPING too),
+    `exitWorldAndClose()` from 26.2.
+  - Forge 1.21.11 .. 26.4 all list mixinextras-forge among their own libraries (their Gradle module metadata):
+    no jar-in-jar. Forge 1.20.1 (47) has none: `build.forge-legacy.gradle.kts` bundles it.
+  - Error windows: every FML loader in use (NeoForge FML 10 .. 13) has `FatalErrorReporting` and
+    `ImmediateWindowHandler.displayFatalErrorAndExit` (the agent's targets); every Forge fmlloader (1.21.11 .. 26.4)
+    has the `earlyWindowControl` key, and only its early window (off) shows dialogs.
+  - Windows from 26.3 (SDL): NeoForge and Forge create the game window through the backend's `createWindow`, so the
+    test mixin on `SDL_CreateWindow` applies; the checker checks the test mixins against each loader's game.
 - **Checker:** `tools/check_mixins.py <v>-neoforge|-forge` reads that loader's patched game. NeoForge splits the
   vanilla `Hud.extractHotbarAndDecorations` into layers: `HudSuppressMixin` names them there.
