@@ -30,6 +30,7 @@ layout(std140) uniform DofConfig {
     float LockedDist;      // world-space focus distance (blocks), set when focus is locked
     float UseLocked;       // 1 = use LockedDist directly; 0 = sample FocusUV every frame
     float Quality;         // share of the blur samples taken: 1 in a photo, less in the live view
+    vec4  Tilt;            // tilt lens: xy = change of the focus dioptre per uv, zw = the pivot (focus point); 0 = none
 };
 
 in vec2 texCoord;
@@ -66,8 +67,10 @@ bool isSkyRaw(float raw) {
 #endif
 }
 
-float coc(float d, float focus) {
-    float diopter = abs(1.0 / d - 1.0 / focus);
+// fd = the focus distance in dioptres (1 / metres). With a tilted lens it changes across the picture and may be
+// negative: the sharp plane there lies "beyond infinity", everything is nearer than it.
+float cocD(float d, float fd) {
+    float diopter = abs(1.0 / d - fd);
     // Smooth knee instead of a hard sharp-band edge: ~diopter^2 right around focus, so
     // the blur eases in with zero initial slope (no visible "switch-on" line on a
     // receding surface), then ~diopter further out so blur strength is unchanged.
@@ -80,9 +83,19 @@ float coc(float d, float focus) {
 // to smooth — the knee would only crush legitimate background separation, which at a
 // long focal length is exactly the blur the shot wants. FarBlurGain lifts it a touch
 // above a strict dioptric CoC.
-float cocFar(float focus) {
-    float diopter = abs(1.0 / FAR_CLAMP - 1.0 / focus);
+float cocFarD(float fd) {
+    float diopter = abs(1.0 / FAR_CLAMP - fd);
     return min(1.0 - exp(-diopter * BlurStrength * FarBlurGain), COC_CAP);
+}
+
+// Tilt lens (Scheimpflug, Lens.java): the focus dioptre at a point of the picture. The sharp plane pivots about the
+// focus point: 1/D(uv) = 1/Dfocus + dot(uv - pivot, gradient). Without tilt it is the plain 1 / focus everywhere.
+bool tilted() {
+    return Tilt.x != 0.0 || Tilt.y != 0.0;
+}
+
+float focusAt(vec2 uv, float invFocus) {
+    return tilted() ? invFocus + dot(uv - Tilt.zw, Tilt.xy) : invFocus;
 }
 
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -153,9 +166,14 @@ void main() {
     // "No depth" pixels (real sky, or depthless far LOD terrain) blur as if they sit at
     // the far clamp — a graduated amount that scales with how far focus is from infinity,
     // not a hard slam to the cap. Sharp when focusing at infinity.
-    float skyCoc = focusInf ? 0.0 : cocFar(focusDist);
-    float cRaw = isSkyRaw(rawHere) ? skyCoc : coc(dRaw, focusDist);
-    float cNear = coc(dNear, focusDist);
+    // With a tilted lens the sharp plane meets infinity somewhere else than at the focus point, so the sky blurs
+    // by its own place in the picture (also when focused at infinity).
+    bool tilt = tilted();
+    float invFocus = 1.0 / focusDist;
+    float fdHere = focusAt(texCoord, invFocus);
+    float skyCoc = focusInf && !tilt ? 0.0 : cocFarD(fdHere);
+    float cRaw = isSkyRaw(rawHere) ? skyCoc : cocD(dRaw, fdHere);
+    float cNear = cocD(dNear, fdHere);
     float here = cNear > cRaw ? dNear : dRaw;
     float cc = max(cRaw, cNear);
 
@@ -204,7 +222,8 @@ void main() {
 
         float sraw = texture(MainDepthSampler, suv).r;
         float sd = toDist(sraw);
-        float sCoc = isSkyRaw(sraw) ? skyCoc : coc(sd, focusDist);
+        float fdS = focusAt(suv, invFocus);
+        float sCoc = isSkyRaw(sraw) ? (tilt ? cocFarD(fdS) : skyCoc) : cocD(sd, fdS);
         // clearly-nearer sharp occluders are held back; same-plane / behind samples
         // contribute fully, with a wide relative blend so depth layers don't seam.
         float behind = smoothstep(here * 0.85, here * 1.05, sd);
@@ -216,7 +235,7 @@ void main() {
         // onto a blurred FOREGROUND element backed by sky. Only foreground pixels
         // (nearer than focus) get this — a background hill must still blur softly into
         // the sky behind it.
-        float isForeground = 1.0 - smoothstep(0.9, 1.2, here / focusDist);
+        float isForeground = 1.0 - smoothstep(0.9, 1.2, tilt ? here * fdHere : here / focusDist);
         float farBright = smoothstep(3.0, 8.0, sd / max(here, 0.1))
                         * smoothstep(0.50, 0.80, luma(tap));
         w *= 1.0 - 0.95 * farBright * isForeground;
@@ -236,7 +255,10 @@ void main() {
     // that is clearly nearer, in front of the focus plane, and whose own blur disc reaches this pixel adds its
     // colour, weighted by how thinly its light is spread (1 / disc area). Samples are denser near the centre
     // (radius ~ u instead of sqrt(u)); the weight 2 R r / rs^2 makes up for that.
-    float maxNear = coc(NEAR, focusDist) * MaxRadiusFrac;
+    // With a tilted lens the focus dioptre is lowest somewhere on the disc this pixel can be reached from; the
+    // reach is bounded by the biggest blur (COC_CAP).
+    float fdLow = tilt ? fdHere - length(vec2(Tilt.x / aspect, Tilt.y)) * COC_CAP * MaxRadiusFrac : fdHere;
+    float maxNear = cocD(NEAR, fdLow) * MaxRadiusFrac;
     if (maxNear * res.y > 1.0) {
         int n2 = 24 + int(104.0 * quality);
         vec2 cp2 = vec2(hash12(texCoord * res + 7.3), hash12(texCoord * res + 41.1));
@@ -250,8 +272,10 @@ void main() {
             float sraw = texture(MainDepthSampler, suv).r;
             if (isSkyRaw(sraw)) continue;
             float sd = toDist(sraw);
-            if (sd > here * 0.85 || sd > focusDist * 0.95) continue;
-            float rs = coc(sd, focusDist) * MaxRadiusFrac;
+            float fdS = focusAt(suv, invFocus);
+            // nearer than the sharp plane at that place (5 % margin): sd < 0.95 D, in dioptres 0.95 / sd > 1 / D
+            if (sd > here * 0.85 || (tilt ? 0.95 / sd < fdS : sd > focusDist * 0.95)) continue;
+            float rs = cocD(sd, fdS) * MaxRadiusFrac;
             if (rs < r || rs * res.y < 1.0) continue;
             float w = 2.0 * maxNear * r / (rs * rs);
             fsum += texture(PreSampler, suv).rgb * w;

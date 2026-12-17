@@ -51,6 +51,7 @@ public final class GLFW {
 	public static final int GLFW_KEY_TAB = 258;
 	public static final int GLFW_KEY_BACKSPACE = 259;
 	public static final int GLFW_KEY_DELETE = 261;
+	public static final int GLFW_KEY_RIGHT = 262;
 	public static final int GLFW_KEY_PAGE_UP = 266;
 	public static final int GLFW_KEY_PAGE_DOWN = 267;
 	public static final int GLFW_KEY_HOME = 268;
