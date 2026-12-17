@@ -862,6 +862,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			// PM_FOCUS=1: focus and speed tracks, the timeline's menus and wheel
 			if (System.getenv("PM_FOCUS") != null) {
 				// auto exposure with Realistic Exposure off must hold the same shutter, not run to 30 s
+				int stepOn = context.computeOnClient(mc -> FilterSession.shutterCellIndex());
 				context.runOnClient(mc -> FilterSession.setRealisticIndex(0));
 				context.waitTicks(80);
 				java.util.Set<String> off = new java.util.TreeSet<>();
@@ -869,7 +870,9 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 					off.add(context.computeOnClient(mc -> FilterSession.getShutterLabel()));
 					context.waitTick();
 				}
-				note("auto exposure, Realistic Exposure off: " + off + (off.equals(shutters) ? " the same" : " DIFFERENT"));
+				int stepOff = context.computeOnClient(mc -> FilterSession.shutterCellIndex());
+				// one 1/3-stop step apart is fine: each stops at the first step past the target
+				note("auto exposure, Realistic Exposure off: " + off + (Math.abs(stepOff - stepOn) <= 1 ? " the same" : " DIFFERENT"));
 				context.runOnClient(mc -> FilterSession.setRealisticIndex(1));
 				FocusSteps.run(context, server, this);
 				return;

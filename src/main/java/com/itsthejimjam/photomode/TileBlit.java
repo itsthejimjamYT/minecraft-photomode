@@ -24,6 +24,13 @@ public final class TileBlit {
 
 	/** OpenGL's number of a texture, -1 on another backend. */
 	static int id(GpuTexture t) {
+		//? if neoforge && >=1.21.8 && <26.1 {
+		/*// NeoForge 21.8 .. 21.11 have a Blaze3D validation layer (on in dev runs, a client config switch for players) hands out
+		// wrappers: the GL texture is the wrapped one
+		if (t instanceof net.neoforged.neoforge.client.blaze3d.validation.ValidationGpuTexture v) {
+			t = v.getRealTexture();
+		}
+		*///?}
 		//? if >=26.4 {
 		/*return t instanceof com.itsthejimjam.photomode.mixin.GlTextureAccessor gl ? gl.photomode$id() : -1;
 		*///?} else
