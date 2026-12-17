@@ -114,6 +114,15 @@ for the GPU part, and 1.20.1 can reuse it as is.
   Studio's joint edits piled up; `McWorld.keep` stores each part's pose before the edit and `drawEnd` puts it back.
 - **Sky darkness before 1.21.2:** the client world works `skyDarken` out only when it is made; `McWorld.skyDarken`
   works it out per frame as `Level.updateSkyBrightness` does (time, rain, thunder) for the exposure's scene light.
+- **Shown time before 26.1 (also 1.21.11):** `ClientLevel.tickTime` does `setDayTime(levelData.getDayTime() + 1)`
+  through the getter ClockOffsetMixin changes, so the Time / Weather offset was written into the clock every tick (TIME:
+  12:11 instead of 12:06 after Hold Daytime off). `ClockTickMixin` makes that one read the world's own clock.
+- **Tilt-shift before 1.21.2:** `GameRenderer.renderLevel` asks `getProjectionMatrix(D)` twice: ordinal 0 = drawn
+  (Lens.shift, tiles), ordinal 1 = culling (wider FOV, into `prepareCullFrustum`; Lens.shiftCulling).
+- **Iris on 1.21.1 in the test runs:** iris-fabric-1.8.14-beta.1+mc1.21.1 does not start in the dev (named) runtime:
+  its `MixinLevelRenderer.iris$writeRainAndSnowToDepthBuffer` targets `class_761;method_22714` with no descriptor and
+  Fabric Loader's dev-time mixin remapping throws "desc is null" (before any of our code runs). A production install
+  does not remap and is not affected. Needs another Iris build for 1.21.1 to test shader packs there.
 - **Differences that are the game's, not the mod's:** explosions send no block particles before 1.21.2-ish
   (`ClientboundExplodePacket` has no `blockParticles` list: TAKE records 35 particles, not 481);
   `ParticleEngine.countParticles()` text format; the set of entity kinds (LOOK); no saddle slot before 1.21.2.
