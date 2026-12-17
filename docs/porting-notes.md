@@ -698,3 +698,9 @@ Everything lives in `Lens.java` plus a few lines in each place that turns the pr
   replaces 1 / focusDist in the circle of confusion, sky, foreground and Show Depth paths; untilted = unchanged.
 - 26.3 / 26.4 use the mod's own `GLFW` constants class: `GLFW_KEY_RIGHT` (262) was added for the test.
 - Test: `bash tools/suite.sh <version> TILT` (`PM_TILT=1`, `TiltSteps.java`).
+
+## 26.4: the sky below the horizon (2026-12-17) - the game's own change, not a fault
+26.4 fades what lies below the horizon (SkyRenderer.renderSkyOccluder). FOCUS's day_0 / day_3 look east at tick 12000, so
+the white square in 26.2's pictures is the rising MOON just under the horizon: 26.4 hides it. Checked with photo mode
+closed on 26.2 and 26.4 (looking west and east, ticks 11000 .. 12300 and 23000): the moon is faded in the game's own
+picture; the setting sun shows on both, also with photo mode open.
