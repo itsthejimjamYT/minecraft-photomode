@@ -347,7 +347,7 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
 
 ### Lowest loader builds and release jars (2026-12-17)
 - The metadata's loader range starts at `deps.<loader>_min` (stonecutter.properties.toml), not the line's major
-  version: it must be a build this version was compiled and checked against. `-Ppm.loader=<build>` builds against
+  version: it must be a build this version was compiled and checked against. `-Ppm.loader.<node>=<build>` builds against
   another build (`PM_LOADER=<build>` for `tools/check_mixins.py`, which otherwise reads the toml's build).
 - First stable builds (maven-metadata / promotions, read 2026-12-17). NeoForge: 21.11.42, 26.1.2.71, 26.2.0.57,
   26.3.0.76; 26.4 has only -beta builds. Forge builds are betas until x.1.0: 61.1.0, 64.1.0, 65.1.0, 66.1.0; 26.4 has
@@ -357,6 +357,35 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   reads it (Fabric json, NeoForge / Forge `[[mixins]]`, Forge also the manifest's MixinConfigs), every listed mixin
   in the jar, the refmap when named (Forge 1.20.1: SRG names), no test / harness files, and prints the ranges.
   NeoForge jars carry no pack.mcmeta (NeoForge makes one); Forge's need theirs.
+- Tried against the first stable build (compile main + tests, then check_mixins with that build's patched game):
+  Forge 1.21.11 61.1.0 does NOT compile: `ForgeLayeredDraw.ITEM_HOTBAR` and the other hotbar layer names come with
+  61.1.12 ("Split hotbar rendering into components", #10868, Forge changelog); 61.1.12 compiles, 0 problems.
+  Forge 26.1.2 64.1.0, 26.2 65.1.0, 26.3 66.1.0, 26.4 67.0.0: compile, 0 problems. NeoForge 21.11.42, 26.1.2.71,
+  26.3.0.76: compile, 0 problems. A test run against a lower build: `env 'ORG_GRADLE_PROJECT_pm.loader.<node>=<build>'
+  bash tools/suite.sh <node> ...` (Gradle takes project properties from such variables; the harness is unchanged).
+- check_mixins loads only the patched jar of the build in use: ModDevGradle keeps the jars of every build it was
+  pointed at in `build/moddev/artifacts`, and mixing them hid which build was checked.
+
+### Forge game facts found in the 26.2 test runs (2026-12-17)
+- **Camera roll:** Forge's GameRenderer sets the camera rotation a second time from `ViewportEvent.ComputeCameraAngles`
+  (`mainCamera.setRotation(yaw, pitch, event.getRoll())`; `renderLevel` up to 26.2, `update` and `extractCamera` from
+  26.3), and that roll starts at 0, so the world dropped the floating camera's roll while the mod's own passes kept it
+  (SCENE: white floor through the backdrop). `ForgeCameraRollMixin` adds FreeCam's roll to that argument. Forge 47
+  (1.20.1) rolls by the pose stack (`mulPose(ZP(roll))`) and calls `setAnglesInternal(yaw, pitch)`: the mixin is left
+  out there (build.forge-legacy), roll on 1.20.1 not checked.
+- **MP on Forge:** the in-process dedicated server reads `eula.txt` and stops ("You need to agree to the EULA"): the
+  harness would have to write `eula=true` into the test run folder. Not done: accepting the EULA needs James's OK.
+  MP on NeoForge: ServerModLoader loads the mod a second time in the same process (test limit); a server in its own
+  process would avoid it (not built, also needs the EULA answer).
+- **Run-to-run variation, also on Fabric with the same code (not Forge's doing):** auto exposure settles at [1/3] or
+  [1/4] (one step per meter reading, readings every 12 frames, so frame timing decides); the 2_f22 photo's brightness;
+  GEAR once took a 4 s photo (Forge) where the base has 1 s: a rerun with the meter logged gave the same readings and
+  steps on Forge and Fabric and a 1 s photo; TAKE zombie rows / stand-ins (515 / 529, 4 / 5) and SWING rows (37 / 72)
+  differ between the two Fabric bases as well.
+- **Old nodes from multiversion:** OutlineDepthMixin's pre-1.21.5 branch names the outline lambda `lambda$static$0`
+  on NeoForge / Forge (`method_34844` is Fabric's intermediary; Forge 47's refmap turns it into SRG `m_285705_`).
+  Forge 1.21.11 makes its window through FML's `ImmediateWindowHandler.setupMinecraftWindow` like Forge 47, so
+  BackgroundWindowMixin's hand-off branch covers forge < 26.1.
 
 ### NeoForge 1.21.1 and Forge 1.20.1 (mv-old, 2026-12-17)
 - **NeoForge 21.1.268 / FML 4.0.45:** no ClientStoppingEvent (ForgeStopMixin at the head of Minecraft.destroy, as on

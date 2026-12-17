@@ -17,7 +17,7 @@ public final class DedicatedServerContextImpl extends ServerContextImpl implemen
 	@Override
 	public TestDedicatedServerConnection connect() {
 		Lockstep.checkTestThread("connect");
-		String address = "localhost:" + server.getPort();
+		String address = "127.0.0.1:" + server.getPort();
 		context.runOnClient(mc -> Mcx.startConnecting(mc, address));
 		WorldBuilderImpl.waitForWorldLoad(context);
 		return new DedicatedConnectionImpl(context);
