@@ -72,6 +72,22 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			// 1. the plain game picture, photo mode off
 			shot(context, "0_plain");
 
+			// PM_RESIZE=plain: the window's size jumps 60 times, photo mode never opened; =photo: with photo mode
+			// closed right before half of the jumps (a Vulkan device loss on 26.2 came at such a jump)
+			if (System.getenv("PM_RESIZE") != null) {
+				boolean photo = "photo".equals(System.getenv("PM_RESIZE"));
+				for (int i = 0; i < 60; i++) {
+					if (photo) {
+						context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
+						context.waitTicks(3);
+					}
+					context.getInput().resizeWindow(i % 2 == 0 ? 3840 : 854, i % 2 == 0 ? 2160 : 480);
+					context.waitTicks(1 + i % 3);
+					note("resize " + i + (photo ? " photo " : " plain ") + context.computeOnClient(mc -> FilterSession.isActive()));
+				}
+				return;
+			}
+
 			// 2. photo mode on with the real key
 			context.getInput().pressKey(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_P));
 			context.waitTicks(5);
@@ -865,6 +881,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			// PM_FB=1: James's 2026-12-16 feedback fixes
 			if (System.getenv("PM_FB") != null) {
 				FeedbackSteps.run(context, world, this);
+				return;
+			}
+			// PM_TILT=1: the tilt-shift lens, measured in the photos
+			if (System.getenv("PM_TILT") != null) {
+				TiltSteps.run(context, world, this);
 				return;
 			}
 			// PM_SCENE=1: only the scene steps (poses, items, backdrop, effects, saved scenes)

@@ -27,8 +27,8 @@ import org.lwjgl.system.MemoryUtil;
  */
 public final class DofParams {
 	private static final String BLOCK = "DofConfig";
-	/** std140: float + float + vec2 + 7 float = 44 bytes, rounded up to 48. */
-	private static final int SIZE = 48;
+	/** std140: float + float + vec2 + 7 float = 44 bytes, padded to 48, then the tilt lens's vec4 = 64. */
+	private static final int SIZE = 64;
 	private static final ByteBuffer SCRATCH = MemoryUtil.memAlloc(SIZE);
 
 	/** focalFactor of the 35mm reference: 1 / tan(35 deg) — arbitrary but tuned scale. */
@@ -121,6 +121,7 @@ public final class DofParams {
 			focusRemapLogged = false;
 		}
 
+		float[] tilt = Lens.dofTilt(Mc.projection(), fu, fv);
 		SCRATCH.clear();
 		Std140Builder.intoBuffer(SCRATCH)
 				.putFloat(blurStrength)
@@ -133,7 +134,8 @@ public final class DofParams {
 				.putFloat(JbsConfig.blurOnsetPixels())
 				.putFloat(lockedDistance)
 				.putFloat(locked ? 1.0f : 0.0f)
-				.putFloat(liveQuality());
+				.putFloat(liveQuality())
+				.putVec4(tilt[0], tilt[1], tilt[2], tilt[3]);
 		SCRATCH.rewind();
 
 		RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(), SCRATCH);

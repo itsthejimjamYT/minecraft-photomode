@@ -16,7 +16,7 @@ uniform sampler2D MaskSampler;   // the characters' depth (Lights > LIGHTS), whe
 
 layout(std140) uniform LightsConfig {
     vec4 Cam;     // x tan(half horizontal view)  y tan(half vertical view)  z depth A  w depth B
-    vec4 Misc;    // z scene darken (1 = untouched)   y 1 = MaskSampler holds the characters   x, w spare
+    vec4 Misc;    // z scene darken (1 = untouched)   y 1 = MaskSampler holds the characters   x, w the picture's centre off the axis (shift lens, NDC)
     vec4 L0Pos;   // xyz position in view space   w range: where it has fallen to half (0 = light off)
     vec4 L0Col;   // rgb linear colour x power    w 1 = spot, + 2 x LIGHTS (0 all, 1 characters only, 2 scene only)
     vec4 L0Dir;   // xyz aim in view space        w cos(outer half angle)
@@ -85,12 +85,12 @@ float viewZ(vec2 uv) {
 }
 
 vec3 viewPos(vec2 uv, float z) {
-    vec2 n = uv * 2.0 - 1.0;
+    vec2 n = uv * 2.0 - 1.0 + Misc.xw;
     return vec3(n.x * Cam.x * z, n.y * Cam.y * z, z);
 }
 
 vec2 toUv(vec3 p) {
-    return vec2(p.x / (p.z * Cam.x), p.y / (p.z * Cam.y)) * 0.5 + 0.5;
+    return (vec2(p.x / (p.z * Cam.x), p.y / (p.z * Cam.y)) - Misc.xw) * 0.5 + 0.5;
 }
 
 // Interleaved gradient noise (Jimenez 2014): a different start per pixel for the march.
@@ -234,7 +234,7 @@ float fogShare(float z) {
 
 // Ray of this pixel in view space (z = 1), and in world axes: x = world +X, y = the third axis, z = up.
 vec3 worldRay(vec2 uv) {
-    vec3 r = vec3((uv.x * 2.0 - 1.0) * Cam.x, (uv.y * 2.0 - 1.0) * Cam.y, 1.0);
+    vec3 r = vec3((uv.x * 2.0 - 1.0 + Misc.x) * Cam.x, (uv.y * 2.0 - 1.0 + Misc.w) * Cam.y, 1.0);
     vec3 up = W4.xyz, nx = W5.xyz;
     if (dot(up, up) < 0.5 || dot(nx, nx) < 0.5) { up = vec3(0.0, 1.0, 0.0); nx = vec3(1.0, 0.0, 0.0); }
     vec3 ny = cross(up, nx);

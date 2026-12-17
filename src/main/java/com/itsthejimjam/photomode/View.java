@@ -22,6 +22,8 @@ public final class View {
 	public static float rx, ry, rz;   // right
 	public static float tanX = 1.0f;
 	public static float tanY = 1.0f;
+	/** Off-centre projection (shift lens, a tile): the picture's centre in NDC of the centred one; 0 = centred. */
+	public static float cx, cy;
 
 	public static void update() {
 		Minecraft mc = Minecraft.getInstance();
@@ -38,6 +40,9 @@ public final class View {
 		}
 		tanX = tx;
 		tanY = ty;
+		// NDC x = m00 * (x / -z) - m20, so the ray through NDC n has tangent (n + m20) / m00
+		cx = proj.m20();
+		cy = proj.m21();
 		Vec3 p = cam.position();
 		px = p.x;
 		py = p.y;
@@ -71,15 +76,16 @@ public final class View {
 		}
 		float vx = dx * rx + dy * ry + dz * rz;
 		float vy = dx * ux + dy * uy + dz * uz;
-		return new float[] {(vx / (vz * tanX) * 0.5f + 0.5f) * Ui.w(), (0.5f - vy / (vz * tanY) * 0.5f) * Ui.h(), vz};
+		return new float[] {((vx / (vz * tanX) - cx) * 0.5f + 0.5f) * Ui.w(), (0.5f - (vy / (vz * tanY) - cy) * 0.5f) * Ui.h(),
+				vz};
 	}
 
 	/** Direction (not normalised: 1 ahead) of the ray through a point of the picture. */
 	public static double[] ray(float sx, float sy) {
 		float nx = sx / Ui.w() * 2.0f - 1.0f;
 		float ny = 1.0f - sy / Ui.h() * 2.0f;
-		float a = nx * tanX;
-		float b = ny * tanY;
+		float a = (nx + cx) * tanX;
+		float b = (ny + cy) * tanY;
 		return new double[] {fx + rx * a + ux * b, fy + ry * a + uy * b, fz + rz * a + uz * b};
 	}
 
