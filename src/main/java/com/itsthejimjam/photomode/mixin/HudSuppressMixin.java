@@ -39,11 +39,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class HudSuppressMixin {
 
 	@Inject(
-			//? if neoforge {
+			//? if neoforge && >=26.1 {
 			/*// NeoForge splits the hotbar and its decorations into layers of their own: the same parts, one by one
 			method = {"extractCrosshair", "extractEffects", "extractHotbar", "extractHealthLevel", "extractArmorLevel",
 					"extractFoodLevel", "extractVehicleHealth", "extractAirLevel", "extractContextualInfoBarBackground",
 					"extractExperienceLevel", "extractContextualInfoBar", "maybeExtractSelectedItemName", "maybeExtractSpectatorTooltip"},
+			*///?} else if neoforge {
+			/*method = {"renderCrosshair", "renderEffects", "renderHotbar", "renderHealthLevel", "renderArmorLevel",
+					"renderFoodLevel", "renderVehicleHealth", "renderAirLevel", "renderContextualInfoBarBackground",
+					"renderExperienceLevel", "renderContextualInfoBar", "maybeRenderSelectedItemName", "maybeRenderSpectatorTooltip"},
 			*///?} else if >=26.1 {
 			method = {"extractCrosshair", "extractHotbarAndDecorations", "extractEffects"},
 			//?} else

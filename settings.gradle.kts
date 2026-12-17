@@ -27,6 +27,11 @@ stonecutter {
 		fun match(version: String, vararg loaders: String) {
 			for (loader in loaders) version("$version-$loader", version).buildscript("build.$loader.gradle.kts")
 		}
+		// Forge 1.20.1 (when mv-old's 1.20.1 code is merged): legacy("1.20.1", "forge") -> build.forge-legacy.gradle.kts.
+		// NeoForge 1.21.1 and Forge 1.21.1 use the normal files: add "neoforge", "forge" to match("1.21.1", ...).
+		fun legacy(version: String, loader: String) {
+			version("$version-$loader", version).buildscript("build.$loader-legacy.gradle.kts")
+		}
 		match("1.20.1", "fabric")
 		match("1.21.1", "fabric")
 		match("1.21.11", "fabric", "neoforge", "forge")

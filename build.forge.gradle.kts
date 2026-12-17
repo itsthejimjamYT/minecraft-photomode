@@ -51,6 +51,9 @@ tasks.withType<JavaCompile>().configureEach {
 	}
 	options.encoding = "UTF-8"
 	options.compilerArgs.addAll(listOf("-Xmaxerrs", "3000"))
+	// The plugin compiles with the Java the Minecraft version wants (21 before 26.1); there java.lang.foreign is a
+	// preview. Compile with the build's own Java (25) and 21 bytecode instead, as Loom does for Fabric.
+	if (javaVersion < 22) javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 
 java {
