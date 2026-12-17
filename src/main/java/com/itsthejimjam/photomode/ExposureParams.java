@@ -79,12 +79,8 @@ public final class ExposureParams {
 		return Mc.clamp(NIGHT_FLOOR + (1.0 - NIGHT_FLOOR) * daylight + night * MOON_GAIN, NIGHT_FLOOR, 1.1);
 	}
 
-	public static void apply(PostChain chain, float aperture, double shutterSeconds, int iso,
-			float expComp, float whiteBalance, float ndStops) {
-		if (!ensureBuffer(chain)) {
-			return;
-		}
-
+	/** The stops Realistic Exposure brightens (+) or darkens the game's picture by, with these settings. */
+	static double realisticStops(float aperture, double shutterSeconds, int iso, float expComp, float ndStops) {
 		double log2 = Math.log(2.0);
 		double apStops = -2.0 * Math.log(Math.max(aperture, 0.5f) / 2.8) / log2;
 		double shStops = Math.log(Math.max(shutterSeconds, 1e-6) / SHUTTER_BASE_S) / log2;
@@ -100,7 +96,17 @@ public final class ExposureParams {
 		double totalEV = softShoulder(rawEV);
 		totalEV = Math.max(EV_MIN, Math.min(EV_MAX, totalEV));
 		double biasedEV = totalEV - ndStops;
-		float exposureMult = (float) (Math.pow(2.0, biasedEV) * sceneLight());
+		return biasedEV + Math.log(sceneLight()) / log2;
+	}
+
+	public static void apply(PostChain chain, float aperture, double shutterSeconds, int iso,
+			float expComp, float whiteBalance, float ndStops) {
+		if (!ensureBuffer(chain)) {
+			return;
+		}
+
+		double exposureStops = realisticStops(aperture, shutterSeconds, iso, expComp, ndStops);
+		float exposureMult = (float) Math.pow(2.0, exposureStops);
 		if (!FilterSession.realisticExposure()) {
 			// Realistic Exposure: Off (the Zelda default): aperture, shutter and ISO only change
 			// depth of field and motion blur; brightness follows Exposure Comp. alone.
@@ -108,6 +114,8 @@ public final class ExposureParams {
 		}
 
 		// Grain onset is keyed to the true ISO stops; onset ISO + amount are config knobs.
+		double log2 = Math.log(2.0);
+		double isoStops = Math.log(Math.max(iso, 1) / 100.0) / log2;
 		double grainThresholdStops = Math.log(JbsConfig.grainOnsetIso() / 100.0) / log2;
 		double gOver = (isoStops - grainThresholdStops) / GRAIN_RANGE_STOPS;
 		float grain = (float) Math.pow(Math.max(0.0, Math.min(1.0, gOver)), 1.1);
