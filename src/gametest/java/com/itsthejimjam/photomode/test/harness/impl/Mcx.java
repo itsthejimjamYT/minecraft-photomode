@@ -167,11 +167,11 @@ public final class Mcx {
 	}
 
 	public static double cursorX(Minecraft mc) {
-		return mc.mouseHandler.xpos();
+		return ((MouseAccess) mc.mouseHandler).pm$xpos();
 	}
 
 	public static double cursorY(Minecraft mc) {
-		return mc.mouseHandler.ypos();
+		return ((MouseAccess) mc.mouseHandler).pm$ypos();
 	}
 
 	// ---- options ----
