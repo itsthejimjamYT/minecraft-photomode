@@ -23,7 +23,7 @@ public class ConnectionImpl implements TestServerConnection {
 			return context.waitFor(mc -> (!waitForDownload || Mcx.chunksDownloaded(mc)) && Mcx.chunksRendered(mc), timeout);
 		} catch (AssertionError e) {
 			String state = context.computeOnClient(mc -> "downloaded " + Mcx.chunksDownloaded(mc) + ", rendered " + Mcx.chunksRendered(mc)
-					+ ", centre " + Mcx.viewCenterX + " " + Mcx.viewCenterZ);
+					+ ", centre " + Mcx.viewCenterX + " " + Mcx.viewCenterZ + ", " + Mcx.missingChunks(mc));
 			throw new AssertionError("chunks not ready: " + state, e);
 		}
 	}

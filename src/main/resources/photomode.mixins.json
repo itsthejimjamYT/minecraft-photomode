@@ -14,6 +14,7 @@
 		"ClockOffsetMixin",
 		"FreeCamCameraMixin",
 		"FreeCamInputMixin",
+		"KeyShareMixin",
 		"KeyStateMixin",
 		"FrameEndCaptureMixin",
 		"GameToastMixin",

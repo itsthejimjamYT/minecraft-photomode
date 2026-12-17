@@ -55,6 +55,21 @@ stonecutter parameters {
 			replace("photomode.mixin.PostChainAccessor", "photomode.legacy.PostChainAccessor")   // (a mixin package class is never loaded as a plain one)
 			replace("photomode.mixin.PostPassAccessor", "photomode.legacy.PostPassAccessor")
 		}
+		// (the longest key wins even in a group that is off: the keys below need their 1.21 .. 1.21.10 form too)
+		string(current.parsed >= "1.21" && current.parsed < "1.21.11") {
+			replace("Identifier.fromNamespaceAndPath(", "ResourceLocation.fromNamespaceAndPath(")
+			replace("Identifier.withDefaultNamespace(", "ResourceLocation.withDefaultNamespace(")
+			replace("Identifier.parse(", "ResourceLocation.parse(")
+		}
+		// Before 1.21 identifiers are made with constructors.
+		string(current.parsed < "1.21") {
+			replace("Identifier.fromNamespaceAndPath(", "new ResourceLocation(")
+			replace("Identifier.withDefaultNamespace(", "new ResourceLocation(")
+			replace("Identifier.parse(", "new ResourceLocation(")
+			replace("ResourceLocation.fromNamespaceAndPath(", "new ResourceLocation(")
+			replace("ResourceLocation.withDefaultNamespace(", "new ResourceLocation(")
+			replace("ResourceLocation.parse(", "new ResourceLocation(")
+		}
 		string(current.parsed < "26.1") {
 			replace("GuiGraphicsExtractor", "GuiGraphics")
 			replace(".getClientLevel()", ".getClientWorld()")   // the test code

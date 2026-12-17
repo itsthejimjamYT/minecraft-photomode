@@ -407,6 +407,31 @@ public final class Mcx {
 		return true;
 	}
 
+	/** The chunks {@link #chunksDownloaded} still waits for (for the error message). */
+	public static String missingChunks(Minecraft mc) {
+		int dist = renderDistance(mc);
+		var level = java.util.Objects.requireNonNull(mc.level);
+		StringBuilder out = new StringBuilder("distance " + dist + ", missing");
+		int n = 0;
+		for (int dz = -dist; dz <= dist; dz++) {
+			for (int dx = -dist; dx <= dist; dx++) {
+				//? if >=1.20.2 {
+				if (!net.minecraft.server.level.ChunkTrackingView.isInViewDistance(viewCenterX, viewCenterZ, dist, viewCenterX + dx, viewCenterZ + dz)) {
+					continue;
+				}
+				//?}
+				//? if >=1.20.5 {
+				var full = net.minecraft.world.level.chunk.status.ChunkStatus.FULL;
+				//?} else
+				/*var full = net.minecraft.world.level.chunk.ChunkStatus.FULL;*/
+				if (level.getChunk(viewCenterX + dx, viewCenterZ + dz, full, false) == null && n++ < 12) {
+					out.append(' ').append(dx).append(',').append(dz);
+				}
+			}
+		}
+		return out.append(" (").append(n).append(')').toString();
+	}
+
 	public static boolean chunksRendered(Minecraft mc) {
 		var level = java.util.Objects.requireNonNull(mc.level);
 		//? if >=1.20.2 {
