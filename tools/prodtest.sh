@@ -14,7 +14,7 @@ export JAVA_HOME="/e/Claude/shared-tools/jdk/jdk-25.0.5+8" GRADLE_USER_HOME="E:/
 PY=/e/Claude/shared-tools/python312/python.exe
 P=/e/Claude/Minecraft/_scratch/prod/$V; G=$P/game
 [ -d $P/versions ] || { echo "not installed: $P (run the loader's installer there first)"; exit 2; }
-J21="C:/Program Files/Eclipse Adoptium/jdk-21.0.12.8-hotspot"; case $V in 26.*) J21=E:/Claude/shared-tools/jdk/jdk-25.0.5+8 ;; esac   # 26.x needs Java 25
+J21="C:/Program Files/Eclipse Adoptium/jdk-21.0.12.8-hotspot"; case $V in 1.18*|1.19*|1.20.[1-4]-*) J21=E:/Claude/shared-tools/jdk/jdk-17.0.21.1+2 ;; 26.*) J21=E:/Claude/shared-tools/jdk/jdk-25.0.5+8 ;; esac   # 26.x needs Java 25
 JAVA="${PM_JAVA:-$J21}/bin/java.exe"
 # the version the installer made: the one that inherits from the plain game (Fabric / Forge / NeoForge)
 VID=$(cd $P/versions && for d in */; do d=${d%/}; grep -q '"inheritsFrom"' "$d/$d.json" 2>/dev/null && echo "$d"; done | head -1)
