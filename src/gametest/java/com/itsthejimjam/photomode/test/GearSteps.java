@@ -66,7 +66,13 @@ final class GearSteps {
 			set(context, who, "head", "minecraft:diamond_helmet", "chest", "minecraft:golden_chestplate", "legs", "minecraft:iron_leggings",
 					"feet", "minecraft:netherite_boots", "mainhand", "minecraft:diamond_sword", "offhand", "minecraft:shield");
 		}
+		// before 1.21.2 a horse's saddle is in its own inventory (no saddle slot to dress); before 1.21 its armor is the chest slot
+		//? if >=1.21.2 {
 		set(context, 3, "body", "minecraft:diamond_horse_armor", "saddle", "minecraft:saddle");
+		//?} else if >=1.21 {
+		/*set(context, 3, "body", "minecraft:diamond_horse_armor");
+		*///?} else
+		/*set(context, 3, "chest", "minecraft:diamond_horse_armor");*/
 		t.shot(context, "gear_1_on");
 		t.note("gear: you really have " + really(context, server));
 		context.runOnClient(mc -> SettingsPanelScreen.testOpenTab("Studio"));
