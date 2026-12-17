@@ -32,7 +32,9 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 ^///?} else
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+//? if >=1.21.11 {
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent;
+//?}
 import net.neoforged.neoforge.common.NeoForge;
 *///?} else {
 /*import java.util.function.BooleanSupplier;
@@ -108,7 +110,9 @@ public final class Loader {
 	public Loader(IEventBus modBus) {
 		modBus.addListener(RegisterKeyMappingsEvent.class, e -> {
 			Photomode.init();
-			e.registerCategory(Photomode.CATEGORY);
+			//? if >=1.21.9 {
+			e.registerCategory(Photomode.CATEGORY);   // before 1.21.9 the category is a name inside each key mapping
+			//?}
 			KEYS.forEach(e::register);
 		});
 		//? if >=26.4 {
@@ -143,8 +147,18 @@ public final class Loader {
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, e -> run.accept(Minecraft.getInstance()));
 	}
 
+	private static final List<Runnable> STOPPING = new ArrayList<>();
+
+	// NeoForge 21.1 (Minecraft 1.21.1) has no client-stopping event (21.11 has): ForgeStopMixin calls stoppingNow().
 	static void stopping(Runnable run) {
+		//? if >=1.21.11 {
 		NeoForge.EVENT_BUS.addListener(ClientStoppingEvent.class, e -> run.run());
+		//?} else
+		/^STOPPING.add(run);^/
+	}
+
+	public static void stoppingNow() {
+		STOPPING.forEach(Runnable::run);
 	}
 
 	public static Path configDir() {
