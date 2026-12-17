@@ -464,6 +464,9 @@ public final class Studio {
 
 	/** A placed item, by the game's id of it ("minecraft:diamond_sword"): at the focus point, half a block up. */
 	public static boolean addItem(String id) {
+		if (!McWorld.itemDisplays()) {
+			return false;
+		}
 		if (LIST.size() >= MAX) {
 			Toast.show("32 characters is the most");
 			return false;
@@ -1374,6 +1377,11 @@ public final class Studio {
 	private static int section;
 	private static final float[] sectionX = new float[SECTIONS.length * 3];   // x0, x1, line of each tab
 
+	/** Placed items are display entities, which the game has from 1.19.4: before that the section is left out. */
+	private static boolean sectionShown(int i) {
+		return i != 2 || McWorld.itemDisplays();
+	}
+
 	private static String sectionLabel(int i) {
 		return i == 0 ? "Scene (" + LIST.size() + "/" + MAX + ")" : SECTIONS[i];
 	}
@@ -1382,6 +1390,9 @@ public final class Studio {
 			float my) {
 		float x = x0, line = 0;
 		for (int i = 0; i < SECTIONS.length; i++) {
+			if (!sectionShown(i)) {
+				continue;
+			}
 			String t = sectionLabel(i);
 			float fs = Ui.TEXT * 0.85f;   // fits inside its 13-unit box (the full size ran over its edges)
 			float w = Ui.textW(t, fs) + 12.0f;
@@ -1409,7 +1420,7 @@ public final class Studio {
 			return;
 		}
 		for (int i = 0; i < SECTIONS.length; i++) {
-			if (mx >= sectionX[i * 3] && mx < sectionX[i * 3 + 1] && my >= sectionX[i * 3 + 2]
+			if (sectionShown(i) && mx >= sectionX[i * 3] && mx < sectionX[i * 3 + 1] && my >= sectionX[i * 3 + 2]
 					&& my < sectionX[i * 3 + 2] + 15.0f) {
 				section = i;
 			}
@@ -1419,6 +1430,7 @@ public final class Studio {
 	/** For the background test. */
 	public static void setSection(int i) {
 		section = Mc.clamp(i, 0, SECTIONS.length - 1);
+		section = sectionShown(section) ? section : 0;
 		page = false;
 	}
 

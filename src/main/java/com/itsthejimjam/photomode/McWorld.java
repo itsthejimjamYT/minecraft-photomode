@@ -84,6 +84,14 @@ public final class McWorld {
 		*///?}
 	}
 
+	/** Whether the game has item display entities (from 1.19.4): the Studio's placed items are made of them. */
+	public static boolean itemDisplays() {
+		//? if >=1.19.4 {
+		return true;
+		//?} else
+		/*return false;*/
+	}
+
 	// ------------------------------------------------------------------ registries and ids
 
 	/** What the registry holds under this id (a defaulted registry's default when nothing). */
