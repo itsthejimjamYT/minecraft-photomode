@@ -15,7 +15,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-//? if >=1.21.2 {
+//? if >=1.21.6 {
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 //?} else
 /*import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;*/
@@ -78,10 +78,17 @@ public final class Loader implements ClientModInitializer {
 	static void hud(Identifier id, Consumer<GuiGraphicsExtractor> draw) {
 		//? if >=26.4 {
 		/*HudElementRegistry.addLast(id, draw::accept);
-		*///?} else if >=1.21.2 {
+		*///?} else if >=1.21.6 {
 		HudElementRegistry.addLast(id, (gr, delta) -> draw.accept(gr));
-		//?} else
-		/*HudRenderCallback.EVENT.register((gr, delta) -> draw.accept(gr));*/
+		//?} else {
+		/*// the callback runs inside Gui.render, which before 1.21.6 runs even with the HUD hidden (F1, the test's
+		// screenshots): hideGui is checked in each of the game's layers, so it is checked here too (1.21.4 read)
+		HudRenderCallback.EVENT.register((gr, delta) -> {
+			if (!Minecraft.getInstance().options.hideGui) {
+				draw.accept(gr);
+			}
+		});
+		*///?}
 	}
 
 	/** At the start of every client tick. */

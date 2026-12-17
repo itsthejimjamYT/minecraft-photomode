@@ -43,7 +43,7 @@ extra["pm.oldDepth"] = sc.current.parsed < "26.2"
 extra["pm.triangle"] = sc.current.parsed >= "26.4"
 extra["pm.spirv"] = sc.current.parsed >= "26.3"
 // The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.2): not part of newer versions.
-if (sc.current.parsed >= "1.21.2") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }
+if (sc.current.parsed >= "1.21.5") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }   // the GPU stand-ins serve up to 1.21.4
 
 apply(from = rootProject.file("gradle/resources.gradle.kts"))
 

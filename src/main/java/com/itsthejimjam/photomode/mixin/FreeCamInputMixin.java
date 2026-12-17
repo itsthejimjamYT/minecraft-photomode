@@ -20,7 +20,12 @@ public abstract class FreeCamInputMixin extends ClientInput {
 	private void photomode$noPlayerMovement(CallbackInfo ci) {
 		if (FreeCam.floating()) {
 			this.keyPresses = Input.EMPTY;
+			//? if >=1.21.5 {
 			this.moveVector = Vec2.ZERO;
+			//?} else {
+			/*this.leftImpulse = 0.0f;
+			this.forwardImpulse = 0.0f;
+			*///?}
 		}
 	}
 }

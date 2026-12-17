@@ -149,7 +149,7 @@ public final class AutoFocus {
 				continue;
 			}
 			if (uniform == null) {
-				uniform = RenderSystem.getDevice().createBuffer(() -> "photomode AfProbe",
+				uniform = Mc.buffer(() -> "photomode AfProbe",
 						GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 16L);
 			}
 			if (current != uniform) {
@@ -228,7 +228,7 @@ public final class AutoFocus {
 
 	private static void readBack(float[] map) {
 		RenderTarget t = target;
-		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "photomode autofocus read",
+		GpuBuffer buffer = Mc.buffer(() -> "photomode autofocus read",
 				GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, 4L);
 		Mc.copyToBuffer(Mc.colorTexture(t), buffer, () -> {
 			float[] raw = new float[1];

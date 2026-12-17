@@ -257,6 +257,20 @@ public final class Studio {
 		return culler.isVisible(entity.getBoundingBox().move(dx, dy, dz).inflate(1.0));
 	}
 
+	/** How far your own character is moved in the Studio (blocks), or null: where the game draws an entity at the
+	    place it is handed rather than at its render state's (1.21.2 .. 1.21.8, TakeDrawMixin). */
+	public static double[] ownOffset(Entity entity) {
+		if (LIST.isEmpty() || !FilterSession.isActive()) {
+			return null;
+		}
+		Actor a = LIST.get(0);
+		if (!a.real || a.entity != entity) {
+			return null;
+		}
+		double dx = a.x - a.lpx, dy = a.y - a.lpy, dz = a.z - a.lpz;
+		return dx == 0.0 && dy == 0.0 && dz == 0.0 ? null : new double[] {dx, dy, dz};
+	}
+
 	public static double[] ownHead() {
 		var p = Minecraft.getInstance().player;
 		if (p == null) {
@@ -1288,12 +1302,50 @@ public final class Studio {
 		return e.getId() <= -7_000_000;
 	}
 
+	//? if >=1.21.2 && <1.21.9 {
+	/*// 1.21.2 .. 1.21.8: the character being drawn now (StudioTagMixin) and its own model; the models of its layers are
+	// posed while they are drawn and put back after (StudioPoseMixin), as a layer may draw one model several times.
+	private static Object drawState;
+	private static Model drawMain;
+
+	public static void drawing(Object state, Model main) {
+		drawState = state;
+		drawMain = main;
+	}
+
+	/^* A model is about to be drawn: its joints as they were, or null when nothing was changed. ^/
+	public static net.minecraft.client.model.geom.PartPose[] layerIn(Model model) {
+		if (drawState == null || model == drawMain || TAGS.isEmpty() || !TAGS.containsKey(drawState)) {
+			return null;
+		}
+		List<ModelPart> parts = model.allParts();
+		net.minecraft.client.model.geom.PartPose[] before = new net.minecraft.client.model.geom.PartPose[parts.size()];
+		for (int i = 0; i < before.length; i++) {
+			before[i] = parts.get(i).storePose();
+		}
+		applyPose(model, drawState, false);
+		return before;
+	}
+
+	public static void layerOut(Model model, net.minecraft.client.model.geom.PartPose[] before) {
+		List<ModelPart> parts = model.allParts();
+		for (int i = 0; i < before.length && i < parts.size(); i++) {
+			parts.get(i).loadPose(before[i]);
+		}
+		Rig.apply(model.root(), null, null, null, null);   // bent elbows and knees straight again
+	}
+	*///?}
+
 	/** @param mainModel the character's own model (not a layer's: armour, held things) */
-	//? if >=1.21.2 {
+	//? if >=1.21.9 {
 	public static void applyPose(Model<?> model, Object state, boolean mainModel) {
 		Actor a = TAGS.get(state);
 		ModelPart root = model.root();
-	//?} else {
+	//?} else if >=1.21.2 {
+	/*public static void applyPose(Model model, Object state, boolean mainModel) {
+		Actor a = TAGS.get(state);
+		ModelPart root = model.root();
+	*///?} else {
 	/*public static void applyPose(Model model, Object state, boolean mainModel) {
 		Actor a = TAGS.get(state);
 		ModelPart root = McWorld.root(model);
@@ -1472,7 +1524,7 @@ public final class Studio {
 					no[0] = e;
 				}
 			});
-			//?} else if >=1.21 {
+			//?} else if >=1.20.4 {
 			/*new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(mc.getProxy()).createProfileRepository()
 					.findProfilesByNames(new String[] {name}, new com.mojang.authlib.ProfileLookupCallback() {
 				@Override
@@ -1510,7 +1562,7 @@ public final class Studio {
 			}
 			//? if >=1.21.9 {
 			var r = mc.services().sessionService().fetchProfile(id[0], true);
-			//?} else if >=1.21 {
+			//?} else if >=1.20.4 {
 			/*var r = mc.getMinecraftSessionService().fetchProfile(id[0], true);
 			*///?} else {
 			/*GameProfile filled = mc.getMinecraftSessionService().fillProfileProperties(new GameProfile(id[0], null), true);

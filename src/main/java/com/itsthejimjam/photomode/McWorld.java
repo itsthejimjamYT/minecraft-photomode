@@ -231,14 +231,14 @@ public final class McWorld {
 	}
 
 	public static void snapTo(Entity e, double x, double y, double z, float yaw, float pitch) {
-		//? if >=1.21.2 {
+		//? if >=1.21.5 {
 		e.snapTo(x, y, z, yaw, pitch);
 		//?} else
 		/*e.moveTo(x, y, z, yaw, pitch);*/
 	}
 
 	public static void ride(Entity e, Entity vehicle) {
-		//? if >=1.21.2 {
+		//? if >=1.21.9 {
 		e.startRiding(vehicle, true, false);
 		//?} else
 		/*e.startRiding(vehicle, true);*/
@@ -258,7 +258,7 @@ public final class McWorld {
 	 *  shown even at the lowest particle setting). */
 	public static void addParticle(net.minecraft.client.multiplayer.ClientLevel l, net.minecraft.core.particles.ParticleOptions p,
 			boolean overrideLimiter, boolean always, double x, double y, double z, double xd, double yd, double zd) {
-		//? if >=1.21.2 {
+		//? if >=1.21.9 {
 		((com.itsthejimjam.photomode.mixin.LevelParticleInvoker) l).photomode$addParticle(p, overrideLimiter, always, x, y, z, xd, yd, zd);
 		//?} else
 		/*Minecraft.getInstance().levelRenderer.addParticle(p, overrideLimiter, always, x, y, z, xd, yd, zd);*/
@@ -280,7 +280,7 @@ public final class McWorld {
 	/** Every particle goes. */
 	public static void clearParticles() {
 		Minecraft mc = Minecraft.getInstance();
-		//? if >=1.21.2 {
+		//? if >=1.21.9 {
 		mc.particleEngine.clearParticles();
 		//?} else
 		/*mc.particleEngine.setLevel(mc.level);   /^ the same world again: what it does first is clear every particle ^/*/
@@ -291,7 +291,7 @@ public final class McWorld {
 			net.minecraft.core.Direction dir) {
 		//? if >=26.3 {
 		/*l.addBreakingBlockEffects(pos, dir, false);
-		*///?} else if >=1.21.2 {
+		*///?} else if >=1.21.9 {
 		l.addBreakingBlockEffect(pos, dir);
 		//?} else
 		/*Minecraft.getInstance().particleEngine.crack(pos, dir);*/
@@ -328,6 +328,15 @@ public final class McWorld {
 		/^ animal armor (horses, wolves): the animal says which it takes; worn things of people fit anyone ^/
 		return !animal ? s.getType() == EquipmentSlot.Type.HUMANOID_ARMOR
 				: e instanceof net.minecraft.world.entity.Mob m && m.isBodyArmorItem(st);
+		*///?} else if >=1.20.5 {
+		/*ItemStack st = new ItemStack(i);
+		var eq = net.minecraft.world.item.Equipable.get(st);
+		if (eq == null || eq.getEquipmentSlot() != s) {
+			return false;
+		}
+		/^ as 1.21.1; the armor slot type is still called ARMOR ^/
+		return !animal ? s.getType() == EquipmentSlot.Type.ARMOR
+				: e instanceof net.minecraft.world.entity.Mob m && m.isBodyArmorItem(st);
 		*///?} else {
 		/*ItemStack st = new ItemStack(i);
 		if (e instanceof net.minecraft.world.entity.animal.horse.AbstractHorse h) {
@@ -349,9 +358,9 @@ public final class McWorld {
 
 	/** The slots of animal gear (armor, saddle) the game has in this version. */
 	public static EquipmentSlot[] animalSlots() {
-		//? if >=1.21.2 {
+		//? if >=1.21.5 {
 		return new EquipmentSlot[] {EquipmentSlot.BODY, EquipmentSlot.SADDLE};
-		//?} else if >=1.21 {
+		//?} else if >=1.20.5 {
 		/*return new EquipmentSlot[] {EquipmentSlot.BODY};
 		*///?} else
 		/*return new EquipmentSlot[] {EquipmentSlot.CHEST};*/
@@ -360,42 +369,42 @@ public final class McWorld {
 	// ------------------------------------------------------------------ the camera and screens
 
 	public static Vec3 camPos(Camera c) {
-		//? if >=1.21.2 {
+		//? if >=1.21.5 {
 		return c.position();
 		//?} else
 		/*return c.getPosition();*/
 	}
 
 	public static float camYaw(Camera c) {
-		//? if >=1.21.2 {
+		//? if >=1.21.11 {
 		return c.yRot();
 		//?} else
 		/*return c.getYRot();*/
 	}
 
 	public static float camPitch(Camera c) {
-		//? if >=1.21.2 {
+		//? if >=1.21.11 {
 		return c.xRot();
 		//?} else
 		/*return c.getXRot();*/
 	}
 
 	public static org.joml.Vector3fc camForward(Camera c) {
-		//? if >=1.21.2 {
+		//? if >=1.21.11 {
 		return c.forwardVector();
 		//?} else
 		/*return c.getLookVector();*/
 	}
 
 	public static org.joml.Vector3fc camUp(Camera c) {
-		//? if >=1.21.2 {
+		//? if >=1.21.11 {
 		return c.upVector();
 		//?} else
 		/*return c.getUpVector();*/
 	}
 
 	public static org.joml.Vector3fc camLeft(Camera c) {
-		//? if >=1.21.2 {
+		//? if >=1.21.11 {
 		return c.leftVector();
 		//?} else
 		/*return c.getLeftVector();*/
@@ -403,7 +412,7 @@ public final class McWorld {
 
 	/** Opens a screen (null: closes the one open). */
 	public static void setScreen(Screen s) {
-		//? if >=1.21.2 {
+		//? if >=1.21.9 {
 		Minecraft.getInstance().setScreenAndShow(s);
 		//?} else
 		/*Minecraft.getInstance().setScreen(s);*/

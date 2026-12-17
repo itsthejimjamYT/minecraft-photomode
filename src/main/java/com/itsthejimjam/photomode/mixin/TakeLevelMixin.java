@@ -36,7 +36,7 @@ public abstract class TakeLevelMixin {
 		}
 	}
 
-	//? if >=1.21.2 {
+	//? if >=1.21.9 {
 	@Inject(method = "doAddParticle", at = @At("HEAD"), cancellable = true)
 	private void photomode$particle(ParticleOptions p, boolean overrideLimiter, boolean always, double x, double y, double z,
 			double xd, double yd, double zd, CallbackInfo ci) {
@@ -60,7 +60,7 @@ public abstract class TakeLevelMixin {
 		Takes.destroyEffect(pos, state);
 	}
 
-	//? if >=1.21.2 {
+	//? if >=1.21.9 {
 	// Named with the descriptor: NeoForge and Forge add overloads. NeoForge's game calls its (pos, direction, hit)
 	// one, which the two-argument one only forwards to; Forge's calls (pos, hit), which ends in the two-argument one.
 	//? if <26.3 && neoforge {

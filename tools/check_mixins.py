@@ -58,15 +58,17 @@ for f, listed in files:
         if not (c.startswith('net.minecraft') or c.startswith('com.mojang')): print(f'  skip {n}: {c} (another mod)'); continue
         m = load(c)
         if m is None: print(f'!! {n}: class {c} missing'); bad += 1; continue
-        for a in re.finditer(r'@(Inject|ModifyArg|ModifyArgs|WrapOperation|Redirect|ModifyVariable|ModifyReturnValue|ModifyExpressionValue|WrapMethod|WrapWithCondition|ModifyConstant)\((.*?)\)\s*\n\s*(?:private|public|protected|static)', s, re.S):
+        for a in re.finditer(r'@(?:[\w.]+\.)?(Inject|ModifyArg|ModifyArgs|WrapOperation|Redirect|ModifyVariable|ModifyReturnValue|ModifyExpressionValue|WrapMethod|WrapWithCondition|ModifyConstant)\((.*?)\)\s*\n\s*(?:private|public|protected|static)', s, re.S):
             body = a.group(2); ms = re.search(r'method\s*=\s*(\{.*?\}|"[^"]*")', body, re.S)
             body_t = re.findall(r'target\s*=\s*"([^"]*)"', re.sub(r'"\s*\+\s*"', '', body))
             for w in re.findall(r'"([^"]*)"', ms.group(1)):
                 name, d = (w.split('(', 1) + [None])[:2]; name = name.split(';')[-1]
-                hit = [k for k in m if k[0] == name and (d is None or k[1] == '(' + d)]
+                hit = [k for k in m if (name == '*' or k[0] == name) and (d is None or k[1] == '(' + d)]   # "*" = every method
                 if not hit:
                     print(f'!! {n}: {c}.{w} missing; there: ' + '; '.join(k[0] + k[1] for k in m if k[0] == name)[:500]); bad += 1; continue
-                if d is None and len(hit) > 1:   # Mixin then takes one of them: say which (NeoForge / Forge add overloads)
+                if not any('Code:' in m[k] for k in hit):   # abstract / native: no body to inject into (fails at start only)
+                    print(f'!! {n}: {c}.{w} has no body there (abstract)'); bad += 1; continue
+                if d is None and name != '*' and len(hit) > 1:   # Mixin then takes one of them: say which (NeoForge / Forge add overloads)
                     print(f'!! {n}: {c}.{name} is overloaded there, name it with its descriptor: ' + '; '.join(k[1] for k in hit)); bad += 1
                 for t in body_t:
                     q = re.match(r'L([^;]+);([^(:]+)[:]?(.*)', t)
@@ -77,24 +79,24 @@ for f, listed in files:
                         near = sorted({x for k in hit for x in re.findall(r'[\w/$]+\.' + re.escape(lab) + r':\S+', m[k])})
                         print(f'!! {n}: in {c}.{w[:60]} no call of {t}; there: {near[:4]}'); bad += 1
         fields = dict((b, a) for a, b in re.findall(r'(?m)^  (?:[a-z]+ )*(\S.*?) ([\w$]+);$', subprocess.run([javap, '-p', '-cp', os.pathsep.join(jars), c.replace('/', '.')], capture_output=True, text=True).stdout))
-        for a in re.finditer(r'@(Accessor|Invoker|Shadow)(?:\("([^"]*)"\))?((?:\s*@\w+)*)\s*([^;({=]*?)([\w$]+)\s*([(;=])', s):
+        for a in re.finditer(r'@(?:[\w.]+\.)?(Accessor|Invoker|Shadow)(?:\("([^"]*)"\))?((?:\s*@\w+)*)\s*([^;({=]*?)([\w$]+)\s*([(;=])', s):
             kind, nm, _, _, dn, end = a.groups()
             isfield = kind == 'Accessor' or kind == 'Shadow' and end != '('
             if not nm:
                 nm = dn if kind == 'Shadow' else re.sub(r'^\w+\$', '', dn)
                 if kind != 'Shadow': nm = re.sub(r'^(get|set|is|call|invoke)(?=[A-Z])', '', nm); nm = nm[0].lower() + nm[1:]
-            if isfield and kind == 'Shadow' and nm in fields:
+            if isfield and nm in fields and (kind == 'Shadow' or not re.search(r'\bvoid\s*$', a.group(4))):   # Accessor getters too
                 short = lambda t: re.sub(r'<.*', '', t).split('.')[-1].split('$')[-1]
                 want, got = short(fields[nm]), short(re.sub(r'.*(private|public|protected|static|final)\s+', '', a.group(4)).strip())
                 if want != got: print(f'!! {n}: field {c}.{nm} is a {want} there, not {got}'); bad += 1
             ok = nm in fields if isfield else nm == '<init>' or any(k[0] == nm for k in m)
             if not ok: print(f'!! {n}: {kind} {"field" if isfield else "method"} {c}.{nm} missing'); bad += 1
-        # handler parameters of @Inject with no captured locals: the target's own, then the callback
-        for a in re.finditer(r'@Inject\((.*?)\)\s*\n\s*(?:private|public|protected|static)[^(]*\((.*?)\)\s*\{', s, re.S):
+        # handler parameters of @Inject (no captured locals) and @WrapMethod: the target's own, then the callback
+        for a in re.finditer(r'@(?:[\w.]+\.)?(?:Inject|WrapMethod)\((.*?)\)\s*\n\s*(?:private|public|protected|static)[^(]*\((.*?)\)\s*\{', s, re.S):
             ps = [x.strip() for x in re.sub(r'@\w+(\([^)]*\))?\s*', '@', re.sub(r'<[^<>]*(<[^<>]*>)?[^<>]*>', '', a.group(2))).split(',')]
             ps = [x for x in ps if x and not x.startswith('@')]; own = []
             for x in ps:
-                if 'CallbackInfo' in x: break
+                if 'CallbackInfo' in x or re.search(r'\bOperation\b', x): break
                 own.append(x.split()[-2].split('.')[-1])
             if not own: continue
             w = re.search(r'method\s*=\s*\{?\s*"([^"]*)"', a.group(1), re.S).group(1); name = w.split('(')[0]

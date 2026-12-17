@@ -47,7 +47,7 @@ final class LookSteps {
 
 	private static Map<String, Object> read(Minecraft mc, Entity e) {
 		//? if >=1.21.2 {
-		Object s = mc.getEntityRenderDispatcher().extractEntity(e, PART);
+		Object s = extract(mc, e, PART);
 		//?} else
 		/*Object s = drawnFrom(e);*/
 		Map<String, Object> m = new LinkedHashMap<>();
@@ -76,6 +76,24 @@ final class LookSteps {
 		m.put("(rides)", v == null ? "-" : EntityType.getKey(v.getType()).getPath());
 		return m;
 	}
+
+	//? if >=1.21.2 {
+	/** The render state the game makes of an entity to draw it at moment part. */
+	static Object extract(Minecraft mc, Entity e, float part) {
+		//? if >=1.21.9 {
+		return mc.getEntityRenderDispatcher().extractEntity(e, part);
+		//?} else {
+		/*// 1.21.2 .. 1.21.8 make it while drawing: as TakeDrawMixin does then (the take's moment, the gear read)
+		com.itsthejimjam.photomode.Studio.reading(e, true);
+		try {
+			return ((net.minecraft.client.renderer.entity.EntityRenderer) mc.getEntityRenderDispatcher().getRenderer(e))
+					.createRenderState(e, Takes.partial(e, part));
+		} finally {
+			com.itsthejimjam.photomode.Studio.reading(e, false);
+		}
+		*///?}
+	}
+	//?}
 
 	//? if <1.21.2 {
 	/*/^* Before 1.21.2 there is no render state: the game draws straight from the entity. What it reads from it (as the
@@ -295,10 +313,13 @@ final class LookSteps {
 		server.runCommand("summon minecraft:cow -2.5 200 -18.5 {Tags:[\"led\"]}");
 		server.runOnServer(sv -> {
 			var p = sv.getPlayerList().getPlayers().get(0);
-			//? if >=1.21.2 {
+			//? if >=1.21.11 {
 			p.level().getAllEntities().forEach(e -> {
 				if (e instanceof net.minecraft.world.entity.animal.cow.Cow c && c.entityTags().contains("led")) {
-			//?} else {
+			//?} else if >=1.21.6 {
+			/*p.level().getAllEntities().forEach(e -> {
+				if (e instanceof net.minecraft.world.entity.animal.Cow c && c.entityTags().contains("led")) {
+			*///?} else {
 			/*p.serverLevel().getAllEntities().forEach(e -> {
 				if (e instanceof net.minecraft.world.entity.animal.Cow c && c.entityTags().contains("led")) {
 			*///?}

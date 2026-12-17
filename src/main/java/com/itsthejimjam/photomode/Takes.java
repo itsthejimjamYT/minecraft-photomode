@@ -508,20 +508,6 @@ public final class Takes {
 		}
 	}
 
-	/** Every synced value of an entity by id (from 1.20.5 the game's own array; before, its map by id, made into one). */
-	private static SynchedEntityData.DataItem<?>[] syncedItems(SynchedEntityData data) {
-		//? if >=1.20.5 {
-		return ((SyncedDataAccessor) data).photomode$items();
-		//?} else {
-		/*var map = ((SyncedDataAccessor) data).photomode$items();
-		SynchedEntityData.DataItem<?>[] out = new SynchedEntityData.DataItem<?>[map.size()];
-		for (var en : map.int2ObjectEntrySet()) {
-			out[en.getIntKey()] = en.getValue();   // ids run from 0 with no gaps (defineId counts up)
-		}
-		return out;
-		*///?}
-	}
-
 	private static void sample(Track t, Entity e) {
 		int i = t.count++;
 		if (t.count > t.row.length) {
@@ -1380,6 +1366,22 @@ public final class Takes {
 		return shown == null || tick < 0 ? -1L : shown.clock[Math.min(tick, shown.ticks - 1)];
 	}
 
+	/** Every synced value of an entity, by id. */
+	static SynchedEntityData.DataItem<?>[] syncedItems(SynchedEntityData data) {
+		//? if >=1.20.5 {
+		return ((SyncedDataAccessor) data).photomode$items();
+		//?} else {
+		/*var map = ((SyncedDataAccessor) data).photomode$itemMap();
+		int n = 0;
+		for (int id : map.keySet()) {
+			n = Math.max(n, id + 1);
+		}
+		SynchedEntityData.DataItem<?>[] items = new SynchedEntityData.DataItem<?>[n];
+		map.forEach((id, item) -> items[id] = item);
+		return items;
+		*///?}
+	}
+
 	// ------------------------------------------------------------------ on the game's own screen
 
 	/** "REC 0:12" while recording, and what became of the take (outside photo mode). */
@@ -1388,7 +1390,7 @@ public final class Takes {
 		if (rec == null && !say || Photomode.cleanView() || PhotoCapture.wantsBigFrame()) {
 			return;
 		}
-		//? if >=1.21.2
+		//? if >=1.21.6
 		gr.nextStratum();
 		Ui.begin(gr);
 		try {

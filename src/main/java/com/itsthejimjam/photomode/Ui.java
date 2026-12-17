@@ -13,7 +13,7 @@ import com.mojang.blaze3d.textures.FilterMode;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-//? if >=1.21.2 && <26.4
+//? if >=1.21.6 && <26.4
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -93,35 +93,35 @@ public final class Ui {
 	// ------------------------------------------------------------------ the GUI's transform (2D since 1.21.6, a PoseStack before)
 
 	public static void push(GuiGraphicsExtractor gr) {
-		//? if >=1.21.2 {
+		//? if >=1.21.6 {
 		gr.pose().pushMatrix();
 		//?} else
 		/*gr.pose().pushPose();*/
 	}
 
 	public static void pop(GuiGraphicsExtractor gr) {
-		//? if >=1.21.2 {
+		//? if >=1.21.6 {
 		gr.pose().popMatrix();
 		//?} else
 		/*gr.pose().popPose();*/
 	}
 
 	public static void translate(GuiGraphicsExtractor gr, float x, float y) {
-		//? if >=1.21.2 {
+		//? if >=1.21.6 {
 		gr.pose().translate(x, y);
 		//?} else
 		/*gr.pose().translate(x, y, 0.0f);*/
 	}
 
 	public static void scale(GuiGraphicsExtractor gr, float x, float y) {
-		//? if >=1.21.2 {
+		//? if >=1.21.6 {
 		gr.pose().scale(x, y);
 		//?} else
 		/*gr.pose().scale(x, y, 1.0f);*/
 	}
 
 	public static void rotate(GuiGraphicsExtractor gr, float radians) {
-		//? if >=1.21.2 {
+		//? if >=1.21.6 {
 		gr.pose().rotate(radians);
 		//?} else
 		/*gr.pose().mulPose(com.mojang.math.Axis.ZP.rotation(radians));*/
@@ -272,9 +272,12 @@ public final class Ui {
 	private static boolean fontFailed;
 	//? if >=26.4 {
 	/*static final net.minecraft.client.gui.GuiPipeline TEXTURED = net.minecraft.client.gui.GuiPipeline.TEXTURED;
-	*///?} else if >=1.21.2 {
+	*///?} else if >=1.21.6 {
 	static final com.mojang.blaze3d.pipeline.RenderPipeline TEXTURED = RenderPipelines.GUI_TEXTURED;
-	//?}
+	//?} else if >=1.21.2 {
+	/*static final java.util.function.Function<Identifier, net.minecraft.client.renderer.RenderType> TEXTURED =
+			net.minecraft.client.renderer.RenderType::guiTextured;
+	*///?}
 	private static String fontName = "";
 
 	public static String fontName() {

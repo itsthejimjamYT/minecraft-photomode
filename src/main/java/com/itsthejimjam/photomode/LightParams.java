@@ -177,7 +177,7 @@ public final class LightParams {
 					return true;
 				}
 				if (buffer == null) {
-					buffer = RenderSystem.getDevice().createBuffer(
+					buffer = Mc.buffer(
 							() -> "photomode LightsConfig",
 							GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
 							(long) SIZE);

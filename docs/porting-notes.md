@@ -176,6 +176,81 @@ Everything in the section above holds (same OpenGL stand-ins). What 1.20.1 adds,
 - Fabric before 1.21.2 keeps one key mapping per key: `mixin/KeyShareMixin` presses photo mode's mappings that share
   a key with the game's (P is Social Interactions there). Forge / NeoForge have their own key lookup: skip it there.
 
+## Minecraft 1.21.4, 1.21.8, 1.21.10, 1.20.4, 1.20.6 (Fabric, branch mv-between, 2026-12-16)
+Fabric API: 1.21.4 0.119.4, 1.21.8 0.136.1, 1.21.10 0.138.4, 1.20.4 0.97.3, 1.20.6 0.100.8 (newest for each in
+Fabric's maven metadata, read with a throwaway Gradle project). Java: 17 for 1.20.4, 21 for 1.20.6 .. 1.21.10.
+Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 1.20.6, 1.21.4, 1.21.8, 1.21.10,
+1.21.11. **Boundaries at 1.20.5, 1.21.5, 1.21.6 and 1.21.8 were set from those versions only** (1.20.5, 1.21.5,
+1.21.6, 1.21.7, 1.21.9 were not read): a later port of such a version must check them.
+- **GPU layer, three eras.** Up to 1.21.4: no GpuDevice / CommandEncoder / `com.mojang.blaze3d.textures`; 1.21.4 has a
+  frame graph, LevelTargetBundle and the 1.21.2 PostChain format, but the game's PostChain can't run the mod's
+  uniform-block shaders, so **1.21.4 uses the legacy stand-ins for the whole GPU layer, frame graph and PostChain
+  included** (stonecutter group and the build files' legacy exclusion are `< 1.21.5` now, every loader). 1.21.8 /
+  1.21.10: GpuDevice etc. exist but `createBuffer(.., int size)`, `copyTextureToBuffer(.., int offset, ..)`, no timer
+  queries (GpuTimer uses its own GL query there), no sampler cache (`setClamp` / `setFilter`). Helpers: `Mc.buffer`,
+  `Mc.copyToBuffer`, `Mc.target`.
+- **Entities 1.21.2 .. 1.21.8:** render states, but drawn at once (no submit queue): EntityRenderDispatcher.render ->
+  `createRenderState(E, F)`, `LivingEntityRenderer.render(state, ..)` calls `setupAnim(EntityRenderState)` then
+  `renderToBuffer`; Model is not generic, `root()` / `allParts()`. Poses / joint edits: StudioTagMixin wraps that
+  setupAnim, StudioPoseMixin (Model.renderToBuffer HEAD / RETURN) puts edits on layer models (Studio.layerIn / Out).
+  No outline colour in the states before 1.21.9: CharMaskGlowMixin (Minecraft.shouldEntityAppearGlowing).
+  1.21.9 brought: `handle()` (was `getWindow()`), `startRiding(.., boolean, boolean)`, `setScreenAndShow`,
+  `ModelPart.Vertex.x()` (was `pos()`), `getPlayerRenderer`, outline colour, the submit queue, LevelRenderer particle
+  invoker. 1.21.11 brought: `net.minecraft.util.Util` (was `net.minecraft.Util`), Camera `yRot()` etc. (were
+  `getYRot()` ..), `ArmPose.SPEAR` / `THROW_TRIDENT` (was `THROW_SPEAR`), `attackTime` on the avatar state.
+- **1.21.4 only (vs 1.21.8):** `Entity.moveTo` (not snapTo), no `EquipmentSlot.SADDLE`, `Camera.getPosition()`,
+  ClientInput `leftImpulse` / `forwardImpulse` (no moveVector), NativeImage `setPixelRGBA` (ABGR), equipment NBT
+  `ArmorItems` / `SaddleItem` (stonecutter test group `< 1.21.5`), no HudElementRegistry / `GuiGraphics.nextStratum`
+  (HudRenderCallback, `Loader.hud`; boundary 1.21.6), GUI blits with `RenderType::guiTextured`.
+  Hooks: effect chain at the end of renderLevel (as 1.21.1), shader-pack path / video frames at the first
+  `RenderSystem.clear(I)` in GameRenderer.render, held frame = cancel `RenderTarget.blitToScreen(II)` of the main
+  target and glBlitFramebuffer the kept frame, outline: the 1.21.1 CompositeRenderType lambda (NO_DEPTH_TEST ->
+  LEQUAL) and CharMaskChainMixin (the outline `PostChain.addToFrame` adds nothing while the mask needs the outlines).
+- **1.20.4 / 1.20.6 vs 1.20.1:** 1.20.5 brought body armor (`EquipmentSlot.BODY`, `Mob.isBodyArmorItem`; slot type
+  still `ARMOR`, `HUMANOID_ARMOR` from 1.21), `Gui.renderHotbarAndDecorations`, `Minecraft.disconnect(Screen,
+  boolean)`, `GenericMessageScreen`, `CommonListenerCookie.createInitial(profile, boolean)`, `openWorld`. 1.20.4 has
+  authlib 6 (`fetchProfile`, no `Agent`; 1.20.1 authlib 4), `ServerData.Type`, `checkForBackupAndLoad`,
+  `disconnect(Screen)` (no clearLevel). Window: all five create the window only through `glfwCreateWindow` in Window
+  (no show / focus calls in the jars), so BackgroundWindowMixin covers them.
+- **Found in runs:** LivingEntity.getItemBySlot is abstract before 1.21.5 (DrawnGearMixin failed at start on 1.21.4;
+  check_mixins now reports injections into methods with no body). KeyMapping.MAP holds ONE mapping per key up to
+  1.21.8 (a list in 1.21.10): KeyShareMixin is on for Fabric below 1.21.10, else P (Social Interactions) never opens
+  photo mode. 1.21.5 .. 1.21.9 name the full-screen vertex shader `minecraft:post/screenquad` (a quad with the
+  SamplerInfo block, drawIndexed); `core/screenquad` (a triangle) from 1.21.10: the post_effect files are rewritten
+  at build time (`pm.postQuad`, gradle/resources.gradle.kts). 1.21.8's `copyTextureToBuffer` with a region rejects a
+  buffer smaller than the whole texture.
+- **More boundaries found in runs:** `ClientLevel.tickTime` reads the day time through `ClientLevel$ClientLevelData`
+  from 1.21.4 (read 1.21.4 / 1.21.8 / 1.21.10; `WritableLevelData` in 1.20.4 / 1.20.6), ClockTickMixin; the harness's
+  `Minecraft.doWorldLoad` has no level-name String from 1.20.4 (1.20.4 / 1.20.6 read). check_mixins missed both: it
+  skipped fully qualified annotations (`@com.llamalad7...WrapOperation`) and never compared @WrapMethod handler
+  parameters; both are checked now, and `method = "*"` is understood.
+- **Found in the 1.21.4 run (2026-12-17):** `EntityRenderDispatcher.render(E, x, y, z, ...)` (1.21.2 .. 1.21.8) draws at
+  the x / y / z handed in, not at the render state's position: the posed own character in FB / studio was missing
+  (only its gizmo) until TakeDrawMixin adds `Studio.ownOffset` there. No saddle slot before 1.21.5 (the saddle is in
+  the horse's own inventory), no body slot before 1.20.5 (horse armor is the chest slot): GearSteps. Fabric's
+  `HudRenderCallback` (before 1.21.6) runs inside `Gui.render` even with the HUD hidden, so the take's REC badge was in
+  the test's screenshots: `Loader.hud` checks `options.hideGui` there.
+- **Found in the 1.20.4 run:** `SynchedEntityData.itemsById` is an `Int2ObjectMap` before 1.20.5 (1.20.1 / 1.20.4
+  read; an array in 1.20.6): `SyncedDataAccessor` per version, `Takes.syncedItems` turns the map into the array; the
+  game did not start. check_mixins now compares the types of Accessor getters too.
+- **1.21.4 compared with 26.2 (all parts but TILT, exit 0 except GEAR before its fix):** FOCUS numbers identical;
+  REPLAY, TIME, MP numbers identical; TAKE: explosions give 35 block particles against 481 (the game sends fewer);
+  SCENE / SWING: auto exposure 1/3 against 1/4 (steady); LOOK: other entity kinds (178 tracks against 214); MP:
+  the copy's gear slots carry other item counts (version's registry). Differences in pictures: the version's own
+  textures / mobs. "full": camera placements 1 against 2 (TILT before it leaves a saved placement in 26.2's run).
+- **Shader mods for Iris runs (Modrinth, sha1 checked, in `_scratch/pm_iris/<v>-fabric/mods`):** 1.21.10 Iris 1.9.7 +
+  Sodium 0.7.3; 1.21.8 Iris 1.9.6 + Sodium 0.7.3; 1.21.4 Iris 1.8.8 + Sodium 0.6.13; 1.20.6 Iris 1.7.2 + Sodium
+  0.5.11; 1.20.4 Iris 1.7.2 + Sodium 0.5.8 (Iris's own `depends` lists those Sodium versions; nothing in the run
+  folders is in their `breaks`). `tools/iris_descriptors.py` found no selector without a descriptor in any of the
+  1.21.4 / 1.20.6 / 1.20.4 jars (the copies equal the originals, kept in `originals/`). Sodium's nested jars carry a Windows message box (`MessageBox`, `LaunchWarn`) for
+  start-up warnings: an Iris run must make sure none can show.
+- **1.21.8 OPEN: every depth sample in the mod's post chains reads 0** (focus 0.15 m everywhere, whole picture blurred)
+  while colour inputs work and exposure matches 26.2. Checked: the projection taken by CameraTileMixin is right
+  (ordinal 0 is the drawn one; the second getProjectionMatrix is the culling one); PostPass / TargetInput / sampler
+  naming / texture creation / copyTextureToBuffer are the same bytecode as 1.21.10, where depth works. Not checked
+  yet: whether the main depth is attached to the framebuffer of a pass that samples it (post/screenquad writes z
+  0.2), and the depth format of the main target in 1.21.8.
+
 ## NeoForge and Forge (branch mv-neoforge, 2026-12-16)
 - **One helper for the loader:** `src/main/java/.../Loader.java` (start, client tick start / end, client stopping, key
   mappings, HUD layers, config folder, is-mod-loaded), one Stonecutter variant per loader (`fabric`, `neoforge`,
@@ -302,6 +377,10 @@ Everything lives in `Lens.java` plus a few lines in each place that turns the pr
   - 26.1 .. 26.3: `Camera.createProjectionMatrixForCulling` (ModifyReturnValue)
   - 26.4: `Camera.createCullFrustum`, `Frustum.<init>(Matrix4fc, Matrix4f)` argument 1 (ModifyArg)
   - 1.21.11: `GameRenderer.getProjectionMatrixForCulling(F)` (ModifyReturnValue)
+  - 1.21.10: the same method (it came in 1.21.10; 1.21.8 and 1.21.4 do not have it)
+  - 1.21.2 .. 1.21.9: `GameRenderer.renderLevel`, `getProjectionMatrix(F)` ordinal 1 (ModifyExpressionValue): the
+    second call is the culling projection, handed to `LevelRenderer.prepareCullFrustum` (read in 1.21.4 and 1.21.8;
+    ordinal 0 is the drawn one, where Lens.shift and the tile matrix go)
   The game culls with at least its own 70 deg field of view and moves the frustum 8 blocks back, so near things show
   even without the culling hook: test culling with far things (TiltSteps does).
 - **Everything that rebuilds positions from the projection reads the off-axis centre m20 / m21:** `View.cx / cy`

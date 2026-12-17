@@ -12,7 +12,8 @@ public interface SyncedDataAccessor {
 	@Accessor("itemsById")
 	SynchedEntityData.DataItem<?>[] photomode$items();
 	//?} else {
-	/*@Accessor("itemsById")   // before 1.20.5 a map by id (Takes.syncedItems makes the array)
-	it.unimi.dsi.fastutil.ints.Int2ObjectMap<SynchedEntityData.DataItem<?>> photomode$items();
+	/*// before 1.20.5 a map by id (1.20.1 / 1.20.4 read; an array in 1.20.6): Takes.syncedItems makes the array
+	@Accessor("itemsById")
+	it.unimi.dsi.fastutil.ints.Int2ObjectMap<SynchedEntityData.DataItem<?>> photomode$itemMap();
 	*///?}
 }

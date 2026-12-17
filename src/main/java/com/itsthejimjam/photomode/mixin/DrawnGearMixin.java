@@ -1,4 +1,4 @@
-//? if >=1.21.2 {
+//? if >=1.21.5 {
 package com.itsthejimjam.photomode.mixin;
 
 import com.itsthejimjam.photomode.Studio;
@@ -37,7 +37,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/^* Studio's Gear rows on your own character: only the picture is told, what you wear is not touched. (Before 1.21.2
+/^* Studio's Gear rows on your own character: only the picture is told, what you wear is not touched. (Before 1.21.5
  *  LivingEntity's getItemBySlot has no body: the player's own one is asked.) ^/
 @Mixin(Player.class)
 public abstract class DrawnGearMixin {
