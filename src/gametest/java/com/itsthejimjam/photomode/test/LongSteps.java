@@ -71,8 +71,21 @@ final class LongSteps {
 		return p == null ? "none" : String.format(Locale.ROOT, "%.3f %.3f %.3f", p[0], p[1], p[2]);
 	}
 
+	/** The test server listens on this computer only (127.0.0.1) and on a free port: never on the network, never on a
+	 *  port where another test game's server may still be closing (Fabric API's runner and our harness both take these). */
+	private static java.util.Properties localServer() {
+		java.util.Properties p = new java.util.Properties();
+		p.setProperty("server-ip", "127.0.0.1");
+		try (java.net.ServerSocket free = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+			p.setProperty("server-port", String.valueOf(free.getLocalPort()));
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+		return p;
+	}
+
 	static void multiplayer(ClientGameTestContext context, PhotomodeClientTest t) {
-		try (TestDedicatedServerContext server = context.worldBuilder().createServer();
+		try (TestDedicatedServerContext server = context.worldBuilder().createServer(localServer());
 				//? if >=26.2 {
 				TestDedicatedServerConnection c = server.connect()) {
 			c.waitForChunksRender();
@@ -102,8 +115,10 @@ final class LongSteps {
 				sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile,
 						net.minecraft.server.level.ClientInformation.createDefault()),
 						net.minecraft.server.network.CommonListenerCookie.createInitial(profile));
+				*///?} else if >=1.19.3 || <1.19 {
+				/*sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile));
 				*///?} else
-				/*sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile));*/
+				/*sv.getPlayerList().placeNewPlayer(con, new ServerPlayer(sv, sv.overworld(), profile, null));*/
 			});
 			server.runCommand("gamemode creative PMTest2");
 			server.runCommand("tp PMTest2 -3.5 200 6.5 0 0");
@@ -130,7 +145,7 @@ final class LongSteps {
 						/*p.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
 						*///?} else
 						p.swing(InteractionHand.MAIN_HAND, true);
-						p.level().setBlockAndUpdate(new BlockPos(-3 + k / 15, 200, 9), Blocks.GOLD_BLOCK.defaultBlockState());
+						com.itsthejimjam.photomode.McWorld.level(p).setBlockAndUpdate(new BlockPos(-3 + k / 15, 200, 9), Blocks.GOLD_BLOCK.defaultBlockState());
 					}
 				});
 				context.waitTick();

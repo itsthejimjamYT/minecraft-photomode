@@ -7,9 +7,10 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 javap = r'E:\Claude\shared-tools\jdk\jdk-25.0.5+8\bin\javap.exe'
 loader = ver.rsplit('-', 1)[1]
 # Forge: the build in stonecutter.properties.toml, or PM_LOADER=<build> (the one a -Ppm.loader build used)
-forge = os.environ.get('PM_LOADER') or (re.search(r'\[forge\."' + re.escape(mc) + r'"\][^\[]*?deps\.forge = "([^"]+)"', open(f'{root}/stonecutter.properties.toml', encoding='utf-8').read()) or [None, '*'])[1]
+forge = os.environ.get('PM_LOADER') or (re.search(r'\[forge\."' + re.escape(mc) + r'"\](?:(?!\n\[)[\s\S])*?deps\.forge = "([^"]+)"', open(f'{root}/stonecutter.properties.toml', encoding='utf-8').read()) or [None, '*'])[1]
+neo = os.environ.get('PM_LOADER') or (re.search(r'\[neoforge\."' + re.escape(mc) + r'"\](?:(?!\n\[)[\s\S])*?deps\.neoforge = "([^"]+)"', open(f'{root}/stonecutter.properties.toml', encoding='utf-8').read()) or [None, ''])[1]
 # the game as that loader patches it: NeoForge's (ModDevGradle) and Forge's (ForgeGradle 7's Mavenizer) jars
-patched = {'neoforge': [p for p in glob.glob(f'{root}/versions/{ver}/build/moddev/artifacts/minecraft-patched-*.jar') + glob.glob(f'{root}/versions/{ver}/build/moddev/artifacts/neoforge-*.jar') if not re.search(r'-(merged|sources|client-extra.*)\.jar$', p)],
+patched = {'neoforge': [p for p in glob.glob(f'{root}/versions/{ver}/build/moddev/artifacts/minecraft-patched-*.jar') + glob.glob(f'{root}/versions/{ver}/build/moddev/artifacts/neoforge-*.jar') if p.endswith(f'-{neo}.jar') and not re.search(r'-(merged|sources|client-extra.*)\.jar$', p)],
            'forge': [p for p in glob.glob(f'{root}/.gradle/mavenizer/repo/net/minecraftforge/forge/{mc}-{forge}/forge-{mc}-{forge}.jar')]
                     # Forge before 1.20.2 builds with ModDevGradle's legacyforge: its patched game jar (Mojang names)
                     + [p for p in glob.glob(f'{root}/versions/{ver}/build/moddev/artifacts/forge-{mc}-*.jar') if not re.search(r'-(merged|sources|client-extra.*)\.jar$', p)]}.get(loader)
@@ -66,6 +67,8 @@ for f, listed in files:
             for w in re.findall(r'"([^"]*)"', ms.group(1)):
                 name, d = (w.split('(', 1) + [None])[:2]; name = name.split(';')[-1]
                 hit = [k for k in m if (name == '*' or k[0] == name) and (d is None or k[1] == '(' + d)]   # "*" = every method
+                if not hit and re.fullmatch(r'm_\d+_', name) and len(re.findall(r'"([^"]*)"', ms.group(1))) > 1:
+                    print(f'  srg {n}: {c}.{name} (the game\'s SRG name on Forge 47, next to the Mojang one)'); continue
                 if not hit:
                     print(f'!! {n}: {c}.{w} missing; there: ' + '; '.join(k[0] + k[1] for k in m if k[0] == name)[:500]); bad += 1; continue
                 if not any('Code:' in m[k] for k in hit):   # abstract / native: no body to inject into (fails at start only)

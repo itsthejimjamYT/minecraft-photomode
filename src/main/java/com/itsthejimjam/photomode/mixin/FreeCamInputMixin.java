@@ -45,7 +45,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /^* While the camera floats the movement keys fly the camera: the player gets none of them. ^/
 @Mixin(KeyboardInput.class)
 public abstract class FreeCamInputMixin extends Input {
+	//? if >=1.19 {
 	@Inject(method = "tick(ZF)V", at = @At("TAIL"))
+	//?} else
+	/^@Inject(method = "tick(Z)V", at = @At("TAIL"))^/
 	private void photomode$noPlayerMovement(CallbackInfo ci) {
 		if (FreeCam.floating()) {
 			this.up = false;

@@ -123,8 +123,10 @@ public final class Ui {
 	public static void rotate(GuiGraphicsExtractor gr, float radians) {
 		//? if >=1.21.6 {
 		gr.pose().rotate(radians);
-		//?} else
-		/*gr.pose().mulPose(com.mojang.math.Axis.ZP.rotation(radians));*/
+		//?} else if >=1.19.3 {
+		/*gr.pose().mulPose(com.mojang.math.Axis.ZP.rotation(radians));
+		*///?} else
+		/*gr.pose().mulPose(com.mojang.math.Vector3f.ZP.rotation(radians));*/
 	}
 
 	/** Part u, v, w x h of a texture (texW x texH) drawn at x, y, w x h, tinted (ARGB). */
@@ -148,7 +150,7 @@ public final class Ui {
 		com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader);
 		com.mojang.blaze3d.systems.RenderSystem.enableBlend();
 		com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-		org.joml.Matrix4f m = gr.pose().last().pose();
+		var m = gr.pose().last().pose();   /^ (JOML from 1.19.3, the game's own matrix before) ^/
 		float a = (color >>> 24) / 255.0f, r = ((color >> 16) & 0xFF) / 255.0f, g = ((color >> 8) & 0xFF) / 255.0f, b = (color & 0xFF) / 255.0f;
 		float u0 = u / texW, u1 = (u + uw) / texW, v0 = v / texH, v1 = (v + vh) / texH;
 		//? if >=1.21 {
@@ -166,7 +168,7 @@ public final class Ui {
 		bb.vertex(m, x, y + h, 0.0f).uv(u0, v1).color(r, g, b, a).endVertex();
 		bb.vertex(m, x + w, y + h, 0.0f).uv(u1, v1).color(r, g, b, a).endVertex();
 		bb.vertex(m, x + w, y, 0.0f).uv(u1, v0).color(r, g, b, a).endVertex();
-		com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.end());
+		Mc.drawQuads(bb);
 		^///?}
 		com.mojang.blaze3d.systems.RenderSystem.disableBlend();
 		*///?}

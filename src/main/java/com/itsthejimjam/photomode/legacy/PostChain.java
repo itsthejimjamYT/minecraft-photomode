@@ -95,7 +95,7 @@ public class PostChain implements PostChainAccessor {
 		this.id = id;
 		ResourceLocation file = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "post_effect/" + id.getPath() + ".json");
 		JsonObject root;
-		try (BufferedReader r = Minecraft.getInstance().getResourceManager().openAsReader(file)) {
+		try (BufferedReader r = com.itsthejimjam.photomode.Mc.reader(file)) {
 			root = JsonParser.parseReader(r).getAsJsonObject();
 		}
 		if (root.has("targets")) {

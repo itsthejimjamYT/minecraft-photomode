@@ -14,7 +14,7 @@ public abstract class LegacyServerTickMixin {
 		return PmTickRate.SERVER.millisPerTick();
 	}
 
-	@org.spongepowered.asm.mixin.injection.Inject(method = "tickServer", at = @org.spongepowered.asm.mixin.injection.At("TAIL"))
+	@org.spongepowered.asm.mixin.injection.Inject(method = "tickServer", at = @org.spongepowered.asm.mixin.injection.At("HEAD"))
 	private void photomode$stepUsed(java.util.function.BooleanSupplier keepTicking, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
 		PmTickRate.SERVER.tick();
 	}

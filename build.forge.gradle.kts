@@ -13,8 +13,8 @@ version = "${sc.properties["mod.version"]}+${sc.current.version}"
 base.archivesName = "${sc.properties["mod.id"]}-forge"
 
 val javaVersion = if (sc.current.parsed >= "26.1") 25 else if (sc.current.parsed >= "1.20.5") 21 else 17
-// -Ppm.loader=<build> builds against another Forge build (to try the lowest one the metadata allows: deps.forge_min)
-val forgeVersion = "${sc.current.version}-${(findProperty("pm.loader") as String?) ?: sc.properties["deps.forge"]}"
+// -Ppm.loader.<node>=<build> (e.g. -Ppm.loader.26.2-forge=65.1.0) builds against another Forge build (to try the lowest one the metadata allows: deps.forge_min)
+val forgeVersion = "${sc.current.version}-${(findProperty("pm.loader.${project.name}") as String?) ?: sc.properties["deps.forge"]}"
 
 minecraft {
 	// Minecraft before 26.1 is obfuscated: Mojang's names (Forge 1.20.6+ runs on them too, so no remapping)
@@ -30,7 +30,10 @@ repositories {
 
 // (registered before the dependencies: it makes the "jarJar" configuration they use)
 if (sc.properties.getOrNull("deps.mixinextras") != null) {
-	jarJar.register { archiveClassifier = null }
+	jarJar.register {
+		archiveClassifier = null
+		duplicatesStrategy = DuplicatesStrategy.EXCLUDE   // the license is in the slim jar already
+	}
 	tasks.named<Jar>("jar") { archiveClassifier = "slim" }
 }
 
@@ -75,6 +78,9 @@ extra["pm.triangle"] = sc.current.parsed >= "26.4"
 extra["pm.spirv"] = sc.current.parsed >= "26.3"
 // The OpenGL stand-ins for the GPU layer (Minecraft before 1.21.2): not part of newer versions.
 if (sc.current.parsed >= "1.21.5") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/**") }   // the GPU stand-ins serve up to 1.21.4
+// Stand-ins for still older versions (see docs/porting-notes.md): GuiGraphics before 1.20, the registries before 1.19.3.
+if (sc.current.parsed >= "1.20") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/GuiGraphics.java") }
+if (sc.current.parsed >= "1.19.3") sourceSets.main { java.exclude("com/itsthejimjam/photomode/legacy/BuiltInRegistries.java", "com/itsthejimjam/photomode/legacy/Registries.java", "com/itsthejimjam/photomode/legacy/Joml.java", "com/itsthejimjam/photomode/legacy/DataValue.java") }
 
 apply(from = rootProject.file("gradle/resources.gradle.kts"))
 

@@ -98,19 +98,40 @@ public class ClientMixin {
 			Operation<Void> original) {
 		pm$deferInTask(() -> original.call(access, packs, stem, newWorld));
 	}
-	*///?} else {
+	*///?} else if >=1.20 {
 	/*@WrapMethod(method = "doWorldLoad")
 	private void pm$deferWorldLoad(String name, net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess access,
 			net.minecraft.server.packs.repository.PackRepository packs, net.minecraft.server.WorldStem stem, boolean newWorld,
 			Operation<Void> original) {
 		pm$deferInTask(() -> original.call(name, access, packs, stem, newWorld));
 	}
+	*///?} else if >=1.19 {
+	/*/^ 1.19 .. 1.19.2: no new-world flag (1.20.1 has it; 1.19.3 / 1.19.4 not built) ^/
+	@WrapMethod(method = "doWorldLoad")
+	private void pm$deferWorldLoad(String name, net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess access,
+			net.minecraft.server.packs.repository.PackRepository packs, net.minecraft.server.WorldStem stem, Operation<Void> original) {
+		pm$deferInTask(() -> original.call(name, access, packs, stem));
+	}
+	*///?} else {
+	/*/^ before 1.19 the loading is doLoadLevel, whose last parameter's type is not public: its two callers are deferred ^/
+	@WrapMethod(method = "loadLevel")
+	private void pm$deferLoadLevel(String name, Operation<Void> original) {
+		pm$deferInTask(() -> original.call(name));
+	}
+
+	@WrapMethod(method = "createLevel")
+	private void pm$deferCreateLevel(String name, net.minecraft.world.level.LevelSettings settings, net.minecraft.core.RegistryAccess registries,
+			net.minecraft.world.level.levelgen.WorldGenSettings gen, Operation<Void> original) {
+		pm$deferInTask(() -> original.call(name, settings, registries, gen));
+	}
 	*///?}
 
 	//? if >=1.21.9 {
 	@Inject(method = "doWorldLoad", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;managedBlock(Ljava/util/function/BooleanSupplier;)V"))
-	//?} else
-	/*@Inject(method = "doWorldLoad", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))*/
+	//?} else if >=1.19 {
+	/*@Inject(method = "doWorldLoad", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))
+	*///?} else
+	/*@Inject(method = "doLoadLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V", shift = At.Shift.AFTER))*/
 	private void pm$worldLoadWait(CallbackInfo ci) {
 		pm$turn();
 	}
