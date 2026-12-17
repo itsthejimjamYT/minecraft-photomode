@@ -30,7 +30,10 @@ repositories {
 
 // (registered before the dependencies: it makes the "jarJar" configuration they use)
 if (sc.properties.getOrNull("deps.mixinextras") != null) {
-	jarJar.register { archiveClassifier = null }
+	jarJar.register {
+		archiveClassifier = null
+		duplicatesStrategy = DuplicatesStrategy.EXCLUDE   // the license is in the slim jar already
+	}
 	tasks.named<Jar>("jar") { archiveClassifier = "slim" }
 }
 
