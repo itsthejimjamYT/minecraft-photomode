@@ -68,6 +68,19 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			//?} else
 			/*world.getClientLevel().waitForChunksRender();*/
 			context.waitTicks(40);
+			// The sky light of the freshly filled area can reach the client late (seen on 1.21.4 and 1.21.8: the wall
+			// and the floor before it black in the game's own picture, so every photo of the part darker): wait for it.
+			int unlit = 0;
+			while (unlit < 600 && !context.computeOnClient(mc -> skyLit(mc))) {
+				context.waitTick();
+				unlit++;
+			}
+			if (unlit > 0) {
+				LOG.info("[pmtest-setup] sky light in the scene after {} more ticks", unlit);
+			}
+			if (unlit >= 600) {
+				note("scene: the sky light never reached the floor and the wall (pictures will be dark)");
+			}
 
 			note("shader pack active: " + context.computeOnClient(
 					mc -> com.itsthejimjam.photomode.ShaderPackCompat.shaderPackActive()));
@@ -942,6 +955,20 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 	}
 
 	/** A lit corridor of things at known distances, high above the terrain. */
+	/** Open sky over the floor in front of the brick wall and beside the pillars (buildScene's blocks). */
+	private static boolean skyLit(net.minecraft.client.Minecraft mc) {
+		if (mc.level == null) {
+			return false;
+		}
+		int[][] at = {{-8, 200, 30}, {8, 200, 30}, {0, 200, 39}, {-8, 200, 8}, {8, 200, 8}, {0, 205, 39}};
+		for (int[] a : at) {
+			if (mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, new net.minecraft.core.BlockPos(a[0], a[1], a[2])) < 15) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	private static void buildScene(TestServerContext server) {
 		server.runCommand("time set noon");
 		server.runCommand("weather clear");
