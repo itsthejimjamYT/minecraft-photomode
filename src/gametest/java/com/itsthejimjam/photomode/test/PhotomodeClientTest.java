@@ -128,6 +128,47 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			context.waitTicks(80);
 			photo(context, "1_f1.4");
 
+			// PM_FLAT=1 (PM_FLAT_N=n, 150): n new focus points, each with the camera moved, and the game's picture of every frame until the
+			// probe has answered: a picture of one colour = the film passes drawn wrong in a probe frame (1.21.5 .. 1.21.9)
+			if (System.getenv("PM_FLAT") != null) {
+				int n = Integer.parseInt(System.getenv().getOrDefault("PM_FLAT_N", "150"));
+				int frames = 0, flat = 0, answered = 0;
+				double most = 0.0;
+				for (int i = 0; i < n; i++) {
+					double x = 0.5 + (i % 5) * 0.7, z = 0.5 - (i % 3) * 0.6;
+					float yaw = (i % 7) * 4.0f - 12.0f;
+					context.runOnClient(mc -> {
+						com.itsthejimjam.photomode.FreeCam.goTo(x, 201.6, z, yaw, 2.0f, 0.0f);
+						com.itsthejimjam.photomode.AutoFocus.newPoint();
+					});
+					for (int f = 0; f < 6; f++) {
+						Path shot = context.takeScreenshot("flat_" + i + "_" + f);
+						frames++;
+						double sd = oneColour(shot);
+						if (sd <= 0.6) {
+							most = Math.max(most, sd);
+						}
+						if (sd > 0.6) {
+							flat++;
+							copy(shot, "flat_" + i + "_" + f + ".png");
+							note("flat: point " + i + " frame " + f + ": one colour over " + String.format(java.util.Locale.ROOT, "%.2f", sd)
+									+ ", focus " + context.computeOnClient(mc -> com.itsthejimjam.photomode.AutoFocus.lastMeasured));
+						}
+						try {
+							Files.deleteIfExists(shot);
+						} catch (java.io.IOException ignored) {
+						}
+						if (context.computeOnClient(mc -> com.itsthejimjam.photomode.AutoFocus.held() > 0.0f)) {
+							answered++;
+							break;
+						}
+					}
+				}
+				note("flat: " + n + " focus points, " + answered + " answered, " + frames + " frames looked at, " + flat + " of one colour (over 60 %; the most of one colour in the others "
+						+ String.format(java.util.Locale.ROOT, "%.0f", most * 100) + " %)");
+				return;
+			}
+
 			// 4. the same view stopped down: the sharp reference
 			context.runOnClient(mc -> FilterSession.setApertureIndex(24));
 			context.waitTicks(80);
@@ -986,6 +1027,25 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 	void note(String line) {
 		LOG.info("[pmtest] {}", line);
 		report.add(line);
+	}
+
+	/** The share of the picture (every 4th pixel) in its most common colour (each channel within 2 of it), 0..1. */
+	static double oneColour(Path p) {
+		try {
+			java.awt.image.BufferedImage im = javax.imageio.ImageIO.read(p.toFile());
+			java.util.Map<Integer, Integer> bins = new java.util.HashMap<>();
+			int k = 0;
+			for (int y = 0; y < im.getHeight(); y += 4) {
+				for (int x = 0; x < im.getWidth(); x += 4) {
+					int c = im.getRGB(x, y);
+					bins.merge((((c >> 16) & 255) / 5) << 16 | (((c >> 8) & 255) / 5) << 8 | (c & 255) / 5, 1, Integer::sum);
+					k++;
+				}
+			}
+			return bins.values().stream().mapToInt(Integer::intValue).max().orElse(0) / (double) k;
+		} catch (Exception e) {
+			return -1.0;
+		}
 	}
 
 	/** The game's own picture of the current frame (not the mod's shutter). */

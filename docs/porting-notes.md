@@ -272,6 +272,20 @@ Classes read with javap (`minecraft-merged` jars in the loom cache) for 1.20.4, 
   `>=1.21.5 && <1.21.10`); from 1.21.10 `core/screenquad` ignores the matrix. After it: 4.17 / 25.80 / 7.16 / 28.80,
   TILT AF points PASS. NeoForge / Forge builds had no `pm.postQuad` at all (their 1.21.8 runs failed: "Couldn't find
   source for VERTEX shader (minecraft:core/screenquad)"): set the same way as Fabric's now.
+- **The 1x1 probe size above made whole pictures one colour on 1.21.5 .. 1.21.9: FIXED.** ShaderManager has ONE
+  `CachedOrthoProjectionMatrixBuffer` ("post") for every effect chain (1.21.8 bytecode), written when a chain is
+  ADDED to the frame graph; the probe is added after the film chain, so with (1, 1) the film passes of that frame ran
+  with ortho(1, 1) and drew one texel over the screen (MP name_6_both, SCENE pl2a_creeper_side). Now the probe has
+  its own vertex shader there (`shaders/post/probequad.vsh`, no matrix, put into afprobe.json by
+  gradle/resources.gradle.kts only when pm.postQuad) and the chain is added with the window's size again.
+  1.21.10 and later: the probe uses `core/screenquad`, which ignores the matrix, and always had the window's size:
+  not affected. Test part FLAT (PhotomodeClientTest, PM_FLAT=1, PM_FLAT_N): n new focus points with the camera
+  moved, the game's picture of each frame until the probe answered, share of the commonest colour. 1.21.8 with the
+  (1, 1) size: 12 of 150 frames over 60 % one colour (the rest up to 59 %); with the fix: 0 of 150 (at most 30 %)
+  and 0 of 400 (at most 58 %: that run's scene never got its sky light, see below).
+- **Sky light can stay missing for good:** in that 400-point run the wait gave up after 600 ticks and the
+  scene stayed dark (0_plain 146, 1_f1.4 106); the report then says "scene: the sky light never reached ...".
+  Not fixed (it is the game's light engine on blocks filled at y 199 .. 212 by commands).
 - **1.21.8 Fabric full, once:** "Network synchronizer in invalid state" (Fabric's client game test API, "interfacing
   with packets at a lower level") as the world closed after the fps checks; the rerun of full passed (exit 0, 105
   lines, matches). Seen only once; Fabric's API sets it off with `fabric.client.gametest.disableNetworkSynchronizer`,
