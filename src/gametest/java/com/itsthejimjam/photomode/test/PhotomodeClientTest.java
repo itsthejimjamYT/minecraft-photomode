@@ -874,6 +874,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				FocusSteps.run(context, server, this);
 				return;
 			}
+			// PM_EXPO=1: where auto exposure settles, from both sides
+			if (System.getenv("PM_EXPO") != null) {
+				ExpoSteps.run(context, this);
+				return;
+			}
 			// PM_SWING=1: your arm in a take while mining and placing
 			if (System.getenv("PM_SWING") != null) {
 				SwingSteps.run(context, server, this);
