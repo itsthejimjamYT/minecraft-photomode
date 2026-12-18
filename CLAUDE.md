@@ -923,10 +923,13 @@ Replaces what the sections above say about the SPEED button, "Play it all in", t
 - **Shader clock on old Iris / Oculus (1.6, game 1.18.2 / 1.19.2) FIXED:** their Timer is
   `net.coderbot.iris.uniforms.SystemTimeUniforms$Timer` (same fields); ShaderClockMixin now targets both names. Freeze
   Time held no shader animation there before. VERIFIED: FOCUS shader clock lines on Fabric 1.19.2 and Forge 1.18.2.
-- **Forge 1.18.2 ran at 12..13 fps in tests (photo mode off too): test-only.** Forge 40 never saves options.txt (its
-  shutdown fails first), so every run had vsync on, and vsync in the hidden window waits ~80 ms a frame (stack samples:
-  render thread in glfwSwapBuffers, ~10 % CPU). Vsync off = 383 fps. build.forge-legacy writes `enableVsync:false`,
-  `maxFps:120` into a new run folder's options.txt. Forge 1.18.2 FB now matches Fabric 1.18.2.
+- **1.18.2 (Fabric AND Forge) ran at 12..13 fps in tests: test-only.** Vsync in the hidden test window waits ~80 ms a
+  frame on 1.18.2 (render thread in glfwSwapBuffers, ~10 % CPU); 1.19.2+ are not held by it (4000+ fps with vsync on).
+  `tools/suite.sh` sets `enableVsync:false` in the run folder's options.txt before every part on 1.18.*: 117 fps, and
+  FB (creeper drag, replay stop), FOCUS (20 ticks/s) and TAKE then match 26.2. (An earlier note blamed Forge not saving
+  options.txt: wrong, the file is saved.)
 - Tests log the GL renderer at start (`[pmtest-setup] graphics card:`): RTX 5070 in every run checked.
-- **Running:** `_scratch/day18f.sh` = 1.19.2 / 1.18.2 Fabric + Forge all parts, then shaders. Then 26.2 Iris FOCUS
-  once to see the two-target ShaderClockMixin still holds on new Iris. Then 1.16.5 / 1.12.2 (not started).
+- **1.19.2 and 1.18.2, Fabric + Forge: PASS** (all parts plain, Iris / Oculus FOCUS SCENE full, shader clock moves and
+  holds). Jars added: 36 in the folder (Fabric 14, NeoForge 11, Forge 11). Extra known difference on all old versions:
+  TILT picture `T_f14_1-6400s` 852x480 vs 720x480 (paired by name; also on 1.20.4 / 1.21.4, which passed).
+- **Next:** 26.2 Iris FOCUS once (two-target ShaderClockMixin on new Iris), then 1.16.5 / 1.12.2 (not started).

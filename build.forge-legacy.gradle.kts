@@ -161,9 +161,8 @@ tasks.named("runClientGameTest") {
 		val keys = mapOf("earlyWindowControl" to "false", "versionCheck" to "false")
 		val lines = if (f.exists()) f.readLines().filter { l -> keys.keys.none { l.trimStart().startsWith(it) } } else listOf()
 		f.writeText((lines + keys.map { "${it.key} = ${it.value}" }).joinToString("\n") + "\n")
-		// Forge 40 never saves options.txt (its shutdown fails in ModConfig.save first), so each run started with the
-		// game's defaults: vsync on. In the hidden test window vsync made every frame wait ~80 ms (12..13 fps, measured
-		// 2026-12-18; 383 fps with it off). A new run folder gets vsync off and the 120 fps cap the other versions run at.
+		// A new run folder starts with vsync off and the 120 fps cap (on 1.18.2 vsync in the hidden test window held every
+		// frame ~80 ms; tools/suite.sh also sets it off before each part, since the game saves it on again).
 		val o = file("build/run/clientGameTest/options.txt")
 		if (!o.exists()) o.writeText("enableVsync:false\nmaxFps:120\nresourcePacks:[]\n")
 	}

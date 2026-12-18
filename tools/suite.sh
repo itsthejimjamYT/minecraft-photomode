@@ -9,6 +9,10 @@ for x in "$@"; do
   for try in 1 2; do
     rm -f "$O/l_$x.log"
     [ -d "$P" ] && find "$P" -maxdepth 1 -type f -delete
+    # 1.18.2 only: vsync in the hidden test window waits ~80 ms a frame (12..13 fps on Fabric and Forge, 2026-12-18;
+    # 1.19.2 and later are not held by it). The game saves vsync on again, so it is set off before every part.
+    case $V in 1.18*) Q=versions/$V/build/run/clientGameTest/options.txt; mkdir -p "$(dirname "$Q")"
+      if [ -f "$Q" ]; then sed -i 's/^enableVsync:true/enableVsync:false/' "$Q"; else printf 'enableVsync:false\nmaxFps:120\n' > "$Q"; fi;; esac
     ( [ $x = full ] || export PM_$x=1; PM_MC=$V PM_LOG="$PWD/$O/l_$x.log" PM_TIMEOUT=$T bash tools/bgtest.sh $IRIS ${IRIS:+"$PM_PACK"} ) > "$O/o_$x.txt" 2>&1
     grep -q 'exit=124' "$O/o_$x.txt" || break   # a hang when the world closes is Fabric's test framework: once more
   done
