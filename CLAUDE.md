@@ -883,7 +883,7 @@ Replaces what the sections above say about the SPEED button, "Play it all in", t
   later big photos worked. Likely the graphics card shared with our test game + a video (free 2.4 GB). Branch
   `huge-photo` (ded239f, work copy `_wt\test`, NOT merged, checkall not run): "photo time" log lines, `PM_HUGE` test,
   `PM_XMX`. Next: wait for the card in short slices so the window keeps answering (fence), more reserve than 1 GB.
-  **Before 26.2 the 16-bit path never runs (`Mc.has16Bit()` false): hide the 16-bit PNG option there (hide rule).**
+  Before 26.2 the 16-bit path never runs (`Mc.has16Bit()` false); the File Type row is already hidden there (his config kept png16 from 26.2).
 - His "Camera Test" profile (26.2, older jar `realcamera`?) crashed 17:16 in SHELL32.dll (0xC0000005) with photo mode
   open: NOT looked into.
 - **Open per version (details in docs/porting-notes.md, the wrap-up sections of each branch):**

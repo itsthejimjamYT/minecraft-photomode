@@ -109,6 +109,15 @@ tasks.named("runClientGameTest") {
 		val keys = mapOf("earlyWindowControl" to "false", "versionCheck" to "false")   // no window, nothing asked from the net
 		val lines = if (f.exists()) f.readLines().filter { l -> keys.keys.none { l.trimStart().startsWith(it) } } else listOf()
 		f.writeText((lines + keys.map { "${it.key} = ${it.value}" }).joinToString("\n") + "\n")
+		// From 21.11 NeoForge also wraps the GPU device in its Blaze3D validation layer when not in production
+		// (NeoForgeClientConfig.enableB3DValidationLayer, default !FMLEnvironment.isProduction()); Iris casts the
+		// device to GlDevice and crashes at start. Players' games have it off; with Iris in the run folder it goes
+		// off here too (config/neoforge-client.toml, read before the device is made).
+		val c = file("build/run/clientGameTest/config/neoforge-client.toml")
+		val iris = file("build/run/clientGameTest/mods").listFiles()?.any { it.name.startsWith("iris-") } == true
+		val kept = if (c.exists()) c.readLines().filter { !it.trimStart().startsWith("enableB3DValidationLayer") } else listOf()
+		if (iris) c.writeText((kept + "enableB3DValidationLayer = false").joinToString("\n") + "\n")
+		else if (c.exists()) c.writeText(kept.joinToString("\n") + "\n")
 	}
 }
 tasks.named<ProcessResources>("processGametestResources") {
