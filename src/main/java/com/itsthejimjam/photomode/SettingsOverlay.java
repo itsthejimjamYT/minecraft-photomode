@@ -55,7 +55,6 @@ public final class SettingsOverlay {
 		float fy0 = box[1] / 16.0f;
 		float fx1 = (box[0] + box[2]) / 16.0f;
 		float fy1 = (box[1] + box[3]) / 16.0f;
-		DoubleGhost.draw(gr, fx0, fy0, fx1, fy1);   // double exposure: the first shot over the view
 		if (fx0 > 0.01f) {
 			Ui.fill(gr, 0, 0, fx0, h, BAR_COLOR);
 			Ui.fill(gr, fx1, 0, w, h, BAR_COLOR);

@@ -505,8 +505,7 @@ public final class SideWindow {
 			if (!vis && r.kind == CUSTOM && ry1 > rowsTop + 0.5f && ry0 < rowsBottom - 0.5f) {
 				// a tall row (the tone curve) partly in view is drawn cut at the window's edge, not left out
 				rowY.add(new float[] {ry0, ry1});
-				gr.enableScissor((int) Math.floor(x0), (int) Math.ceil(rowsTop), (int) Math.ceil(x1),
-						(int) Math.floor(rowsBottom));
+				Ui.scissor(gr, x0, rowsTop, x1, rowsBottom);
 				r.paint.draw(gr, x0 + 10.0f, ry0, vx1, ry1, mx, my);
 				gr.disableScissor();
 				continue;

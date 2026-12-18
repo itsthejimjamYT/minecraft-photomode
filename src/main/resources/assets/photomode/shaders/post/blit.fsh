@@ -28,13 +28,14 @@ layout(std140) uniform AidConfig {
 };
 
 uniform sampler2D EditLutSampler;
+uniform sampler2D DoubleFirstSampler;   // the first shot of a double exposure, stretched over the framed picture
 
 // The Editor tab and the Recipes tab's effects (vignette, bloom, chromatic aberration, grain).
 // Written for this mod: the formulas are its own, not photomode's.
 layout(std140) uniform EditConfig {
     vec4 E0;    // x edit mix (0 = "before")  y vignette -1..1  z bloom strength (0 = off)  w bloom size
     vec4 E1;    // x bloom threshold  y chromatic aberration (0 = off)  z grain 0..1  w grain size
-    vec4 E2;    // x grain roughness  y clarity -1..1  z 1 = the full-frame colour table is in use  w unused
+    vec4 E2;    // x grain roughness  y clarity -1..1  z 1 = the full-frame colour table is in use  w double exposure preview: 0 off, else blend mode + 1 (Even, Screen, Lighten, Darken) + Second Shot step / 10
     vec4 E3;    // the photo inside this picture: x0, y0 (from the top), width, height (0..1)
     vec4 EC;    // clarity of masks 1..4
     vec4 EG;    // grain of masks 1..4
@@ -205,6 +206,32 @@ float editGrain(vec2 gp, float size, float rough) {
 // Finishing pass. (1) Cleanup: melt the DoF gather's residual noise in blurred
 // regions — InSampler.a is the blur amount (0 = sharp, untouched). (2) Film:
 // exposure multiplier, camera response, film recipe, then ISO grain.
+// Double exposure preview: this picture as the second shot, laid over the first shot as the saved photo will be
+// (the same four blends as PhotoCapture.blend: Even mixes in linear light, the others work on the display values with
+// the second shot scaled by twice its share).
+vec3 srgbToLin(vec3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
+
+vec3 linToSrgb(vec3 c) {
+    c = clamp(c, 0.0, 1.0);
+    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+
+vec3 doubleBlend(vec3 b, vec3 a, float mode, float share) {
+    float k = share * 2.0;
+    if (mode < 1.5) {
+        return linToSrgb(srgbToLin(a) * (1.0 - share) + srgbToLin(b) * share);
+    }
+    if (mode < 2.5) {
+        return 1.0 - (1.0 - a) * (1.0 - min(vec3(1.0), b * k));
+    }
+    if (mode < 3.5) {
+        return max(a, min(vec3(1.0), b * k));
+    }
+    return min(a, clamp(1.0 - (1.0 - b) * k, 0.0, 1.0));
+}
+
 void main() {
     vec4 c = texture(InSampler, texCoord);
     float amt = c.a;   // circle of confusion (0 = in focus)
@@ -400,6 +427,11 @@ void main() {
     }
 
     vec3 outc = clamp(rgb, 0.0, 1.0);
+    if (E2.w > 0.5 && pp.x >= 0.0 && pp.x <= 1.0 && pp.y >= 0.0 && pp.y <= 1.0) {
+        float dmode = floor(E2.w + 0.001);
+        float dshare = (floor(fract(E2.w + 0.001) * 10.0) + 1.0) / 10.0;
+        outc = clamp(doubleBlend(outc, texture(DoubleFirstSampler, pp).rgb, dmode, dshare), 0.0, 1.0);
+    }
 
     // --- viewfinder aids ---
     if (Peaking > 0.5) {
