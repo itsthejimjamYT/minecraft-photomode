@@ -92,7 +92,13 @@ final class FocusSteps {
 	private static String shader() {
 		return c.computeOnClient(mc -> {
 			try {
-				Object timer = Class.forName("net.irisshaders.iris.uniforms.SystemTimeUniforms").getField("TIMER").get(null);
+				Class<?> u;
+				try {
+					u = Class.forName("net.irisshaders.iris.uniforms.SystemTimeUniforms");
+				} catch (ClassNotFoundException e) {
+					u = Class.forName("net.coderbot.iris.uniforms.SystemTimeUniforms");
+				}
+				Object timer = u.getField("TIMER").get(null);
 				return String.format(Locale.ROOT, ", shader clock %.2f", (float) timer.getClass().getMethod("getFrameTimeCounter").invoke(timer));
 			} catch (ReflectiveOperationException e) {
 				return "";

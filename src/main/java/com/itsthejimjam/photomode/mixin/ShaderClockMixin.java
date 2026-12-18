@@ -19,7 +19,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * (The first version skipped the whole frame: the next frame after unfreezing then added all the frozen time at once.)
  */
 @Pseudo
-@Mixin(targets = "net.irisshaders.iris.uniforms.SystemTimeUniforms$Timer", remap = false)
+// Iris / Oculus up to 1.6 (game 1.18.2, 1.19.2) keep the same class with the same fields under net.coderbot
+@Mixin(targets = {"net.irisshaders.iris.uniforms.SystemTimeUniforms$Timer",
+		"net.coderbot.iris.uniforms.SystemTimeUniforms$Timer"}, remap = false)
 public class ShaderClockMixin {
 	@Shadow(remap = false)
 	private float frameTimeCounter;
