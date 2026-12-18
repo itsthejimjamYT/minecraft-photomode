@@ -266,7 +266,7 @@ public final class FreeCam {
 		if (SettingsPanelScreen.replayShowing() && !TimelineUi.rightMouseHeld() && (Timeline.exporting() || TimelineUi.typing())) {
 			return false;
 		}
-		return mc.isWindowActive() && (screen == null || screen instanceof SettingsPanelScreen && !Studio.naming());
+		return mc.isWindowActive() && (screen == null || screen instanceof SettingsPanelScreen && !Studio.naming() && !SideWindow.typingInList());
 	}
 
 	/** Camera page, Camera Collision (spec 3.3: default On, a kept preference). */

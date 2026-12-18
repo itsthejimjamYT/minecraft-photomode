@@ -646,6 +646,19 @@ public final class SettingsPanelScreen extends Screen {
 		McWorld.setScreen(sc);
 	}
 
+	/** Test: the Studio window's drop-down {@code label} open with {@code q} typed in its search bar. */
+	public static void testOpenStudioList(String label, String q) {
+		STUDIO_WIN.testOpenList(label, q);
+	}
+
+	public static int testStudioListCount() {
+		return STUDIO_WIN.testListCount();
+	}
+
+	public static void testStudioListKey(boolean esc, boolean backspace, boolean enter) {
+		STUDIO_WIN.testListKey(esc, backspace, enter);
+	}
+
 	private boolean isTab(String name) {
 		return activeTab < tabs.length && tabs[activeTab].name().equals(name);
 	}
@@ -1469,6 +1482,10 @@ public final class SettingsPanelScreen extends Screen {
 			TakeNames.type(event.codepoint());
 			return true;
 		}
+		if (openCell == null && !Keys.isOpen() && SideWindow.typingInList()) {
+			SideWindow.typingWindow().listChar(event.codepoint());
+			return true;
+		}
 		if (sideWindow() == STUDIO_WIN && openCell == null && !Keys.isOpen() && Studio.naming()) {
 			Studio.nameChar(event.codepoint());
 			return true;
@@ -1503,6 +1520,11 @@ public final class SettingsPanelScreen extends Screen {
 		}
 		if (TakeNames.open()) {
 			TakeNames.key(event);
+			return true;
+		}
+		if (openCell == null && SideWindow.typingInList()) {
+			SideWindow.typingWindow().listKey(event.isEscape(), key == GLFW.GLFW_KEY_BACKSPACE,
+					key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER);
 			return true;
 		}
 		if (win == STUDIO_WIN && openCell == null && Studio.naming()) {

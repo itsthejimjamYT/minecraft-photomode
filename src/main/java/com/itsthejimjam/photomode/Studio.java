@@ -920,6 +920,8 @@ public final class Studio {
 		return GEAR.computeIfAbsent(hand ? "hand" : EntityType.getKey(e.getType()) + " " + s.getName(), k -> {
 			List<ItemEntry> l = new ArrayList<>();
 			if (hand) {
+				// anything can be held (James 2026-12-18): every item in the game, other mods' too. The game's Combat and
+				// Tools tabs come first (swords, bows ...), then the rest by name; the search bar in the list finds the rest.
 				itemTypes();   // has the game fill its tabs
 				java.util.Set<Item> in = new java.util.LinkedHashSet<>();
 				for (String tab : new String[] {"combat", "tools_and_utilities"}) {
@@ -929,18 +931,11 @@ public final class Studio {
 					}
 				}
 				for (Item i : in) {
-					EquipmentSlot eq = McWorld.wornSlot(i);
-					if (eq == null || eq.getType() == EquipmentSlot.Type.HAND) {
-						l.add(entry(i));
-					}
+					l.add(entry(i));
 				}
-				// other mods' things, wherever those mods list them (James 2026-12-16): all but blocks and worn things
 				List<ItemEntry> other = new ArrayList<>();
 				for (Item i : BuiltInRegistries.ITEM) {
-					EquipmentSlot eq = McWorld.wornSlot(i);
-					if (!in.contains(i) && !BuiltInRegistries.ITEM.getKey(i).getNamespace().equals("minecraft")
-							&& !(i instanceof net.minecraft.world.item.BlockItem)
-							&& (eq == null || eq.getType() == EquipmentSlot.Type.HAND)) {
+					if (!in.contains(i) && i != net.minecraft.world.item.Items.AIR) {
 						other.add(entry(i));
 					}
 				}
@@ -1029,7 +1024,6 @@ public final class Studio {
 			return;
 		}
 		r.add(SideWindow.heading("Gear"));
-		r.add(searchRow());
 		boolean lefty = a.entity.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT, two = slots.contains(EquipmentSlot.OFFHAND);
 		for (EquipmentSlot s : slots) {
 			String label = switch (s) {
@@ -1038,14 +1032,19 @@ public final class Studio {
 				default -> McWorld.animalArmor(a.entity, s) ? "ARMOR" : s.getName().toUpperCase(Locale.ROOT);
 			};
 			String now = wants(a, s);
-			// what Search leaves; the item that is on stays in the list
-			List<ItemEntry> l = gearFor(a.entity, s).stream().filter(e -> found(e.name()) || e.id().equals(now)).toList();
-			String[] opts = new String[l.size() + 2];
-			opts[0] = "Default";
-			opts[1] = "None";
+			// the list's search bar narrows it while it is open (SideWindow); the options array is kept between frames
+			List<ItemEntry> l = gearFor(a.entity, s);
+			String[] opts = GEAR_OPTS.computeIfAbsent(l, k -> {
+				String[] o = new String[k.size() + 2];
+				o[0] = "Default";
+				o[1] = "None";
+				for (int i = 0; i < k.size(); i++) {
+					o[i + 2] = k.get(i).name();
+				}
+				return o;
+			});
 			int cur = now == null ? 0 : now.isEmpty() ? 1 : -1;
-			for (int i = 0; i < l.size(); i++) {
-				opts[i + 2] = l.get(i).name();
+			for (int i = 0; i < l.size() && cur < 0; i++) {
 				if (l.get(i).id().equals(now)) {
 					cur = i + 2;
 				}
@@ -1054,9 +1053,11 @@ public final class Studio {
 			java.util.function.IntConsumer pick = i -> setGear(a, s, i == 0 ? null : i == 1 ? "" : l.get(i - 2).id());
 			r.add(SideWindow.choice(label, at >= 0 ? opts[at] : stack(now).getHoverName().getString(),
 					d -> pick.accept(Math.floorMod(Math.max(at, 0) + d, opts.length))).options(opts, Math.max(at, 0), pick)
-					.reset(() -> setGear(a, s, null)));
+					.searchable(2).reset(() -> setGear(a, s, null)));
 		}
 	}
+
+	private static final Map<List<ItemEntry>, String[]> GEAR_OPTS = new java.util.IdentityHashMap<>();
 
 	/** id null = what it came with, "" = nothing. */
 	static void setGear(Actor a, EquipmentSlot s, String id) {
@@ -1086,6 +1087,14 @@ public final class Studio {
 		return b.toString();
 	}
 
+	public static String testItemCount() {
+		int n = 0;
+		for (Item i : BuiltInRegistries.ITEM) {
+			n += i != net.minecraft.world.item.Items.AIR ? 1 : 0;
+		}
+		return n + " (a hand offers " + gearFor(LIST.get(0).entity, EquipmentSlot.MAINHAND).size() + ")";
+	}
+
 	public static boolean testOffers(int i, String slot, String id) {
 		return gearFor(LIST.get(i).entity, EquipmentSlot.byName(slot)).stream().anyMatch(e -> e.id().equals(id));
 	}
@@ -1095,19 +1104,18 @@ public final class Studio {
 		openPage();
 	}
 
-	/** Test: Search set to q on the open character page: how many items each hand / head row offers; then a middle
-	 *  click (the row's reset) on row {@code reset} if given. */
-	public static String testSearch(String q, String reset) {
-		typedItem = q;
-		StringBuilder b = new StringBuilder("search '" + q + "':");
+	/** Test: on the open character page, how many items each gear row offers (all of them: the list's own search bar
+	 *  narrows them) and whether it has the bar; then a middle click (the row's reset) on row {@code reset} if given. */
+	public static String testSearch(String reset) {
+		StringBuilder b = new StringBuilder("lists:");
+		boolean oldSearch = false;
 		for (SideWindow.Row r : pageRows()) {
-			if (r.options != null && (r.label.endsWith("HAND") || r.label.equals("HELD ITEM") || r.label.equals("HEAD"))) {
+			if (r.options != null && r.searchPinned >= 0) {
 				b.append(' ').append(r.label).append('(').append(r.options.length - 2).append(")=").append(r.value);
 			}
-			if (r.label.equals("Search")) {
-				b.append(" [Search row: ").append(r.value).append(']');
-			}
+			oldSearch |= r.label.equals("Search");
 		}
+		b.append(oldSearch ? " [OLD SEARCH ROW STILL THERE]" : " [no Search row]");
 		if (reset != null) {
 			for (SideWindow.Row r : pageRows()) {
 				if (r.label.equals(reset) && r.reset != null) {

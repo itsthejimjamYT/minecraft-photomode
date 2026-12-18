@@ -82,14 +82,44 @@ final class GearSteps {
 		context.waitTicks(4);
 		t.shot(context, "gear_2_page");
 		// Search narrows the lists (the item that is on stays); a middle click puts a row back to Default (2026-12-17)
-		t.note("gear: " + context.computeOnClient(mc -> Studio.testSearch("", null)));
-		t.note("gear: " + context.computeOnClient(mc -> Studio.testSearch("sword", null)));
-		t.note("gear: " + context.computeOnClient(mc -> Studio.testSearch("zzqq", null)));
-		t.note("gear: " + context.computeOnClient(mc -> Studio.testSearch("", "HEAD")));
+		// the search bar is in the open list (James 2026-12-18): every item in the hands; typing narrows the open list
+		t.note("gear: " + context.computeOnClient(mc -> Studio.testSearch(null)));
+		t.note("gear: all items in the game " + context.computeOnClient(mc -> Studio.testItemCount()));
+		for (String q : new String[] {"", "sword", "zzqq"}) {
+			context.runOnClient(mc -> SettingsPanelScreen.testOpenStudioList("RIGHT HAND", q));
+			context.waitTicks(4);
+			t.note("gear: RIGHT HAND list open, typed '" + q + "': shows " + context.computeOnClient(mc -> SettingsPanelScreen.testStudioListCount())
+					+ " rows (2 pinned)");
+			if (q.equals("sword")) {
+				t.shot(context, "gear_2b_list_search");
+			}
+			if (q.isEmpty()) {
+				t.shot(context, "gear_2a_list_open");
+			}
+		}
+		// Backspace edits the typed text, Esc closes the list, a click on a row picks it
+		context.runOnClient(mc -> {
+			SettingsPanelScreen.testOpenStudioList("HEAD", "helmet");
+		});
+		context.waitTicks(4);
+		t.note("gear: HEAD list typed 'helmet': shows " + context.computeOnClient(mc -> SettingsPanelScreen.testStudioListCount()));
+		t.shot(context, "gear_2c_head_search");
+		context.runOnClient(mc -> SettingsPanelScreen.testStudioListKey(false, true, false));
+		context.waitTicks(2);
+		t.note("gear: after Backspace: shows " + context.computeOnClient(mc -> SettingsPanelScreen.testStudioListCount()));
+		context.runOnClient(mc -> SettingsPanelScreen.testStudioListKey(true, false, false));
+		context.waitTicks(2);
+		t.note("gear: after Esc: " + context.computeOnClient(mc -> SettingsPanelScreen.testStudioListCount()) + " (-1 = closed)");
+		// Enter on a typed text picks the first match
+		context.runOnClient(mc -> SettingsPanelScreen.testOpenStudioList("RIGHT HAND", "iron sword"));
+		context.waitTicks(3);
+		context.runOnClient(mc -> SettingsPanelScreen.testStudioListKey(false, false, true));
+		context.waitTicks(4);
+		t.note("gear: Enter on 'iron sword': " + context.computeOnClient(mc -> Studio.testGear(1, null, null)));
+		t.note("gear: " + context.computeOnClient(mc -> Studio.testSearch("HEAD")));
 		t.note("gear: after the middle click: " + context.computeOnClient(mc -> Studio.testGear(1, null, null)));
 		t.note("gear: " + context.computeOnClient(mc -> Studio.testAddItems("")));
 		t.note("gear: " + context.computeOnClient(mc -> Studio.testAddItems("diamond")));
-		context.runOnClient(mc -> Studio.testSearch("", null));
 		t.photo(context, "gear_photo");
 		set(context, 0, "head", "", "chest", "minecraft:elytra", "mainhand", "");
 		set(context, 1, "offhand", "", "mainhand", "minecraft:bow");

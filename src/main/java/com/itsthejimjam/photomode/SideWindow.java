@@ -48,6 +48,7 @@ public final class SideWindow {
 		Runnable press;
 		Runnable press2;
 		Runnable reset;
+		int searchPinned = -1;   // drop-down with a search bar: the first n options always stay on top; -1 = none
 		Runnable letGo;          // button: runs when the mouse button that pressed it comes up (hold buttons)
 		String shown;            // text drawn as the label when it differs from the row's name
 		float height;            // CUSTOM
@@ -83,6 +84,12 @@ public final class SideWindow {
 			this.options = o;
 			this.index = idx;
 			this.pick = pk;
+			return this;
+		}
+
+		/** The open drop-down gets a search bar: typing narrows the list; the first {@code pinned} options always stay. */
+		public Row searchable(int pinned) {
+			this.searchPinned = pinned;
 			return this;
 		}
 
@@ -276,6 +283,13 @@ public final class SideWindow {
 	private boolean resizing;
 	private String dropLabel;      // open drop-down
 	private int dropScroll;
+	private String dropQuery = "";
+	private String[] viewOpts, viewLower;   // the options the filter below was made for (and their lower case)
+	private String viewQ = "";
+	private int[] dropView;                 // option indexes shown (null = all)
+	/** The window whose drop-down has a search bar open (keys go to it). */
+	private static SideWindow typingWin;
+	private static final float BAR = 16.0f;
 	private long lastClickMs;
 	private String lastClickLabel = "";
 	private float lastClickX;
@@ -665,16 +679,30 @@ public final class SideWindow {
 		drop = null;
 		if (dropRow != null) {
 			String[] o = dropRow.options;
-			int n = Math.min(16, o.length);
-			float dh = n * 15.0f + 2.0f;
+			boolean bar = dropRow.searchPinned >= 0;
+			int[] view = bar ? viewOf(dropRow) : null;
+			int total = view == null ? o.length : view.length;
+			int n = Math.min(16, total);
+			float bh = bar ? BAR : 0.0f;
+			float dh = bh + n * 15.0f + 2.0f;
 			float dy0 = dropRowY + dh > sh - 2.0f ? dropRowY - 17.0f - dh : dropRowY;
-			dropScroll = Math.max(0, Math.min(o.length - n, dropScroll));
+			dropScroll = Math.max(0, Math.min(total - n, dropScroll));
 			drop = new float[] {x0 + 6.0f, dy0, x1 - 6.0f, dy0 + dh};
 			Ui.fill(gr, drop[0], drop[1], drop[2], drop[3], 0xF8101014);
 			Ui.frame(gr, drop[0], drop[1], drop[2], drop[3], px, ACCENT);
+			if (bar) {
+				float bx0 = drop[0] + 4.0f, by0 = dy0 + 3.0f, bx1 = drop[2] - 4.0f, by1 = dy0 + BAR - 1.0f;
+				Ui.fill(gr, bx0, by0, bx1, by1, 0xFF24242C);
+				Ui.frame(gr, bx0, by0, bx1, by1, px, 0x5AFFFFFF);
+				if (dropQuery.isEmpty()) {
+					Ui.text(gr, "Search", bx0 + 5.0f, by0 + 0.5f, fs, DIM, false);
+				} else {
+					Ui.text(gr, dropQuery + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : ""), bx0 + 5.0f, by0 + 0.5f, fs, VALUE, false);
+				}
+			}
 			for (int i = 0; i < n; i++) {
-				int oi = dropScroll + i;
-				float iy = dy0 + 1.0f + i * 15.0f;
+				int oi = view == null ? dropScroll + i : view[dropScroll + i];
+				float iy = dy0 + 1.0f + bh + i * 15.0f;
 				boolean head = o[oi].startsWith("--- ");
 				boolean hv = !head && mx >= drop[0] && mx < drop[2] && my >= iy && my < iy + 15.0f;
 				if (hv) {
@@ -719,7 +747,14 @@ public final class SideWindow {
 			String was = dropLabel;
 			dropLabel = null;
 			if (in && button == 0 && dr != null && dr.pick != null) {
-				int oi = dropScroll + (int) ((my - drop[1] - 1.0f) / 15.0f);
+				boolean bar = dr.searchPinned >= 0;
+				if (bar && my < drop[1] + 1.0f + BAR) {
+					dropLabel = was;   // a click on the search bar keeps the list open
+					return 1;
+				}
+				int li = dropScroll + (int) ((my - drop[1] - 1.0f - (bar ? BAR : 0.0f)) / 15.0f);
+				int[] view = bar ? viewOf(dr) : null;
+				int oi = view == null ? li : li >= 0 && li < view.length ? view[li] : -1;
 				if (oi >= 0 && oi < dr.options.length && !dr.options[oi].startsWith("--- ")) {
 					dr.pick.accept(oi);
 					PanelSounds.dialTick(0.5f);
@@ -817,6 +852,8 @@ public final class SideWindow {
 				} else if (mx >= vx0 && r.options != null) {
 					dropLabel = r.label;
 					dropScroll = Math.max(0, r.index - 8);
+					dropQuery = "";
+					typingWin = r.searchPinned >= 0 ? this : null;
 				} else if (mx >= vx0) {
 					r.step.accept(1);
 				}
@@ -1011,6 +1048,106 @@ public final class SideWindow {
 
 	public void closeLists() {
 		dropLabel = null;
+	}
+
+	// ---- the search bar of a drop-down (James 2026-12-18: typing in the open list narrows it; scrolling still works)
+
+	/** A drop-down with a search bar is open: typed keys belong to it. */
+	public static boolean typingInList() {
+		return typingWin != null && typingWin.dropLabel != null;
+	}
+
+	public static SideWindow typingWindow() {
+		return typingInList() ? typingWin : null;
+	}
+
+	/** The options to show for {@code r}'s open list: the first {@code searchPinned} always, then those whose name holds the
+	 *  typed text. Cached for the same options array and text (the owner keeps its array between frames). */
+	private int[] viewOf(Row r) {
+		String q = dropQuery.toLowerCase(java.util.Locale.ROOT);
+		if (q.isEmpty()) {
+			return null;
+		}
+		if (viewOpts != r.options) {
+			viewOpts = r.options;
+			viewLower = new String[r.options.length];
+			for (int i = 0; i < viewLower.length; i++) {
+				viewLower[i] = r.options[i].toLowerCase(java.util.Locale.ROOT);
+			}
+			viewQ = null;
+		}
+		if (!q.equals(viewQ)) {
+			viewQ = q;
+			int[] tmp = new int[viewLower.length];
+			int n = 0;
+			for (int i = 0; i < viewLower.length; i++) {
+				if (i < r.searchPinned || viewLower[i].contains(q)) {
+					tmp[n++] = i;
+				}
+			}
+			dropView = java.util.Arrays.copyOf(tmp, n);
+		}
+		return dropView;
+	}
+
+	private Row dropRowNow() {
+		for (Row r : rows) {
+			if (r.label.equals(dropLabel)) {
+				return r;
+			}
+		}
+		return null;
+	}
+
+	public void listChar(int c) {
+		if (dropQuery.length() < 24 && c >= 32 && c != 127) {
+			dropQuery += (char) c;
+			dropScroll = 0;
+		}
+	}
+
+	/** Backspace edits the text, Esc closes the list, Enter picks the first match (or closes when nothing is typed). */
+	public void listKey(boolean esc, boolean backspace, boolean enter) {
+		if (esc) {
+			dropLabel = null;
+		} else if (backspace) {
+			dropQuery = dropQuery.substring(0, Math.max(0, dropQuery.length() - 1));
+			dropScroll = 0;
+		} else if (enter) {
+			Row r = dropRowNow();
+			int[] v = r == null ? null : viewOf(r);
+			if (r != null && r.pick != null && v != null && v.length > r.searchPinned) {
+				r.pick.accept(v[r.searchPinned]);
+				PanelSounds.dialTick(0.5f);
+			}
+			dropLabel = null;
+		}
+	}
+
+	/** Test: open the list of row {@code label} with text {@code q} typed (as if the player had typed it). */
+	public void testOpenList(String label, String q) {
+		dropLabel = label;
+		dropScroll = 0;
+		dropQuery = "";
+		Row r = dropRowNow();
+		typingWin = r != null && r.searchPinned >= 0 ? this : null;
+		for (int i = 0; i < q.length(); i++) {
+			listChar(q.charAt(i));
+		}
+	}
+
+	/** Test: how many options the open list shows (pinned ones included), or -1 when none is open. */
+	public int testListCount() {
+		Row r = dropRowNow();
+		if (r == null) {
+			return -1;
+		}
+		int[] v = r.searchPinned >= 0 ? viewOf(r) : null;
+		return v == null ? r.options.length : v.length;
+	}
+
+	public void testListKey(boolean esc, boolean backspace, boolean enter) {
+		listKey(esc, backspace, enter);
 	}
 
 	public boolean listOpen() {
