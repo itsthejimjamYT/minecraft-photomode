@@ -1038,3 +1038,18 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
 - Test tools: `PM_STUTTER=1` part (StutterSteps: BEFORE rows switch the old way back on, `Histogram.testOldWay` +
   `CommandEncoder.testAtOnce`), `PM_PROFILE=1` = a 1 ms stack sampler of the render thread in the no-readings phase,
   `PM_OLDHIST=1` = a whole run with the old reading.
+
+## 2026-12-18 evening: James's hand-test fixes (five helpers, merged; multiversion, nothing pushed)
+- Merged fix-gear (search inside the open drop-down, hands offer every item), fix-pose (held items follow the elbow,
+  armor / elytra follow poses and joint edits), fix-lights (Characters Only before 26.2; no mask under a shader pack =
+  light everything; softer character edges under a pack), fix-misc (rain 100 %, double-exposure live blend preview,
+  Editor rows clipped before 1.21.6), fix-stutter (histogram reading no longer stalls the frame). Details in the
+  sections above, written by each helper.
+- After the stutter merge: the full legacy class name in a `//? if` comment broke Stonecutter on 1.21.8 .. 1.21.11
+  ("Ambiguous replacement"): write legacy classes as `com.mojang.blaze3d.textures.X` (forward-replaced before 1.21.5).
+- All 36 build (checkall 36 x "0 problems | jar: ok"). **James asked for all 36 jars untested** (usage at 92 % of the
+  week; he tests himself): copied to `E:\Minecraft\Photomode` and to his six Modrinth profiles (`E:\Minecraft\profiles\
+  Photomode <loader> <version>`, made from `.mrpack` files in `E:\Minecraft\Photomode\Profiles`). NO suite was run on
+  the merged code: the helpers each tested only their own branch.
+- **Next:** wait for James's bug reports. Do not run test suites unless he asks (save usage). Open: capes before
+  1.21.2 don't follow torso edits; halo beside characters under a pack only partly fixed; 1.16.5 / 1.12.2 not started.
