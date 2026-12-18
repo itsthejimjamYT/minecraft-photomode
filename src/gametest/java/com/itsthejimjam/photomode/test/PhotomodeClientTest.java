@@ -83,14 +83,15 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				note("scene: the sky light never reached the floor and the wall (pictures will be dark)");
 			}
 
-			LOG.info("[pmtest-setup] graphics card: {}", context.computeOnClient(mc -> {
+			String gpu = context.<String, RuntimeException>computeOnClient(mc -> {
 				try {
 					return org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_RENDERER) + " / "
 							+ org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_VERSION);
 				} catch (Throwable e) {
 					return "not read: " + e;
 				}
-			}));
+			});
+			LOG.info("[pmtest-setup] graphics card: " + gpu);
 			note("shader pack active: " + context.computeOnClient(
 					mc -> com.itsthejimjam.photomode.ShaderPackCompat.shaderPackActive()));
 
