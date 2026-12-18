@@ -898,3 +898,17 @@ Replaces what the sections above say about the SPEED button, "Play it all in", t
   - Fabric 1.21.4 Iris LOOK / full are old runs. 1.16.5 / 1.12.2: not started (1.16.5 first look in porting-notes).
 - **Test flakes, unsolved:** sky light never arriving (about 1 run in 3; such a run is not a pass); Forge 1.20.1 MP
   login hang (test's in-process server only).
+
+## 2026-12-18 early morning (multiversion 79a75c9; nothing pushed)
+- **Middle click resets every side-window option** (James: "any menu option ... not just gear"): 28 choice / check
+  rows got `.reset` (Lights, Studio, Editor, Effects, Backdrop, Time). Test `PM_MIDDLE=1` (`SideWindow.testMiddleAll`):
+  lights / hold daytime / mask rows changed, then reset to their defaults: VERIFIED on 26.2-fabric.
+- **NeoForge 21.11+ with Iris in dev runs:** `ValidationGpuDevice` (NeoForgeClientConfig.enableB3DValidationLayer,
+  default on outside production) makes Iris crash at start (cast to GlDevice). `runClientGameTest` now writes
+  `enableB3DValidationLayer = false` to `config/neoforge-client.toml` when an iris jar is in the run folder. Players
+  are not affected (production = off).
+- **Passed today:** NeoForge 1.21.1 all parts; Forge 26.4 all parts; NeoForge Iris FOCUS / SCENE / full on 26.2,
+  26.3, 1.21.11, 26.1.2; Fabric 1.21.8 plain (all parts). Jar folder: 22 jars from 79a75c9 (Forge 26.4 added).
+- **Open:** Fabric 1.21.8 Iris FOCUS (sky-light flake: rerun), then queue `_scratch/day18b.sh`: NeoForge / Forge
+  1.21.10, 1.21.8, 1.21.4 all parts; Fabric 1.21.4 Iris LOOK / full. Then Fabric 1.20.6 / 1.20.4 reruns, 1.19.2 /
+  1.18.2 shaders, Forge 1.18.2 FB / TAKE.
