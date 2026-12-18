@@ -112,7 +112,7 @@ final class StutterSteps {
 		context.runOnClient(mc -> {
 			Histogram.testOldWay = on;
 			//? if <1.21.5
-			/*com.itsthejimjam.photomode.legacy.CommandEncoder.testAtOnce = on;*/
+			/*com.mojang.blaze3d.textures.CommandEncoder.testAtOnce = on;*/
 		});
 		context.waitTicks(15);
 	}
@@ -123,7 +123,7 @@ final class StutterSteps {
 			Histogram.testCallNs = 0;
 			Histogram.testComputeNs = 0;
 			//? if <1.21.5
-			/*com.itsthejimjam.photomode.legacy.CommandEncoder.testDone = com.itsthejimjam.photomode.legacy.CommandEncoder.testWaited = 0;*/
+			/*com.mojang.blaze3d.textures.CommandEncoder.testDone = com.mojang.blaze3d.textures.CommandEncoder.testWaited = 0;*/
 			FreeCam.testStampN = 0;
 			FreeCam.testStamps = new double[4 * 4000];
 		});
@@ -138,7 +138,7 @@ final class StutterSteps {
 					Histogram.testSamples, Histogram.testCallNs / 1e6 / Math.max(1, Histogram.testSamples),
 					Histogram.testComputeNs / 1e6 / Math.max(1, Histogram.testSamples), GpuTimer.ms())
 					//? if <1.21.5
-					/*+ String.format(Locale.ROOT, "; copies finished %d, %.1f frames later on average", com.itsthejimjam.photomode.legacy.CommandEncoder.testDone, com.itsthejimjam.photomode.legacy.CommandEncoder.testWaited / (double) Math.max(1, com.itsthejimjam.photomode.legacy.CommandEncoder.testDone))*/
+					/*+ String.format(Locale.ROOT, "; copies finished %d, %.1f frames later on average", com.mojang.blaze3d.textures.CommandEncoder.testDone, com.mojang.blaze3d.textures.CommandEncoder.testWaited / (double) Math.max(1, com.mojang.blaze3d.textures.CommandEncoder.testDone))*/
 					;
 		});
 		t.note("stutter: " + what + ": " + s);

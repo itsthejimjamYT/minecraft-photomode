@@ -60,7 +60,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			context.runOnClient(mc -> {
 				com.itsthejimjam.photomode.Histogram.testOldWay = true;
 				//? if <1.21.5
-				/*com.itsthejimjam.photomode.legacy.CommandEncoder.testAtOnce = true;*/
+				/*com.mojang.blaze3d.textures.CommandEncoder.testAtOnce = true;*/
 			});
 		}
 
