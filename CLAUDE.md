@@ -960,7 +960,8 @@ Replaces what the sections above say about the SPEED button, "Play it all in", t
 - NeoForge 1.21.1 "low fps overall": in the tests it runs as fast as 1.21.4 (89-91 fps Iris at 3840x1606 after the fix);
   his lower number is not explained by anything measured here.
 - Unchanged checks after the fix: FOCUS (4.17 / 25.80 on 1.21.4-fabric, 1.20.1-forge, 26.2-fabric), EXPO (same settle
-  steps as before on 1.20.1-forge and 26.2-fabric), TAKE on 1.21.4-fabric.
+  steps as before on 1.20.1-forge and 26.2-fabric; 1.21.4-fabric old vs new reading in one build: identical but one
+  meter value 0.01 apart), TAKE on 1.21.4-fabric.
 - Test tools: `PM_STUTTER=1` part (StutterSteps: BEFORE rows switch the old way back on, `Histogram.testOldWay` +
   `CommandEncoder.testAtOnce`), `PM_PROFILE=1` = a 1 ms stack sampler of the render thread in the no-readings phase,
   `PM_OLDHIST=1` = a whole run with the old reading.
