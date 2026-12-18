@@ -91,6 +91,13 @@ public final class LightParams {
 		b.putVec4(usable ? proj.m20() : 0.0f, CharMask.view() != null ? 1.0f : 0.0f, Lights.ambient(),
 				usable ? proj.m21() : 0.0f);
 
+		// Lights > LIGHTS only where the characters can be told apart (CharMask); elsewhere (a shader pack: the row is
+		// hidden there) every light lights everything. Before, a light set to Characters Only lit nothing under a
+		// shader pack and Scene Only lit the characters too (James 2026-12-18).
+		boolean maskOn = CharMask.view() != null;
+		// w of the last weather row: 1 = soften the lights' edges, where the picture's outlines and the depth's may
+		// not agree (a shader pack's temporal anti-aliasing)
+		float softEdges = ShaderPackCompat.shaderPackActive() ? 1.0f : 0.0f;
 		Vec3 cp = usable ? McWorld.camPos(cam) : Vec3.ZERO;
 		Vector3fc fwd = usable ? McWorld.camForward(cam) : null;
 		Vector3fc up = usable ? McWorld.camUp(cam) : null;
@@ -123,7 +130,7 @@ public final class LightParams {
 			b.putVec4(vx, vy, vz, l.radius);
 			// w: 1 = spot, plus 2 x LIGHTS (Characters Only 3, Scene Only 5)
 			b.putVec4(col[0] * l.power * POWER_GAIN, col[1] * l.power * POWER_GAIN, col[2] * l.power * POWER_GAIN,
-					1.0f + 2.0f * l.affect);
+					1.0f + 2.0f * (maskOn ? l.affect : 0));
 			b.putVec4(ax, ay, az, cosOuter);
 			b.putVec4(cosInner, l.shadow ? 1.0f : 0.0f, l.diffuse, l.spec ? 1.0f : 0.0f);
 		}
@@ -155,10 +162,10 @@ public final class LightParams {
 		b.putVec4(TimeWeather.clouds, TimeWeather.clock(), TimeWeather.boltAngle, wx ? 1.0f : 0.0f);
 		if (usable) {
 			b.putVec4(-left.y(), up.y(), fwd.y(), 0.0f);
-			b.putVec4(-left.x(), up.x(), fwd.x(), 0.0f);
+			b.putVec4(-left.x(), up.x(), fwd.x(), softEdges);
 		} else {
 			b.putVec4(0.0f, 0.0f, 0.0f, 0.0f);
-			b.putVec4(0.0f, 0.0f, 0.0f, 0.0f);
+			b.putVec4(0.0f, 0.0f, 0.0f, softEdges);
 		}
 		SCRATCH.rewind();
 

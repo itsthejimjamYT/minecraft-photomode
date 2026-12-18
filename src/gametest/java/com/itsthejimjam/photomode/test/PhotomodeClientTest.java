@@ -565,6 +565,66 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 					com.itsthejimjam.photomode.Lights.clear();
 					com.itsthejimjam.photomode.Lights.setAmbient(1.0f);
 				});
+				// a character in front of leaves, a spot on him, Scene Darken 95 % (James 2026-12-18: the leaves showed
+				// through the lit character's edges)
+				world.getServer().runCommand("fill 30 200 10 52 205 10 minecraft:air");
+				world.getServer().runCommand("fill 30 199 -4 52 199 20 minecraft:grass_block");
+				world.getServer().runCommand("fill 30 200 13 52 208 14 minecraft:oak_leaves[persistent=true]");
+				world.getServer().runCommand("kill @e[type=minecraft:husk]");
+				context.runOnClient(mc -> {
+					FilterSession.setApertureIndex(0);
+					com.itsthejimjam.photomode.Studio.addSelf();
+				});
+				context.waitTicks(30);
+				context.runOnClient(mc -> {
+					var c = com.itsthejimjam.photomode.Studio.get(com.itsthejimjam.photomode.Studio.count() - 1);
+					c.x = 40.5;
+					c.y = 200.0;
+					c.z = 6.0;
+					c.yaw = 180.0f;
+					if (com.itsthejimjam.photomode.Studio.count() > 1) {   // your own character too (the real one, moved in the picture)
+						var me = com.itsthejimjam.photomode.Studio.get(0);
+						me.x = 42.3;
+						me.y = 200.0;
+						me.z = 7.0;
+						me.yaw = 200.0f;
+					}
+					com.itsthejimjam.photomode.FreeCam.goTo(40.5, 201.3, 0.5, 0.0f, 0.0f, 0.0f);
+					FilterSession.setFocus(0.5f, 0.5f);
+				});
+				context.waitTicks(40);
+				context.runOnClient(mc -> FilterSession.setDofIndex(0));
+				context.waitTicks(10);
+				photo(context, "edge_plain");
+				context.runOnClient(mc -> {
+					com.itsthejimjam.photomode.Lights.Light l = com.itsthejimjam.photomode.Lights.addAt(39.0, 202.2, 3.5, 0.0f, 0.0f);
+					l.aimAt(40.5, 201.0, 6.0);
+					l.coneDeg = 40.0f;
+					l.power = 6.0f;
+					l.radius = 4.0f;
+					com.itsthejimjam.photomode.Lights.setAmbient(0.05f);
+				});
+				context.waitTicks(10);
+				String[] etags = {"edge_both", "edge_chars", "edge_scene"};
+				for (int k = 0; k < 3; k++) {
+					int kk = k;
+					context.runOnClient(mc -> com.itsthejimjam.photomode.Lights.get(0).affect = kk);
+					context.waitTicks(10);
+					photo(context, etags[k]);
+				}
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Lights.get(0).affect = 0);
+				shot(context, "edge_both_screen");
+				context.runOnClient(mc -> FilterSession.setDofIndex(1));
+				context.waitTicks(10);
+				photo(context, "edge_both_dof");
+				shot(context, "edge_both_dof_screen");
+				context.runOnClient(mc -> com.itsthejimjam.photomode.Lights.get(0).affect = 1);
+				context.waitTicks(10);
+				photo(context, "edge_chars_dof");
+				context.runOnClient(mc -> {
+					com.itsthejimjam.photomode.Lights.clear();
+					com.itsthejimjam.photomode.Lights.setAmbient(1.0f);
+				});
 				return;
 			}
 			// PM_STUDIOX=1: hide switches, item Type, Idle Animation held
