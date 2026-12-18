@@ -280,15 +280,17 @@ vec3 precipitation(vec3 lit, float z, vec2 uv, vec2 res, float rain, float snow,
         float pxM = depthAt * pxAt1;
         float fade = (1.0 - 0.06 * float(k)) * steep;
         if (rain > 0.001) {
-            float cw = 0.20 + 0.025 * d;
+            float cw = (0.20 + 0.025 * d) * mix(1.0, 0.5, rain);   // heavier rain = more streaks side by side
             float a = (phi * d + wind * 0.55 * h) / cw + seed * 3.7 + float(k) * 19.3;
             float col = floor(a);
             float r1 = hash2(vec2(col, float(k) * 7.0 + seed));
             float r2 = hash2(vec2(col + 17.0, float(k) * 3.0 - seed));
-            float period = mix(1.6, 0.45, rain) * (0.6 + 0.8 * r1);
+            // a streak is 0.35 long: the shortest period (1.1 * 0.6 = 0.66) always leaves a gap after it, so even at 100 % the
+            // drops stay separate streaks and do not join into one long line (James 2026-12-18)
+            float period = mix(1.6, 1.1, rain) * (0.6 + 0.8 * r1);
             float v = (h + clock * 9.0 + r1 * 41.0) / period;
             float cell = floor(v);
-            if (hash2(vec2(col * 1.3 + cell, float(k) + seed * 2.0)) < 0.45 + 0.55 * rain) {
+            if (hash2(vec2(col * 1.3 + cell, float(k) + seed * 2.0)) < 0.45 + 0.40 * rain) {
                 float xm = (fract(a) - 0.5 - (r2 - 0.5) * 0.6) * cw;
                 float ym = fract(v) * period;
                 float len = 0.35;
@@ -296,7 +298,7 @@ vec3 precipitation(vec3 lit, float z, vec2 uv, vec2 res, float rain, float snow,
                 float across = smoothstep(wm, 0.0, abs(xm));
                 float along = smoothstep(0.0, 0.05, ym) * smoothstep(len, len * 0.6, ym);
                 float thin = clamp(0.004 / pxM, 0.65, 1.0);
-                float al = across * along * thin * 0.55 * fade;
+                float al = across * along * thin * mix(0.55, 0.7, rain) * fade;
                 lit = mix(lit, dropCol, al);
             }
         }

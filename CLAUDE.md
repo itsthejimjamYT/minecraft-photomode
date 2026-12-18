@@ -987,3 +987,23 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
 - Not run: Iris / Oculus with POSE, 1.21.8 / 1.21.10+ / 26.x other than 26.2 (1.21.8 shares 1.21.4's code; 1.21.9+
   share 26.2's), the cape before 1.21.2, other mods' armour models (Forge's armour model hook gives its own model:
   copyPropertiesTo is still called, so it should behave the same; not checked).
+## Three hand-found bugs (James 2026-12-18; branch fix-misc)
+- **Rain 100 % was one long static line:** `precipitation()` in `shaders/include/lights.glsl`: at rain 1.0 the period of a drop
+  (0.45 x 0.6..1.4) was shorter than the streak (0.35 long) and every cell got a drop, so the streaks of a column joined
+  into a continuous line (moving or not). Now the shortest period always leaves a gap (period 1.1 x 0.6..1.4 at 100 %),
+  at most 85 % of the cells hold a drop, and heavier rain has narrower columns (more streaks side by side) and a
+  stronger streak. Look numbers are ESTIMATE. Test `PM_WEATHER=1`: `wx_rain_w0` (100 %, no wind, time running),
+  `wx_rain_w0_frozen`, `wx_rain_50`, `wx_rain` (before / after pictures looked at, 26.2).
+- **Double exposure preview follows Exposure Blend / Second Shot:** the old preview was a plain alpha overlay (every blend
+  looked the same). Now the first shot goes into a fixed texture (`textures/effect/double_first.png`, 1920x1080, input
+  `DoubleFirst` of the last pass `post/blit` in all four chains; filled by `DoubleGhost.shaderValue()` from
+  `Editor.apply`) and `blit.fsh` blends the live picture with it by the same four blends as `PhotoCapture.blend`
+  (`E2.w` = 0 off, else blend + 1 + Second Shot step / 10). Off while a photo is taken (`wantsBigFrame`), so the second
+  shot is not blended twice. Test `PM_DOUBLE=1`: `dx_live<mode>_bal4 / _bal8` (live view) next to `dx_double<mode>` (saved):
+  Screen, Lighten, Darken differ by 0.4..0.6 of 255 from the saved photo; Even by ~15 only because the photo's auto
+  exposure had not settled (the second shot read 106 against 80 live; inverting the Even blend of the live picture gives
+  80.8, equal to the settled photo 79.5 of the other modes).
+- **Editor Tone Curve empty until scrolled (1.18.2 and every version before 1.21.6):** a row cut by the window's bottom
+  edge is drawn inside a scissor; before 1.21.6 the game's scissor takes GUI coordinates and ignores the units transform
+  of `Ui.begin`, so the rectangle (in units) clipped everything away. `Ui.scissor` converts (x k) before 1.21.6.
+  Test `PM_EDITOR=1`: `ed0_plain` right after opening the tab.

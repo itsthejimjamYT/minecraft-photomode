@@ -740,7 +740,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 					com.itsthejimjam.photomode.FreeCam.goTo(-2.5, 202.6, -3.0, 25.0f, -2.0f, 0.0f);
 				});
 				context.waitTicks(60);
-				String[] names = {"none", "fog", "fog_tint", "rain", "snow", "storm", "lightning", "bolt_m", "bolt_0", "bolt_p"};
+				String[] names = {"none", "fog", "fog_tint", "rain", "rain_w0", "rain_w0_frozen", "rain_50", "snow", "storm", "lightning", "bolt_m", "bolt_0", "bolt_p"};
 				for (String n : names) {
 					context.runOnClient(mc -> {
 						com.itsthejimjam.photomode.TimeWeather.clearWeather();
@@ -754,6 +754,14 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 							case "rain" -> {
 								com.itsthejimjam.photomode.TimeWeather.rain = 1.0f;
 								com.itsthejimjam.photomode.TimeWeather.wind = 0.4f;
+							}
+							case "rain_w0", "rain_w0_frozen" -> {   // 100 % with no wind, time running / frozen (James 2026-12-18: 100 % rain became static lines)
+								com.itsthejimjam.photomode.TimeWeather.rain = 1.0f;
+								com.itsthejimjam.photomode.FreeCam.setWorldFrozen(n.endsWith("frozen"));
+							}
+							case "rain_50" -> {
+								com.itsthejimjam.photomode.TimeWeather.rain = 0.5f;
+								com.itsthejimjam.photomode.FreeCam.setWorldFrozen(false);
 							}
 							case "snow" -> com.itsthejimjam.photomode.TimeWeather.snow = 1.0f;
 							case "storm" -> com.itsthejimjam.photomode.TimeWeather.clouds = 0.8f;
@@ -916,7 +924,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				}
 				java.io.File parts = outDir.toFile();
 				context.runOnClient(mc -> PhotoCapture.doublePartsDir = parts);
-				for (int mode : new int[] {0, 1}) {
+				for (int mode : new int[] {0, 1, 2, 3}) {
 					context.runOnClient(mc -> {
 						PhotoCapture.doubleBlend = mode;
 						PhotoCapture.doubleBalance = 4;
@@ -933,10 +941,31 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 							}
 							note("double " + mode + ": " + context.computeOnClient(mc -> PhotoCapture.doubleLabel()));
 						} else {
+							// the live view with the first shot blended in by this blend (James 2026-12-18), two shares
+							context.waitTicks(60);   // the auto exposure settles before the live picture and the photo are compared
+							shot(context, "dx_live" + mode + "_bal4");
+							context.runOnClient(mc -> PhotoCapture.doubleBalance = 8);
+							context.waitTicks(4);
+							shot(context, "dx_live" + mode + "_bal8");
+							context.runOnClient(mc -> PhotoCapture.doubleBalance = 4);
+							context.waitTicks(4);
 							photo(context, "dx_double" + mode);
+							try {   // keep this mode's two shots (the parts files are overwritten by the next mode)
+								for (String part : new String[] {"dx_part1", "dx_part2"}) {
+									java.nio.file.Files.copy(outDir.resolve(part + ".png"), outDir.resolve(part + "_m" + mode + ".png"),
+											java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+								}
+							} catch (java.io.IOException e) {
+								note("double parts not copied: " + e);
+							}
 						}
 					}
 				}
+				return;
+			}
+			// PM_EDITOR=1: only the Editor tab (its Tone Curve section must be drawn when the tab opens)
+			if (System.getenv("PM_EDITOR") != null) {
+				EditorSteps.run(context, world, this);
 				return;
 			}
 			// PM_MIDDLE=1: a middle click on every row of the side windows puts it back to its default (James 2026-12-18)

@@ -1,35 +1,56 @@
 package com.itsthejimjam.photomode;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.textures.GpuTexture;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
 /**
  * Double exposure, between the two shots (James 2026-12-16: "show a preview of the combined result before the
- * second, so settings / exposure type can be changed first"): the first exposure is laid over the live view as a
- * camera's live view does it, at the strength the second shot leaves it (Second Shot share), so the framing and the
- * balance can be judged and changed before the shutter. It is a picture over the view, not the saved blend: Even
- * mixes in linear light and Screen / Lighten / Darken work differently from a plain overlay.
+ * second, so settings / exposure type can be changed first"; 2026-12-18: the preview must follow the Exposure Blend
+ * setting). The first exposure goes into a fixed-size texture (textures/effect/double_first.png, an input of the last
+ * pass of the effect chains) and blit.fsh blends the live picture with it by the chosen blend and Second Shot share,
+ * the same four blends as the saved photo ({@code PhotoCapture.blend}). Off while a photo is being taken, so the
+ * second shot itself is not blended twice.
  */
 public final class DoubleGhost {
 	private DoubleGhost() {
 	}
 
-	private static final Identifier ID = Photomode.id("double_first");
-	private static boolean made;
-	private static int w, h;
+	private static final Identifier ID = Photomode.id("textures/effect/double_first.png");
+	private static final int W = 1920, H = 1080;
+	/** The first shot stretched to the texture's size; kept while the double exposure lasts (for a texture reload). */
+	private static NativeImage scaled;
+	private static boolean dirty;
+	private static GpuTexture uploadedTo;
 
-	/** On the render thread: keep a copy of the first exposure for the overlay. */
+	/** On the render thread: keep a copy of the first exposure for the preview. */
 	static void set(NativeImage first) {
 		clear();
 		try {
-			NativeImage copy = new NativeImage(first.getWidth(), first.getHeight(), false);
-			copy.copyFrom(first);
-			w = copy.getWidth();
-			h = copy.getHeight();
-			Mc.addTexture(ID, "photomode double exposure first shot", copy, false);
-			made = true;
+			int sw = first.getWidth(), sh = first.getHeight();
+			NativeImage out = new NativeImage(W, H, false);
+			// each texel = the mean of a few samples of the source cell it covers
+			int nx = Math.max(1, Math.min(4, sw / W + 1)), ny = Math.max(1, Math.min(4, sh / H + 1));
+			for (int y = 0; y < H; y++) {
+				for (int x = 0; x < W; x++) {
+					int r = 0, g = 0, b = 0;
+					for (int j = 0; j < ny; j++) {
+						int sy = Math.min(sh - 1, (int) ((y + (j + 0.5f) / ny) * sh / H));
+						for (int i = 0; i < nx; i++) {
+							int sx = Math.min(sw - 1, (int) ((x + (i + 0.5f) / nx) * sw / W));
+							int p = Mc.pixel(first, sx, sy);
+							r += p & 0xFF;
+							g += (p >> 8) & 0xFF;
+							b += (p >> 16) & 0xFF;
+						}
+					}
+					int n = nx * ny;
+					Mc.setPixel(out, x, y, 0xFF000000 | (b / n) << 16 | (g / n) << 8 | (r / n));
+				}
+			}
+			scaled = out;
+			dirty = true;
 		} catch (Throwable t) {
 			Photomode.LOGGER.warn("[Photomode] double exposure: first shot not shown over the view: {}", t.toString());
 			clear();
@@ -37,27 +58,36 @@ public final class DoubleGhost {
 	}
 
 	static void clear() {
-		if (made) {
-			Mc.dropTexture(ID);
-			made = false;
+		if (scaled != null) {
+			scaled.close();
+			scaled = null;
 		}
+		dirty = false;
 	}
 
+	/** True while the live picture is blended with the first shot (not while a photo is being taken). */
 	public static boolean shown() {
-		return made && PhotoCapture.doubleOn();
+		return scaled != null && PhotoCapture.doubleOn() && !PhotoCapture.wantsBigFrame();
 	}
 
-	/** Over the framed picture fx0..fx1, fy0..fy1 (menu units). */
-	public static void draw(GuiGraphicsExtractor gr, float fx0, float fy0, float fx1, float fy1) {
-		if (!shown()) {
-			return;
+	/** Each frame, from Editor.apply: put the first shot into the texture; the value for the shader's E2.w
+	 *  (0 = no preview, else blend mode + 1 + Second Shot step / 10). */
+	static float shaderValue() {
+		if (scaled == null) {
+			return 0.0f;
 		}
-		float share = Math.max(0.0f, Math.min(1.0f, (PhotoCapture.doubleBalance + 1) / 10.0f));
-		int alpha = Math.round((1.0f - share) * 255.0f);
-		Ui.push(gr);
-		Ui.translate(gr, fx0, fy0);
-		Ui.scale(gr, (fx1 - fx0) / 1000.0f, (fy1 - fy0) / 1000.0f);
-		Ui.blit(gr, ID, 0, 0, 0.0f, 0.0f, 1000, 1000, w, h, w, h, alpha << 24 | 0xFFFFFF);
-		Ui.pop(gr);
+		GpuTexture gpu = Mc.fileTexture(ID);
+		if (gpu == null) {
+			return 0.0f;
+		}
+		if (dirty || gpu != uploadedTo) {
+			Mc.upload(gpu, scaled);
+			uploadedTo = gpu;
+			dirty = false;
+		}
+		if (!shown()) {
+			return 0.0f;
+		}
+		return PhotoCapture.doubleBlend + 1 + Mc.clamp(PhotoCapture.doubleBalance, 0, 9) / 10.0f;
 	}
 }

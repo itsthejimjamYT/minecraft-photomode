@@ -707,6 +707,13 @@
                     "width": 1024,
                     "height": 160,
                     "bilinear": true
+                },
+                {
+                    "sampler_name": "DoubleFirst",
+                    "location": "photomode:double_first",
+                    "width": 1920,
+                    "height": 1080,
+                    "bilinear": true
                 }
             ],
             "output": "photomode:photo16",
