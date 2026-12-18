@@ -56,6 +56,7 @@ public abstract class FreeCamCameraMixin {
 				this.setRotation((float) test[3], (float) test[4]);
 				this.detached = true;
 			}
+			com.itsthejimjam.photomode.FreeCam.testStamp(this.position.x, this.position.y, this.position.z);
 			return;
 		}
 		Vec3 eye = this.position;
@@ -92,5 +93,6 @@ public abstract class FreeCamCameraMixin {
 		double hx = head != null ? head[0] : eye.x, hy = head != null ? head[1] : eye.y, hz = head != null ? head[2] : eye.z;
 		double dx = FreeCam.x() - hx, dy = FreeCam.y() - hy, dz = FreeCam.z() - hz;
 		this.detached = this.detached || dx * dx + dy * dy + dz * dz > 0.75 * 0.75;
+		FreeCam.testStamp(FreeCam.x(), FreeCam.y(), FreeCam.z());
 	}
 }

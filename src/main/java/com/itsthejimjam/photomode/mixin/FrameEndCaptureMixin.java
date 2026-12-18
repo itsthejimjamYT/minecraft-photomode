@@ -29,6 +29,8 @@ public class FrameEndCaptureMixin {
 	//?} else
 	/*@Inject(method = "runTick(Z)V", at = @At("HEAD"))*/
 	private void photomode$frameStart(boolean advanceGameTime, CallbackInfo ci) {
+		//? if <1.21.5
+		/*com.itsthejimjam.photomode.legacy.CommandEncoder.poll();*/
 		Mc.matchSize();
 		PhotoCapture.beginFrame();
 	}

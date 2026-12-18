@@ -55,6 +55,14 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 
 		// the folder is kept in the mod's settings, so without this it depended on which part ran before
 		context.runOnClient(mc -> PhotoCapture.setSaveDir(outDir.toFile()));
+		// PM_OLDHIST=1: the histogram / meter read as before 2026-12-18, to compare a part's numbers
+		if (System.getenv("PM_OLDHIST") != null) {
+			context.runOnClient(mc -> {
+				com.itsthejimjam.photomode.Histogram.testOldWay = true;
+				//? if <1.21.5
+				/*com.itsthejimjam.photomode.legacy.CommandEncoder.testAtOnce = true;*/
+			});
+		}
 
 		// PM_MP=1: gameplay takes on a server
 		if (System.getenv("PM_MP") != null) {
@@ -97,6 +105,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 
 			// 1. the plain game picture, photo mode off
 			shot(context, "0_plain");
+			// PM_STUTTER=1: frame times and camera steps while flying and while a replay plays
+			if (System.getenv("PM_STUTTER") != null) {
+				StutterSteps.run(context, world, this);
+				return;
+			}
 
 			// PM_RESIZE=plain: the window's size jumps 60 times, photo mode never opened; =photo: with photo mode
 			// closed right before half of the jumps (a Vulkan device loss on 26.2 came at such a jump)
