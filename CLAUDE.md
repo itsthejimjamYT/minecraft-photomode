@@ -912,3 +912,21 @@ Replaces what the sections above say about the SPEED button, "Play it all in", t
 - **Open:** Fabric 1.21.8 Iris FOCUS (sky-light flake: rerun), then queue `_scratch/day18b.sh`: NeoForge / Forge
   1.21.10, 1.21.8, 1.21.4 all parts; Fabric 1.21.4 Iris LOOK / full. Then Fabric 1.20.6 / 1.20.4 reruns, 1.19.2 /
   1.18.2 shaders, Forge 1.18.2 FB / TAKE.
+
+## 2026-12-18 morning, second part (multiversion 05d7a10; nothing pushed)
+- **Passed (all parts, plain; shaders where a shader mod exists):** NeoForge + Forge 1.21.10 / 1.21.8 / 1.21.4, Fabric
+  1.21.8, Fabric + NeoForge 1.20.6 / 1.20.4, NeoForge Iris on 1.21.10 / 1.21.8 / 1.21.4 (Iris + Sodium from Modrinth,
+  sha512 checked, in `_scratch/pm_iris/<v>-neoforge`). Jar folder: 32 jars, all from 05d7a10 (copied 09:58).
+- Known harmless now also: day_7 / day_9 sky colour of the game version (1.21.8 and older are yellower at sunrise);
+  "picture #4" pairs shifted by a `_2` file name (two photos in one second); GEAR has 7 more lines than the base
+  (search / middle click / Add Items checks added after the base was made).
+- **Shader clock on old Iris / Oculus (1.6, game 1.18.2 / 1.19.2) FIXED:** their Timer is
+  `net.coderbot.iris.uniforms.SystemTimeUniforms$Timer` (same fields); ShaderClockMixin now targets both names. Freeze
+  Time held no shader animation there before. VERIFIED: FOCUS shader clock lines on Fabric 1.19.2 and Forge 1.18.2.
+- **Forge 1.18.2 ran at 12..13 fps in tests (photo mode off too): test-only.** Forge 40 never saves options.txt (its
+  shutdown fails first), so every run had vsync on, and vsync in the hidden window waits ~80 ms a frame (stack samples:
+  render thread in glfwSwapBuffers, ~10 % CPU). Vsync off = 383 fps. build.forge-legacy writes `enableVsync:false`,
+  `maxFps:120` into a new run folder's options.txt. Forge 1.18.2 FB now matches Fabric 1.18.2.
+- Tests log the GL renderer at start (`[pmtest-setup] graphics card:`): RTX 5070 in every run checked.
+- **Running:** `_scratch/day18f.sh` = 1.19.2 / 1.18.2 Fabric + Forge all parts, then shaders. Then 26.2 Iris FOCUS
+  once to see the two-target ShaderClockMixin still holds on new Iris. Then 1.16.5 / 1.12.2 (not started).
