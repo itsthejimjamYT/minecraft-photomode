@@ -97,6 +97,7 @@ public final class Studio {
 		final Map<String, float[]> joints = new LinkedHashMap<>();
 		List<String> jointNames;   // from the game's model, the first time it is drawn
 		ModelPart mainRoot;
+		Matrix4f bodyCarry;   // how the edits moved the body of its own model (Rig.apply), for an elytra
 		final Map<String, double[]> jointPos = new LinkedHashMap<>();
 		final Map<String, Rig.Info> info = new LinkedHashMap<>();   // world place of each joint, last frame
 		String pose = "Default";
@@ -1408,9 +1409,30 @@ public final class Studio {
 	private static Object drawState;
 	private static Model drawMain;
 
+	private static net.minecraft.client.model.geom.PartPose[] drawMainPose;
+
+	/^* From StudioTagMixin, right after the game set the character's own model up (before the joint edits go on). ^/
 	public static void drawing(Object state, Model main) {
 		drawState = state;
 		drawMain = main;
+		drawMainPose = null;
+		if (main instanceof net.minecraft.client.model.HumanoidModel<?> h && state != null && TAGS.containsKey(state)) {
+			drawMainPose = new net.minecraft.client.model.geom.PartPose[] {h.head.storePose(), h.hat.storePose(),
+					h.body.storePose(), h.rightArm.storePose(), h.leftArm.storePose(), h.rightLeg.storePose(),
+					h.leftLeg.storePose()};
+		}
+	}
+
+	/^* From StudioCopyMixin: the armour copied the character's model with its edits on; it gets the game's own set-up
+	 *  back, and its own edits once as it is drawn (layerIn). ^/
+	public static void copied(net.minecraft.client.model.HumanoidModel<?> from, net.minecraft.client.model.HumanoidModel<?> to) {
+		if (from != drawMain || drawMainPose == null || to == from) {
+			return;
+		}
+		ModelPart[] parts = {to.head, to.hat, to.body, to.rightArm, to.leftArm, to.rightLeg, to.leftLeg};
+		for (int i = 0; i < parts.length; i++) {
+			parts[i].loadPose(drawMainPose[i]);
+		}
 	}
 
 	/^* A model is about to be drawn: its joints as they were, or null when nothing was changed. ^/
@@ -1478,8 +1500,12 @@ public final class Studio {
 					.rotateY((float) Math.toRadians(180.0f - s.bodyRot)).scale(s.scale).scale(-1.0f, -1.0f, 1.0f)
 					.translate(0.0f, -1.501f, 0.0f);
 		}
-		Rig.apply(root, a.joints, m, a.info, main ? a.jointPos : null);
+		if (!main && Rig.wornOnBody(root)) {
+			Rig.carry(root, a.bodyCarry, 0.125f);   // the game draws the elytra 2 px behind the body
+		}
+		Matrix4f carry = Rig.apply(root, a.joints, m, a.info, main ? a.jointPos : null);
 		if (main) {
+			a.bodyCarry = carry;
 			List<String> now = Rig.names(root);
 			if (!now.equals(a.jointNames)) {
 				if (a.jointNames != null && sel() == a) {

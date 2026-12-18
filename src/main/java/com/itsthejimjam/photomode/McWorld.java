@@ -708,6 +708,9 @@ public final class McWorld {
 		for (int i = 0; i < parts.length; i++) {
 			parts[i].loadPose(d.mainPose[i]);
 		}
+		// the armour layer draws one model for several pieces (chestplate, boots, helmet), copying before each: the
+		// edits went with the copy, so the next piece gets them again (else boots and helmet kept the game's pose)
+		d.posed.remove(to);
 	}
 
 	/^* From StudioPoseMixin, as a model is drawn: a layer's model (armour, a sheep's wool ...) gets the joint edits

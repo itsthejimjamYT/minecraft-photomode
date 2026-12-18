@@ -471,12 +471,14 @@ public final class Rig {
 	 * then the joints' places are noted for the handles and for drags.
 	 *
 	 * @param joints joint name -> rotate x, y, z (degrees), move x, y, z (blocks); null = not a posed character
+	 * @return for a model with a head, body, arms and legs: how its body was moved and turned by the edits (the
+	 *         Torso and the body's own joint, not the whole-character tilt), in the model's space; else null
 	 */
-	public static void apply(ModelPart root, Map<String, float[]> joints, Matrix4f rootM, Map<String, Info> infos,
+	public static Matrix4f apply(ModelPart root, Map<String, float[]> joints, Matrix4f rootM, Map<String, Info> infos,
 			Map<String, double[]> tips) {
 		Seg seg = SEGS.get(root);
 		if (seg == null && joints == null) {
-			return;
+			return null;
 		}
 		if (joints != null) {
 			// every frame for a posed character: another mod (Entity Model Features) swaps the boxes and children
@@ -493,9 +495,10 @@ public final class Rig {
 			}
 		}
 		if (joints == null) {
-			return;
+			return null;
 		}
 		Matrix4f torso = null;
+		Matrix4f bodyCarry = null;
 		Map<String, ModelPart> top = acc(root).photomode$children();
 		// "root": the whole character tilted about the point between its feet (the model's floor is 24 px down)
 		Matrix4f whole = null;
@@ -548,7 +551,13 @@ public final class Rig {
 			if (upper && pm != null) {
 				pm.mul(turn);
 			}
-			part(seg, n, c.getValue(), joints, pm, infos, tips, seg.humanoid && n.equals("body"));
+			boolean body = seg.humanoid && n.equals("body");
+			Matrix4f bodyBefore = body ? local(c.getValue()) : null;
+			part(seg, n, c.getValue(), joints, pm, infos, tips, body);
+			if (body) {
+				// what the edits did to the body: things worn on it that are models of their own (an elytra) follow
+				bodyCarry = (upper ? new Matrix4f(turn) : new Matrix4f()).mul(local(c.getValue())).mul(bodyBefore.invert());
+			}
 			Matrix4f pre = !upper ? whole : (whole == null ? turn : new Matrix4f(whole).mul(turn));
 			if (pre != null) {
 				// the tilt and the torso's turn go on top of the part's own place and rotation
@@ -560,6 +569,36 @@ public final class Rig {
 				p.setPos(pos.x * 16.0f, pos.y * 16.0f, pos.z * 16.0f);
 				p.setRotation(e.x, e.y, e.z);
 			}
+		}
+		return bodyCarry;
+	}
+
+	/** A part's place and turn in its parent, blocks. */
+	private static Matrix4f local(ModelPart p) {
+		return new Matrix4f().translate(p.x / 16.0f, p.y / 16.0f, p.z / 16.0f).rotateZYX(p.zRot, p.yRot, p.xRot);
+	}
+
+	/** A model worn on the body that has no body part of its own (an elytra: two wings only). */
+	public static boolean wornOnBody(ModelPart root) {
+		Map<String, ModelPart> top = acc(root).photomode$children();
+		return top.containsKey("left_wing") && top.containsKey("right_wing") && !top.containsKey("body");
+	}
+
+	/**
+	 * Such a model follows the body: {@code bodyCarry} (from {@link #apply} on the character's own model) goes on its
+	 * top parts. {@code dz}: how far the game draws it behind the character's model (blocks; the elytra 0.125).
+	 */
+	public static void carry(ModelPart root, Matrix4f bodyCarry, float dz) {
+		if (bodyCarry == null) {
+			return;
+		}
+		Matrix4f c = new Matrix4f().translate(0.0f, 0.0f, -dz).mul(bodyCarry).translate(0.0f, 0.0f, dz);
+		for (ModelPart p : acc(root).photomode$children().values()) {
+			Matrix4f m = new Matrix4f(c).mul(local(p));
+			Vector3f pos = m.getTranslation(new Vector3f());
+			Vector3f e = eulerZYX(m);
+			p.setPos(pos.x * 16.0f, pos.y * 16.0f, pos.z * 16.0f);
+			p.setRotation(e.x, e.y, e.z);
 		}
 	}
 
@@ -728,6 +767,31 @@ public final class Rig {
 			float turn = Mc.clamp(col[k][0] * y0 + col[k][1] * y1, -25.0f, 25.0f);
 			j[k] = Mth.wrapDegrees(j[k] + turn);
 		}
+	}
+
+	/**
+	 * From StudioHandMixin, right after the game placed a held thing at an arm (the arm's own part only): the arm's
+	 * lower half made here is added, so the thing stays in the hand when the elbow is bent. Nothing changes while the
+	 * elbow is straight and unmoved.
+	 */
+	public static void handFollows(ModelPart root, boolean left, com.mojang.blaze3d.vertex.PoseStack poseStack) {
+		if (root == null) {
+			return;
+		}
+		String n = left ? "left_arm" : "right_arm";
+		ModelPart arm = acc(root).photomode$children().get(n);
+		ModelPart low = arm == null ? null : acc(arm).photomode$children().get(n + "_lower");
+		Lower lw = low == null ? null : LOWERS.get(low);
+		if (lw == null) {
+			return;
+		}
+		// the lower half turns about the elbow (its pivot, where the cut was made) and may be moved from there
+		float px = lw.upperTip.x * 16.0f, py = lw.upperTip.y * 16.0f, pz = lw.upperTip.z * 16.0f;
+		if (low.xRot == 0.0f && low.yRot == 0.0f && low.zRot == 0.0f && low.x == px && low.y == py && low.z == pz) {
+			return;
+		}
+		low.translateAndRotate(poseStack);
+		poseStack.translate(-lw.upperTip.x, -lw.upperTip.y, -lw.upperTip.z);
 	}
 
 	/** Photo mode closed: every elbow and knee made here goes straight again. */

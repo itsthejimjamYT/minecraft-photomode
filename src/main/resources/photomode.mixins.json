@@ -55,6 +55,7 @@
 		"StudioHideMixin",
 		"HeldFrameMixin",
 		"StudioTagMixin",
+		"StudioHandMixin",
 		"FastTickMixin",
 		"ForgeStopMixin",
 		"ForgeTickMixin",
