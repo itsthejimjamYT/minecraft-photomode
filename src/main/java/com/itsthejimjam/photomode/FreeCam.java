@@ -41,6 +41,22 @@ public final class FreeCam {
 	/** The menu's left button is down (a drag): Shift is then a drag modifier, not "down". */
 	public static boolean menuLeftHeld;
 
+	/** Test (PM_STUTTER): time and camera position of each camera update, while the array is set. */
+	public static volatile double[] testStamps;
+	public static volatile int testStampN;
+
+	public static void testStamp(double px, double py, double pz) {
+		double[] a = testStamps;
+		int n = testStampN;
+		if (a != null && n + 4 <= a.length) {
+			a[n] = System.nanoTime() * 1e-6;
+			a[n + 1] = px;
+			a[n + 2] = py;
+			a[n + 3] = pz;
+			testStampN = n + 4;
+		}
+	}
+
 	public static boolean floating() {
 		return floating && FilterSession.isActive();
 	}

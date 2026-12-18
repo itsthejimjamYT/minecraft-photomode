@@ -10,11 +10,15 @@ import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL31;
+import org.lwjgl.opengl.GL32;
 import org.lwjgl.opengl.GL33;
 
 /**
- * Minecraft before 1.21.2: stand-in for the game's command encoder. OpenGL runs the commands at once; a copy into a
- * buffer for reading is finished (and its "done" run) before the call returns.
+ * Minecraft before 1.21.5: stand-in for the game's command encoder. OpenGL runs the commands at once. A copy into a
+ * buffer for reading goes into a pixel-pack buffer with a fence after it, and is finished (its "done" run) at the start
+ * of a later frame once the GPU is through ({@link #poll}), as the newer game's own copy does. (Until 2026-12-18 it read
+ * the texture at once, which waits for the GPU to finish everything queued: with a shader pack that wait came with
+ * every histogram reading, 4 times a second, and the camera stuttered: James's test of 1.18.2 .. 1.21.4.)
  */
 public final class CommandEncoder {
 	CommandEncoder() {
@@ -88,36 +92,151 @@ public final class CommandEncoder {
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDraw);
 	}
 
-	/** The whole texture (bottom row first, as OpenGL keeps it) into a buffer the CPU reads; then done. */
+	/** A copy on its way to the CPU. */
+	private static final class Pending {
+		int pbo;
+		long fence;
+		GpuBuffer buffer;
+		long offset, size;
+		Runnable done;
+		int frame;
+	}
+
+	private static final java.util.ArrayDeque<Pending> PENDING = new java.util.ArrayDeque<>();
+
+	/** Test (PM_STUTTER): copies finished, and how many frames they waited in all. */
+	public static volatile int testDone, testWaited;
+	/** Test (PM_STUTTER): wait for the copy as before 2026-12-18, to compare. */
+	public static volatile boolean testAtOnce;
+	private static int frameNo;
+
+	/**
+	 * The whole texture (bottom row first, as OpenGL keeps it) into a buffer the CPU reads; done runs on the render
+	 * thread at the start of a later frame, once the GPU has made the copy (never waits for it).
+	 */
 	public void copyTextureToBuffer(GpuTexture t, GpuBuffer buffer, long offset, Runnable done, int mip) {
-		if (buffer.memory != null) {
-			GpuFormat f = t.getFormat();
-			int[] st = GlState.saveTexture();
-			int pack = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
-			int align = GL11.glGetInteger(GL11.GL_PACK_ALIGNMENT);
-			int row = GL11.glGetInteger(GL12.GL_PACK_ROW_LENGTH);
-			int skipR = GL11.glGetInteger(GL11.GL_PACK_SKIP_ROWS);
-			int skipP = GL11.glGetInteger(GL11.GL_PACK_SKIP_PIXELS);
-			GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
-			GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
-			GL11.glPixelStorei(GL12.GL_PACK_ROW_LENGTH, 0);
-			GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, 0);
-			GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, 0);
-			GL11.glBindTexture(GL11.GL_TEXTURE_2D, t.glId());
-			ByteBuffer dst = buffer.memory.duplicate();
-			dst.position((int) offset);
-			long need = (long) t.getWidth(mip) * t.getHeight(mip) * f.blockSize();
-			if (dst.remaining() >= need) {
-				GL11.glGetTexImage(GL11.GL_TEXTURE_2D, mip, f.format, f.type, dst);
-			}
-			GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, align);
-			GL11.glPixelStorei(GL12.GL_PACK_ROW_LENGTH, row);
-			GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, skipR);
-			GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, skipP);
-			GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pack);
-			GlState.restoreTexture(st);
+		if (buffer.memory == null) {
+			done.run();
+			return;
 		}
-		done.run();
+		GpuFormat f = t.getFormat();
+		long need = (long) t.getWidth(mip) * t.getHeight(mip) * f.blockSize();
+		if (buffer.memory.capacity() - offset < need) {
+			done.run();
+			return;
+		}
+		int[] st = GlState.saveTexture();
+		int pack = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
+		int align = GL11.glGetInteger(GL11.GL_PACK_ALIGNMENT);
+		int row = GL11.glGetInteger(GL12.GL_PACK_ROW_LENGTH);
+		int skipR = GL11.glGetInteger(GL11.GL_PACK_SKIP_ROWS);
+		int skipP = GL11.glGetInteger(GL11.GL_PACK_SKIP_PIXELS);
+		Pending p = new Pending();
+		p.pbo = takePbo(need);
+		GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, p.pbo);
+		GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
+		GL11.glPixelStorei(GL12.GL_PACK_ROW_LENGTH, 0);
+		GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, 0);
+		GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, 0);
+		if (f.hasDepthAspect()) {
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, t.glId());
+			GL11.glGetTexImage(GL11.GL_TEXTURE_2D, mip, f.format, f.type, 0L);
+		} else {
+			// a colour picture through a framebuffer: glReadPixels into a pixel-pack buffer is the copy drivers do
+			// without stopping (glGetTexImage took 4.5 ms a reading at 3840x1606 with no shader pack, 2026-12-18)
+			if (readFbo == 0) {
+				readFbo = GL30.glGenFramebuffers();
+				drawFbo = GL30.glGenFramebuffers();
+			}
+			int oldRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
+			GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, 0, 0);
+			GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, t.glId(), mip);
+			GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
+			GL11.glReadPixels(0, 0, t.getWidth(mip), t.getHeight(mip), f.format, f.type, 0L);
+			GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, 0, 0);
+			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldRead);
+		}
+		p.fence = GL32.glFenceSync(GL32.GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+		GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, align);
+		GL11.glPixelStorei(GL12.GL_PACK_ROW_LENGTH, row);
+		GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, skipR);
+		GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, skipP);
+		GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pack);
+		GlState.restoreTexture(st);
+		p.buffer = buffer;
+		p.offset = offset;
+		p.size = need;
+		p.done = done;
+		p.frame = frameNo;
+		PENDING.add(p);
+		if (testAtOnce) {
+			finish(true);
+		}
+	}
+
+	/** Start of every frame (FrameEndCaptureMixin): hands over the copies the GPU has finished, oldest first. */
+	public static void poll() {
+		frameNo++;
+		finish(false);
+	}
+
+	/** Pixel-pack buffers kept for the next copy of the same size (making a 25 MB one costs milliseconds); at most 2, none over 64 MB. */
+	private static final java.util.ArrayDeque<long[]> FREE = new java.util.ArrayDeque<>();
+	private static final int KEEP = 2;
+
+	private static int takePbo(long size) {
+		for (java.util.Iterator<long[]> it = FREE.iterator(); it.hasNext();) {
+			long[] b = it.next();
+			if (b[1] == size) {
+				it.remove();
+				return (int) b[0];
+			}
+		}
+		int id = GL15.glGenBuffers();
+		int was = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
+		GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, id);
+		GL15.glBufferData(GL21.GL_PIXEL_PACK_BUFFER, size, GL15.GL_STREAM_READ);
+		GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, was);
+		return id;
+	}
+
+	private static void givePbo(int id, long size) {
+		if (size > 64L << 20) {   // a big photo's: not kept
+			GL15.glDeleteBuffers(id);
+			return;
+		}
+		FREE.addFirst(new long[] {id, size});
+		while (FREE.size() > KEEP) {
+			GL15.glDeleteBuffers((int) FREE.removeLast()[0]);
+		}
+	}
+
+	private static void finish(boolean wait) {
+		while (!PENDING.isEmpty()) {
+			Pending p = PENDING.peek();
+			int s = GL32.glClientWaitSync(p.fence, GL32.GL_SYNC_FLUSH_COMMANDS_BIT, wait ? Long.MAX_VALUE : 0L);
+			if (s != GL32.GL_ALREADY_SIGNALED && s != GL32.GL_CONDITION_SATISFIED && s != GL32.GL_WAIT_FAILED) {
+				return;
+			}
+			PENDING.poll();
+			GL32.glDeleteSync(p.fence);
+			int pack = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
+			try {
+				if (s != GL32.GL_WAIT_FAILED && !p.buffer.isClosed() && p.buffer.memory != null) {
+					GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, p.pbo);
+					ByteBuffer dst = p.buffer.memory.duplicate();
+					dst.position((int) p.offset).limit((int) (p.offset + p.size));
+					GL15.glGetBufferSubData(GL21.GL_PIXEL_PACK_BUFFER, 0L, dst);
+				}
+			} finally {
+				GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pack);
+				givePbo(p.pbo, p.size);
+			}
+			testDone++;
+			testWaited += frameNo - p.frame;
+			p.done.run();
+		}
 	}
 
 	public GpuBufferSlice.MappedView mapBuffer(GpuBuffer buffer, boolean read, boolean write) {

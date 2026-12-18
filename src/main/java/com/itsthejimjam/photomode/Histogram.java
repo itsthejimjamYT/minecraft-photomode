@@ -1,5 +1,6 @@
 package com.itsthejimjam.photomode;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.NativeImage;
 
@@ -50,6 +51,10 @@ public final class Histogram {
 		hasData = false;
 		meterHasData = false;
 		readingOf = -1;
+		if (readBuffer != null && !busy) {   // photo mode closed: the buffer goes (a reading under way keeps it)
+			readBuffer.close();
+			readBuffer = null;
+		}
 	}
 
 	/** Reset the sample cadence when the filter is re-enabled. */
@@ -92,10 +97,66 @@ public final class Histogram {
 		}
 		busy = true;
 		int of = step;
+		long t0 = System.nanoTime();
+		// Only the sampled pixels are looked at, straight in the copied bytes: no picture of the whole frame is made
+		// (until 2026-12-18 a full-size NativeImage was filled pixel by pixel at every reading: ~18 ms at 3840x1606,
+		// 4 times a second, the camera stutter James saw on 1.18.2 .. 1.21.4). One buffer is kept between readings.
+		int w = target.width, h = target.height;
+		if (testOldWay) {
+			oldWay(target, of, t0);
+			return;
+		}
+		long size = (long) w * h * 4;   // the game's own screenshot takes the main picture as 4 bytes a pixel too
+		try {
+			if (readBuffer == null || readBuffer.isClosed() || readSize != size) {
+				if (readBuffer != null) {
+					readBuffer.close();
+				}
+				readBuffer = Mc.buffer(() -> "photomode histogram read", GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, size);
+				readSize = size;
+			}
+			GpuBuffer buffer = readBuffer;
+			Mc.copyToBuffer(Mc.colorTexture(target), buffer, () -> {
+				long c0 = System.nanoTime();
+				try {
+					if (!buffer.isClosed()) {
+						Mc.read(buffer, data -> {
+							java.nio.ByteBuffer d = data.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN);
+							// bytes R, G, B, A; the GPU's rows run bottom up
+							compute(w, h, (x, y) -> {
+								int v = d.getInt((x + (h - 1 - y) * w) * 4);
+								return (v & 0xFF) << 16 | v & 0xFF00 | (v >> 16) & 0xFF;
+							});
+						});
+						readingOf = of;
+					}
+					testComputeNs += System.nanoTime() - c0;
+				} catch (Throwable t) {
+					Photomode.LOGGER.warn("[Photomode] histogram compute failed: {}", t.toString());
+				} finally {
+					busy = false;
+				}
+			});
+		} catch (Throwable t) {
+			busy = false;
+		}
+		testSamples++;
+		testCallNs += System.nanoTime() - t0;
+	}
+
+	/** Test (PM_STUTTER): readings started, time inside the call that starts one (with the picture read at once before
+	 *  1.21.5) and time spent working the picture out. */
+	public static volatile int testSamples;
+	public static volatile long testCallNs, testComputeNs;
+	/** Test (PM_STUTTER): read as before 2026-12-18 (a full-size picture of the frame), to compare. */
+	public static volatile boolean testOldWay;
+
+	private static void oldWay(RenderTarget target, int of, long t0) {
 		try {
 			Mc.screenshot(target, 1, image -> {
+				long c0 = System.nanoTime();
 				try {
-					compute(image);
+					compute(image.getWidth(), image.getHeight(), (x, y) -> Mc.pixel(image, x, y));
 					readingOf = of;
 				} catch (Throwable t) {
 					Photomode.LOGGER.warn("[Photomode] histogram compute failed: {}", t.toString());
@@ -103,19 +164,28 @@ public final class Histogram {
 					image.close();
 					busy = false;
 				}
+				testComputeNs += System.nanoTime() - c0;
 			});
 		} catch (Throwable t) {
 			busy = false;
 		}
+		testSamples++;
+		testCallNs += System.nanoTime() - t0;
 	}
 
-	private static void compute(NativeImage image) {
+	private static GpuBuffer readBuffer;
+	private static long readSize;
+
+	/** A pixel of the frame, top row first: 0xRRGGBB. */
+	private interface Pixels {
+		int at(int x, int y);
+	}
+
+	private static void compute(int w, int h, Pixels image) {
 		int[] nr = new int[BINS];
 		int[] ng = new int[BINS];
 		int[] nb = new int[BINS];
 		int[] nl = new int[BINS];
-		int w = image.getWidth();
-		int h = image.getHeight();
 		// Meter inside the framing crop — the letterbox bars aren't part of the shot.
 		int[] crop = Framing.cropRect(w, h);
 		int mx0 = crop[0];
@@ -133,7 +203,7 @@ public final class Histogram {
 		double weightTotal = 0.0;
 		for (int y = 0; y < h; y += PIXEL_STRIDE) {
 			for (int x = 0; x < w; x += PIXEL_STRIDE) {
-				int p = Mc.pixel(image, x, y);
+				int p = image.at(x, y);
 				int r = (p >> 16) & 0xFF;
 				int g = (p >> 8) & 0xFF;
 				int b = p & 0xFF;

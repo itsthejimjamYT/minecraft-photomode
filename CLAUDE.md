@@ -1007,3 +1007,34 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
   edge is drawn inside a scissor; before 1.21.6 the game's scissor takes GUI coordinates and ignores the units transform
   of `Ui.begin`, so the rectangle (in units) clipped everything away. `Ui.scissor` converts (x k) before 1.21.6.
   Test `PM_EDITOR=1`: `ed0_plain` right after opening the tab.
+## Camera / replay stutter on 1.18.2 .. 1.21.4 (James's hand test 2026-12-18) - FIXED, measured by `PM_STUTTER=1`, NOT yet tried by James
+- **Cause (measured, `tools/suite.sh <v> [iris] STUTTER`, 3840x1606, blur on, defaults):** the histogram / meter reading,
+  every 12th frame. Two parts: (1) before 1.21.5 `legacy/CommandEncoder.copyTextureToBuffer` read the texture with
+  `glGetTexImage` into CPU memory at once, which waits for the GPU to finish everything queued (18-24 ms a reading with
+  a shader pack, 22 ms without); (2) on every version the reading made a full-size NativeImage of the frame pixel by pixel
+  (`Mc.screenshot`, the game's own `Screenshot.takeScreenshot` from 1.21.5): ~9 ms on 26.2. Shaders are NOT needed for it:
+  plain 1.21.4 had 75 of 908 frames over twice the median before. Nothing else showed: no camera update twice a frame,
+  camera moved by real time every frame (FreeCam.frame), autofocus probes only while the camera stands still.
+- **Fix:** legacy copies go through a pixel-pack buffer (`glReadPixels` from a framebuffer for colour, `glGetTexImage`
+  for depth) and a fence; `CommandEncoder.poll()` at the start of each frame (FrameEndCaptureMixin, before 1.21.5 only)
+  hands them over once the GPU is through (2 frames later in the tests); up to 2 buffers of 64 MB or less are kept.
+  `Histogram` copies the frame into one kept buffer and reads only its sampled pixels (every 4th, as before) from the
+  bytes: no NativeImage. Assumes 4 bytes R G B A a pixel, rows bottom up (the same as the game's screenshot; Vulkan
+  row order on 26.2+ NOT checked: the histogram would come out upside down, the meter is symmetric but for 1 pixel).
+- **Measured, fly with W (6 s), frames over 2x median / longest frame / camera step spread, before -> after:**
+  1.21.4-fabric Iris 41 -> 0 / 30.6 -> 14.2 ms / 42 -> 8 %; plain 75 -> 0 / 25.8 -> 9.2 ms;
+  1.20.1-forge Oculus 40 -> 0 / 32.2 -> 14.2 ms; plain 65 -> 0 / 28.3 -> 10.1 ms;
+  1.21.1-neoforge Iris 39 -> 0 / 31.2 -> 15.1 ms (82 -> 89 fps); plain 68 -> 1 / 26.6 -> 12.6 ms;
+  1.18.2-fabric Iris 37 -> 0 / 32.9 -> 15.9 ms; plain 51 -> 0 / 38.8 -> 13.3 ms;
+  26.2-fabric Iris 4 -> 0 / 22.5 -> 13.1 ms (p95 20.4 -> 11.9). Replay playing: the same (e.g. 1.21.4 Iris 20 -> 0).
+  Files: `_scratch/stutter_res/` (first runs) and `_scratch/stutter_res/v2/` (final code).
+- **Seen once, not again:** the first 1.20.1-forge Oculus run had one slow frame per game tick (119 of 474) in every
+  phase, readings on or off; two later runs of the same had none. Cause not found (another program busy?).
+- NeoForge 1.21.1 "low fps overall": in the tests it runs as fast as 1.21.4 (89-91 fps Iris at 3840x1606 after the fix);
+  his lower number is not explained by anything measured here.
+- Unchanged checks after the fix: FOCUS (4.17 / 25.80 on 1.21.4-fabric, 1.20.1-forge, 26.2-fabric), EXPO (same settle
+  steps as before on 1.20.1-forge and 26.2-fabric; 1.21.4-fabric old vs new reading in one build: identical but one
+  meter value 0.01 apart), TAKE on 1.21.4-fabric.
+- Test tools: `PM_STUTTER=1` part (StutterSteps: BEFORE rows switch the old way back on, `Histogram.testOldWay` +
+  `CommandEncoder.testAtOnce`), `PM_PROFILE=1` = a 1 ms stack sampler of the render thread in the no-readings phase,
+  `PM_OLDHIST=1` = a whole run with the old reading.
