@@ -81,6 +81,15 @@ final class GearSteps {
 		context.runOnClient(mc -> Studio.testPage(1));
 		context.waitTicks(4);
 		t.shot(context, "gear_2_page");
+		// Search narrows the lists (the item that is on stays); a middle click puts a row back to Default (2026-12-17)
+		t.note("gear: " + context.computeOnClient(mc -> Studio.testSearch("", null)));
+		t.note("gear: " + context.computeOnClient(mc -> Studio.testSearch("sword", null)));
+		t.note("gear: " + context.computeOnClient(mc -> Studio.testSearch("zzqq", null)));
+		t.note("gear: " + context.computeOnClient(mc -> Studio.testSearch("", "HEAD")));
+		t.note("gear: after the middle click: " + context.computeOnClient(mc -> Studio.testGear(1, null, null)));
+		t.note("gear: " + context.computeOnClient(mc -> Studio.testAddItems("")));
+		t.note("gear: " + context.computeOnClient(mc -> Studio.testAddItems("diamond")));
+		context.runOnClient(mc -> Studio.testSearch("", null));
 		t.photo(context, "gear_photo");
 		set(context, 0, "head", "", "chest", "minecraft:elytra", "mainhand", "");
 		set(context, 1, "offhand", "", "mainhand", "minecraft:bow");

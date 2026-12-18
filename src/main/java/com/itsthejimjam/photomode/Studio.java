@@ -1095,6 +1095,58 @@ public final class Studio {
 		openPage();
 	}
 
+	/** Test: Search set to q on the open character page: how many items each hand / head row offers; then a middle
+	 *  click (the row's reset) on row {@code reset} if given. */
+	public static String testSearch(String q, String reset) {
+		typedItem = q;
+		StringBuilder b = new StringBuilder("search '" + q + "':");
+		for (SideWindow.Row r : pageRows()) {
+			if (r.options != null && (r.label.endsWith("HAND") || r.label.equals("HELD ITEM") || r.label.equals("HEAD"))) {
+				b.append(' ').append(r.label).append('(').append(r.options.length - 2).append(")=").append(r.value);
+			}
+			if (r.label.equals("Search")) {
+				b.append(" [Search row: ").append(r.value).append(']');
+			}
+		}
+		if (reset != null) {
+			for (SideWindow.Row r : pageRows()) {
+				if (r.label.equals(reset) && r.reset != null) {
+					r.reset.run();
+					commit();
+					b.append("; middle click on ").append(reset);
+				}
+			}
+		}
+		return b.toString();
+	}
+
+	/** Test: Add Items with Type All, Quick Jump as first shown and Search q: rows offered, and the Quick Jump value. */
+	public static String testAddItems(String q) {
+		boolean pg = page;
+		int sec = section, ty = itemType, le = itemLetter;
+		page = false;
+		section = 2;
+		itemType = 0;
+		itemLetter = 0;
+		typedItem = q;
+		int n = 0;
+		String jump = "?";
+		for (SideWindow.Row r : listRows()) {
+			if ("+ Add".equals(r.value)) {
+				n++;
+			}
+			if (r.label.equals("Quick Jump")) {
+				jump = r.value;
+			}
+		}
+		page = pg;
+		section = sec;
+		itemType = ty;
+		itemLetter = le;
+		typedItem = "";
+		return "add items, Quick Jump " + jump + ", search '" + q + "': " + n + " rows";
+	}
+
 	public static boolean testRoundTrip() {
 		List<String> a = new ArrayList<>(), b = new ArrayList<>();
 		writeScene(a);
