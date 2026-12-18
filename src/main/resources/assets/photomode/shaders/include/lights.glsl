@@ -37,7 +37,7 @@ layout(std140) uniform LightsConfig {
     vec4 W2;      // x rain 0..1   y snow 0..1   z wind -1..1   w lightning 0..1
     vec4 W3;      // x storm clouds 0..1   y clock (s, stands still while frozen)   z bolt's world direction (rad)   w 1 = any weather
     vec4 W4;      // xyz world up in view space
-    vec4 W5;      // xyz world +X in view space
+    vec4 W5;      // xyz world +X in view space                             w 1 = soften the lights' edges (a shader pack)
 };
 
 in vec2 texCoord;
@@ -71,9 +71,9 @@ vec3 toDisplay(vec3 c) {
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
 // Distance in front of the camera, in blocks. Both depth kinds follow
-// z = B / (t + A), with t = depth (game) or 1 - depth (shader pack).
-float viewZ(vec2 uv) {
-    float raw = texture(MainDepthSampler, uv).r;
+// z = B / (t + A), with t = depth (game) or 1 - depth (shader pack, and the game before 26.2:
+// gradle/resources.gradle.kts defines PHOTOMODE_SHADERPACK_DEPTH there).
+float depthToZ(float raw) {
 #ifdef PHOTOMODE_SHADERPACK_DEPTH
     if (raw > 0.999995) return SKY_Z;
     float t = 1.0 - raw;
@@ -82,6 +82,10 @@ float viewZ(vec2 uv) {
     float t = raw;
 #endif
     return Cam.w / max(t + Cam.z, 1e-9);
+}
+
+float viewZ(vec2 uv) {
+    return depthToZ(texture(MainDepthSampler, uv).r);
 }
 
 vec3 viewPos(vec2 uv, float z) {
@@ -441,6 +445,26 @@ float backdrop(vec2 uv, float z, out vec3 hit, out vec3 nrm) {
     return cover;
 }
 
+// 1 where the characters' mask (Lights > LIGHTS) says a character is the surface seen at uv, at distance zz.
+float charAt(vec2 uv, float zz) {
+    if (Misc.y < 0.5) return 0.0;
+    // The mask's depth is the same kind as the scene's. (Before 26.2 the game's is 0 near .. 1 far; it was read as
+    // 26.2's kind, which put every character at the camera, so none was ever found: Characters Only lit nothing and
+    // Scene Only lit everyone, James 2026-12-18.)
+    float mz = depthToZ(texture(MaskSampler, uv).r);
+    return mz < SKY_Z * 0.5 && abs(mz - zz) < 0.01 * zz + 0.02 ? 1.0 : 0.0;
+}
+
+// What the lights add to the surface seen at uv if it lies at distance zz; its direction and whether it is a
+// character are taken at sUv, the pixel that surface was measured at.
+vec4 lightsAt(vec2 uv, float zz, vec2 sUv, vec2 px, vec2 fragPx, float resY) {
+    if (zz >= SKY_Z * 0.5) return vec4(0.0);
+    gChar = charAt(sUv, zz);
+    vec3 n = surfaceNormal(sUv, viewPos(sUv, zz), px);
+    float pixelBlocks = 2.0 * Cam.y * zz / resY;   // size of one pixel at this distance
+    return allLights(viewPos(uv, zz), n, fragPx, pixelBlocks);
+}
+
 void main() {
     vec4 src = texture(MainSampler, texCoord);
     bool any = L0Pos.w > 0.0 || L1Pos.w > 0.0 || L2Pos.w > 0.0 || L3Pos.w > 0.0 || L4Pos.w > 0.0 || L5Pos.w > 0.0;
@@ -461,19 +485,54 @@ void main() {
     vec3 wallN;
     float wall = backdrop(texCoord, z, wallAt, wallN);
 
-    if (any && z < SKY_Z * 0.5 && wall < 0.999) {
-        if (Misc.y > 0.5) {
-            // the characters were drawn a second time on their own: where their depth is the scene's, one is seen
-            float m = texture(MaskSampler, texCoord).r;
-            if (m > 1e-9) {
-                float mz = Cam.w / max(m + Cam.z, 1e-9);
-                gChar = abs(mz - z) < 0.01 * z + 0.02 ? 1.0 : 0.0;
+    // Under a shader pack the picture's outlines and the depth's do not quite agree (its temporal anti-aliasing
+    // blends each frame with the ones before; the depth is this frame's, drawn a fraction of a pixel off): along a
+    // character's outline pixels showed the background's light (in front of leaves: the leaves "through" him,
+    // James 2026-12-18). There, at a jump in depth, the nearer and the farther surface are both lit and mixed by how
+    // close the pixel's colour is to each side's.
+    // (the farther side is the nearest surface behind the jump: a gap in leaves further back is not it)
+    float zf = z, zb = SKY_Z * 2.0;
+    vec2 uf = texCoord, ub = texCoord;
+    if (W5.w > 0.5) {
+        float zs[9];
+        for (int j = 0; j < 9; j++) {
+            vec2 uv = texCoord + vec2(float(j % 3 - 1), float(j / 3 - 1)) * px;
+            zs[j] = viewZ(uv);
+            if (zs[j] < zf) { zf = zs[j]; uf = uv; }
+        }
+        for (int j = 0; j < 9; j++) {
+            if (zs[j] > zf * 1.15 + 0.05 && zs[j] < zb) {
+                zb = zs[j];
+                ub = texCoord + vec2(float(j % 3 - 1), float(j / 3 - 1)) * px;
             }
         }
-        vec3 p = viewPos(texCoord, z);
-        vec3 n = surfaceNormal(texCoord, p, px);
-        float pixelBlocks = 2.0 * Cam.y * z / res.y;   // size of one pixel at this distance
-        vec4 add = allLights(p, n, fragPx, pixelBlocks);
+    }
+    bool edge = zf < SKY_Z * 0.5 && zb < SKY_Z * 1.5;
+
+    if (any && (z < SKY_Z * 0.5 || edge) && wall < 0.999) {
+        vec4 add;
+        if (edge) {
+            vec3 cf = vec3(0.0), cb = vec3(0.0);
+            float nf = 0.0, nb = 0.0;
+            for (int j = 0; j < 9; j++) {
+                vec2 uv = texCoord + vec2(float(j % 3 - 1), float(j / 3 - 1)) * px;
+                float zj = viewZ(uv);
+                vec3 cj = toLinear(texture(MainSampler, uv).rgb);
+                if (zj < zf * 1.05 + 0.02) { cf += cj; nf += 1.0; }
+                else if (abs(zj - zb) < zb * 0.05 + 0.02) { cb += cj; nb += 1.0; }
+            }
+            cf /= max(nf, 1.0);
+            cb = nb > 0.0 ? cb / nb : c;
+            vec3 d = cf - cb;
+            float dd = dot(d, d);
+            // share of the nearer surface in this pixel (by colour; by its own depth where both sides look alike)
+            float near = dd > 1e-4 ? clamp(dot(c - cb, d) / dd, 0.0, 1.0) : (z < zf * 1.05 + 0.02 ? 1.0 : 0.0);
+            vec4 addB = lightsAt(texCoord, zb, ub, px, fragPx, res.y);
+            vec4 addF = lightsAt(texCoord, zf, uf, px, fragPx, res.y);
+            add = mix(addB, addF, near);
+        } else {
+            add = lightsAt(texCoord, z, texCoord, px, fragPx, res.y);
+        }
 
         if (add.r + add.g + add.b > 1e-5) {
             // The surface's own colour is not known: the pixel is already lit by the

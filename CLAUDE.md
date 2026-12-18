@@ -616,6 +616,28 @@ Tick each when built AND checked by `bash tools/bgtest.sh` (plain + Iris). Order
   Checked (bgtest PM_AFFECT, a husk in front of a wool wall, Scene Darken 30 %): Characters Only lights the husk and
   not the wall, Scene Only lights the wall and not the husk (its shadow on the wall stays), Both lights both; a 2x
   tiled photo matches; no outline on screen.
+  **Fixed 2026-12-18 (James: "Characters Only basically turns off, every character counts as scene", all versions):**
+  (1) before 26.2 the game's depth is 0 near .. 1 far and `gradle/resources.gradle.kts` builds the lights shader
+  with `PHOTOMODE_SHADERPACK_DEPTH` there, but the mask's depth was read as 26.2's kind, so every character was
+  placed at the camera and none was found (seen with a debug view: mask distance ~0.05 everywhere, scene distance
+  right). The 26.2 check passed only because 26.2 has the reversed kind. The mask now goes through the same
+  `depthToZ` as the scene. (2) Under a shader pack the row is hidden, but a light's saved LIGHTS value still
+  applied with no mask: Characters Only lit nothing, Scene Only lit everyone (James's 5 profiles all run Iris +
+  Complementary). Now no mask = the light lights everything (`LightParams`, `maskOn`). Making the mask under Iris
+  was tried (Iris 1.11.4 + Complementary, 26.2): the outline picture holds no characters there; left hidden.
+  Checked (bgtest PM_AFFECT, which now also has a player copy and your own moved character in front of an oak
+  leaves wall, a spot, Scene Darken 95 %): Characters Only lights both characters and not the leaves, Scene Only
+  the leaves and not the characters, 2x tiled photo too, on 1.21.11 Forge, 1.21.1 NeoForge, 1.20.1 Forge,
+  1.18.2 Fabric, 26.2 Fabric (failed on the first two before the fix, same pictures); with Iris the light lights all.
+- [x] Lights: character edges under a shader pack (2026-12-18, James on 26.2 Iris: "the edge of my character looks
+  weird with lights on him, it's showing leaves/grass through him"). With Iris + Complementary the picture's
+  outlines and the depth's differ by about a pixel (temporal anti-aliasing blends frames; seen with a debug view
+  that tinted near depth red over the picture: a column of blended outline pixels with the background's depth), so
+  those pixels got the background's light. Now, only under a shader pack (`W5.w` = 1), a pixel at a jump in depth
+  (3x3, farther side 15 % + 0.05 block behind) is lit as both the nearer surface and the nearest surface behind the
+  jump, mixed by how close its colour is to each side's average colour. Without a shader pack nothing changes
+  (picture and depth agree pixel for pixel there). Not reproduced at James's size (8192x3426 photo, 3840x1606
+  window); test window 854x480.
   ROLL: not built, and not needed: Zelda shows it only for Rim / Softbox / Favela Bar fixtures, which its menu cannot
   add (ADD LIGHT adds a Spot; the TYPE row is removed). Our lights are all Spots, so the row would never show there.
 - [x] Side-window positions / sizes saved; TIME / WEATHER section tabs (2026-12-15). Each side window (lights,

@@ -33,7 +33,7 @@ public final class CharMask {
 
 	/** A light on wants the characters told apart (and this path can do it). */
 	public static boolean wanted() {
-		if (!FilterSession.isActive() || ShaderPackCompat.shaderPackActive()) {
+		if (!FilterSession.isActive() || !available()) {
 			return false;
 		}
 		for (int i = 0; i < Lights.count(); i++) {
@@ -47,6 +47,7 @@ public final class CharMask {
 
 	/** The row is shown only where the mask can be made (not under a shader pack: its own renderer draws there). */
 	public static boolean available() {
+		// (tried 2026-12-18 with Iris 1.11.4 + Complementary on 26.2: the outline picture holds no characters there)
 		return !ShaderPackCompat.shaderPackActive();
 	}
 
