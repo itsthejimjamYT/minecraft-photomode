@@ -1,6 +1,7 @@
 package com.itsthejimjam.photomode.test;
 
 import com.itsthejimjam.photomode.Mc;
+import com.itsthejimjam.photomode.Lights;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -867,6 +868,51 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 						}
 					}
 				}
+				return;
+			}
+			// PM_MIDDLE=1: a middle click on every row of the side windows puts it back to its default (James 2026-12-18)
+			if (System.getenv("PM_MIDDLE") != null) {
+				String[] lightRows = {"STATE", "SHADOW", "HIGHLIGHTS", "LIGHTS", "SNAP TO CAMERA", "BRIGHTNESS", "OUTER ANGLE"};
+				java.util.function.Supplier<String> lights = () -> {
+					StringBuilder b = new StringBuilder();
+					for (String n : lightRows) {
+						b.append(n).append('=').append(com.itsthejimjam.photomode.SideWindow.testValue(Lights.rows(), n)).append(' ');
+					}
+					return b.toString();
+				};
+				context.runOnClient(mc -> {
+					Lights.clear();
+					Lights.add();
+					for (String n : new String[] {"STATE", "SHADOW", "HIGHLIGHTS", "LIGHTS"}) {
+						com.itsthejimjam.photomode.SideWindow.testStep(Lights.rows(), n);
+					}
+					Lights.snapToCamera();
+					Lights.Light l = Lights.sel();
+					l.power = 20.0f;
+					l.coneDeg = 60.0f;
+				});
+				note("middle: lights changed: " + context.computeOnClient(mc -> lights.get()));
+				note("middle: lights rows reset: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.SideWindow.testMiddleAll(Lights.rows())));
+				note("middle: lights after: " + context.computeOnClient(mc -> lights.get()));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.TimeWeather.setHold(false));
+				note("middle: hold daytime changed: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.SideWindow.testValue(
+						com.itsthejimjam.photomode.TimeWeather.rows(), "HOLD DAYTIME")));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.SideWindow.testMiddleAll(com.itsthejimjam.photomode.TimeWeather.rows()));
+				note("middle: hold daytime after: " + context.computeOnClient(mc -> com.itsthejimjam.photomode.SideWindow.testValue(
+						com.itsthejimjam.photomode.TimeWeather.rows(), "HOLD DAYTIME")));
+				context.runOnClient(mc -> {
+					com.itsthejimjam.photomode.Editor.addMask(0);
+					com.itsthejimjam.photomode.SideWindow.testStep(com.itsthejimjam.photomode.Editor.rows(), "INVERT");
+					com.itsthejimjam.photomode.SideWindow.testStep(com.itsthejimjam.photomode.Editor.rows(), "MASK");
+					com.itsthejimjam.photomode.SideWindow.testStep(com.itsthejimjam.photomode.Editor.rows(), "MASK TYPE");
+				});
+				java.util.function.Supplier<String> mask = () -> "MASK=" + com.itsthejimjam.photomode.SideWindow.testValue(
+						com.itsthejimjam.photomode.Editor.rows(), "MASK") + " INVERT=" + com.itsthejimjam.photomode.SideWindow.testValue(
+						com.itsthejimjam.photomode.Editor.rows(), "INVERT") + " TYPE=" + com.itsthejimjam.photomode.SideWindow.testValue(
+						com.itsthejimjam.photomode.Editor.rows(), "MASK TYPE");
+				note("middle: mask changed: " + context.computeOnClient(mc -> mask.get()));
+				context.runOnClient(mc -> com.itsthejimjam.photomode.SideWindow.testMiddleAll(com.itsthejimjam.photomode.Editor.rows()));
+				note("middle: mask after: " + context.computeOnClient(mc -> mask.get()));
 				return;
 			}
 			// PM_BIG=1: only the big-photo steps (growing photo sizes, to find where a shader pack runs out)

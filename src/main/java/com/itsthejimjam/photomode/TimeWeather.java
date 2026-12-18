@@ -444,7 +444,8 @@ public final class TimeWeather {
 	private static void timeRows(List<SideWindow.Row> r) {
 		if (FreeCam.canFreeze()) {
 			r.add(SideWindow.choice("FREEZE TIME", FreeCam.worldFrozen() ? "Frozen" : "Running",
-					d -> FreeCam.setWorldFrozen(!FreeCam.worldFrozen())));
+					d -> FreeCam.setWorldFrozen(!FreeCam.worldFrozen()))
+					.reset(() -> FreeCam.setWorldFrozen(FilterSession.freezeOpenIndex() == 1)));
 		}
 		boolean server = Minecraft.getInstance().getSingleplayerServer() != null;
 		if (server) {
@@ -456,7 +457,7 @@ public final class TimeWeather {
 		String shownTime = typed != null ? (typed.isEmpty() ? "__:00" : typed + "_") : SideWindow.fmt("%02d:%02d", hour(), minute());
 		r.add(SideWindow.slider(SideWindow.SLIDER, "DAY TIME", shownTime, hour() / 23.0f,
 				Math.floorMod(openTicks / 1000L + 6L, 24L) / 23.0f, t -> setHour(Math.round(t * 23.0f))).reset(TimeWeather::resetTime));
-		r.add(SideWindow.choice("HOLD DAYTIME", hold ? "On" : "Off", d -> setHold(!hold)));
+		r.add(SideWindow.choice("HOLD DAYTIME", hold ? "On" : "Off", d -> setHold(!hold)).reset(() -> setHold(true)));
 	}
 
 	private static void weatherRows(List<SideWindow.Row> r) {
