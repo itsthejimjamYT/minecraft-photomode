@@ -996,6 +996,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				SwingSteps.run(context, server, this);
 				return;
 			}
+			// PM_POSE=1: worn and held things follow joint edits and poses
+			if (System.getenv("PM_POSE") != null) {
+				PoseSteps.run(context, server, this);
+				return;
+			}
 			// PM_GEAR=1: armor and held things on scene characters
 			if (System.getenv("PM_GEAR") != null) {
 				GearSteps.run(context, server, this);

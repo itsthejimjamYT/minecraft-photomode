@@ -933,3 +933,35 @@ Replaces what the sections above say about the SPEED button, "Play it all in", t
   holds). Jars added: 36 in the folder (Fabric 14, NeoForge 11, Forge 11). Extra known difference on all old versions:
   TILT picture `T_f14_1-6400s` 852x480 vs 720x480 (paired by name; also on 1.20.4 / 1.21.4, which passed).
 - **Next:** 26.2 Iris FOCUS once (two-target ShaderClockMixin on new Iris), then 1.16.5 / 1.12.2 (not started).
+
+## Worn and held things follow poses and joint edits (branch fix-pose, 2026-12-18) - checked by `PM_POSE=1` (suite part POSE)
+James found by hand: a bent elbow left the sword / shield where the straight arm holds it; poses ignored boots.
+- **Held things (all versions): FIXED.** The game places a held thing by the arm's own part only (`translateToHand`),
+  and the forearm is our own part (Rig's `*_arm_lower`). `StudioHandMixin` wraps that call in `ItemInHandLayer`
+  (`submitArmWithItem` from 1.21.9, `renderArmWithItem` before) and adds the lower half (`Rig.handFollows`: its turn
+  about the elbow pivot). Nothing changes while the elbow is straight.
+- **Armour on 1.21.2 .. 1.21.8: FIXED (this was the boots bug there).** `HumanoidArmorLayer` copies the character's
+  model, which StudioTagMixin had already posed, then StudioPoseMixin posed the armour again: every edit twice (Sit =
+  boots and leggings far off the legs, Torso = helmets and chestplates off the body). `StudioCopyMixin` now also runs
+  there (removed from mixins.skip of 1.21.4 / 1.21.8): the armour gets the game's own set-up back (`Studio.copied`,
+  noted in `Studio.drawing`, which StudioTagMixin now calls before applyPose).
+- **Armour before 1.21.2: FIXED, before / after VERIFIED on 1.18.2-fabric.** The layer draws one model for
+  chestplate, boots and helmet, copying before each, but McWorld.layer posed a model once per character: boots and
+  helmet kept the game's pose under a chestplate. `McWorld.copied` now lets the next piece be posed again.
+- **Elytra: follows Torso / body edits now** (`Rig.carry`: the body's change from `Rig.apply`, kept in
+  `Actor.bodyCarry`, put on a model that has two wings and no body; the game draws it 2 px behind). Mob heads follow
+  the head (the game reads the posed head part). Capes: from 1.21.2 the cape is part of a humanoid model and follows
+  the torso; **before 1.21.2 the cape is not moved by Torso edits: not fixed, not testable** (the test player has no cape).
+- **Checked (pictures `versions/<v>/build/suite/p_POSE/pose_*_{front,side,back}.png`):** copy of you, zombie,
+  skeleton, armor stand in diamond helmet, gold chestplate, iron leggings, netherite boots, iron sword + shield;
+  elbows -70, shoulder, Sit (Pose Bank), knees + torso + head, elytra + creeper head. 26.2-fabric, 1.18.2-fabric,
+  1.21.1-neoforge, 1.21.4-fabric, 1.20.1-forge: all exit 0, 9 `pose:` lines each, pictures looked at: swords and
+  shields stay in the hands with elbows bent and shoulders turned; boots on the feet in Sit and with knees bent;
+  helmets / creeper heads on the turned heads; chestplates and elytras turned with the torso. The same on all five.
+- **Before / after pictures** (the fix taken out for one run): 1.21.4 before = Sit puts the boots and leggings off the
+  legs, Torso puts helmets and chestplates off the body (`_scratch/pose_before_1.21.4`); 1.18.2 before = boots stay
+  standing under the sitting legs, helmets left the turned heads (`_scratch/pose_before_1.18.2`). Sheets:
+  `_scratch/pose1214_ba_side.png`, `pose1182_ba_side.png` (left before, right after).
+- Not run: Iris / Oculus with POSE, 1.21.8 / 1.21.10+ / 26.x other than 26.2 (1.21.8 shares 1.21.4's code; 1.21.9+
+  share 26.2's), the cape before 1.21.2, other mods' armour models (Forge's armour model hook gives its own model:
+  copyPropertiesTo is still called, so it should behave the same; not checked).

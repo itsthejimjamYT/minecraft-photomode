@@ -40,8 +40,8 @@ public abstract class StudioTagMixin {
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;)V"))
 	private void photomode$pose(EntityModel<?> model, net.minecraft.client.renderer.entity.state.EntityRenderState state, Operation<Void> original) {
 		original.call(model, state);
+		Studio.drawing(state, model);   // first: it notes the game's own set-up for the armour (Studio.copied)
 		Studio.applyPose(model, state, true);
-		Studio.drawing(state, model);
 	}
 
 	@Inject(method = "render(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
