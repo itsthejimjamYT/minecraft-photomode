@@ -1905,14 +1905,14 @@ public final class Studio {
 			}
 			for (int h = 0; h < HIDE.length; h++) {
 				int k = h;
-				r.add(SideWindow.choice(HIDE_LABELS[h], HIDE[h] ? "On" : "Off", d -> HIDE[k] = !HIDE[k]));
+				r.add(SideWindow.choice(HIDE_LABELS[h], HIDE[h] ? "On" : "Off", d -> HIDE[k] = !HIDE[k]).reset(() -> HIDE[k] = false));
 			}
 		} else if (section == 1) {
 			r.add(SideWindow.choice("Category", CATEGORIES[category],
 					d -> category = Math.floorMod(category + d, CATEGORIES.length)).options(CATEGORIES, category,
-							i -> category = i));
+							i -> category = i).reset(() -> category = 0));
 			r.add(SideWindow.choice("Quick Jump", JUMPS[jump], d -> jump = Math.floorMod(jump + d, JUMPS.length))
-					.options(JUMPS, jump, i -> jump = i));
+					.options(JUMPS, jump, i -> jump = i).reset(() -> jump = 0));
 			// "All": every group under its own heading, names A to Z inside each
 			for (int cat = 1; cat < CATEGORIES.length; cat++) {
 				if (category != 0 && category != cat) {
@@ -1951,12 +1951,12 @@ public final class Studio {
 			String[] types = itemTypes();
 			itemType = Math.min(itemType, types.length - 1);
 			r.add(SideWindow.choice("Type", types[itemType], d -> itemType = Math.floorMod(itemType + d, types.length))
-					.options(types, itemType, i -> itemType = i));
+					.options(types, itemType, i -> itemType = i).reset(() -> itemType = 0));
 			java.util.Set<String> inType = itemType > 0 ? itemTabIds.get(itemType - 1) : null;
 			r.add(searchRow());
 			r.add(SideWindow.choice("Quick Jump", LETTERS[itemLetter],
 					d -> itemLetter = Math.floorMod(itemLetter + d, LETTERS.length)).options(LETTERS, itemLetter,
-							i -> itemLetter = i));
+							i -> itemLetter = i).reset(() -> itemLetter = 0));
 			char want = itemLetter == 0 ? 0 : LETTERS[itemLetter].charAt(0);
 			for (ItemEntry e : items()) {
 				if (!e.name.isEmpty() && (want == 0 || Character.toUpperCase(e.name.charAt(0)) == want) && found(e.name)
@@ -2029,7 +2029,7 @@ public final class Studio {
 				}
 				r.add(SideWindow.choice("CHARACTER", names[holderPick],
 						d -> holderPick = Math.floorMod(holderPick + d, names.length)).options(names, holderPick,
-								i -> holderPick = i));
+								i -> holderPick = i).reset(() -> holderPick = 0));
 			}
 			Actor h = hs.get(holderPick);
 			boolean lefty = h.entity.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT;
@@ -2118,13 +2118,15 @@ public final class Studio {
 				}
 			};
 			r.add(SideWindow.choice("POSE", opts[cur], d -> pick.accept(Math.floorMod(cur + d, opts.length)))
-					.options(opts, cur, pick));
+					.options(opts, cur, pick).reset(() -> pick.accept(0)));
 		}
 		r.add(SideWindow.choice("LOOK AT CAMERA", a.lookHead ? "Head" : "Off", d -> a.lookHead = !a.lookHead)
-				.options(new String[] {"Off", "Head"}, a.lookHead ? 1 : 0, i -> a.lookHead = i == 1));
+				.options(new String[] {"Off", "Head"}, a.lookHead ? 1 : 0, i -> a.lookHead = i == 1)
+				.reset(() -> a.lookHead = false));
 		if (names != null && !names.isEmpty()) {
 			r.add(SideWindow.heading("Joint Editor"));
-			r.add(SideWindow.choice("EDIT JOINTS", editJoints ? "On" : "Off", d -> editJoints = !editJoints));
+			r.add(SideWindow.choice("EDIT JOINTS", editJoints ? "On" : "Off", d -> editJoints = !editJoints)
+					.reset(() -> editJoints = false));
 			joint = Math.min(joint, names.size() - 1);
 			String[] labels = new String[names.size()];
 			for (int i = 0; i < labels.length; i++) {
@@ -2132,14 +2134,15 @@ public final class Studio {
 			}
 			r.add(SideWindow.choice("JOINT", joint < 0 ? "Select a joint" : labels[joint],
 					d -> joint = Math.floorMod(Math.max(joint, d > 0 ? -1 : 0) + d, names.size()))
-					.options(labels, Math.max(0, joint), i -> joint = i));
+					.options(labels, Math.max(0, joint), i -> joint = i).reset(() -> joint = -1));
 			if (editJoints) {
-				r.add(SideWindow.check("HIDE JOINT HANDLES", hideHandles, "", () -> hideHandles = !hideHandles));
+				r.add(SideWindow.check("HIDE JOINT HANDLES", hideHandles, "", () -> hideHandles = !hideHandles)
+						.reset(() -> hideHandles = false));
 			}
 			if (joint >= 0) {
 				String jn = names.get(joint);
 				float[] j = a.joints.getOrDefault(jn, new float[6]);
-				r.add(SideWindow.choice("JOINT TOOL", tool == 0 ? "Move" : "Rotate", d -> tool = 1 - tool));
+				r.add(SideWindow.choice("JOINT TOOL", tool == 0 ? "Move" : "Rotate", d -> tool = 1 - tool).reset(() -> tool = 1));
 				String[] ax = {"X", "Y", "Z"};
 				for (int k = 0; k < 3; k++) {
 					int kk = k;
@@ -2178,7 +2181,10 @@ public final class Studio {
 				}
 			};
 			r.add(SideWindow.choice("CUSTOM POSE", picked == null ? "None saved" : picked, d -> use.accept(customPick + d))
-					.options(copts, customPick, use).enabled(picked != null));
+					.options(copts, customPick, use).reset(() -> {
+						a.joints.clear();
+						a.pose = "Default";
+					}).enabled(picked != null));
 			r.add(SideWindow.button("SAVE CUSTOM POSE", "Save", () -> {
 				String n = Poses.saveCustom(a.joints);
 				customPick = Poses.customNames().indexOf(n);

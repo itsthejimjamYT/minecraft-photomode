@@ -413,6 +413,9 @@ public final class Lights {
 			}
 			pick.options(names, Math.max(0, selected), Lights::select);
 		}
+		if (any) {
+			pick.reset(() -> select(0));
+		}
 		r.add(pick);
 		r.add(SideWindow.button("ADD LIGHT", "+ Add Light", Lights::add));
 		r.add(SideWindow.button("DELETE LIGHT", "Delete", Lights::deleteSelected).enabled(has));
@@ -421,21 +424,29 @@ public final class Lights {
 			for (Light x : LIST) {
 				x.on = on;
 			}
+		}).reset(() -> {
+			for (Light x : LIST) {
+				x.on = true;
+			}
 		}).enabled(any));
-		r.add(SideWindow.choice("STATE", has ? (l.on ? "On" : "Off") : "-", dir -> l.on = !l.on).enabled(has));
+		r.add(SideWindow.choice("STATE", has ? (l.on ? "On" : "Off") : "-", dir -> l.on = !l.on).reset(() -> l.on = true).enabled(has));
 		r.add(SideWindow.choice("SHADOW", has ? (l.shadow ? "On" : "Off") : "-", dir -> l.shadow = !l.shadow)
-				.enabled(has));
+				.reset(() -> l.shadow = true).enabled(has));
 		if (CharMask.available()) {
 			SideWindow.Row aff = SideWindow.choice("LIGHTS", has ? CharMask.OPTIONS[l.affect] : "-",
 					dir -> l.affect = Math.floorMod(l.affect + dir, 3));
 			aff.enabled = has;
 			if (has) {
-				aff.options(CharMask.OPTIONS, l.affect, i -> l.affect = i);
+				aff.options(CharMask.OPTIONS, l.affect, i -> l.affect = i).reset(() -> l.affect = 0);
 			}
 			r.add(aff);
 		}
 		r.add(SideWindow.check("SNAP TO CAMERA", has && l.follow, "Follows the camera", Lights::snapToCamera)
-				.enabled(has));
+				.reset(() -> {
+					if (l.follow && sel() == l) {
+						snapToCamera();
+					}
+				}).enabled(has));
 		float bt = has ? (float) Math.sqrt(l.power / 24.0f) : 0.0f;
 		r.add(SideWindow.slider(SideWindow.SLIDER, "BRIGHTNESS", SideWindow.fmt("%.0f", bt * 100.0f), bt,
 				(float) Math.sqrt(2.7f / 24.0f), t -> l.power = 24.0f * t * t).enabled(has));
@@ -480,7 +491,7 @@ public final class Lights {
 				has ? (-l.pitch + 90.0f) / 180.0f : 0.0f, has ? (-l.defPitch + 90.0f) / 180.0f : 0.5f,
 				t -> l.pitch = -(t * 180.0f - 90.0f)).enabled(free));
 		r.add(SideWindow.choice("HIGHLIGHTS", has ? (l.spec ? "On" : "Off") : "-", dir -> l.spec = !l.spec)
-				.enabled(has));
+				.reset(() -> l.spec = true).enabled(has));
 		r.add(SideWindow.button("MOVE TO CAMERA", "Here", Lights::moveToCamera).enabled(free));
 		r.add(SideWindow.button("AIM AT FOCUS", "Aim", Lights::aimAtFocus).enabled(free));
 		r.add(SideWindow.slider(SideWindow.SLIDER, "SCENE DARKEN", SideWindow.fmt("%.0f%%", (1.0f - ambient) * 100.0f),

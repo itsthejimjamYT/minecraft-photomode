@@ -227,7 +227,7 @@ public final class Effects {
 			Fx f = LIST.get(editing);
 			r.add(SideWindow.button("Effects List", "Back", () -> editing = -1));
 			r.add(SideWindow.choice("KIND", KINDS[f.kind], d -> setKind(f, Math.floorMod(f.kind + d, KINDS.length)))
-					.options(KINDS, f.kind, i -> setKind(f, i)));
+					.options(KINDS, f.kind, i -> setKind(f, i)).reset(() -> setKind(f, 0)));
 			r.add(SideWindow.slider(SideWindow.SLIDER, "STRENGTH", SideWindow.fmt("%.0f%%", f.strength), f.strength / 100.0f,
 					0.6f, t -> f.strength = t * 100.0f));
 			// spec: 0.05 .. 30 m on a log scale, reset 1.0 m

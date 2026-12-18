@@ -139,12 +139,15 @@ public final class Backdrop {
 			return;
 		}
 		r.add(pick("COLOUR", COLOURS, colour, i -> colour = i).reset(() -> colour = 2));
-		r.add(SideWindow.choice("STYLE", STYLES[style], d -> style = 1 - style));
+		r.add(SideWindow.choice("STYLE", STYLES[style], d -> style = 1 - style).reset(() -> style = 1));
 		r.add(pick("BEHIND SUBJ", BEHIND, behind, i -> {
 			behind = i;
 			place();
+		}).reset(() -> {
+			behind = 2;
+			place();
 		}));
-		r.add(pick("EDGE", EDGES, edge, i -> edge = i));
+		r.add(pick("EDGE", EDGES, edge, i -> edge = i).reset(() -> edge = 1));
 		r.add(SideWindow.button("Place Wall", "Behind Subj", Backdrop::place));
 		r.add(lin("WALL WIDTH", width >= 19.99f ? "Endless" : SideWindow.fmt("%.1f m", width), width, 0.5f, 20.0f, START_W,
 				v -> width = (float) v));

@@ -659,8 +659,13 @@ public final class Editor {
 				.shown(label);
 	}
 
-	private static SideWindow.Row onOff(String label, boolean on, Runnable flip) {
-		return SideWindow.choice(label, on ? "On" : "Off", d -> flip.run());
+	/** def: the setting's default, for a middle click. */
+	private static SideWindow.Row onOff(String label, boolean on, boolean def, Runnable flip) {
+		return SideWindow.choice(label, on ? "On" : "Off", d -> flip.run()).reset(() -> {
+			if (on != def) {
+				flip.run();
+			}
+		});
 	}
 
 	private static SideWindow.Row global(String label, int value, int def, java.util.function.IntConsumer set) {
@@ -682,9 +687,9 @@ public final class Editor {
 			String sec = "Mask " + picked + ": " + MASK_TYPES[L.type - 1] + (L.invert ? ", inverted" : "");
 			r.add(SideWindow.heading(sec));
 			r.add(SideWindow.choice("MASK TYPE", MASK_TYPES[L.type - 1], d -> setType(L, Math.floorMod(L.type - 1 + d, 3) + 1))
-					.options(MASK_TYPES, L.type - 1, i -> setType(L, i + 1)));
-			r.add(onOff("MASK", L.on, () -> L.on = !L.on));
-			r.add(onOff("INVERT", L.invert, () -> L.invert = !L.invert));
+					.options(MASK_TYPES, L.type - 1, i -> setType(L, i + 1)).reset(() -> setType(L, 1)));
+			r.add(onOff("MASK", L.on, true, () -> L.on = !L.on));
+			r.add(onOff("INVERT", L.invert, false, () -> L.invert = !L.invert));
 			r.add(SideWindow.slider(SideWindow.SLIDER, "FEATHER", Math.round(L.feather) + "%", L.feather / 100.0f, 0.5f,
 					t -> L.feather = Math.round(t * 100.0f)));
 			if (L.type == 1) {
@@ -721,7 +726,8 @@ public final class Editor {
 		}
 		if (head(r, "Basic")) {
 			if (!mask) {
-				r.add(SideWindow.choice("SHOW EDIT", showEdit ? "On (After)" : "Off (Before)", d -> showEdit = !showEdit));
+				r.add(SideWindow.choice("SHOW EDIT", showEdit ? "On (After)" : "Off (Before)", d -> showEdit = !showEdit)
+						.reset(() -> showEdit = true));
 				r.add(pct("Basic", "EDIT OPACITY", OPACITY, 1).enabled(showEdit));
 			}
 			r.add(pm("Basic", "Temperature", TEMP));
@@ -779,11 +785,11 @@ public final class Editor {
 			if (!mask) {
 				r.add(SideWindow.slider(SideWindow.SLIDER, "VIGNETTE", vignette == 0 ? "0" : signed(vignette),
 						(vignette + 100) / 200.0f, 0.5f, t -> setVignette(Math.round((t * 200.0f - 100.0f) / 5.0f) * 5)));
-				r.add(onOff("BLOOM", bloom, () -> setBloom(!bloom)));
+				r.add(onOff("BLOOM", bloom, false, () -> setBloom(!bloom)));
 				r.add(global("BLOOM STRENGTH", bloomStrength, 30, v -> setEffect(0, v)).enabled(bloom));
 				r.add(global("BLOOM SIZE", bloomSize, 50, v -> setEffect(1, v)).enabled(bloom));
 				r.add(global("BLOOM THRESHOLD", bloomThreshold, 60, v -> setEffect(2, v)).enabled(bloom));
-				r.add(onOff("CHROMATIC ABERRATION", ca, () -> setCa(!ca)));
+				r.add(onOff("CHROMATIC ABERRATION", ca, false, () -> setCa(!ca)));
 				r.add(global("CA STRENGTH", caStrength, 30, v -> setEffect(3, v)).enabled(ca));
 			}
 		}

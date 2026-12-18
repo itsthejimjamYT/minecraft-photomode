@@ -104,6 +104,42 @@ public final class SideWindow {
 		}
 	}
 
+	/** Test: a middle click on every row that has a default (as {@link #mouseClicked} does); how many reset. */
+	public static int testMiddleAll(List<Row> rows) {
+		int n = 0;
+		for (Row r : rows) {
+			if (!r.enabled) {
+				continue;
+			}
+			if (r.reset != null) {
+				r.reset.run();
+				n++;
+			} else if (r.set != null && (r.kind == SLIDER || r.kind == HUE || r.kind == SAT || r.kind == TEMP)) {
+				r.set.accept(r.def);
+				n++;
+			}
+		}
+		return n;
+	}
+
+	/** Test: the arrow of a choice row (one step), and the value a row shows. */
+	public static void testStep(List<Row> rows, String label) {
+		for (Row r : rows) {
+			if (r.label.equals(label) && r.step != null) {
+				r.step.accept(1);
+			}
+		}
+	}
+
+	public static String testValue(List<Row> rows, String label) {
+		for (Row r : rows) {
+			if (r.label.equals(label)) {
+				return r.kind == CHECK ? String.valueOf(r.on) : r.value;
+			}
+		}
+		return "(no row)";
+	}
+
 	public static Row choice(String label, String value, IntConsumer step) {
 		Row r = new Row();
 		r.kind = CHOICE;
