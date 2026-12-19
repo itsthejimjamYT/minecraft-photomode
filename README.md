@@ -2,6 +2,10 @@
 
 A client-side photo mode for Minecraft. Press **P** to open it.
 
+> **Use at your own risk.** Photomode has a free camera. Some servers and anti-cheat plugins treat a free camera as
+> cheating and may ban you for using one, even though Photomode only changes what you see. Check a server's rules
+> before using it there. The authors are not responsible for any bans.
+
 - **Lens:** real depth of field from the aperture, autofocus or a picked focus point, focal lengths from 14 to 600 mm, tilt-shift.
 - **Exposure:** shutter, aperture and ISO, with automatic exposure.
 - **Looks:** color recipes and a photo editor (tone curve, color grading, LUTs), double exposure.
