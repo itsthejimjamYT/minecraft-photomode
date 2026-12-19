@@ -1064,3 +1064,5 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
   854x480, 16:9 and 3:2 + 85 mm: depth matches the picture to the pixel, so NOT reproduced. Open: window size, his
   pack settings, or the light's screen-space shadow (asked James to try SHADOW Off). Outline pixels are now rebuilt
   from both sides' colours (lights.glsl edge branch): did not fix his case.
+  James then: SHADOW Off makes no difference; with ANOTHER shader pack the band is gone: it is Complementary
+  Unbound (r5.9.3) only, in his set-up (not seen at 854x480 in the test with the same pack). Left open.
