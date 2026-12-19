@@ -48,6 +48,7 @@ public final class SideWindow {
 		Runnable press;
 		Runnable press2;
 		Runnable reset;
+		boolean field;           // button drawn as a text field across the row (a search bar): value = typed text, "" = placeholder
 		int searchPinned = -1;   // drop-down with a search bar: the first n options always stay on top; -1 = none
 		Runnable letGo;          // button: runs when the mouse button that pressed it comes up (hold buttons)
 		String shown;            // text drawn as the label when it differs from the row's name
@@ -84,6 +85,13 @@ public final class SideWindow {
 			this.options = o;
 			this.index = idx;
 			this.pick = pk;
+			return this;
+		}
+
+		/** Draws the button as a search bar across the whole row, like the one in a searchable drop-down: {@code value}
+		 * is the typed text (with "_" while typing), empty shows the row's label as a dim placeholder. */
+		public Row field() {
+			this.field = true;
 			return this;
 		}
 
@@ -557,6 +565,17 @@ public final class SideWindow {
 				r.paint.draw(gr, x0 + 10.0f, ry0, vx1, ry1, mx, my);
 				continue;
 			}
+			if (r.field) {   // the same bar as a searchable drop-down's
+				float bx0 = x0 + 10.0f, bx1 = vx1;
+				Ui.fill(gr, bx0, ry0 + 1.5f, bx1, ry1 - 1.5f, 0xFF24242C);
+				Ui.frame(gr, bx0, ry0 + 1.5f, bx1, ry1 - 1.5f, px, hov ? ACCENT : 0x5AFFFFFF);
+				String t = r.value;
+				if (t.endsWith("_") && (System.currentTimeMillis() / 500) % 2 == 1) {
+					t = t.substring(0, t.length() - 1);   // the caret blinks
+				}
+				Ui.text(gr, r.value.isEmpty() ? r.text() : t, bx0 + 5.0f, ty, fs, r.value.isEmpty() ? DIM : VALUE, false);
+				continue;
+			}
 			float lw = Ui.textW(r.text(), fs);
 			float maxL = labelCol - 14.0f;
 			float lk = lw > maxL ? Math.max(0.7f, maxL / lw) : 1.0f;
@@ -878,7 +897,9 @@ public final class SideWindow {
 			}
 			case BUTTON -> {
 				float w1 = Ui.textW(r.value, Ui.TEXT) + 20.0f;
-				if (r.text2 != null && mx >= vx0 + w1 + 3.0f) {
+				if (r.field) {
+					r.press.run();
+				} else if (r.text2 != null && mx >= vx0 + w1 + 3.0f) {
 					r.press2.run();
 				} else if (mx >= vx0 - 4.0f) {
 					r.press.run();

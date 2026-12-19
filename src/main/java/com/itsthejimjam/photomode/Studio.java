@@ -1448,6 +1448,9 @@ public final class Studio {
 		if (drawState == null || model == drawMain || TAGS.isEmpty() || !TAGS.containsKey(drawState)) {
 			return null;
 		}
+		if (model instanceof net.minecraft.client.model.SkullModelBase) {
+			return null;   // a worn head: CustomHeadLayer already placed it on the posed head; its own "head" part posed too = every head edit twice
+		}
 		List<ModelPart> parts = model.allParts();
 		net.minecraft.client.model.geom.PartPose[] before = new net.minecraft.client.model.geom.PartPose[parts.size()];
 		for (int i = 0; i < before.length; i++) {
@@ -1638,8 +1641,8 @@ public final class Studio {
 	}
 
 	private static SideWindow.Row searchRow() {
-		return SideWindow.button("Search", finding ? typedItem + "_" : typedItem.isEmpty() ? "Type" : typedItem,
-				() -> finding = !finding).reset(() -> {
+		return SideWindow.button("Search", finding ? typedItem + "_" : typedItem,
+				() -> finding = true).field().reset(() -> {
 					typedItem = "";
 					finding = false;
 				});
