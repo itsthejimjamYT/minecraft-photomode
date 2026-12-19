@@ -632,6 +632,7 @@ public final class Studio {
 		}
 		Takes.playersShown().forEach((id, e) -> all.putIfAbsent(id, e.getGameProfile()));
 		NAMED.forEach(all::putIfAbsent);
+		REMOVED.forEach(all::remove);
 		if (mc.player != null) {
 			all.remove(mc.player.getUUID());
 		}
@@ -1617,6 +1618,7 @@ public final class Studio {
 	}
 
 	// ---- Add Character > Username: any player's skin, looked up where the game itself looks skins up (James 2026-12-16)
+	private static final java.util.Set<UUID> REMOVED = new java.util.HashSet<>();   // taken off the Players list by hand
 	private static final Map<UUID, GameProfile> NAMED = new LinkedHashMap<>();   // those looked up since the game started
 	private static boolean naming;
 	private static boolean looking;
@@ -1774,6 +1776,7 @@ public final class Studio {
 					return;
 				}
 				NAMED.put(McWorld.id(g), g);
+				REMOVED.remove(McWorld.id(g));
 				if (FilterSession.isActive()) {   // photo mode closed meanwhile: it waits in the list
 					addPlayer(g);
 				}
@@ -1958,13 +1961,22 @@ public final class Studio {
 				List<SideWindow.Row> rows = new ArrayList<>();
 				if (cat == 1) {
 					var p = Minecraft.getInstance().player;
+					// "Add Player": a search bar; type a name, Enter looks the skin up and adds them (James 2026-12-19)
+					rows.add(SideWindow.button("Add Player", looking ? "Loading..." : naming ? typedName + "_" : typedName,
+							() -> naming = !looking).field().enabled(!full).reset(() -> {
+								typedName = "";
+								naming = false;
+							}));
 					rows.add(SideWindow.button(p == null ? "You" : p.getName().getString(), "+ Add", Studio::addSelf)
 							.enabled(!full));
-					rows.add(SideWindow.button("Username", looking ? "Loading..." : naming ? typedName + "_" : typedName.isEmpty() ? "Type"
-							: typedName, () -> naming = !looking).enabled(!full));
 					for (GameProfile g : players()) {
 						if (jumpHas(McWorld.name(g))) {
-							rows.add(SideWindow.button("player " + McWorld.id(g), "+ Add", () -> addPlayer(g)).shown(McWorld.name(g)).enabled(!full));
+							UUID id = McWorld.id(g);
+							rows.add(SideWindow.button("player " + id, "+ Add", () -> addPlayer(g)).shown(McWorld.name(g))
+									.enabled(!full).second("Remove", () -> {
+										NAMED.remove(id);
+										REMOVED.add(id);
+									}));
 						}
 					}
 				}
@@ -1985,12 +1997,12 @@ public final class Studio {
 				}
 			}
 		} else if (section == 2) {
+			r.add(searchRow());   // the search bar on top (James 2026-12-19)
 			String[] types = itemTypes();
 			itemType = Math.min(itemType, types.length - 1);
 			r.add(SideWindow.choice("Type", types[itemType], d -> itemType = Math.floorMod(itemType + d, types.length))
 					.options(types, itemType, i -> itemType = i).reset(() -> itemType = 0));
 			java.util.Set<String> inType = itemType > 0 ? itemTabIds.get(itemType - 1) : null;
-			r.add(searchRow());
 			r.add(SideWindow.choice("Quick Jump", LETTERS[itemLetter],
 					d -> itemLetter = Math.floorMod(itemLetter + d, LETTERS.length)).options(LETTERS, itemLetter,
 							i -> itemLetter = i).reset(() -> itemLetter = 0));

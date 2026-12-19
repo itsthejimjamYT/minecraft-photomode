@@ -232,7 +232,7 @@ final class LongSteps {
 			});
 			context.waitTicks(4);
 			for (String n : new String[] {"jeb_", "Notch", "zz_nosuch_9x7q"}) {
-				double[] p = context.computeOnClient(mc -> SettingsPanelScreen.testPoint("#Username"));
+				double[] p = context.computeOnClient(mc -> SettingsPanelScreen.testPoint("#Add Player"));
 				double g = context.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
 				context.getInput().setCursorPos(p[2] * g + 12, p[1] * g);
 				context.waitTick();

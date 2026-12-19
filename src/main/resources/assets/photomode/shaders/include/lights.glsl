@@ -529,6 +529,12 @@ void main() {
             float dd = dot(d, d);
             // share of the nearer surface in this pixel (by colour; by its own depth where both sides look alike)
             float near = dd > 1e-4 ? clamp(dot(c - cb, d) / dd, 0.0, 1.0) : (z < zf * 1.05 + 0.02 ? 1.0 : 0.0);
+            // The outline pixel itself is the pack's blend of both sides (its anti-aliasing): lit as it is, the
+            // background's colour showed through the lit character, most with Scene Darken high (James 2026-12-19).
+            // It is rebuilt from the two sides' own colours, the share pushed towards one side.
+            near = smoothstep(0.2, 0.8, near);
+            c = mix(cb, cf, near);
+            lit = c * darken;
             vec4 addB = lightsAt(texCoord, zb, ub, px, fragPx, res.y);
             vec4 addF = lightsAt(texCoord, zf, uf, px, fragPx, res.y);
             add = mix(addB, addF, near);

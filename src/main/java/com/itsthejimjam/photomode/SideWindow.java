@@ -119,6 +119,14 @@ public final class SideWindow {
 		}
 	}
 
+	/** Where a button row's first button starts: "+ Add" buttons (alone or with a second one) sit at the right edge, in
+	 *  line with each other; others at the value column. */
+	private static float buttonX(Row r, float vx0, float vx1, float fs) {
+		float w1 = Ui.textW(r.value, fs) + 20.0f;
+		float w = w1 + (r.text2 == null ? 0.0f : 6.0f + Ui.textW(r.text2, fs) + 20.0f);
+		return r.value.startsWith("+ ") || vx0 + w > vx1 ? vx1 - w : vx0;
+	}
+
 	/** Test: a middle click on every row that has a default (as {@link #mouseClicked} does); how many reset. */
 	public static int testMiddleAll(List<Row> rows) {
 		int n = 0;
@@ -639,10 +647,7 @@ public final class SideWindow {
 				}
 				case BUTTON -> {
 					float w1 = Ui.textW(r.value, fs) + 20.0f;
-					float bx0 = vx0;
-					if (r.text2 == null && (r.value.startsWith("+ ") || vx0 + w1 > vx1)) {
-						bx0 = vx1 - w1;
-					}
+					float bx0 = buttonX(r, vx0, vx1, fs);
 					boolean h1 = hov && mx >= bx0 && mx < bx0 + w1 && r.enabled;
 					Ui.frame(gr, bx0, ry0 + 1.5f, bx0 + w1, ry1 - 1.5f, px, r.enabled ? 0x5AFFFFFF : 0x30FFFFFF);
 					Ui.text(gr, r.value, bx0 + 10.0f, ty, fs, !r.enabled ? DIM : (h1 ? ACCENT : VALUE), false);
@@ -897,11 +902,12 @@ public final class SideWindow {
 			}
 			case BUTTON -> {
 				float w1 = Ui.textW(r.value, Ui.TEXT) + 20.0f;
+				float bx = buttonX(r, vx0, vx1, Ui.TEXT);
 				if (r.field) {
 					r.press.run();
-				} else if (r.text2 != null && mx >= vx0 + w1 + 3.0f) {
+				} else if (r.text2 != null && mx >= bx + w1 + 3.0f) {
 					r.press2.run();
-				} else if (mx >= vx0 - 4.0f) {
+				} else if (mx >= bx - 4.0f) {
 					r.press.run();
 					heldUp = r.letGo;
 				}
