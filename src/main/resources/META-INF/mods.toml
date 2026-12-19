@@ -4,6 +4,7 @@
 modLoader = "javafml"
 loaderVersion = "[1,)"
 license = "MIT"
+issueTrackerURL = "https://github.com/itsthejimjamYT/minecraft-photomode/issues"
 clientSideOnly = true
 
 [[mods]]
@@ -11,7 +12,8 @@ modId = "photomode"
 version = "${version}"
 displayName = "Photomode"
 authors = "ItsTheJimJamYT"
-description = "A client-side photo mode - press a hotkey to enter. Aperture-driven depth of field with continuous autofocus, a full P/A/S/M exposure triangle, film-grade colour recipes, and a high-resolution shutter. No item, no world freeze, safe on any server."
+displayURL = "https://github.com/itsthejimjamYT/minecraft-photomode"
+description = "A client-side photo mode: press P. A real lens with depth of field and autofocus, exposure controls, color recipes and a photo editor, lights, weather, a studio for posing characters, and high-resolution photos. Works on any server."
 displayTest = "IGNORE_ALL_VERSION"
 
 [[dependencies.photomode]]

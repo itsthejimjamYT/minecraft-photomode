@@ -43,3 +43,7 @@ replay_*.log
 versions/*/build/
 versions/*/run/
 .kotlin/
+
+# release jars (tools/release.sh)
+release/
+*.stackdump
