@@ -1066,3 +1066,11 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
   from both sides' colours (lights.glsl edge branch): did not fix his case.
   James then: SHADOW Off makes no difference; with ANOTHER shader pack the band is gone: it is Complementary
   Unbound (r5.9.3) only, in his set-up (not seen at 854x480 in the test with the same pack). Left open.
+## Release 1.0.0 (2026-12-19)
+- GitHub (private) `itsthejimjamYT/minecraft-photomode`: `main` = multiversion; draft release v1.0.0 with the 36 jars.
+- CurseForge: new project "ItsTheJimJam's Photomode", id 1886441 (Mods, Utility & QoL + Cosmetic, MIT, 3rd-party
+  distribution allowed, logo = crop of James's portrait shot `release/logo/logo_c_portrait.png`). All 36 jars uploaded
+  by `tools/cf_upload.py <token file> 1886441 release/1.0.0 --go` (API token made by Claude in James's Chrome, saved by
+  James to `_scratch/cf_token.txt`). Waiting for CurseForge moderation.
+- Release steps next time: bump `mod.version` in stonecutter.properties.toml, CHANGELOG entry, `tools/checkall.sh`,
+  `tools/release.sh`, `tools/cf_upload.py` (list, then --go), `gh release create`.
