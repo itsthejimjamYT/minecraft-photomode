@@ -631,6 +631,20 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				context.waitTicks(10);
 				photo(context, "edge_both_dof");
 				shot(context, "edge_both_dof_screen");
+				if (System.getenv("PM_LIGHTDBG") != null) {   // James's set-up: 3:2 frame, 85 mm
+					context.runOnClient(mc -> {
+						Framing.setAspect("3:2");
+						FilterSession.setFocalOverride(85.0f);
+					});
+					context.waitTicks(30);
+					shot(context, "edge_dbg_32_85_screen");
+					photo(context, "edge_dbg_32_85");
+					context.runOnClient(mc -> {
+						Framing.setAspect("16:9");
+						FilterSession.setFocalOverride(-1.0f);
+					});
+					context.waitTicks(10);
+				}
 				context.runOnClient(mc -> com.itsthejimjam.photomode.Lights.get(0).affect = 1);
 				context.waitTicks(10);
 				photo(context, "edge_chars_dof");

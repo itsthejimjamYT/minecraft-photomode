@@ -1053,3 +1053,14 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
   the merged code: the helpers each tested only their own branch.
 - **Next:** wait for James's bug reports. Do not run test suites unless he asks (save usage). Open: capes before
   1.21.2 don't follow torso edits; halo beside characters under a pack only partly fixed; 1.16.5 / 1.12.2 not started.
+## 2026-12-19 (James's hand tests; no suites except one lab run)
+- Add Items: search bar across the top (`SideWindow.Row.field()`, drawn like the drop-down's bar). Players: first row
+  "Add Player" bar (type, Enter = look up + add); each player has + Add and Remove (Remove = off the list via
+  `REMOVED`, and their copies deleted from the scene). Two-button "+ " rows sit at the right edge (`buttonX`).
+- Worn heads (skulls) on 1.21.2 .. 1.21.8: `Studio.layerIn` skips `SkullModelBase` (CustomHeadLayer already places it
+  on the posed head; posing its own head part doubled every head edit). Not run in a game.
+- Light edge under Iris (James 26.2, 3840x2019 window): leaf-shaped unlit patches 10..20 px inside the character's
+  outline. Lab `PM_LIGHTDBG=1` (env) makes the lights pass tint depth within 10 blocks red; AFFECT part with it at
+  854x480, 16:9 and 3:2 + 85 mm: depth matches the picture to the pixel, so NOT reproduced. Open: window size, his
+  pack settings, or the light's screen-space shadow (asked James to try SHADOW Off). Outline pixels are now rebuilt
+  from both sides' colours (lights.glsl edge branch): did not fix his case.

@@ -26,6 +26,10 @@ import org.lwjgl.system.MemoryUtil;
  * z ahead), so the shader needs no matrices.
  */
 public final class LightParams {
+	/** Lab (PM_LIGHTDBG=1): under a shader pack the lights pass tints what the depth puts within 10 blocks red, to see
+	 *  whether the depth's outlines sit on the picture's. */
+	private static final boolean DEPTH_DEBUG = System.getenv("PM_LIGHTDBG") != null;
+
 	private static final String BLOCK = "LightsConfig";
 	/** std140: 2 + 6 x 4 vec4 = 26 vec4 = 416 bytes. */
 	private static final int SIZE = 592;   // + 6 vec4 of weather
@@ -97,7 +101,7 @@ public final class LightParams {
 		boolean maskOn = CharMask.view() != null;
 		// w of the last weather row: 1 = soften the lights' edges, where the picture's outlines and the depth's may
 		// not agree (a shader pack's temporal anti-aliasing)
-		float softEdges = ShaderPackCompat.shaderPackActive() ? 1.0f : 0.0f;
+		float softEdges = ShaderPackCompat.shaderPackActive() ? (DEPTH_DEBUG ? 2.0f : 1.0f) : 0.0f;
 		Vec3 cp = usable ? McWorld.camPos(cam) : Vec3.ZERO;
 		Vector3fc fwd = usable ? McWorld.camForward(cam) : null;
 		Vector3fc up = usable ? McWorld.camUp(cam) : null;

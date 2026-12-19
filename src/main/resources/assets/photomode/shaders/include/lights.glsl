@@ -481,6 +481,10 @@ void main() {
     float z = viewZ(texCoord);
     vec3 c = toLinear(src.rgb);
     vec3 lit = c * darken;      // Scene Darken: the game's own light, turned down
+    if (W5.w > 1.5) {   // lab PM_LIGHTDBG: depth within 10 blocks tinted red over the picture
+        fragColor = vec4(mix(src.rgb, vec3(1.0, 0.0, 0.0), z < 10.0 ? 0.45 : 0.0), src.a);
+        return;
+    }
     vec2 fragPx = texCoord * res;
 
     vec3 wallAt;

@@ -1974,8 +1974,15 @@ public final class Studio {
 							UUID id = McWorld.id(g);
 							rows.add(SideWindow.button("player " + id, "+ Add", () -> addPlayer(g)).shown(McWorld.name(g))
 									.enabled(!full).second("Remove", () -> {
+										// off the list, and their copies out of the scene (James 2026-12-19)
 										NAMED.remove(id);
 										REMOVED.add(id);
+										for (int i = LIST.size() - 1; i >= 0; i--) {
+											GameProfile w = LIST.get(i).who;
+											if (w != null && McWorld.id(w).equals(id)) {
+												remove(i);
+											}
+										}
 									}));
 						}
 					}
