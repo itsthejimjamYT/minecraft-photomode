@@ -1101,6 +1101,18 @@ public final class Studio {
 		return gearFor(LIST.get(i).entity, EquipmentSlot.byName(slot)).stream().anyMatch(e -> e.id().equals(id));
 	}
 
+	/** Test: the search bar of Add Items (2) or Add Player (1) as after a click on it. */
+	public static void testTyping(int list) {
+		page = false;
+		section = list;
+		finding = list == 2;
+		naming = list == 1;
+	}
+
+	public static String testTyped(int list) {
+		return list == 2 ? typedItem : typedName;
+	}
+
 	public static void testPage(int i) {
 		selected = i;
 		openPage();

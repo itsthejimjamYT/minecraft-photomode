@@ -10,8 +10,8 @@
 (Use README.md from "A client-side photo mode" down to the Keys section; leave out the Downloads table, CurseForge
 lists the files.)
 
-## Files: one upload per jar, from `release/1.0.0/`
+## Files: one upload per jar, from `release/1.0.1/`
 
-Each file: release type Release, changelog = CHANGELOG.md's 1.0.0 entry, game version = the Minecraft version in the
+Each file: release type Release, changelog = CHANGELOG.md's newest entry, game version = the Minecraft version in the
 file name, loader = the loader in the file name, Java version as CurseForge offers it. Fabric jars: add Fabric API as
 a required dependency.

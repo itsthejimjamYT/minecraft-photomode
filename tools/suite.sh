@@ -24,6 +24,9 @@ for x in "$@"; do
   [ $x = FOCUS ] && { grep -q 'gold clicked: 4.17' "$R" && grep -q 'wall clicked: 25.80' "$R" || bad="$bad focus distances"; grep -q 'menu export: open true' "$R" || bad="$bad menu export"; }
   [ $x = TILT ] && { grep -q 'ALL MEASUREMENTS PASS' "$R" || bad="$bad tilt measurements"; }
   [ $x = TILT ] && [ -z "$IRIS" ] && { grep -q "tiles_plain_tiled: .*2x2 tiles" "$R" || bad="$bad tiled photo came out as one frame"; }
+  [ $x = TYPE ] && { grep -q 'ALL TYPING PASSES' "$R" || bad="$bad typing"; }
+  [ $x = RELOAD ] && { grep -q 'ALL RELOADS PASS' "$R" || bad="$bad resource reload"; }
+  [ $x = LEAVE ] && { grep -q 'ALL LEAVES PASS' "$R" || bad="$bad leaving a server"; }
   [ $x = REPLAY ] && grep -q 'file null' "$R" && bad="$bad no video file"
   grep -q "CAN'T APPLY" "$R" && bad="$bad something can't apply"
   line="$line${bad:+ WRONG:$bad}"

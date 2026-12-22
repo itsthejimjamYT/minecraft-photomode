@@ -63,6 +63,9 @@ public class ShaderPackEffectMixin {
 					*///?} else
 					/*target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(IZ)V", ordinal = 0))*/
 	private void photomode$afterLevel(CallbackInfo ci) {
+		if (Minecraft.getInstance().level == null) {
+			return;   // this also runs for the title screen
+		}
 		if (FilterSession.isActive() && PhotoCapture.tiling()) {
 			Minecraft client = Minecraft.getInstance();
 			boolean withPack = ShaderPackCompat.shaderPackActive();

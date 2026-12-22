@@ -148,7 +148,7 @@ public final class AutoFocus {
 			if (current == null) {
 				continue;
 			}
-			if (uniform == null) {
+			if (uniform == null || uniform.isClosed()) {   // the game closes it with the chain when resources reload
 				uniform = Mc.buffer(() -> "photomode AfProbe",
 						GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 16L);
 			}

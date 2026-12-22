@@ -95,6 +95,7 @@ final class SwingSteps {
 		t.note("names: stopped: " + context.computeOnClient(mc -> Takes.testNames()));
 		String p0 = context.computeOnClient(mc -> mc.player.position() + " " + mc.level.getGameTime());
 		context.getInput().holdKeyFor(com.itsthejimjam.photomode.Input.game(GLFW.GLFW_KEY_W), 5);
+		t.note("names: characters sent " + context.computeOnClient(TypeSteps::live));
 		context.getInput().typeChars("jump: dig & place. ");
 		context.waitTicks(3);
 		t.shot(context, "names_ask");

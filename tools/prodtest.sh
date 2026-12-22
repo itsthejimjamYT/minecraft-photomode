@@ -22,7 +22,7 @@ VID=$(cd $P/versions && for d in */; do d=${d%/}; grep -q '"inheritsFrom"' "$d/$
 # the release jar and the agent (with ASM inside: the agent must not depend on what the game puts on the class path)
 # the agent is built by the Forge 1.20.1 project (Java 17 bytecode; Fabric builds have no agent task of their own)
 ./gradlew -q ":$V:build" ":1.20.1-forge:pmAgentJar" 2>&1 | grep -E 'error|FAILED' | head -5
-JAR=$(ls versions/$V/build/libs/*.jar | grep -vE 'sources|dev|slim' | head -1)
+JAR=$(ls versions/$V/build/libs/*.jar | grep -vE 'sources|dev|slim' | grep -F -- "-$(grep -m1 '^mod.version' stonecutter.properties.toml | sed 's/.*"\(.*\)".*/\1/')+" | head -1)
 [ -f "$JAR" ] || { echo "no release jar in versions/$V/build/libs"; exit 2; }
 ASM=$(find $GRADLE_USER_HOME/caches/modules-2/files-2.1/org.ow2.asm/asm/9.9.1 -name 'asm-9.9.1.jar' | head -1)
 rm -rf $P/agent; mkdir -p $P/agent/x

@@ -73,7 +73,7 @@ final class LongSteps {
 
 	/** The test server listens on this computer only (127.0.0.1) and on a free port: never on the network, never on a
 	 *  port where another test game's server may still be closing (Fabric API's runner and our harness both take these). */
-	private static java.util.Properties localServer() {
+	static java.util.Properties localServer() {
 		java.util.Properties p = new java.util.Properties();
 		p.setProperty("server-ip", "127.0.0.1");
 		p.setProperty("white-list", "false");   // 26.3 turned the allow list on by default

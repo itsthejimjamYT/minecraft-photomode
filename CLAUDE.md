@@ -1074,3 +1074,29 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
   James to `_scratch/cf_token.txt`). Waiting for CurseForge moderation.
 - Release steps next time: bump `mod.version` in stonecutter.properties.toml, CHANGELOG entry, `tools/checkall.sh`,
   `tools/release.sh`, `tools/cf_upload.py` (list, then --go), `gh release create`.
+
+## Typing on 26.3 / 26.4 (2026-12-22, James: could not type in the Add Items / Add Player search bars, 26.3 Fabric)
+- Cause: 26.3 moved from GLFW to SDL, which sends typed characters only after `TextInputManager.startTextInput`. The
+  game's own text boxes ask by themselves; ours are drawn by the mod and never did. Every loader on 26.3 / 26.4, also the
+  drop-down searches and naming a take. 26.2 and older always send them. Release 1.0.0 has the bug.
+- Fix: `TextInput.java` (every client tick while `SettingsPanelScreen.typingText()` or `TakeNames.open()`). A new typing
+  field must be part of one of those two.
+- The tests missed it because `typeChars` skips that switch. New part `TYPE` (`tools/suite.sh <v> TYPE`) asks SDL itself;
+  without the fix it fails on 26.3 Fabric. Passed with it: see `sum.txt` of 26.3 / 26.4 all loaders, 26.2 Fabric; SWING
+  (naming a take) on 26.3 Fabric.
+- Installed in James's `Fabric 26.3` profile 2026-12-22 (`mods/Photomode 26.3.jar`); the one before: `_scratch/installed-backup/Photomode 26.3_before_20261222.jar`.
+
+## Crashes with photo mode open (2026-12-22, James): resource packs changed, server left
+- One cause, "Buffer already closed" in `DofParams.apply`: a resource reload closes the effect chains AND our uniform buffers
+  put into them. The seven `ensureBuffer` / `pushProbe` places now make a new one when theirs `isClosed()`. Any new cached
+  GPU buffer handed to a chain needs the same check.
+- Leaving: a server's own pack is dropped on leaving = a reload; photo mode stayed on without a world, and with a shader
+  pack `ShaderPackEffectMixin.afterLevel` also runs for the title screen. Now photo mode closes at the next tick once
+  `mc.level` is null, and that hook does nothing without a world.
+- Tests: suite parts `RELOAD` and `LEAVE` (both crash on 26.3 Fabric without the fix, with and without Iris). LEAVE joins the
+  server once on Forge / NeoForge: server and game share one process there and the loader's own config sync fails on a second
+  join (not our mod). The server pack is stood in for by a reload; a real server pack was not tested.
+- 1.0.1 = these two + typing.
+- Checked for 1.0.1: RELOAD + LEAVE on 14 builds from 1.18.2 to 26.4 (all three loaders, Iris on 26.3, 26.2, 1.21.11, 1.20.1),
+  TYPE on 26.3 / 26.4, `full` on 26.3 Fabric; prodtest of the 1.0.1 jars on 26.2 Fabric, 1.20.1 Forge, 1.21.1 NeoForge: PASS.
+  `prodtest.sh` and `checkall.sh` took the first (oldest) jar in `build/libs`; they now take the current version's.

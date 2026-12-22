@@ -64,6 +64,11 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			});
 		}
 
+		// PM_LEAVE=1: leaving a server with photo mode open
+		if (System.getenv("PM_LEAVE") != null) {
+			ReloadSteps.leave(context, this);
+			return;
+		}
 		// PM_MP=1: gameplay takes on a server
 		if (System.getenv("PM_MP") != null) {
 			LongSteps.multiplayer(context, this);
@@ -1115,6 +1120,16 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			// PM_POSE=1: worn and held things follow joint edits and poses
 			if (System.getenv("PM_POSE") != null) {
 				PoseSteps.run(context, server, this);
+				return;
+			}
+			// PM_RELOAD=1: resource packs changed with photo mode open
+			if (System.getenv("PM_RELOAD") != null) {
+				ReloadSteps.packs(context, this);
+				return;
+			}
+			// PM_TYPE=1: typing in the menu's search bars
+			if (System.getenv("PM_TYPE") != null) {
+				TypeSteps.run(context, this);
 				return;
 			}
 			// PM_GEAR=1: armor and held things on scene characters

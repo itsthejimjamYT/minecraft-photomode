@@ -78,6 +78,12 @@ public final class SettingsPanelScreen extends Screen {
 		return replayFront && Mc.screen() instanceof SettingsPanelScreen;
 	}
 
+	/** A search bar or a name on the menu is being typed in. */
+	static boolean typingText() {
+		return Mc.screen() instanceof SettingsPanelScreen s && s.openCell == null && !Keys.isOpen()
+				&& (SideWindow.typingInList() || s.sideWindow() == STUDIO_WIN && Studio.naming());
+	}
+
 	private static float panelH() {
 		return replayFront ? TABBAR_H + 2.0f : PANEL_H;
 	}
@@ -649,6 +655,11 @@ public final class SettingsPanelScreen extends Screen {
 	/** Test: the Studio window's drop-down {@code label} open with {@code q} typed in its search bar. */
 	public static void testOpenStudioList(String label, String q) {
 		STUDIO_WIN.testOpenList(label, q);
+	}
+
+	/** Test: the menu closes whatever is open on it. */
+	public static void testClose() {
+		McWorld.setScreen(null);
 	}
 
 	public static int testStudioListCount() {

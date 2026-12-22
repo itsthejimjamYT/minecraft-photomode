@@ -97,8 +97,13 @@ public final class Photomode {
 		Loader.hud(id("overlay"), SettingsOverlay::drawHud);
 		Loader.hud(id("recording"), Takes::drawHud);
 		Loader.tickEnd(Takes::endTick);
+		Loader.tickEnd(TextInput::tick);
 
 		Loader.tickStart(mc -> {
+			if (mc.level == null && FilterSession.isActive()) {
+				cleanView = false;
+				FilterSession.exit();   // the world was left with photo mode open
+			}
 			Studio.tick(mc);
 			TimeWeather.tick(mc);
 			Takes.tick(mc);

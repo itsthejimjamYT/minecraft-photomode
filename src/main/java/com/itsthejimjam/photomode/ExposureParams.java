@@ -148,7 +148,7 @@ public final class ExposureParams {
 				if (current == buffer) {
 					return true;
 				}
-				if (buffer == null) {
+				if (buffer == null || buffer.isClosed()) {   // the game closes it with the chain when resources reload
 					buffer = Mc.buffer(
 							() -> "photomode FilmConfig",
 							GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
