@@ -1100,3 +1100,8 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
 - Checked for 1.0.1: RELOAD + LEAVE on 14 builds from 1.18.2 to 26.4 (all three loaders, Iris on 26.3, 26.2, 1.21.11, 1.20.1),
   TYPE on 26.3 / 26.4, `full` on 26.3 Fabric; prodtest of the 1.0.1 jars on 26.2 Fabric, 1.20.1 Forge, 1.21.1 NeoForge: PASS.
   `prodtest.sh` and `checkall.sh` took the first (oldest) jar in `build/libs`; they now take the current version's.
+
+## Release 1.0.1 (2026-12-22)
+- GitHub release v1.0.1 (public, 36 jars, checked by checksum); CurseForge upload of the same 36: results in `_scratch/cf_upload_101.txt`.
+- `release.sh` matched the version as a pattern (`1.0.1` also fits `0.1.0+1.18`), so 24 old 0.1.0 jars were on the GitHub
+  release for a few minutes; replaced, script fixed. Read the `cf_upload.py` list before `--go`: it showed this.

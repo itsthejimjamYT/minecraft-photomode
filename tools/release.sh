@@ -8,7 +8,7 @@ OUT=release/$V; mkdir -p "$OUT"
 PY=${PY:-/e/Claude/shared-tools/python312/python.exe}
 n=0
 for d in versions/*; do
-	j=$(ls "$d"/build/libs/*.jar 2>/dev/null | grep -vE 'sources|-dev|slim' | grep "$V" | head -1)
+	j=$(ls "$d"/build/libs/*.jar 2>/dev/null | grep -vE 'sources|-dev|slim' | grep -F -- "-$V+" | head -1)
 	[ -z "$j" ] && { echo "missing: $d"; continue; }
 	cp "$j" "$OUT/"
 	"$PY" -I tools/check_jar.py "$OUT/$(basename "$j")" > /dev/null || echo "check failed: $(basename "$j")"
