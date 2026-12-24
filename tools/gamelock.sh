@@ -1,8 +1,10 @@
 # Sourced by bgtest.sh and prodtest.sh: one test game at a time on this PC, whichever work copy starts it.
 # The lock holds its owner's process number: only the owner takes it away, and one left by a killed run is cleared at
 # once. Waiting runs go in the order they came (game.queue: one ticket each, named time.process). (Before 2026-12-17 any run removed whatever lock stood there, so one slip made two games run from then on.)
-LOCK=/e/Claude/Minecraft/_scratch/game.lock
-QUEUE=/e/Claude/Minecraft/_scratch/game.queue
+# PM_SLOT=2: a second game beside the first (James's OK for 2026-12-24): its own lock, and only with memory to spare.
+SLOT=${PM_SLOT:+$PM_SLOT}; [ "$SLOT" = 1 ] && SLOT=
+LOCK=/e/Claude/Minecraft/_scratch/game$SLOT.lock
+QUEUE=/e/Claude/Minecraft/_scratch/game$SLOT.queue
 first_in_line() {   # true when no living run came before ours
   local t
   for t in $(ls $QUEUE | sort -n); do
@@ -24,5 +26,6 @@ lock_game() {
     sleep 2
   done
   echo $$ > $LOCK/owner; rm -f $QUEUE/$TICKET
+  [ -z "$SLOT" ] || until [ "$(awk '/MemFree/{print int($2/1048576);exit}' /proc/meminfo)" -ge 11 ]; do sleep 5; done   # a game takes about 3 GB; 8 stay free
 }
 unlock_game() { [ "$(cat $LOCK/owner 2>/dev/null)" = $$ ] && rm -f $LOCK/owner && rmdir $LOCK; }
