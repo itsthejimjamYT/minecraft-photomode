@@ -1114,7 +1114,7 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
 - Cost at 3840x2160 with 3 lights: Photon 53 -> 48 fps, no pack 114 -> 96 fps. Lights off: the same code path as before.
 - Known: very dark things (enderman) come out greyer in a strong lamp, because the guess lifts dark surfaces up to 8x (MAX_ALBEDO_GAIN); before, the bright sky partly held that back.
 
-## 1.0.2 (2026-12-23 / 24): built, tested, committed and pushed; NOT tagged or published yet
+## 1.0.2 (2026-12-23 / 24): built, tested and RELEASED 2026-12-24
 - The see-through light fix, 36 jars in `release/1.0.2` (`tools/release.sh`), checkall 36 x "0 problems | jar: ok". Only `lights.glsl` and the version differ from 1.0.1 (checked in the 26.3 / 26.4 jars).
 - Shader after the review: the surface normal is worked out once (`gNormal`), 8 samples instead of 16 (same picture). 3 lamps at 4K, our passes: 1.0.1 3.24 ms, first fix 4.88, now 4.10; lamps off unchanged (0.95).
 - New suite part **EDGE** (`EdgeSteps`): light gained at a face's rims against its middle (0.8 .. 1.25; with a shader pack only the lower limit, bloom adds light), lights off = no light, then mobs to look at. The 1.0.1 shader fails it, plain and with Iris.
@@ -1128,4 +1128,4 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
   - Only the code of the 9 jars for 1.21.4, 26.3 and 26.4 changed; the other 27 have the same instructions as before (javap compared).
   - Passed after the fix: GLOW + AFFECT on all 9 builds (26.3 / 26.4 also on Vulkan); on Fabric 26.3, 26.4, 1.21.4 also EDGE, `full`, RELOAD, and GLOW + EDGE with Iris; prodtest 1.21.4 Fabric + Forge. `release/1.0.2` holds the new 36 jars. No clean install tried for 26.3 / 26.4 (none set up in `_scratch/prod`).
   - `full` on 26.4 Vulkan with Fabric's own test client: device lost at the 4K window jump, photo mode closed (known, see 26.2 at the top); with `PM_HARNESS=1` it passes on 26.4 and 26.3.
-- Next: James's OK to tag v1.0.2 and publish to GitHub and CurseForge (committing and pushing done 2026-12-24).
+- Released 2026-12-24 at James's word: GitHub release v1.0.2 (36 jars, checksums match), CurseForge 36 of 36 uploaded (`_scratch/cf_upload_102.txt`; CurseForge's review not checked).
