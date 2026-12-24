@@ -44,7 +44,10 @@ final class StutterSteps {
 		before(context, true);
 		fly(context, t, GLFW.GLFW_KEY_S, "BEFORE the fix: fly, defaults + blur");
 		before(context, false);
+		Thread render0 = context.computeOnClient(mc -> Thread.currentThread());
+		slow = System.getenv("PM_PROFILE") != null ? new SlowFrames(render0) : null;
 		fly(context, t, GLFW.GLFW_KEY_W, "fly, defaults + blur");
+		slow = null;
 		context.runOnClient(mc -> {
 			FilterSession.setHistogramIndex(0);
 			FilterSession.setMeterIndex(0);
@@ -134,6 +137,9 @@ final class StutterSteps {
 			double[] a = FreeCam.testStamps;
 			int n = FreeCam.testStampN / 4;
 			FreeCam.testStamps = null;
+			if (slow != null) {
+				slow.stop(t, a, n);
+			}
 			return stats(a, n) + String.format(Locale.ROOT, "; histogram readings %d, %.1f ms in the call each, %.1f ms working out each; PM %.1f ms",
 					Histogram.testSamples, Histogram.testCallNs / 1e6 / Math.max(1, Histogram.testSamples),
 					Histogram.testComputeNs / 1e6 / Math.max(1, Histogram.testSamples), GpuTimer.ms())
@@ -142,6 +148,80 @@ final class StutterSteps {
 					;
 		});
 		t.note("stutter: " + what + ": " + s);
+	}
+
+	private static SlowFrames slow;
+
+	/** PM_PROFILE=1: where the render thread is during the slow frames (over 1.7x the median) against the others. */
+	static final class SlowFrames implements Runnable {
+		private final Thread target;
+		private volatile boolean on = true;
+		private final java.util.List<Object[]> got = new java.util.ArrayList<>();
+
+		SlowFrames(Thread target) {
+			this.target = target;
+			Thread th = new Thread(this, "pm-slow");
+			th.setDaemon(true);
+			th.start();
+		}
+
+		@Override
+		public void run() {
+			while (on) {
+				double at = System.nanoTime() / 1e6;
+				StackTraceElement[] st = target.getStackTrace();
+				got.add(new Object[] {at, st});
+				java.util.concurrent.locks.LockSupport.parkNanos(200_000);
+			}
+		}
+
+		void stop(PhotomodeClientTest t, double[] a, int n) {
+			on = false;
+			double[] dt = new double[n - 1];
+			for (int i = 1; i < n; i++) {
+				dt[i - 1] = a[4 * i] - a[4 * (i - 1)];
+			}
+			double[] sd = dt.clone();
+			Arrays.sort(sd);
+			double med = sd[sd.length / 2];
+			java.util.Map<String, double[]> by = new java.util.HashMap<>();
+			double slowMs = 0, okMs = 0;
+			int slowN = 0, k = 0;
+			StringBuilder gaps = new StringBuilder();
+			int last = 0;
+			for (int i = 0; i < dt.length; i++) {
+				boolean s = dt[i] > 1.7 * med;
+				if (s) {
+					slowMs += dt[i];
+					slowN++;
+					gaps.append(i - last).append(' ');
+					last = i;
+				} else {
+					okMs += dt[i];
+				}
+				while (k < got.size() && (double) got.get(k)[0] < a[4 * i]) {
+					k++;
+				}
+				double prev = a[4 * i];
+				while (k < got.size() && (double) got.get(k)[0] < a[4 * (i + 1)]) {
+					StackTraceElement[] st = (StackTraceElement[]) got.get(k)[1];
+					double now = (double) got.get(k)[0];
+					StringBuilder key = new StringBuilder();
+					for (int j = 0; j < Math.min(7, st.length); j++) {
+						String c = st[j].getClassName();
+						key.append(c.substring(c.lastIndexOf('.') + 1)).append('.').append(st[j].getMethodName()).append(':').append(st[j].getLineNumber()).append(" < ");
+					}
+					by.computeIfAbsent(key.toString(), x -> new double[2])[s ? 0 : 1] += now - prev;
+					prev = now;
+					k++;
+				}
+			}
+			double fs = Math.max(1, slowN), fo = Math.max(1, dt.length - slowN);
+			t.note(String.format(Locale.ROOT, "slow: %d slow frames, %.1f ms each, the others %.1f; samples %d; frames between: %s",
+					slowN, slowMs / fs, okMs / fo, got.size(), gaps));
+			by.entrySet().stream().sorted((p, q) -> Double.compare(q.getValue()[0] / fs - q.getValue()[1] / fo, p.getValue()[0] / fs - p.getValue()[1] / fo)).limit(14)
+					.forEach(e -> t.note(String.format(Locale.ROOT, "slow: %.2f ms a slow frame, %.2f others: %s", e.getValue()[0] / fs, e.getValue()[1] / fo, e.getKey())));
+		}
 	}
 
 	/** PM_PROFILE=1: where the render thread is, sampled every millisecond (each method counted once a sample). */
