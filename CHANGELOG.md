@@ -51,7 +51,10 @@ Posing, exposure and menus
 - Fixed: held items could not be picked for villagers, foxes and dolphins on Fabric before 26.1.
 - Speed keys in the timeline no longer speed up your own player on a server.
 - Fixed: on the Replay tab, messages ("Saved ...", errors) were hidden behind the timeline.
-- Fixed: a character added with the camera high up landed out of view. It now stands at the focus point.
+  Messages now also have a dark background, so they can be read on a bright picture.
+- Fixed: an added character often landed outside the picture or behind the menu. It now stands where you can see it.
+- Fixed: an item added while pointing at a wall was stuck in the wall and black, and a backdrop could float in the air or
+  hide behind the wall.
 - A dragged character now stays under the mouse, and holding Shift to turn one no longer lowers the camera.
 - Fixed: the focus point could end up in the black bars beside the picture.
 - Fixed: turning Depth of Field off moved the cells after it, so the next click hit another setting.

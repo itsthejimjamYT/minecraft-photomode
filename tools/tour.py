@@ -12,6 +12,7 @@ if ARG and ARG[0] == '-p':
 OUT = ARG[0]; os.makedirs(OUT, exist_ok=True)
 g = Game(PORT)
 bad = 0
+OLD_CREATE = ((735, 330), (735, 1000)) if os.environ.get('PM_OLD_CREATE') else None   # before 1.19.4: no tabs
 
 
 def check(ok, what):
@@ -411,8 +412,18 @@ def p_world():
         if 'Title' not in scr():
             break
     time.sleep(1); shot('world_list')
-    g.click(960, 200); time.sleep(0.3); g.click(780, 953)
-    for _ in range(40):
+    saves = os.path.join(os.path.dirname(g.call('PhotoCapture', 'saveDir')), 'saves')
+    if os.path.isdir(saves) and any(os.path.isfile(os.path.join(saves, d, 'level.dat')) for d in os.listdir(saves)):
+        g.click(960, 200); time.sleep(0.3); g.click(780, 953)
+    else:
+        if 'CreateWorld' not in scr():   # some versions go straight there when there is no world
+            g.click(1196, 953); time.sleep(1.5)
+        old = OLD_CREATE
+        for _ in range(2):   # Survival -> Hardcore -> Creative
+            g.click(*(old[0] if old else (960, 316))); time.sleep(0.3)
+        shot('world_new'); g.click(*(old[1] if old else (722, 1031))); note('a new world')
+        time.sleep(2); shot('world_new2')
+    for _ in range(90):
         time.sleep(1)
         if scr() == 'null' and g.call('Mc', 'camera') != 'null':
             break

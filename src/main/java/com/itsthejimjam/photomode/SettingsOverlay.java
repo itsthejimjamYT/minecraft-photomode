@@ -122,7 +122,9 @@ public final class SettingsOverlay {
 		String toast = Toast.current();
 		if (toast != null) {
 			int a = Math.round(255 * Toast.alpha());
-			Ui.textFit(gr, toast, w / 2.0f, menu ? menuTop - 30.0f : h - 44.0f, Ui.TEXT, w - 12.0f,
+			float ty = menu ? menuTop - 30.0f : h - 44.0f, tw = Math.min(Ui.textW(toast), w - 12.0f) / 2.0f + 6.0f;
+			Ui.fill(gr, w / 2.0f - tw, ty - 3.0f, w / 2.0f + tw, ty + Ui.TEXT + 4.0f, Math.round(a * 0.55f) << 24);
+			Ui.textFit(gr, toast, w / 2.0f, ty, Ui.TEXT, w - 12.0f,
 					(a << 24) | (Toast.isError() ? 0xF25C5C : 0xFFFFFF), true);
 		}
 
