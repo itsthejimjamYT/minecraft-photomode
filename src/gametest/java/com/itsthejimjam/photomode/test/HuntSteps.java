@@ -461,11 +461,11 @@ final class HuntSteps {
 		part(t, "f3", () -> {
 			String before = on(context, HuntSteps::timer);
 			t.note("HUNT F3 before: " + before);
-			key(context, GLFW.GLFW_KEY_F3);
+			key(context, 292);
 			context.waitTicks(60);
 			t.shot(context, "hunt_f3_on");
 			t.note("HUNT F3 on: " + on(context, HuntSteps::timer));
-			key(context, GLFW.GLFW_KEY_F3);
+			key(context, 292);
 			context.waitTicks(60);
 			t.shot(context, "hunt_f3_off");
 			String after = on(context, HuntSteps::timer);
