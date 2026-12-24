@@ -43,6 +43,8 @@ public final class HeldFrame {
 	/** Test: frames the window showed the kept frame, and its size. */
 	public static int testShownFrames;
 	public static String testSize = "";
+	/** Test, before 1.21.5: the size it was drawn at. */
+	public static String testDrawn = "";
 
 	/** What the window shows instead of the game's picture, or null. */
 	public static GpuTextureView shown() {
@@ -58,15 +60,19 @@ public final class HeldFrame {
 		return view;
 	}
 
-	//? if >=1.21.2 && <1.21.5 {
+	//? if <1.21.5 {
 	/*private static int fbo;
 
-	/^* 1.21.2 .. 1.21.4: the kept frame copied to the window (w x h), as the game copies its own picture; false: none. ^/
-	public static boolean blitShown(int w, int h) {
+	/^* Before 1.21.5: the kept frame copied to the window, as the game copies its own picture; false: none. The game asks for
+	 * the size it is told, which is the photo's: drawn so, the window held a magnified corner of the picture. ^/
+	public static boolean blitShown(int askedW, int askedH) {
 		GpuTextureView v = shown();
 		if (v == null) {
 			return false;
 		}
+		int w = PhotoCapture.savedWindowWidth() > 0 ? PhotoCapture.savedWindowWidth() : askedW;
+		int h = PhotoCapture.savedWindowHeight() > 0 ? PhotoCapture.savedWindowHeight() : askedH;
+		testDrawn = w + "x" + h;
 		if (fbo == 0) {
 			fbo = org.lwjgl.opengl.GL30.glGenFramebuffers();
 		}

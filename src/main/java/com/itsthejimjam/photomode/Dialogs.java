@@ -19,14 +19,22 @@ public final class Dialogs {
 	private Dialogs() {
 	}
 
-	/** ends: "pmrecipe", "cube"; label: what they are. */
 	/** The random tester (FuzzSteps): no system window opens and no name is looked up, whatever it clicks. */
 	public static boolean testOff;
 
+	/** ends: "pmrecipe", "cube"; label: what they are. */
 	static void open(String title, String label, File start, Consumer<File> got, String... ends) {
 		if (testOff) {
 			return;
 		}
+		if (SystemWindow.HERE) {
+			SystemWindow.file(false, title, label, start, got, () -> openInside(title, label, start, got, ends), ends);
+		} else {
+			openInside(title, label, start, got, ends);
+		}
+	}
+
+	private static void openInside(String title, String label, File start, Consumer<File> got, String... ends) {
 		//? if >=26.3 {
 		/*show(0, label, start, got, ends);
 		*///?} else {
@@ -41,6 +49,14 @@ public final class Dialogs {
 		if (testOff) {
 			return;
 		}
+		if (SystemWindow.HERE) {
+			SystemWindow.file(true, title, label, start, got, () -> saveInside(title, label, start, got, ends), ends);
+		} else {
+			saveInside(title, label, start, got, ends);
+		}
+	}
+
+	private static void saveInside(String title, String label, File start, Consumer<File> got, String... ends) {
 		//? if >=26.3 {
 		/*show(1, label, start, got, ends);
 		*///?} else {
@@ -54,6 +70,14 @@ public final class Dialogs {
 		if (testOff) {
 			return;
 		}
+		if (SystemWindow.HERE) {
+			SystemWindow.folder(title, start, got, () -> folderInside(title, start, got));
+		} else {
+			folderInside(title, start, got);
+		}
+	}
+
+	private static void folderInside(String title, File start, Consumer<File> got) {
 		//? if >=26.3 {
 		/*show(2, null, start, got);
 		*///?} else

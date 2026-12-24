@@ -15,7 +15,6 @@ import net.minecraft.client.renderer.PostChain;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
-import org.lwjgl.glfw.GLFW;
 
 /**
  * The shutter. On request the OS window is genuinely resized to the chosen output
@@ -54,10 +53,6 @@ public final class PhotoCapture {
 	/** Hard ceiling on the resize wait so a stuck resize fails loudly instead of hanging. */
 	private static int resizeWaitFrames = 0;
 	private static final int MAX_RESIZE_WAIT_FRAMES = 200;
-
-	private static int savedWinW = 0;
-	private static int savedWinH = 0;
-	private static boolean windowResized = false;
 
 	// --- long exposure: real wall-clock time, no world freeze, no tick skipping ---
 	private static boolean longExposure = false;
@@ -100,7 +95,7 @@ public final class PhotoCapture {
 	}
 
 	public static void request() {
-		if (phase != IDLE) {
+		if (phase != IDLE || !FilterSession.isActive()) {
 			return;
 		}
 		if (Timeline.exportRunning()) {   // a photo draws the game at its own size, and the video would show a corner of that
@@ -108,6 +103,8 @@ public final class PhotoCapture {
 			return;
 		}
 		PanelSounds.shutter();
+		shot++;
+		progressAt = System.currentTimeMillis();
 		double sec = FilterSession.getShutterSeconds();
 		longExposure = LongExposure.armed(sec);
 		subFrames = longExposure ? LongExposure.subFrames(sec) : 1;
@@ -134,7 +131,6 @@ public final class PhotoCapture {
 		packNeedsSettle = ShaderPackCompat.shaderPackActive() && !longExposure
 				&& (live == null || live.width != planW || live.height != planH);
 		resizeWaitFrames = 0;
-		windowResized = false;
 		readbackInFlight = false;
 		sampleThisFrame = false;
 	}
@@ -170,13 +166,13 @@ public final class PhotoCapture {
 		return (float) (totalExposureMs / 1000.0);
 	}
 
-	/** Real window size before the capture resize (0 if not resized yet / fullscreen). */
+	/** The window's real size while a photo is taken ({@code Window} then answers with the photo's); 0 at other times. */
 	public static int savedWindowWidth() {
-		return phase != IDLE ? realW : savedWinW;
+		return phase != IDLE ? realW : 0;
 	}
 
 	public static int savedWindowHeight() {
-		return phase != IDLE ? realH : savedWinH;
+		return phase != IDLE ? realH : 0;
 	}
 
 	/** The window as it was when the photo was asked for: the field of view of every frame of the photo is worked
@@ -437,36 +433,8 @@ public final class PhotoCapture {
 		return planSs;
 	}
 
-	public static void ensureWindowSized() {
-		if (phase == IDLE || windowResized) {
-			return;
-		}
-		windowResized = true;
-		Window w = Minecraft.getInstance().getWindow();
-		// Record the real size even in fullscreen — the framebuffer is still spoofed to
-		// the capture size, and a restore needs the original.
-		savedWinW = w.getScreenWidth();
-		savedWinH = w.getScreenHeight();
-		if (Mc.fullscreen(w)) {
-			return;
-		}
-		GLFW.glfwSetWindowSize(Input.window(), overrideWidth(), overrideHeight());
-	}
-
-	private static void restoreWindow() {
-		if (savedWinW <= 0) {
-			return;
-		}
-		Window w = Minecraft.getInstance().getWindow();
-		if (!Mc.fullscreen(w)) {
-			GLFW.glfwSetWindowSize(Input.window(), savedWinW, savedWinH);
-		}
-		savedWinW = 0;
-		savedWinH = 0;
-	}
-
 	/** Called from the effect-chain hooks once the chain has run at the full capture
-	 *  size (and, on the shader-pack path, with the real OS window caught up too). */
+	 *  size. */
 	public static void markChainReady() {
 		if (phase == RESIZING || phase == DEVELOP) {
 			chainReady = true;
@@ -480,6 +448,20 @@ public final class PhotoCapture {
 	 *  that one frame and never bake it into the accumulated image. */
 	public static void beginFrame() {
 		sampleThisFrame = false;
+		if (menuInTheWay()) {
+			return;
+		}
+		if (phase != IDLE) {
+			int now = java.util.Objects.hash(phase, grabQueued, stacked, warmupLeft, waitFrames, packSettled, resizeWaitFrames, tIndex, tSettle, tCopied);
+			if (now != progress) {
+				progress = now;
+				progressAt = System.currentTimeMillis();
+			} else if (System.currentTimeMillis() - progressAt > STUCK_MS) {
+				Photomode.LOGGER.error("[Photomode] photo stuck in step {} ({} of {} frames), given up", phase, stacked, subFrames);
+				cancel("Photo cancelled: nothing happened for " + STUCK_MS / 1000 + " seconds");
+				return;
+			}
+		}
 		if (phase != EXPOSING || !longExposure || readbackInFlight
 				|| stacked >= subFrames || warmupLeft > 0) {
 			return;
@@ -490,10 +472,36 @@ public final class PhotoCapture {
 		}
 	}
 
+	/** Counts the photos: an answer from the graphics card for one that was dropped meanwhile is thrown away. */
+	private static int shot;
+	/** A photo that gets no further is given up after this long (this mod's choice). */
+	private static final long STUCK_MS = 30_000L;
+	private static int progress;
+	private static long progressAt;
+
+	/** The pause menu, the chat ...: it would be in the picture, and a paused world stands still in a long exposure. */
+	private static boolean menuInTheWay() {
+		if (phase == IDLE || grabQueued) {
+			return false;
+		}
+		var screen = Mc.screen();
+		if (screen == null || screen instanceof SettingsPanelScreen) {
+			return false;
+		}
+		cancel("Photo cancelled: a menu was opened");
+		return true;
+	}
+
+	/** Drop the photo being taken and say why; photo mode stays on. */
+	private static void cancel(String why) {
+		reset();
+		Toast.error(why);
+	}
+
 	/** Called at the end of {@code renderFrame}. Drives the state machine: wait for the
 	 *  resize, run the exposure (real time for a long exposure), then grab. */
 	public static void tick(RenderTarget mainTarget) {
-		if (phase == IDLE || mainTarget == null) {
+		if (phase == IDLE || mainTarget == null || menuInTheWay()) {   // (before 26.1 a key opens its menu between beginFrame and here)
 			return;
 		}
 		boolean atSize = mainTarget.width == overrideWidth() && mainTarget.height == overrideHeight();
@@ -560,8 +568,13 @@ public final class PhotoCapture {
 					return; // not due for the next sample yet — see beginFrame()
 				}
 				readbackInFlight = true;
+				int n = shot;
 				try {
 					Mc.screenshot(mainTarget, 1, image -> {
+						if (phase != EXPOSING || n != shot) {
+							image.close();
+							return;
+						}
 						try (image) {
 							STACK.add(image);
 						} catch (Throwable t) {
@@ -688,14 +701,22 @@ public final class PhotoCapture {
 			noteMemory(outW, outH);
 			Toast.show("Tiled photo " + outW + "x" + outH + " captured, saving...");
 			String note = sizeNote;
+			int n = shot;
 			if (sixteen && Photo16.ready(outW, outH)) {
 				Photo16.read(rgb -> {
+					if (n != shot) {
+						return;
+					}
 					finishCapture();
 					save16(rgb, outW, outH, "", note, "tiled" + tN + "x" + tN);
 				});
 				return;
 			}
 			Mc.screenshot(bigTarget, 1, image -> {
+				if (n != shot) {
+					image.close();
+					return;
+				}
 				finishCapture();
 				save(image, outW, outH, "", note, "tiled" + tN + "x" + tN);
 			});
@@ -729,7 +750,7 @@ public final class PhotoCapture {
 		bigTarget = null;
 		if (frozeForShot) {
 			frozeForShot = false;
-			FreeCam.setWorldFrozen(false);
+			FreeCam.letWorldGo();
 		}
 		tiled = false;
 	}
@@ -740,7 +761,7 @@ public final class PhotoCapture {
 		}
 		int f = GpuMemory.freeMb();
 		freeLowMb = f >= 0 ? Math.min(freeLowMb, f) : freeLowMb;
-		long extra = (long) w * h - (long) savedWinW * savedWinH;
+		long extra = (long) w * h - (long) realW * realH;
 		double measured = extra > 0 ? (freeBeforeMb - freeLowMb) * 1048576.0 / extra : 0.0;
 		if (planPack && !tiled && extra > 1_000_000L && measured > 32.0) {
 			learnedPack = Math.min(measured, 4096.0);
@@ -803,6 +824,7 @@ public final class PhotoCapture {
 		grabQueued = true;
 		noteMemory(mainTarget.width, mainTarget.height);
 		String note = sizeNote;
+		int n = shot;
 		int ss = grabDownscale();
 		int outW = mainTarget.width / ss;
 		int outH = mainTarget.height / ss;
@@ -812,12 +834,19 @@ public final class PhotoCapture {
 
 		if (ss == 1 && Photo16.on() && doubleExposure == 0 && Photo16.ready(mainTarget.width, mainTarget.height)) {
 			Photo16.read(rgb -> {
+				if (n != shot) {
+					return;
+				}
 				finishCapture();
 				save16(rgb, outW, outH, modeNote, note, tag);
 			});
 			return;
 		}
 		Mc.screenshot(mainTarget, ss, image -> {
+			if (n != shot) {
+				image.close();
+				return;
+			}
 			finishCapture();
 			save(image, outW, outH, modeNote, note, tag);
 		});
@@ -1003,7 +1032,7 @@ public final class PhotoCapture {
 					lastSaved = file;
 					savedCount++;
 					mc.execute(() -> announce(mc, note.isEmpty() ? "Saved " + file.getName() + modeNote : note));
-				} catch (Exception e) {
+				} catch (Throwable e) {   // also out of memory: say so
 					Photomode.LOGGER.error("[Photomode] failed to save photo", e);
 					mc.execute(() -> announce(mc, "Saving failed: " + file.getName()));
 				}
@@ -1041,7 +1070,7 @@ public final class PhotoCapture {
 				lastSaved = file;
 				savedCount++;
 				mc.execute(() -> announce(mc, note.isEmpty() ? "Saved " + file.getName() + modeNote : note));
-			} catch (Exception e) {
+			} catch (Throwable e) {
 				Photomode.LOGGER.error("[Photomode] failed to save photo", e);
 				mc.execute(() -> announce(mc, "Saving failed: " + file.getName()));
 			}
@@ -1055,7 +1084,6 @@ public final class PhotoCapture {
 		FilterSession.setColorViewOverride(null);
 		closeStackView();
 		STACK.reset();
-		restoreWindow();
 		phase = IDLE;
 		grabQueued = false;
 		longExposure = false;
@@ -1066,13 +1094,11 @@ public final class PhotoCapture {
 		FilterSession.setColorViewOverride(null);
 		closeStackView();
 		STACK.reset();
-		restoreWindow();
 		phase = IDLE;
 		grabQueued = false;
 		chainReady = false;
 		waitFrames = 0;
 		resizeWaitFrames = 0;
-		windowResized = false;
 		stacked = 0;
 		readbackInFlight = false;
 		sampleThisFrame = false;

@@ -346,7 +346,39 @@ public final class FreeCam {
 		MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
 		boolean frozen = held || frozeWorld;
 		if (server != null) {
-			server.execute(() -> server.tickRateManager().setFrozen(frozen));
+			server.execute(() -> hold(server, frozen, true));
+		}
+	}
+
+	/** The world the hold is on, and whether the player had it frozen (/tick freeze) before. Server thread only. */
+	private static MinecraftServer heldIn;
+	private static boolean frozenBefore;
+
+	/** back: as it was before; else it runs, whoever froze it (the freeze key, FREEZE TIME). */
+	private static void hold(MinecraftServer server, boolean frozen, boolean back) {
+		var rate = server.tickRateManager();
+		if (frozen) {
+			if (heldIn != server) {
+				heldIn = server;
+				frozenBefore = rate.isFrozen();
+			}
+			rate.setFrozen(true);
+		} else if (!back || heldIn == server) {
+			rate.setFrozen(back && frozenBefore);
+			heldIn = null;
+		}
+	}
+
+	/** Photo mode closes, or a photo that held the world is done: a /tick freeze of the player's own stays. */
+	public static void letWorldGo() {
+		if (Takes.shown()) {
+			setWorldFrozen(false);
+			return;
+		}
+		frozeWorld = false;
+		MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+		if (server != null) {
+			server.execute(() -> hold(server, false, true));
 		}
 	}
 
@@ -363,6 +395,6 @@ public final class FreeCam {
 			return;
 		}
 		frozeWorld = frozen;
-		server.execute(() -> server.tickRateManager().setFrozen(frozen));
+		server.execute(() -> hold(server, frozen, false));
 	}
 }

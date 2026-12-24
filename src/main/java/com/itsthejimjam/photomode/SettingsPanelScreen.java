@@ -1444,6 +1444,11 @@ public final class SettingsPanelScreen extends Screen {
 				Toast.show("All settings reset");
 			}
 			case 1 -> {
+				if (isTab("Editor")) {   // these two have their rows in the side window, not in cells
+					Editor.resetAll();
+				} else if (isTab("Time / Weather")) {
+					TimeWeather.resetPage();
+				}
 				for (Cell c : pageCells()) {
 					if (!c.button()) {
 						c.reset();

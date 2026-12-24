@@ -309,7 +309,7 @@ public final class TimeWeather {
 			var real = server == null ? null : server.getLevel(l.dimension());
 			if (real != null) {   // single player: as it is now (it may have changed while photo mode was open)
 				savedRain = real.getRainLevel(1.0f);
-				savedThunder = real.getThunderLevel(1.0f);
+				savedThunder = savedRain > 0.0f ? real.getThunderLevel(1.0f) / savedRain : 0.0f;   // the game's own answer is thunder x rain
 			} else {   // the server sends small steps and none at the end: the last one seen may be just short of it
 				savedRain = savedRain < 0.03f ? 0.0f : savedRain > 0.97f ? 1.0f : savedRain;
 			}

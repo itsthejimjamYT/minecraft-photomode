@@ -8,10 +8,13 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(MinecraftServer.class)
 public abstract class LegacyServerTickMixin {
 	//? if <1.20.3 {
-	/*/^* A tick took 50 ms everywhere in the server's loop; now as long as the tick rate says. ^/
-	@org.spongepowered.asm.mixin.injection.ModifyConstant(method = "runServer", constant = @org.spongepowered.asm.mixin.injection.Constant(longValue = 50L))
+	/*/^* A tick took 50 ms everywhere in the server's loop; now as long as the tick rate says. Not a ModifyConstant: Realistic Digital
+	 * Camera 1.1.1 has one here, only one of them can be, and the game did not start with both mods. ^/
+	@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "runServer",
+			at = @org.spongepowered.asm.mixin.injection.At(value = "CONSTANT", args = "longValue=50"))
 	private long photomode$tickLength(long ms) {
-		return PmTickRate.SERVER.millisPerTick();
+		long ours = PmTickRate.SERVER.millisPerTick();
+		return ours == 50L ? ms : ours;
 	}
 
 	@org.spongepowered.asm.mixin.injection.Inject(method = "tickServer", at = @org.spongepowered.asm.mixin.injection.At("HEAD"))

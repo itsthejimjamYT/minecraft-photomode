@@ -660,6 +660,150 @@ final class HuntSteps {
 		t.note("HUNT DONE");
 	}
 
+	private static boolean frozen(ClientGameTestContext context) {
+		context.waitTicks(10);
+		return context.computeOnClient(mc -> {
+			var server = mc.getSingleplayerServer();
+			return server.tickRateManager().isFrozen();
+		});
+	}
+
+	private static void freeze(ClientGameTestContext context, boolean on) {
+		context.runOnClient(mc -> {
+			var server = mc.getSingleplayerServer();
+			server.execute(() -> server.tickRateManager().setFrozen(on));
+		});
+		context.waitTicks(10);
+	}
+
+	/** PM_HUNTC=1: what the camera mod had too (its GitHub issue 1 and its bug hunt, 2026-12-24). */
+	static void shared(ClientGameTestContext context, TestServerContext server, PhotomodeClientTest t) {
+		part(t, "window", () -> {
+			context.runOnClient(mc -> {
+				com.itsthejimjam.photomode.Framing.setAspect("3:2");
+				com.itsthejimjam.photomode.Framing.setSizeIndex(1);
+				FilterSession.setApertureIndex(0);
+				com.itsthejimjam.photomode.HeldFrame.testShownFrames = 0;
+			});
+			context.waitTicks(20);
+			String size = on(context, () -> window());
+			int before = context.computeOnClient(mc -> PhotoCapture.savedCount());
+			context.runOnClient(mc -> PhotoCapture.request());
+			java.util.Set<String> seen = new java.util.TreeSet<>();
+			for (int i = 0; i < 1200 && context.computeOnClient(mc -> PhotoCapture.savedCount()) == before; i++) {
+				seen.add(on(context, () -> window()));
+				context.waitTick();
+			}
+			check(t, "the window keeps its size during a 2x photo", seen.size() == 1 && seen.contains(size), size + ", during it " + seen);
+			String[] held = context.computeOnClient(mc -> new String[] {com.itsthejimjam.photomode.HeldFrame.testSize,
+					com.itsthejimjam.photomode.HeldFrame.testDrawn, com.itsthejimjam.photomode.HeldFrame.testShownFrames + ""});
+			check(t, "the held picture is drawn at the window's size", !held[2].equals("0") && (held[1].isEmpty() || held[1].equals(held[0])),
+					"kept " + held[0] + ", drawn " + held[1] + ", frames " + held[2]);
+			String file = context.computeOnClient(mc -> {
+				try (var in = Files.newInputStream(PhotoCapture.lastSavedFile().toPath())) {
+					byte[] b = in.readNBytes(24);
+					return ((b[18] & 255) << 8 | b[19] & 255) + "x" + ((b[22] & 255) << 8 | b[23] & 255) + " " + com.itsthejimjam.photomode.Framing.sizeLabel();
+				} catch (java.io.IOException e) {
+					return e.toString();
+				}
+			});
+			check(t, "the photo has its full size", file.split(" ")[1].startsWith(file.split(" ")[0]), file);
+			context.waitTicks(20);
+		});
+		part(t, "menu", () -> {
+			int before = context.computeOnClient(mc -> PhotoCapture.savedCount());
+			context.runOnClient(mc -> {
+				com.itsthejimjam.photomode.FilterSession.setApertureIndex(0);
+				PhotoCapture.request();
+				com.itsthejimjam.photomode.McWorld.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true));
+			});
+			context.waitTicks(20);
+			boolean busy = context.computeOnClient(mc -> PhotoCapture.wantsBigFrame());
+			check(t, "the pause menu drops a photo", !busy && context.computeOnClient(mc -> PhotoCapture.savedCount()) == before,
+					"still taking it " + busy);
+			t.shot(context, "hunt_menu_in_photo");
+			context.runOnClient(mc -> com.itsthejimjam.photomode.McWorld.setScreen(null));
+			context.waitTicks(20);
+			t.photo(context, "hunt_photo_after_menu");
+			check(t, "a photo after that", true, "saved");
+		});
+		part(t, "freeze", () -> {
+			context.runOnClient(mc -> FilterSession.exit());
+			freeze(context, true);
+			context.runOnClient(mc -> {
+				FilterSession.enter();
+				FreeCam.setWorldFrozen(true);
+			});
+			context.waitTicks(10);
+			context.runOnClient(mc -> FilterSession.exit());
+			check(t, "the player's own /tick freeze stays after photo mode", frozen(context), "");
+			context.runOnClient(mc -> {
+				FilterSession.enter();
+				FreeCam.setWorldFrozen(true);
+			});
+			context.waitTicks(10);
+			context.runOnClient(mc -> FreeCam.setWorldFrozen(false));
+			check(t, "the freeze key lets it go", !frozen(context), "");
+			context.runOnClient(mc -> FreeCam.setWorldFrozen(true));
+			context.waitTicks(10);
+			context.runOnClient(mc -> FilterSession.exit());
+			check(t, "photo mode's own freeze ends with it", !frozen(context), "");
+			context.runOnClient(mc -> {
+				FilterSession.enter();
+				FreeCam.start();
+			});
+			context.waitTicks(20);
+			if (com.itsthejimjam.photomode.ShaderPackCompat.shaderPackActive()) {
+				return;   // no tiled photos with a pack
+			}
+			freeze(context, true);
+			context.runOnClient(mc -> PhotoCapture.testRoute = 2);
+			t.photo(context, "hunt_tiled");
+			check(t, "and after a tiled photo", frozen(context), context.computeOnClient(mc -> PhotoCapture.lastNote()));
+			context.runOnClient(mc -> PhotoCapture.testRoute = 0);
+			freeze(context, false);
+			t.photo(context, "hunt_tiled_2");
+			check(t, "a running world runs on", !frozen(context), "");
+		});
+		part(t, "reset page", () -> {
+			context.runOnClient(mc -> {
+				com.itsthejimjam.photomode.Framing.setSizeIndex(0);
+				SettingsPanelScreen.testOpenTab("Editor");
+				com.itsthejimjam.photomode.Editor.testSet(0, com.itsthejimjam.photomode.Editor.SATURATION, 60);
+			});
+			context.waitTicks(10);
+			String a = context.computeOnClient(mc -> com.itsthejimjam.photomode.Editor.describe());
+			click(context, context.computeOnClient(mc -> SettingsPanelScreen.testPoint("@bar:RESET PAGE")), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.waitTicks(5);
+			String b = context.computeOnClient(mc -> com.itsthejimjam.photomode.Editor.describe());
+			check(t, "Reset Page, Editor", !a.equals(b), a + " -> " + b);
+			context.runOnClient(mc -> SettingsPanelScreen.testOpenTab("Time / Weather"));
+			context.runOnClient(mc -> TimeWeather.setWeatherIndex(2));
+			context.waitTicks(10);
+			click(context, context.computeOnClient(mc -> SettingsPanelScreen.testPoint("@bar:RESET PAGE")), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			context.waitTicks(5);
+			int w = context.computeOnClient(mc -> TimeWeather.weatherIndex());
+			check(t, "Reset Page, Time / Weather", w == 0, "weather 2 -> " + w);
+			context.runOnClient(mc -> com.itsthejimjam.photomode.McWorld.setScreen(null));
+		});
+		part(t, "level number", () -> {
+			server.runCommand("gamemode survival @a");
+			server.runCommand("xp add @a 30 levels");
+			context.waitTicks(20);
+			t.shot(context, "hunt_level");
+			context.runOnClient(mc -> FilterSession.exit());
+			context.waitTicks(10);
+			t.shot(context, "hunt_level_off");
+			server.runCommand("gamemode creative @a");
+		});
+		t.note("HUNT DONE");
+	}
+
+	private static String window() {
+		var w = net.minecraft.client.Minecraft.getInstance().getWindow();
+		return w.getScreenWidth() + "x" + w.getScreenHeight();
+	}
+
 	/** Freeze and slow motion on, world left with photo mode open, a second world: does its time run? */
 	static void leave(ClientGameTestContext context, PhotomodeClientTest t) {
 		for (int w = 1; w <= 2; w++) {

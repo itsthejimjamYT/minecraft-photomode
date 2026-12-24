@@ -25,20 +25,20 @@ public abstract class KeyShareMixin {
 
 	@Inject(method = "click", at = @At("TAIL"))
 	private static void photomode$clickShared(InputConstants.Key k, CallbackInfo ci) {
-		for (KeyMapping m : shared(k)) {
+		for (KeyMapping m : photomode$shared(k)) {
 			((KeyShareMixin) (Object) m).clickCount++;
 		}
 	}
 
 	@Inject(method = "set", at = @At("TAIL"))
 	private static void photomode$setShared(InputConstants.Key k, boolean down, CallbackInfo ci) {
-		for (KeyMapping m : shared(k)) {
+		for (KeyMapping m : photomode$shared(k)) {
 			m.setDown(down);
 		}
 	}
 
 	/^* The other mappings on this key, when photo mode's mappings are among them. ^/
-	private static java.util.List<KeyMapping> shared(InputConstants.Key k) {
+	private static java.util.List<KeyMapping> photomode$shared(InputConstants.Key k) {
 		KeyMapping picked = MAP.get(k);
 		if (picked == null) {
 			return java.util.List.of();

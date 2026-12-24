@@ -5,7 +5,6 @@ import com.itsthejimjam.photomode.FilterSession;
 import com.itsthejimjam.photomode.Photomode;
 import com.itsthejimjam.photomode.PhotoCapture;
 import com.itsthejimjam.photomode.ShaderPackCompat;
-import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.resource.CrossFrameResourcePool;
 import com.mojang.blaze3d.textures.GpuTextureView;
 
@@ -35,17 +34,6 @@ public class ShaderPackEffectMixin {
 	private CrossFrameResourcePool resourcePool;
 	//?} else
 	/*private final CrossFrameResourcePool resourcePool = CrossFrameResourcePool.SHARED;*/
-
-	/** Before the frame renders, grow the real OS window to the capture size (once per shot). */
-	//? if >=26.3 {
-	/*@Inject(method = "render", at = @At("HEAD"))
-	*///?} else
-	@Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At("HEAD"))
-	private void photomode$sizeWindow(CallbackInfo ci) {
-		if (PhotoCapture.wantsBigFrame()) {
-			PhotoCapture.ensureWindowSized();
-		}
-	}
 
 	@Inject(
 			//? if >=26.3 {
@@ -133,15 +121,13 @@ public class ShaderPackEffectMixin {
 				com.itsthejimjam.photomode.GpuTimer.end();
 				FilterSession.setDepthViewOverride(null);
 			}
-			// Only let a capture grab once the framebuffer AND the real OS window have both
-			// reached the target size — otherwise a pack composites its sky at the wrong
-			// scale, or DoF samples a stale-sized depth, and it drops out of the shot.
+			// Only let a capture grab once the picture and the depth have both reached the target size, otherwise the blur
+			// samples a stale-sized depth. (The real window is never resized: up to 1.0.2 it grew to the photo's size.)
 			int mw = Mc.main().width;
 			int mh = Mc.main().height;
-			Window win = mc.getWindow();
-			boolean realWindowBig = Math.abs(win.getScreenWidth() - mw) <= 8
-					&& Math.abs(win.getScreenHeight() - mh) <= 8;
-			if (mw == PhotoCapture.overrideWidth() && mh == PhotoCapture.overrideHeight() && realWindowBig) {
+			var depthTex = ShaderPackCompat.sceneDepthTexture();
+			if (mw == PhotoCapture.overrideWidth() && mh == PhotoCapture.overrideHeight()
+					&& (depthTex == null || depthTex.getWidth(0) == mw && depthTex.getHeight(0) == mh)) {
 				PhotoCapture.markChainReady();
 			}
 		}

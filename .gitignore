@@ -47,3 +47,4 @@ versions/*/run/
 # release jars (tools/release.sh)
 release/
 *.stackdump
+__pycache__/

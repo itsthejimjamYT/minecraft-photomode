@@ -45,6 +45,10 @@ public final class NoDialogs {
 
 	public static void premain(String args, Instrumentation inst) {
 		boolean hide = args != null && java.util.Arrays.asList(args.split(",")).contains("hide");
+		boolean live = args != null && args.contains("live=");
+		if (live) {
+			LivePlay.start(inst, Integer.parseInt(args.replaceAll(".*live=(\\d+).*", "$1")));   // the game played from outside
+		}
 		System.setProperty("java.awt.headless", "true");
 		java.awt.GraphicsEnvironment.isHeadless();   // the answer is kept from now on, whatever is set later
 		inst.addTransformer(new ClassFileTransformer() {
@@ -54,7 +58,15 @@ public final class NoDialogs {
 					// release-jar smoke tests: no test mixin hides the window there. If the rewrite fails the class
 					// would load as it is and could show a window: the game is ended at once instead.
 					try {
-						return dump(name, HideWindows.GLFW.equals(name) ? HideWindows.rewrite(bytes) : HideWindows.rewriteTinyfd(bytes));
+						return dump(name, HideWindows.GLFW.equals(name) ? (live ? LiveWindow.rewrite(HideWindows.rewrite(bytes)) : HideWindows.rewrite(bytes)) : HideWindows.rewriteTinyfd(bytes));
+					} catch (Throwable e) {
+						System.out.println("[pmtest-agent] FAIL: could not rewrite " + name + ": " + e);
+						Runtime.getRuntime().halt(98);
+					}
+				}
+				if (hide && name != null && LiveWindow.isSdl(name)) {   // 26.3 and newer make their window with SDL
+					try {
+						return dump(name, LiveWindow.rewriteSdl(bytes, name, live));
 					} catch (Throwable e) {
 						System.out.println("[pmtest-agent] FAIL: could not rewrite " + name + ": " + e);
 						Runtime.getRuntime().halt(98);

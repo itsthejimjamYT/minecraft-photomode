@@ -1149,6 +1149,10 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				HuntSteps.more(context, this);
 				return;
 			}
+			if (System.getenv("PM_HUNTC") != null) {
+				HuntSteps.shared(context, server, this);
+				return;
+			}
 			if (System.getenv("PM_HUNT") != null) {
 				HuntSteps.run(context, server, this);
 				return;

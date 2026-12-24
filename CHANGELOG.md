@@ -10,6 +10,17 @@ Crashes and stuck worlds
   run slowly too.
 - Fixed: a wrong item name in a hand-edited scene file crashed the game.
 - A long exposure too big for the game's memory is now called off with a message.
+- Fixed: choosing a folder or a recipe file could close the whole game on Windows, because of other programs' add-ons
+  in that window. It now opens outside the game.
+- Fixed: the game did not start with both Photomode and Realistic Digital Camera installed (Fabric 1.20.1 and older).
+- Closing photo mode or taking a very big photo no longer undoes your own /tick freeze.
+
+Taking photos
+- Fixed: with a shader pack, the game window grew to the photo's size while a photo was taken.
+- Fixed: on Minecraft 1.21.4 and older, the window showed a magnified corner of the picture during a bigger photo.
+- Fixed: a menu opened during a photo ended up in the picture. The photo is now cancelled with a message.
+- A photo that gets stuck is given up after 30 seconds.
+- Fixed: on Minecraft 1.18.2 to 1.21.4, the picture stuttered several times a second while flying in photo mode.
 
 Your files
 - Fixed: a typing mistake in the settings file reset every setting. The old file is now kept as photomode.json.bad.
@@ -31,6 +42,9 @@ Posing, exposure and menus
 - Fixed: Load Scene did not bring back the time of day.
 - Fixed: rain could stay on screen after closing photo mode when the real weather had changed.
 - Fixed: Ctrl+Z did nothing for Scene Darken.
+- Fixed: Reset Page did nothing on the Editor and Time / Weather tabs.
+- Fixed: the Tone Curve stayed empty until scrolled fully into view (Minecraft 1.21.4).
+- Fixed: the level number stayed on screen in photo mode (Minecraft 1.20.6 to 1.21.4).
 - Fixed: accented, Greek and Cyrillic letters showed as "?". Chinese, Japanese and other letters now use the game's font.
 - Fixed: many sliders ignored the arrow keys or fine steps (Editor, Day Time).
 - Fixed: with a shader pack on some versions, opening the F3 screen turned off focus and lights on characters.

@@ -149,7 +149,7 @@ public final class FilterSession {
 		focusPicking = false;
 		FreeCam.stop();
 		if (FreeCam.worldFrozen()) {
-			FreeCam.setWorldFrozen(false);
+			FreeCam.letWorldGo();
 		}
 		Histogram.clear();
 		PhotoCapture.reset();

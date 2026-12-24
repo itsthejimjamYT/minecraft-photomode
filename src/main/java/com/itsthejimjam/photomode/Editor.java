@@ -1545,8 +1545,12 @@ public final class Editor {
 	}
 
 	public static boolean saveTo(File f) {
+		return saveTo(f, write(false));
+	}
+
+	private static boolean saveTo(File f, String text) {
 		try {
-			SafeFiles.write(f.toPath(), write(false));
+			SafeFiles.write(f.toPath(), text);
 			return true;
 		} catch (Exception e) {
 			return false;
@@ -1567,10 +1571,11 @@ public final class Editor {
 	}
 
 	public static void exportDialog() {
+		String text = write(false);   // as it is now: the game runs on while the window is open
 		try {
 			Dialogs.save("Save photomode recipe", "Photomode recipe (*.pmrecipe)", new File(recipeDir(), "Look.pmrecipe"), got -> {
 				File f = got.getName().endsWith(".pmrecipe") ? got : new File(got.getPath() + ".pmrecipe");
-				Toast.show(saveTo(f) ? "Saved recipe " + f.getName() : "Could not save the recipe");
+				Toast.show(saveTo(f, text) ? "Saved recipe " + f.getName() : "Could not save the recipe");
 			}, "pmrecipe");
 		} catch (Throwable t) {
 			Toast.show("Could not open the recipe file picker");
