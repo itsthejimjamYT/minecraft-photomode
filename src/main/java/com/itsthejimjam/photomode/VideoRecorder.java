@@ -225,7 +225,7 @@ public final class VideoRecorder {
 				result = write(a);
 			} catch (Throwable t) {
 				LOG.error("[Photomode] video recording failed", t);
-				result = "Video recording ended early: " + t.getMessage();
+				result = "Video recording ended early" + (t.getMessage() == null ? "" : ": " + t.getMessage());
 				if (!started) {
 					error = "Video recording could not start: " + t.getMessage();
 				}

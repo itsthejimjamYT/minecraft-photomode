@@ -379,7 +379,7 @@ final class HuntSteps {
 					}
 					float fine = now(tab, label, ft, fl);
 					for (int i = 0; i < 10; i++) {
-						accept.invoke(set, now(tab, label, ft, fl) + Math.max(grid, 0.01f));
+						accept.invoke(set, now(tab, label, ft, fl) - Math.max(grid, 0.01f));
 					}
 					float step = now(tab, label, ft, fl);
 					accept.invoke(set, old);

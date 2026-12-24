@@ -106,7 +106,7 @@ public final class Photomode {
 			}
 			//? if <1.20.3 {
 			/*if (mc.level == null) {
-				com.itsthejimjam.photomode.legacy.TickRateManager.reset();
+				PmTickRate.reset();
 			}
 			*///?}
 			Studio.tick(mc);
