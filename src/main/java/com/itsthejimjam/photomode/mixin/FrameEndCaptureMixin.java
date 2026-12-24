@@ -44,8 +44,6 @@ public class FrameEndCaptureMixin {
 		if (PhotoCapture.wantsBigFrame()) {
 			PhotoCapture.tick(main);
 		com.itsthejimjam.photomode.ShaderPackCompat.nextFrame();
-		} else if (FilterSession.isActive()) {
-			Histogram.maybeSample(main);
 		}
 	}
 }

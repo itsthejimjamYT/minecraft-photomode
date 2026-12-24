@@ -135,17 +135,21 @@ public final class Lights {
 
 	// ------------------------------------------------------------------ undo
 
-	private static final List<List<Light>> UNDO = new ArrayList<>();
-	private static final List<List<Light>> REDO = new ArrayList<>();
-	private static List<Light> committed = new ArrayList<>();
+	/** One undo step: the lights and Scene Darken. */
+	private record Step(List<Light> lights, float ambient) {
+	}
+
+	private static final List<Step> UNDO = new ArrayList<>();
+	private static final List<Step> REDO = new ArrayList<>();
+	private static Step committed = new Step(new ArrayList<>(), 1.0f);
 	private static String committedSig = "1.0";
 
-	private static List<Light> snap() {
+	private static Step snap() {
 		List<Light> s = new ArrayList<>();
 		for (Light l : LIST) {
 			s.add(l.copy());
 		}
-		return s;
+		return new Step(s, ambient);
 	}
 
 	private static String sig() {
@@ -173,15 +177,16 @@ public final class Lights {
 
 	public static void undo(boolean redo) {
 		commit();
-		List<List<Light>> from = redo ? REDO : UNDO;
+		List<Step> from = redo ? REDO : UNDO;
 		if (from.isEmpty()) {
 			Toast.show(redo ? "Nothing to redo" : "Nothing to undo");
 			return;
 		}
 		(redo ? UNDO : REDO).add(snap());
-		List<Light> s = from.remove(from.size() - 1);
+		Step s = from.remove(from.size() - 1);
 		LIST.clear();
-		LIST.addAll(s);
+		LIST.addAll(s.lights());
+		ambient = s.ambient();
 		selected = Math.min(selected, LIST.size() - 1);
 		committed = snap();
 		committedSig = sig();
@@ -326,7 +331,7 @@ public final class Lights {
 		ambient = 1.0f;
 		UNDO.clear();
 		REDO.clear();
-		committed = new ArrayList<>();
+		committed = new Step(new ArrayList<>(), 1.0f);
 		committedSig = sig();
 	}
 

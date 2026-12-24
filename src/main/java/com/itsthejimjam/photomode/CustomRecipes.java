@@ -413,6 +413,36 @@ public final class CustomRecipes {
 		markDirty();
 	}
 
+	/** A slot in one line, for a recipe file. */
+	static String text(int slot) {
+		Slot s = new Slot();
+		s.adoptSanitised(slot(slot));
+		return new Gson().toJson(s);
+	}
+
+	/** The Custom recipe of an imported file: the slot it went to (one that has it already, else a free one: nobody's own recipe
+	 *  is overwritten), or -1. */
+	static int take(String text, int first) {
+		Slot got = new Gson().fromJson(text, Slot.class);
+		if (got == null) {
+			return -1;
+		}
+		Slot s = new Slot();
+		s.adoptSanitised(got);
+		String want = new Gson().toJson(s), free = new Gson().toJson(new Slot());
+		for (String fits : new String[] {want, free}) {
+			for (int i = 0; i < SLOTS; i++) {
+				int k = Math.floorMod(Math.max(0, first) + i, SLOTS);
+				if (text(k).equals(fits)) {
+					slots[k].adoptSanitised(s);
+					markDirty();
+					return k;
+				}
+			}
+		}
+		return -1;
+	}
+
 	// --- persistence ---
 
 	public static void markDirty() {
@@ -441,6 +471,7 @@ public final class CustomRecipes {
 			}
 		} catch (Exception e) {
 			Photomode.LOGGER.warn("[Photomode] couldn't read custom recipes: {}", e.toString());
+			SafeFiles.keepBad(file());
 		}
 		dirty = false;
 	}
@@ -451,12 +482,9 @@ public final class CustomRecipes {
 		}
 		try {
 			Path f = file();
-			Files.createDirectories(f.getParent());
 			Data d = new Data();
 			d.slots = slots;
-			try (Writer w = Files.newBufferedWriter(f)) {
-				GSON.toJson(d, w);
-			}
+			SafeFiles.write(f, GSON.toJson(d));
 			dirty = false;
 		} catch (Exception e) {
 			Photomode.LOGGER.warn("[Photomode] couldn't save custom recipes: {}", e.toString());

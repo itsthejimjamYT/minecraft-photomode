@@ -21,6 +21,7 @@ public abstract class LegacyTimerMixin {
 			return com.itsthejimjam.photomode.Takes.testTickMillis;
 		}
 		return com.itsthejimjam.photomode.Timeline.playing && com.itsthejimjam.photomode.Timeline.rate() > 1.0
+				&& com.itsthejimjam.photomode.Timeline.mayRush()
 				? (float) (50.0 / com.itsthejimjam.photomode.Timeline.rate()) : ms;
 	}
 	*///?}

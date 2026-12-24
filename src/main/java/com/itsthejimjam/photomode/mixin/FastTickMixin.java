@@ -16,6 +16,7 @@ public abstract class FastTickMixin {
 		if (com.itsthejimjam.photomode.Takes.testTickMillis > 0) {
 			return com.itsthejimjam.photomode.Takes.testTickMillis;
 		}
-		return Timeline.playing && Timeline.rate() > 1.0 ? (float) (50.0 / Timeline.rate()) : ms;
+		// (on a server only a take: its world can't be sped up, and this client's own player would run too fast)
+		return Timeline.playing && Timeline.rate() > 1.0 && Timeline.mayRush() ? (float) (50.0 / Timeline.rate()) : ms;
 	}
 }

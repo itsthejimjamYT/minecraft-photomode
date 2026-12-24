@@ -273,7 +273,7 @@ public final class Ui {
 
 	private static final int BAKE = 40;
 	private static final int ATLAS_W = 1024;
-	private static final int ATLAS_H = 512;
+	private static final int ATLAS_H = 1024;
 	private static final String EXTRA = "·°×–—…←↑→↓±½¼é•";
 	private static final Identifier FONT_ID = Identifier.fromNamespaceAndPath("photomode", "ui_font");
 	private static final float[] ADV = new float[0x2200];
@@ -335,10 +335,17 @@ public final class Ui {
 			for (char c = 32; c < 127; c++) {
 				chars.append(c);
 			}
+			for (int[] part : new int[][] {{0xA1, 0x17F}, {0x370, 0x3FF}, {0x400, 0x45F}}) {   // accents, Greek, Cyrillic
+				for (int c = part[0]; c <= part[1]; c++) {
+					if (Character.isLetterOrDigit(c)) {
+						chars.append((char) c);
+					}
+				}
+			}
 			chars.append(EXTRA);
 			for (int i = 0; i < chars.length(); i++) {
 				char c = chars.charAt(i);
-				if (!font.canDisplay(c)) {
+				if (!font.canDisplay(c) || ADV[c] > 0.0f) {
 					continue;
 				}
 				float adv = (float) font.getStringBounds(String.valueOf(c), g2.getFontRenderContext()).getWidth();
@@ -346,6 +353,9 @@ public final class Ui {
 				if (x + cw + 2 > ATLAS_W) {
 					x = 2;
 					y += BAKE + 6;
+				}
+				if (y + BAKE + 4 > ATLAS_H) {
+					break;
 				}
 				g2.drawString(String.valueOf(c), x + 3, y + fm.getAscent());
 				ADV[c] = adv;
@@ -371,9 +381,23 @@ public final class Ui {
 		}
 	}
 
+	/** The menu's font has every sign of it; anything else (Chinese, Japanese, emoji ...) is the game's font's. */
+	private static boolean own(String s) {
+		if (!fontReady) {
+			return false;
+		}
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (c >= 160 && (c >= ADV.length || ADV[c] <= 0.0f)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	public static float textW(String s, float size) {
 		ensureFont();
-		if (!fontReady) {
+		if (!own(s)) {
 			return Minecraft.getInstance().font.width(s) * size / 9.0f;
 		}
 		float wsum = 0.0f;
@@ -394,7 +418,7 @@ public final class Ui {
 		if (s.isEmpty() || (color >>> 24) == 0) {
 			return;
 		}
-		if (!fontReady) {
+		if (!own(s)) {
 			push(gr);
 			translate(gr, x, y);
 			scale(gr, size / 9.0f, size / 9.0f);

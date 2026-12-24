@@ -31,6 +31,16 @@ public final class TickRateManager {
 		return CLIENT;
 	}
 
+	/** No world is open: the next one starts running, at its normal speed (from 1.20.3 each server has its own manager). */
+	public static void reset() {
+		for (TickRateManager m : new TickRateManager[] {SERVER, CLIENT}) {
+			m.tickrate = 20.0f;
+			m.frozen = false;
+			m.frozenTicksToRun = 0;
+			m.runGameElements = true;
+		}
+	}
+
 	public float tickrate() {
 		return tickrate;
 	}

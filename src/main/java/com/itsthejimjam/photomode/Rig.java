@@ -47,6 +47,13 @@ public final class Rig {
 		final List<ModelPart[]> layers = new ArrayList<>();   // {the game's layer part, its lower half}
 		final Vector3f upperTip = new Vector3f();
 		final Vector3f lowerTip = new Vector3f();
+		float x, y, z;   // where the part hangs on the upper half
+
+		/** Straight and in its place: the game doesn't know this part and never puts it back itself. */
+		void rest() {
+			part.setPos(x, y, z);
+			part.setRotation(0.0f, 0.0f, 0.0f);
+		}
 	}
 
 	private static final class Seg {
@@ -386,7 +393,10 @@ public final class Rig {
 				}
 				acc(limb).photomode$setCubes(own.get(0));
 				lw.part = new ModelPart(own.get(1), lowerKids);
-				lw.part.setPos(cx, s, cz);
+				lw.x = cx;
+				lw.y = s;
+				lw.z = cz;
+				lw.rest();
 				//? if >=1.19
 				lw.part.setInitialPose(PartPose.offset(cx, s, cz));   // (1.18.2 has no initial pose)
 				Map<String, ModelPart> kids = new LinkedHashMap<>(acc(limb).photomode$children());
@@ -487,7 +497,7 @@ public final class Rig {
 			SEGS.put(root, seg);
 		}
 		for (Lower lw : seg.lowers.values()) {
-			lw.part.setRotation(0.0f, 0.0f, 0.0f);
+			lw.rest();
 			for (ModelPart[] pair : lw.layers) {
 				pair[1].visible = pair[0].visible;
 				//? if >=1.19
@@ -798,7 +808,7 @@ public final class Rig {
 	public static void straighten() {
 		for (Seg seg : SEGS.values()) {
 			for (Lower lw : seg.lowers.values()) {
-				lw.part.setRotation(0.0f, 0.0f, 0.0f);
+				lw.rest();
 			}
 		}
 	}

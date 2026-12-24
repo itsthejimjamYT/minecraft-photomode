@@ -168,5 +168,10 @@ public class ShaderPackEffectMixin {
 					/*target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(IZ)V", ordinal = 0))*/
 	private void photomode$videoFrame(CallbackInfo ci) {
 		com.itsthejimjam.photomode.VideoGrab.onFrameEnd(Mc.main());
+		// the light meter and histogram look at the picture alone (up to 1.0.2 at the finished frame: an open menu, dark,
+		// made the auto exposure brighter)
+		if (FilterSession.isActive() && !PhotoCapture.wantsBigFrame()) {
+			com.itsthejimjam.photomode.Histogram.maybeSample(Mc.main());
+		}
 	}
 }

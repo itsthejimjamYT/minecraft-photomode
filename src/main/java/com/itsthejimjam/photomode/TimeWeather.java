@@ -45,6 +45,8 @@ public final class TimeWeather {
 	private static float rateBefore = 20.0f;
 	private static int weather;
 	private static float savedRain, savedThunder;
+	/** The rain this class set last: anything else in the world came from the server since. */
+	private static float setRain = -1.0f;
 
 	public static long clockOffset() {
 		return FilterSession.isActive() ? offset : 0L;
@@ -240,7 +242,9 @@ public final class TimeWeather {
 			FreeCam.setWorldFrozen(false);
 		} else if (!down && runHeld) {
 			runHeld = false;
-			FreeCam.setWorldFrozen(true);
+			if (FilterSession.isActive()) {   // (closing photo mode with the button held let the world go)
+				FreeCam.setWorldFrozen(true);
+			}
 		}
 	}
 
@@ -297,24 +301,45 @@ public final class TimeWeather {
 		if (l != null && weather == 0 && i != 0) {
 			savedRain = l.getRainLevel(1.0f);
 			savedThunder = l.getThunderLevel(1.0f);
+			setRain = -1.0f;
 		}
 		if (l != null && weather != 0 && i == 0) {
+			noteRain(l);
+			var server = Minecraft.getInstance().getSingleplayerServer();
+			var real = server == null ? null : server.getLevel(l.dimension());
+			if (real != null) {   // single player: as it is now (it may have changed while photo mode was open)
+				savedRain = real.getRainLevel(1.0f);
+				savedThunder = real.getThunderLevel(1.0f);
+			} else {   // the server sends small steps and none at the end: the last one seen may be just short of it
+				savedRain = savedRain < 0.03f ? 0.0f : savedRain > 0.97f ? 1.0f : savedRain;
+			}
 			l.setRainLevel(savedRain);
 			l.setThunderLevel(savedThunder);
 		}
 		weather = i;
 	}
 
+	private static void noteRain(ClientLevel l) {
+		float now = l.getRainLevel(1.0f);
+		if (setRain >= 0.0f && now != setRain) {
+			savedRain = now;   // the server's own weather went on meanwhile
+		}
+	}
+
 	/** Every client tick while photo mode is up: hold the chosen weather. */
 	public static void tick(Minecraft mc) {
-		if (runHeld && (!FilterSession.isActive() || !SettingsPanelScreen.isOpen())) {
-			holdRun(false);   // the release never reached the window (menu or photo mode closed)
+		if (runHeld && !FilterSession.isActive()) {
+			runHeld = false;   // photo mode was closed with the button held: the world goes on running
+		} else if (runHeld && !SettingsPanelScreen.isOpen()) {
+			holdRun(false);   // the release never reached the window (menu closed)
 		}
 		if (mc.level != null && hold && FilterSession.isActive()) {
 			offset = Math.floorMod(heldTicks - gameTicks(), 24000L);
 		}
 		if (mc.level != null && weather != 0 && FilterSession.isActive()) {
-			mc.level.setRainLevel(weather >= 2 ? 1.0f : 0.0f);   // Snow: falls as rain does, drawn as snow (SnowWeatherMixin)
+			noteRain(mc.level);
+			setRain = weather >= 2 ? 1.0f : 0.0f;
+			mc.level.setRainLevel(setRain);   // Snow: falls as rain does, drawn as snow (SnowWeatherMixin)
 			mc.level.setThunderLevel(weather == 3 ? 1.0f : 0.0f);
 		}
 	}
@@ -323,7 +348,8 @@ public final class TimeWeather {
 	public static void write(List<String> out) {
 		out.add(String.format(java.util.Locale.ROOT, "scene_weather %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.2f %.2f %.1f %.4f",
 				weather, fog, fogBright, fogSat, rain, snow, wind, lightning, clouds, fogDist, seed, tintDeg, boltAngle));
-		out.add("day_time " + offset);
+		out.add("day_time " + offset);   // (up to 1.0.2: a distance from the game's clock)
+		out.add("day_shown " + dayTicks());
 	}
 
 	public static void read(List<String> lines) {
@@ -346,6 +372,8 @@ public final class TimeWeather {
 					boltAngle = Float.parseFloat(f[13]);
 				} else if (f[0].equals("day_time")) {
 					offset = Math.floorMod(Long.parseLong(f[1]), 24000L);
+				} else if (f[0].equals("day_shown")) {
+					setShown(Long.parseLong(f[1]));
 				}
 			} catch (RuntimeException e) {
 				Photomode.LOGGER.warn("[Photomode] saved scene: weather line not read: {}", line);
@@ -456,7 +484,7 @@ public final class TimeWeather {
 		}
 		String shownTime = typed != null ? (typed.isEmpty() ? "__:00" : typed + "_") : SideWindow.fmt("%02d:%02d", hour(), minute());
 		r.add(SideWindow.slider(SideWindow.SLIDER, "DAY TIME", shownTime, hour() / 23.0f,
-				Math.floorMod(openTicks / 1000L + 6L, 24L) / 23.0f, t -> setHour(Math.round(t * 23.0f))).reset(TimeWeather::resetTime));
+				Math.floorMod(openTicks / 1000L + 6L, 24L) / 23.0f, t -> setHour(Math.round(t * 23.0f))).grid(1.0f / 23.0f).reset(TimeWeather::resetTime));
 		r.add(SideWindow.choice("HOLD DAYTIME", hold ? "On" : "Off", d -> setHold(!hold)).reset(() -> setHold(true)));
 	}
 

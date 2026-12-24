@@ -56,7 +56,7 @@ public final class SaveStates {
 					return;
 				}
 				Rec cur = null;
-				for (String line : Files.readAllLines(path(), StandardCharsets.UTF_8)) {
+				for (String line : SafeFiles.read(path()).split("\\R")) {
 					String t = line.trim();
 					if (t.startsWith(word + " ")) {
 						cur = new Rec();
@@ -70,6 +70,7 @@ public final class SaveStates {
 				}
 			} catch (IOException | RuntimeException e) {
 				Photomode.LOGGER.warn("[Photomode] {} not read: {}", file, e.toString());
+				SafeFiles.keepBad(path());
 			}
 		}
 
@@ -81,8 +82,7 @@ public final class SaveStates {
 				out.addAll(r.lines);
 			}
 			try {
-				Files.createDirectories(Poses.dir());
-				Files.write(path(), out, StandardCharsets.UTF_8);
+				SafeFiles.write(path(), out);
 			} catch (IOException e) {
 				Photomode.LOGGER.warn("[Photomode] {} not saved: {}", file, e.toString());
 				Toast.show("Could not write " + file);
@@ -92,10 +92,9 @@ public final class SaveStates {
 		/** The records of the world the player is in. */
 		List<Rec> here() {
 			load();
-			String w = world();
 			List<Rec> h = new ArrayList<>();
 			for (Rec r : all) {
-				if (w.equals(r.world)) {
+				if (isHere(r.world)) {
 					h.add(r);
 				}
 			}
@@ -111,7 +110,7 @@ public final class SaveStates {
 				String name = auto + " " + n;
 				boolean taken = false;
 				for (Rec r : all) {
-					taken |= w.equals(r.world) && r.name.equals(name);
+					taken |= isHere(r.world) && r.name.equals(name);
 				}
 				if (!taken) {
 					break;
@@ -157,11 +156,22 @@ public final class SaveStates {
 	private static final Store SCENES = new Store("scenes.txt", "scene", "Scene");
 	private static final Store CAMERAS = new Store("cameras.txt", "camera", "Camera");
 
-	/** The save or server, and the dimension in it. */
+	/** Was this written in the world the player is in? Up to 1.0.2 a save went by its shown name, not its folder. */
+	static boolean isHere(String w) {
+		return w.equals(world()) || w.equals(world(false));
+	}
+
+	/** The save (its folder: two worlds can have one name) or server, and the dimension in it. */
 	static String world() {
+		return world(true);
+	}
+
+	private static String world(boolean folder) {
 		Minecraft mc = Minecraft.getInstance();
 		String w = mc.hasSingleplayerServer() && mc.getSingleplayerServer() != null
-				? "save:" + mc.getSingleplayerServer().getWorldData().getLevelName()
+				? folder ? "folder:" + mc.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+						.toAbsolutePath().normalize().getFileName()
+				: "save:" + mc.getSingleplayerServer().getWorldData().getLevelName()
 				: mc.getCurrentServer() != null ? "server:" + mc.getCurrentServer().ip : "?";
 		return w + " | " + (mc.level == null ? "?" : McWorld.dimension(mc.level).toString());
 	}

@@ -201,7 +201,7 @@ public final class Poses {
 				return;
 			}
 			Map<String, float[]> cur = null;
-			for (String line : Files.readAllLines(file(), StandardCharsets.UTF_8)) {
+			for (String line : SafeFiles.read(file()).split("\\R")) {
 				String t = line.trim();
 				if (t.startsWith("pose ")) {
 					cur = new LinkedHashMap<>();
@@ -212,6 +212,7 @@ public final class Poses {
 			}
 		} catch (IOException | RuntimeException e) {
 			Photomode.LOGGER.warn("[Photomode] custom poses not read: {}", e.toString());
+			SafeFiles.keepBad(file());
 		}
 	}
 
@@ -222,8 +223,7 @@ public final class Poses {
 			writeJoints(out, joints);
 		});
 		try {
-			Files.createDirectories(dir());
-			Files.write(file(), out, StandardCharsets.UTF_8);
+			SafeFiles.write(file(), out);
 		} catch (IOException e) {
 			Photomode.LOGGER.warn("[Photomode] custom poses not saved: {}", e.toString());
 		}

@@ -15,12 +15,18 @@ import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 /** The system's file pickers. The answer comes on the game's own thread; nothing comes when the picker was closed. */
-final class Dialogs {
+public final class Dialogs {
 	private Dialogs() {
 	}
 
 	/** ends: "pmrecipe", "cube"; label: what they are. */
+	/** The random tester (FuzzSteps): no system window opens and no name is looked up, whatever it clicks. */
+	public static boolean testOff;
+
 	static void open(String title, String label, File start, Consumer<File> got, String... ends) {
+		if (testOff) {
+			return;
+		}
 		//? if >=26.3 {
 		/*show(0, label, start, got, ends);
 		*///?} else {
@@ -32,6 +38,9 @@ final class Dialogs {
 	}
 
 	static void save(String title, String label, File start, Consumer<File> got, String... ends) {
+		if (testOff) {
+			return;
+		}
 		//? if >=26.3 {
 		/*show(1, label, start, got, ends);
 		*///?} else {
@@ -42,6 +51,9 @@ final class Dialogs {
 	}
 
 	static void folder(String title, File start, Consumer<File> got) {
+		if (testOff) {
+			return;
+		}
 		//? if >=26.3 {
 		/*show(2, null, start, got);
 		*///?} else

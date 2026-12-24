@@ -154,9 +154,14 @@ public final class Photo16 {
 		return target != null && drawnW == w && drawnH == h;
 	}
 
+	/** The photo is read: its picture (8 bytes a pixel, up to 250 MB) goes. */
 	public static void forget() {
 		drawnW = 0;
 		drawnH = 0;
+		if (target != null) {
+			target.destroyBuffers();
+			target = null;
+		}
 	}
 
 	/**

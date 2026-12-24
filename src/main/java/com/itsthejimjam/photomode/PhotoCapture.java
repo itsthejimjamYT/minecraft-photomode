@@ -103,6 +103,10 @@ public final class PhotoCapture {
 		if (phase != IDLE) {
 			return;
 		}
+		if (Timeline.exportRunning()) {   // a photo draws the game at its own size, and the video would show a corner of that
+			Toast.error("Not while a video is exported");
+			return;
+		}
 		PanelSounds.shutter();
 		double sec = FilterSession.getShutterSeconds();
 		longExposure = LongExposure.armed(sec);
@@ -111,6 +115,9 @@ public final class PhotoCapture {
 		stacked = 0;
 		warmupLeft = 3;
 		plan(false);
+		if (tiled && Timeline.playing) {
+			Timeline.stop(false);   // its tiles must all be drawn from one place
+		}
 		if (tiled && FreeCam.canFreeze() && !FreeCam.worldFrozen()) {
 			FreeCam.setWorldFrozen(true);   // spec 7b.4: time is frozen for a tiled photo and let go after
 			frozeForShot = true;
@@ -524,7 +531,12 @@ public final class PhotoCapture {
 			}
 			// Begin the real exposure: the world is never frozen or stepped, so whatever
 			// actually happens for the shutter's real duration blurs/trails naturally.
-			STACK.begin(mainTarget.width, mainTarget.height);
+			try {
+				STACK.begin(mainTarget.width, mainTarget.height);
+			} catch (OutOfMemoryError e) {   // about 24 bytes a pixel of the game's own memory
+				giveUp("Not enough memory for a long exposure this big: pick a smaller Photo Size", e);
+				return;
+			}
 			phase = EXPOSING;
 			return;
 		}
@@ -569,8 +581,9 @@ public final class PhotoCapture {
 				return;
 			}
 			// stacking done -> develop the averaged image, then grab it like a normal shot.
-			developStack(mainTarget.width, mainTarget.height);
-			phase = DEVELOP;
+			if (developStack(mainTarget.width, mainTarget.height)) {
+				phase = DEVELOP;
+			}
 			return;
 		}
 
@@ -736,7 +749,14 @@ public final class PhotoCapture {
 		Photomode.LOGGER.info("[Photomode] photo memory: {}", lastNote);
 	}
 
-	private static void developStack(int w, int h) {
+	/** No photo comes out of this one: say why, and put everything back. */
+	private static void giveUp(String why, Throwable t) {
+		Photomode.LOGGER.error("[Photomode] {}", why, t);
+		finishCapture();
+		Toast.error(why);
+	}
+
+	private static boolean developStack(int w, int h) {
 		try {
 			lastStackFrames = STACK.frames();
 			NativeImage stackedImage = STACK.finish();
@@ -751,9 +771,10 @@ public final class PhotoCapture {
 			FilterSession.setColorViewOverride(stackView);
 			chainReady = false;
 			waitFrames = 0;
+			return true;
 		} catch (Throwable t) {
-			Photomode.LOGGER.error(
-					"[Photomode] developing the exposure stack failed", t);
+			giveUp("The long exposure could not be put together", t);
+			return false;
 		}
 	}
 

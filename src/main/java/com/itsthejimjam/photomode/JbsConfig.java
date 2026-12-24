@@ -306,6 +306,7 @@ public final class JbsConfig {
 				Photomode.LOGGER.warn(
 						"[Photomode] could not read {} — using defaults: {}",
 						PATH.getFileName(), e.toString());
+				SafeFiles.keepBad(PATH);   // photomode.json.bad: the settings can still be taken from it
 			}
 		}
 		save(); // normalise / create the file so it's there to hand-edit
@@ -313,10 +314,7 @@ public final class JbsConfig {
 
 	public static void save() {
 		try {
-			Files.createDirectories(PATH.getParent());
-			try (Writer w = Files.newBufferedWriter(PATH, StandardCharsets.UTF_8)) {
-				GSON.toJson(instance, w);
-			}
+			SafeFiles.write(PATH, GSON.toJson(instance));
 		} catch (IOException e) {
 			Photomode.LOGGER.error("[Photomode] could not write {}: {}",
 					PATH.getFileName(), e.toString());

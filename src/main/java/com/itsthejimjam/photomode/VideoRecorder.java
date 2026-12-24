@@ -155,6 +155,22 @@ public final class VideoRecorder {
 		}
 	}
 
+	/** Gets the text when a recording ends by itself with an error (on the writer thread). */
+	static volatile java.util.function.Consumer<String> onFail;
+
+	/** The game is closing: the file gets its end first (without it no player opens it). */
+	static void finishNow() {
+		stop(null);
+		Session s = closing;
+		if (s != null) {
+			try {
+				s.thread.join(8000);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
+	}
+
 	/** Stops; {@code done} gets the toast text (on the writer thread). */
 	public static void stop(java.util.function.Consumer<String> done) {
 		Session s = current;
@@ -216,6 +232,10 @@ public final class VideoRecorder {
 			}
 			ready.countDown();
 			java.util.function.Consumer<String> d = done;
+			if (current == this) {   // nobody asked for the end: the disk is full, the encoder gave up ...
+				current = null;
+				d = onFail;
+			}
 			if (d != null && result != null) {
 				d.accept(result);
 			}
@@ -241,6 +261,7 @@ public final class VideoRecorder {
 			check(Com.fn("mfplat", "MFStartup", 0x00020070, 0), "MFStartup");
 			MemorySegment writer = MemorySegment.NULL, audioClient = MemorySegment.NULL, capture = MemorySegment.NULL;
 			Thread audioThread = null;
+			boolean open = false;   // begun and not finished: the file has no end yet
 			try {
 				// the game's sound first: its stream must be added before writing starts
 				if (audio) {
@@ -312,6 +333,7 @@ public final class VideoRecorder {
 					}
 				}
 				check(Com.call(writer, 5), "BeginWriting");
+				open = true;
 				t0 = System.nanoTime();
 				nextFrame = 0;
 				if (soundOn) {
@@ -343,6 +365,7 @@ public final class VideoRecorder {
 						break;
 					}
 				}
+				open = false;
 				int hr = Com.call(writer, 11);   // Finalize
 				double secs = written / (double) fps;
 				if (written == 0) {
@@ -359,6 +382,9 @@ public final class VideoRecorder {
 				stop = true;
 				if (audioThread != null) {
 					audioThread.join(2000);
+				}
+				if (open) {   // an error on the way: what was written so far may still play
+					Com.call(writer, 11);
 				}
 				if (!audioClient.equals(MemorySegment.NULL)) {
 					Com.call(audioClient, 11);   // Stop

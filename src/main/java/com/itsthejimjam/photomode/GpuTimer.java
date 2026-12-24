@@ -4,9 +4,7 @@ import java.util.OptionalLong;
 
 //? if >=26.2 {
 import com.mojang.blaze3d.systems.GpuQueryPool;
-//?} else if >=1.21.11 || <1.21.5 {
-/*import com.mojang.blaze3d.systems.GpuQuery;
-*///?}
+//?}
 import com.mojang.blaze3d.systems.RenderSystem;
 
 /**
@@ -20,9 +18,7 @@ public final class GpuTimer {
 	private static final int SLOTS = 4;
 	//? if >=26.2 {
 	private static GpuQueryPool pool;
-	//?} else if >=1.21.11 || <1.21.5 {
-	/*private static final GpuQuery[] query = new GpuQuery[SLOTS];
-	*///?} else
+	//?} else
 	/*private static final GlQuery[] query = new GlQuery[SLOTS];*/
 	private static final boolean[] pending = new boolean[SLOTS];
 	private static int slot;
@@ -45,9 +41,7 @@ public final class GpuTimer {
 			}
 			//? if >=26.2 {
 			RenderSystem.getDevice().createCommandEncoder().writeTimestamp(pool, slot * 2);
-			//?} else if >=1.21.11 || <1.21.5 {
-			/*query[slot] = RenderSystem.getDevice().createCommandEncoder().timerQueryBegin();
-			*///?} else
+			//?} else
 			/*query[slot] = GlQuery.begin();*/
 			open = true;
 		} catch (Throwable t) {
@@ -64,9 +58,7 @@ public final class GpuTimer {
 		try {
 			//? if >=26.2 {
 			RenderSystem.getDevice().createCommandEncoder().writeTimestamp(pool, slot * 2 + 1);
-			//?} else if >=1.21.11 || <1.21.5 {
-			/*RenderSystem.getDevice().createCommandEncoder().timerQueryEnd(query[slot]);
-			*///?} else
+			//?} else
 			/*query[slot].end();*/
 			pending[slot] = true;
 			lastUse = System.currentTimeMillis();
@@ -100,38 +92,33 @@ public final class GpuTimer {
 		}
 	}
 
-	//? if >=1.21.5 && <1.21.11 {
-	/*// 1.21.5 .. 1.21.10 have no timer queries of their own (OpenGL only): a GL_TIME_ELAPSED query.
+	//? if <26.2 {
+	/*// Two points in time, not a GL_TIME_ELAPSED stretch: only one of those can run at once, and the game's own (F3 screen)
+	// and Iris's got in each other's way with ours (1.0.2: errors in every frame, focus and lights off on characters).
 	static final class GlQuery {
-		private final int id;
-		private boolean closed;
-
-		private GlQuery(int id) {
-			this.id = id;
-		}
+		private final int from = org.lwjgl.opengl.GL15.glGenQueries(), to = org.lwjgl.opengl.GL15.glGenQueries();
 
 		static GlQuery begin() {
-			GlQuery q = new GlQuery(org.lwjgl.opengl.GL15.glGenQueries());
-			org.lwjgl.opengl.GL15.glBeginQuery(org.lwjgl.opengl.GL33.GL_TIME_ELAPSED, q.id);
+			GlQuery q = new GlQuery();
+			org.lwjgl.opengl.GL33.glQueryCounter(q.from, org.lwjgl.opengl.GL33.GL_TIMESTAMP);
 			return q;
 		}
 
 		void end() {
-			org.lwjgl.opengl.GL15.glEndQuery(org.lwjgl.opengl.GL33.GL_TIME_ELAPSED);
+			org.lwjgl.opengl.GL33.glQueryCounter(to, org.lwjgl.opengl.GL33.GL_TIMESTAMP);
 		}
 
 		OptionalLong getValue() {
-			if (closed || org.lwjgl.opengl.GL15.glGetQueryObjecti(id, org.lwjgl.opengl.GL15.GL_QUERY_RESULT_AVAILABLE) == 0) {
+			if (org.lwjgl.opengl.GL15.glGetQueryObjecti(to, org.lwjgl.opengl.GL15.GL_QUERY_RESULT_AVAILABLE) == 0) {
 				return OptionalLong.empty();
 			}
-			return OptionalLong.of(org.lwjgl.opengl.GL33.glGetQueryObjecti64(id, org.lwjgl.opengl.GL15.GL_QUERY_RESULT));
+			return OptionalLong.of(org.lwjgl.opengl.GL33.glGetQueryObjecti64(to, org.lwjgl.opengl.GL15.GL_QUERY_RESULT)
+					- org.lwjgl.opengl.GL33.glGetQueryObjecti64(from, org.lwjgl.opengl.GL15.GL_QUERY_RESULT));
 		}
 
 		void close() {
-			if (!closed) {
-				closed = true;
-				org.lwjgl.opengl.GL15.glDeleteQueries(id);
-			}
+			org.lwjgl.opengl.GL15.glDeleteQueries(from);
+			org.lwjgl.opengl.GL15.glDeleteQueries(to);
 		}
 	}
 	*///?}

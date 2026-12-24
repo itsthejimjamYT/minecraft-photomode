@@ -32,6 +32,9 @@ for x in "$@"; do
   [ $x = RELOAD ] && { grep -q 'ALL RELOADS PASS' "$R" || bad="$bad resource reload"; }
   [ $x = LEAVE ] && { grep -q 'ALL LEAVES PASS' "$R" || bad="$bad leaving a server"; }
   [ $x = REPLAY ] && grep -q 'file null' "$R" && bad="$bad no video file"
+  case $x in HUNT*) grep -qE 'HUNT DONE|FUZZ DONE' "$R" || bad="$bad did not finish"; f=$(grep -cE 'FAIL|: BAD' "$R"); [ "$f" = 0 ] || bad="$bad $f checks failed";; esac
+  # (our own test client ends with exit=0 also after a crash)
+  grep -qaE 'Minecraft Crash Report|Unhandled game exception|Client tests failed|fatal error has been detected' "$O/l_$x.log" && bad="$bad the game crashed"
   grep -q "CAN'T APPLY" "$R" && bad="$bad something can't apply"
   line="$line${bad:+ WRONG:$bad}"
   touch "$O/sum.txt"; grep -v "^$x:" "$O/sum.txt" > "$O/sum.new"; echo "$line" >> "$O/sum.new"; mv "$O/sum.new" "$O/sum.txt"

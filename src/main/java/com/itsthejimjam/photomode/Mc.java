@@ -224,6 +224,9 @@ public final class Mc {
 	}
 
 	public static void openFolder(java.io.File dir) {
+		if (Dialogs.testOff) {
+			return;
+		}
 		//? if >=26.3 {
 		/*com.mojang.blaze3d.Blaze3D.openPath(dir.toPath());
 		*///?} else

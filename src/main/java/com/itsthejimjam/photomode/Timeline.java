@@ -522,6 +522,7 @@ public final class Timeline {
 		}
 		redo.push(serialize());
 		parse(undo.pop());
+		TimelineUi.forgetKeys();
 		Toast.show("Undone");
 	}
 
@@ -532,6 +533,7 @@ public final class Timeline {
 		}
 		undo.push(serialize());
 		parse(redo.pop());
+		TimelineUi.forgetKeys();
 		Toast.show("Redone");
 	}
 
@@ -676,7 +678,8 @@ public final class Timeline {
 
 	/** "Set to the camera / zoom / focus as it is now" on a key. */
 	public static void setToNow(Track t, Key k) {
-		Key n = keyNow(t);
+		int at = t.keys.indexOf(k);
+		Key n = at < 0 ? null : keyNow(t);
 		if (n == null) {
 			return;
 		}
@@ -684,7 +687,7 @@ public final class Timeline {
 		n.t = k.t;
 		n.ease = k.ease;
 		n.rack = k.rack;
-		t.keys.set(t.keys.indexOf(k), n);
+		t.keys.set(at, n);
 	}
 
 	public static void deleteKey(Track t, Key k) {
@@ -1171,12 +1174,26 @@ public final class Timeline {
 		}
 	}
 
+	/** May this client tick faster than 20 a second? In single player, or while a take stands in for the world. */
+	public static boolean mayRush() {
+		return Takes.shown() || Minecraft.getInstance().getSingleplayerServer() != null;
+	}
+
 	public static boolean exporting() {
 		return exporting;
 	}
 
+	/** A video is being made: its first moment is awaited or it records. */
+	public static boolean exportRunning() {
+		return exporting || exportSettle >= 0;
+	}
+
 	/** EXPORT VIDEO: the range played once with recording on, menus hidden in the file, End forced to Stop. */
 	public static void export(int fps) {
+		if (PhotoCapture.wantsBigFrame()) {
+			Toast.error("A photo is being taken: export when it is saved");
+			return;
+		}
 		if (nothing() || take != null && !Takes.show(take)) {
 			return;
 		}

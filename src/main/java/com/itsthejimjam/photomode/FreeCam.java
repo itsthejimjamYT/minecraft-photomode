@@ -75,6 +75,10 @@ public final class FreeCam {
 	}
 
 	public static void toggle() {
+		if (Timeline.busy()) {   // the timeline moves the floating camera: without it the playhead would stand still
+			Toast.error(!Timeline.exportRunning() ? "Pause the timeline first" : "Not while a video is exported");
+			return;
+		}
 		if (floating) {
 			stop();
 			Toast.show("Camera back on the player");

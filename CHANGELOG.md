@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.0.3
+
+Crashes and stuck worlds
+- Fixed: two crashes on the Replay tab: pressing a key after leaving a half-typed speed or length, and "Set to ... as it
+  is now" on a key that was just deleted.
+- Fixed: closing photo mode while holding Hold To Unfreeze left the world frozen.
+- Fixed: on Minecraft 1.18.2 to 1.20.1, a world left while frozen or in slow motion made the next world stand still or
+  run slowly too.
+- Fixed: a wrong item name in a hand-edited scene file crashed the game.
+- A long exposure too big for the game's memory is now called off with a message.
+
+Your files
+- Fixed: a typing mistake in the settings file reset every setting. The old file is now kept as photomode.json.bad.
+- Fixed: one odd character in the saved scenes, cameras or poses file could cost all of them.
+- Saved scenes, camera placements and recordings now belong to the world's folder, so two worlds with the same name no
+  longer share them. The ones you already have still show up.
+- Fixed: a recipe saved from a Custom slot did not contain the recipe itself.
+- .cube files saved with older text encodings, and ones with their own input range, now load correctly.
+- Mobs and items from a mod you no longer have are left out of a loaded scene, with a message.
+
+Video export
+- Fixed: taking a photo during an export put zoomed-in frames in the video, and F4 kept the recording running for good.
+- If a video fails, you are told, and what was recorded so far is kept where possible. Closing the game during an export
+  no longer leaves a broken file.
+
+Posing, exposure and menus
+- Fixed: moving an elbow or knee made it fly away.
+- Fixed: auto exposure was thrown off by photo mode's own menu.
+- Fixed: Load Scene did not bring back the time of day.
+- Fixed: rain could stay on screen after closing photo mode when the real weather had changed.
+- Fixed: Ctrl+Z did nothing for Scene Darken.
+- Fixed: accented, Greek and Cyrillic letters showed as "?". Chinese, Japanese and other letters now use the game's font.
+- Fixed: many sliders ignored the arrow keys or fine steps (Editor, Day Time).
+- Fixed: with a shader pack on some versions, opening the F3 screen turned off focus and lights on characters.
+- Fixed: held items could not be picked for villagers, foxes and dolphins on Fabric before 26.1.
+- Speed keys in the timeline no longer speed up your own player on a server.
+
 ## 1.0.2
 
 - Fixed: blocks and mobs lit by a photo mode light looked see-through near their edges, most of all in front of a bright

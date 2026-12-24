@@ -64,6 +64,10 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			});
 		}
 
+		if (System.getenv("PM_HUNTLEAVE") != null) {
+			HuntSteps.leave(context, this);
+			return;
+		}
 		// PM_LEAVE=1: leaving a server with photo mode open
 		if (System.getenv("PM_LEAVE") != null) {
 			ReloadSteps.leave(context, this);
@@ -1133,6 +1137,22 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 				EdgeSteps.run(context, server, this);
 				return;
 			}
+			if (System.getenv("PM_HUNTKEYS") != null || System.getenv("PM_HUNTDEL") != null) {
+				HuntSteps.replay(context, server, this, System.getenv("PM_HUNTDEL") != null);
+				return;
+			}
+			if (System.getenv("PM_HUNTFUZZ") != null) {
+				FuzzSteps.run(context, server, this);
+				return;
+			}
+			if (System.getenv("PM_HUNTB") != null) {
+				HuntSteps.more(context, this);
+				return;
+			}
+			if (System.getenv("PM_HUNT") != null) {
+				HuntSteps.run(context, server, this);
+				return;
+			}
 			// PM_GLOW=1: a glowing mob with photo mode closed
 			if (System.getenv("PM_GLOW") != null) {
 				GlowSteps.run(context, server, this);
@@ -1224,6 +1244,10 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 		server.runCommand("fill -6 200 22 -6 204 22 minecraft:blue_wool");
 		server.runCommand("setblock 2 200 26 minecraft:bookshelf");
 		server.runCommand("tp @p 0.5 200 0.5 0 2");
+	}
+
+	void quiet(String line) {
+		LOG.info("[fuzz] {}", line);
 	}
 
 	void note(String line) {

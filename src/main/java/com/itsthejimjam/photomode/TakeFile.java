@@ -88,10 +88,9 @@ final class TakeFile {
 			return l;
 		}
 		Arrays.sort(fs, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
-		String w = SaveStates.world();
 		for (File f : fs) {
 			Object[] h = HEADS.computeIfAbsent(f.getPath() + f.lastModified(), k -> head(f));
-			if (w.equals(h[0])) {
+			if (h[0] instanceof String w && SaveStates.isHere(w)) {
 				l.add(new Saved(stem(f), Math.max(0, (int) h[1] - 1) / 20.0));
 			}
 		}

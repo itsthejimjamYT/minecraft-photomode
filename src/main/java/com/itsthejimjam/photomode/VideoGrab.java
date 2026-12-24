@@ -81,9 +81,20 @@ public final class VideoGrab {
 			f = new File(dir, stamp + "_" + tag + "_" + i + ".mp4");
 		}
 		lastFile = f;
+		VideoRecorder.onFail = text -> Minecraft.getInstance().execute(() -> {
+			Timeline.stop(false);
+			Toast.error(text);
+		});
 		String err = VideoRecorder.start(f, w, h, fps, RECORD_SYSTEM_AUDIO, RECORD_AUDIO);
 		return err == null ? null : err.startsWith("Already") || err.startsWith("The last") ? err
 				: err.startsWith("Video") ? err : "Video recording could not start: " + err;
+	}
+
+	/** The game is closing in the middle of a video. */
+	static void finishNow() {
+		if (FOREIGN) {
+			VideoRecorder.finishNow();
+		}
 	}
 
 	public static void stop() {

@@ -737,7 +737,7 @@ public final class Takes {
 			Toast.error("Gameplay is being recorded: stop that first");
 			return false;
 		}
-		if (!t.world.equals(SaveStates.world())) {
+		if (!SaveStates.isHere(t.world)) {
 			Toast.error("That take was recorded in another world: go there to play it");
 			return false;
 		}
@@ -786,7 +786,9 @@ public final class Takes {
 					shownLevel.destroyBlockProgress(-1000 - e.i, e.pos, -1);
 				}
 			}
-			shownLevel.tickRateManager().setTickRate(clientRate);
+			// SLOW MOTION may have been changed while the take was shown: the single-player server knows the speed
+			var server = mc.getSingleplayerServer();
+			shownLevel.tickRateManager().setTickRate(server == null ? clientRate : server.tickRateManager().tickrate());
 			shownLevel.tickRateManager().setFrozen(clientFrozen);
 		}
 		liveBlocks.clear();

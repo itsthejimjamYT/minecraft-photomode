@@ -81,6 +81,7 @@ public final class Studio {
 		final Map<EquipmentSlot, ItemStack> came = new java.util.EnumMap<>(EquipmentSlot.class);
 		int parts = -1;            // their skin's outer parts shown, a bit each
 		LivingEntity entity;       // null while not in the world
+		boolean failed;            // its own mod threw an error when it was to be put in the world
 		public double x, y, z;
 		public float yaw;
 		float spawnYaw;
@@ -825,7 +826,8 @@ public final class Studio {
 	}
 
 	private static ItemStack stack(String id) {
-		Item it = id == null ? null : McWorld.byId(BuiltInRegistries.ITEM, Identifier.parse(id));
+		Identifier key = id == null ? null : Identifier.tryParse(id);   // (a hand-edited scene can hold anything)
+		Item it = key == null ? null : McWorld.byId(BuiltInRegistries.ITEM, key);
 		return it == null ? ItemStack.EMPTY : new ItemStack(it);
 	}
 
@@ -847,6 +849,7 @@ public final class Studio {
 		} catch (RuntimeException ex) {
 			Photomode.LOGGER.warn("studio: could not place {}", a.name, ex);
 			a.prop = null;
+			failed(a);
 		}
 	}
 
@@ -993,7 +996,10 @@ public final class Studio {
 				armor |= l instanceof net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 				hands |= l instanceof net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 				head |= l instanceof net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
-				mouth |= l.getClass().getSimpleName().matches(".*(HeldItem|ArmsItem|CarryingItem).*");
+				mouth |= l.getClass().getSimpleName().matches(".*(HeldItem|ArmsItem|CarryingItem).*")   // (names only help outside Fabric's renamed classes)
+						|| l instanceof net.minecraft.client.renderer.entity.layers.CrossedArmsItemLayer
+						|| l instanceof net.minecraft.client.renderer.entity.layers.FoxHeldItemLayer
+						|| l instanceof net.minecraft.client.renderer.entity.layers.DolphinCarryingItemLayer;
 			}
 		}
 		List<EquipmentSlot> s = new ArrayList<>();
@@ -1233,7 +1239,14 @@ public final class Studio {
 		} catch (RuntimeException ex) {
 			Photomode.LOGGER.warn("studio: could not add {}", a.name, ex);
 			a.entity = null;
+			failed(a);
 		}
+	}
+
+	/** Its own mod won't let it stand here: said once, not tried again at every tick. */
+	private static void failed(Actor a) {
+		a.failed = true;
+		Toast.error(a.name + " can't be shown in the Studio");
 	}
 
 	/** Look at Camera: Head. {head turn from the body, pitch}. The head turns as far as the game lets a head turn
@@ -1313,7 +1326,7 @@ public final class Studio {
 			if (a.isItem()) {
 				if (a.prop != null && (!up || a.holder != null)) {
 					despawn(a);
-				} else if (up && a.prop == null && a.holder == null) {
+				} else if (up && a.prop == null && a.holder == null && !a.failed) {
 					spawnItem(a, mc);
 				}
 				if (a.prop != null) {
@@ -1321,7 +1334,7 @@ public final class Studio {
 				}
 				continue;
 			}
-			if (up && a.entity == null) {
+			if (up && a.entity == null && !a.failed) {
 				spawn(a, mc);
 			} else if (!up && a.entity != null) {
 				despawn(a);
@@ -1699,6 +1712,9 @@ public final class Studio {
 	}
 
 	private static void lookUp(String name) {
+		if (Dialogs.testOff) {
+			return;
+		}
 		Minecraft mc = Minecraft.getInstance();
 		looking = true;
 		java.util.concurrent.CompletableFuture.supplyAsync(() -> {
@@ -2970,6 +2986,7 @@ public final class Studio {
 		}
 		List<Actor> order = new ArrayList<>();
 		List<Integer> holderOf = new ArrayList<>();
+		java.util.Set<String> gone = new java.util.LinkedHashSet<>();
 		Actor cur = null;
 		for (String line : lines) {
 			String[] f = line.trim().split(" +");
@@ -2977,6 +2994,14 @@ public final class Studio {
 				switch (f[0]) {
 					case "actor" -> {
 						Actor a;
+						if ((f[1].equals("mob") && !BuiltInRegistries.ENTITY_TYPE.containsKey(Identifier.parse(f[2])))
+								|| (f[1].equals("item") && !BuiltInRegistries.ITEM.containsKey(Identifier.parse(f[2])))) {
+							gone.add(f[2]);   // its mod is not installed any more (the game would give a pig, or nothing)
+							cur = null;
+							order.add(null);
+							holderOf.add(-1);
+							continue;
+						}
 						if (f[1].equals("me")) {
 							a = me;
 						} else {
@@ -3049,6 +3074,9 @@ public final class Studio {
 			} catch (RuntimeException e) {
 				Photomode.LOGGER.warn("[Photomode] saved scene: line not read: {}", line);
 			}
+		}
+		if (!gone.isEmpty()) {
+			Toast.error("Left out, not in this game: " + String.join(", ", gone));
 		}
 		for (int i = 0; i < order.size(); i++) {
 			int h = holderOf.get(i);

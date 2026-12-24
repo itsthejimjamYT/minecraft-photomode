@@ -104,6 +104,11 @@ public final class Photomode {
 				cleanView = false;
 				FilterSession.exit();   // the world was left with photo mode open
 			}
+			//? if <1.20.3 {
+			/*if (mc.level == null) {
+				com.itsthejimjam.photomode.legacy.TickRateManager.reset();
+			}
+			*///?}
 			Studio.tick(mc);
 			TimeWeather.tick(mc);
 			Takes.tick(mc);
@@ -219,6 +224,7 @@ public final class Photomode {
 			JbsConfig.saveIfDirty();
 			Editor.saveIfChanged();
 			Takes.finish();
+			VideoGrab.finishNow();
 		});
 
 		ModelMods.init();

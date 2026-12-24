@@ -603,6 +603,7 @@ public final class TimelineUi {
 					if (delAsk == i && System.currentTimeMillis() - delAt < 3000) {
 						itm.del().run();
 						popup = null;
+						typing = 0;
 					} else {
 						delAsk = i;
 						delAt = System.currentTimeMillis();
@@ -620,6 +621,9 @@ public final class TimelineUi {
 					}
 				} else if (popup == was) {
 					popup = null;
+				}
+				if (popup == null) {
+					typing = 0;   // a half-typed speed or length ends with its menu
 				}
 				return true;
 			}
@@ -904,6 +908,17 @@ public final class TimelineUi {
 		}
 	}
 
+	/** Undo / Redo made every track and key anew: nothing may hold on to the old ones. */
+	static void forgetKeys() {
+		popup = null;
+		typing = 0;
+		selTrack = null;
+		selKey = null;
+		selRow = null;
+		lastClickKey = null;
+		dragKey = false;
+	}
+
 	/** A speed or length is being typed: the keys are its. */
 	static boolean typing() {
 		return typing > 0 && popup != null;
@@ -952,7 +967,9 @@ public final class TimelineUi {
 			}
 			Toast.show(typing == 1 ? "Enter a speed, e.g. 3 or 0.4" : "Enter a length, e.g. 45, 20:00 or 1:00:00");
 		}
-		rebuild.run();
+		if (rebuild != null) {
+			rebuild.run();
+		}
 	}
 
 	/** "+": a speed row asks how fast; the others keep what is in the picture now. */
@@ -1197,6 +1214,8 @@ public final class TimelineUi {
 				if (selKey != null && selTrack != null && selTrack.keys.contains(selKey)) {
 					Timeline.deleteKey(selTrack, selKey);
 					selKey = null;
+					popup = null;   // its menu may still be open
+					typing = 0;
 				} else {
 					return false;
 				}
