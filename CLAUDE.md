@@ -1105,3 +1105,27 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
 - GitHub release v1.0.1 (public, 36 jars, checked by checksum); CurseForge upload of the same 36: results in `_scratch/cf_upload_101.txt`.
 - `release.sh` matched the version as a pattern (`1.0.1` also fits `0.1.0+1.18`), so 24 old 0.1.0 jars were on the GitHub
   release for a few minutes; replaced, script fixed. Read the `cf_upload.py` list before `--go`: it showed this.
+
+## 2026-12-23: lit blocks and mobs looked see-through (James, in the trailer) - FIXED, in 1.0.2 (next section)
+- Cause: `lights.glsl` guesses a surface's own colour from the average brightness of a ring round the pixel (3 % of the picture's height). Near an edge the ring took in the bright sky, so the
+  rim was hardly lit and only the pale highlight lay on it: a haze with a solid middle. In 1.0.0 (its shader is the same as the 1.0.1 source had).
+- Fix: `surroundings()` counts only pixels on the same face (a little for what is just beside it), never the sky; outline pixels are capped at 1.3 x the surface's average.
+- Seen on 26.2 Fabric: Photon at sunrise, noon, night, and no shader pack. NOT tested on other versions or loaders, no test suite run.
+- Cost at 3840x2160 with 3 lights: Photon 53 -> 48 fps, no pack 114 -> 96 fps. Lights off: the same code path as before.
+- Known: very dark things (enderman) come out greyer in a strong lamp, because the guess lifts dark surfaces up to 8x (MAX_ALBEDO_GAIN); before, the bright sky partly held that back.
+
+## 1.0.2 (2026-12-23 / 24): built, tested, committed and pushed; NOT tagged or published yet
+- The see-through light fix, 36 jars in `release/1.0.2` (`tools/release.sh`), checkall 36 x "0 problems | jar: ok". Only `lights.glsl` and the version differ from 1.0.1 (checked in the 26.3 / 26.4 jars).
+- Shader after the review: the surface normal is worked out once (`gNormal`), 8 samples instead of 16 (same picture). 3 lamps at 4K, our passes: 1.0.1 3.24 ms, first fix 4.88, now 4.10; lamps off unchanged (0.95).
+- New suite part **EDGE** (`EdgeSteps`): light gained at a face's rims against its middle (0.8 .. 1.25; with a shader pack only the lower limit, bloom adds light), lights off = no light, then mobs to look at. The 1.0.1 shader fails it, plain and with Iris.
+- EDGE passes on all 36 plain, on all 25 builds with a shader mod (Iris / Oculus + Complementary; no shader mod here for NeoForge 1.20.4, 1.20.6, 26.4 and Forge from 1.21.4), on Vulkan 26.2 / 26.3 / 26.4 Fabric. `full` on 10 builds from 1.18.2 to 26.4. prodtest 26.2 Fabric, 1.20.1 Forge, 1.21.1 NeoForge: PASS.
+- Enderman in a strong lamp: pale by night in 1.0.1 too; by day now evenly lit and paler. Left: the shader can't tell a dark surface from an unlit one, a lower MAX_ALBEDO_GAIN would dim lamps at night.
+- Test fixes: `full` clicked the old place of "+ Add Light" since 12-19 and so skipped the brightness / drag checks (ExtraSteps); the graphics-card note stopped the JVM on Vulkan.
+- **Found by these tests, in 1.0.0 / 1.0.1 too, FIXED in 1.0.2 (2026-12-24, James: "yeah fix the bugs"):**
+  - 26.3 on Vulkan: any Glowing mob crashed the game, photo mode closed (access violation in nvoglv64.dll in `LevelRenderer.executeOutline`), and Lights > LIGHTS did nothing on 26.3 / 26.4. One cause: `OutlineDepthMixin` gives the outline pipelines a depth test, but from 26.3 the game's outline picture has no depth. New `OutlineTargetMixin` gives the picture and its pass their depth back (as 26.2 has); on 26.4 the two outline pipelines are also compiled for a pass with depth (`OutlineDepthMixin`, `RenderPassLayouts.COLOR_DEPTH`). The two mixins belong together.
+  - LIGHTS did nothing on 1.21.4: our effects run after the level there, when `entityOutlineTarget()` is null again; `Mc.outlineTarget` now reads the field (`LevelRendererAccessor`).
+  - The suite now fails on it: AFFECT runs `tools/check_affect.py` on the pictures, GLOW needs "STILL RUNNING".
+  - Only the code of the 9 jars for 1.21.4, 26.3 and 26.4 changed; the other 27 have the same instructions as before (javap compared).
+  - Passed after the fix: GLOW + AFFECT on all 9 builds (26.3 / 26.4 also on Vulkan); on Fabric 26.3, 26.4, 1.21.4 also EDGE, `full`, RELOAD, and GLOW + EDGE with Iris; prodtest 1.21.4 Fabric + Forge. `release/1.0.2` holds the new 36 jars. No clean install tried for 26.3 / 26.4 (none set up in `_scratch/prod`).
+  - `full` on 26.4 Vulkan with Fabric's own test client: device lost at the 4K window jump, photo mode closed (known, see 26.2 at the top); with `PM_HARNESS=1` it passes on 26.4 and 26.3.
+- Next: James's OK to tag v1.0.2 and publish to GitHub and CurseForge (committing and pushing done 2026-12-24).

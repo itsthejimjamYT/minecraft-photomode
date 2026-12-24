@@ -108,7 +108,10 @@ final class ExtraSteps {
 			context.waitTicks(3);
 			t.note("Lights tab opened by a click: " + context.computeOnClient(mc -> SettingsPanelScreen.lightsTabShowing()));
 			t.shot(context, "9a_lights_empty");
-			t.point(context, "#ADD LIGHT");
+			// "+" buttons sit at the row's right edge (since 2026-12-19): click there, not the row's middle
+			double[] add = context.computeOnClient(mc -> SettingsPanelScreen.testPoint("#ADD LIGHT"));
+			context.getInput().setCursorPos(scale(context) * (add[3] - 8.0), scale(context) * add[1]);
+			context.waitTicks(2);
 			context.getInput().pressMouse(com.itsthejimjam.photomode.Input.gameButton(GLFW.GLFW_MOUSE_BUTTON_LEFT));
 			context.waitTicks(3);
 			t.note("ADD LIGHT row clicked: lights " + context.computeOnClient(mc -> Lights.count()) + ", selected "

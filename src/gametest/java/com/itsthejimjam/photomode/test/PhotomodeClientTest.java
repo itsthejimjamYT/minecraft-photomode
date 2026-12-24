@@ -98,6 +98,7 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 
 			String gpu = context.<String, RuntimeException>computeOnClient(mc -> {
 				try {
+					org.lwjgl.opengl.GL.getCapabilities();   // throws on Vulkan, where glGetString would end the game
 					return org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_RENDERER) + " / "
 							+ org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_VERSION);
 				} catch (Throwable e) {
@@ -1125,6 +1126,16 @@ public class PhotomodeClientTest implements FabricClientGameTest {
 			// PM_RELOAD=1: resource packs changed with photo mode open
 			if (System.getenv("PM_RELOAD") != null) {
 				ReloadSteps.packs(context, this);
+				return;
+			}
+			// PM_EDGE=1: lit blocks and mobs against the sky, lit out to their edges
+			if (System.getenv("PM_EDGE") != null) {
+				EdgeSteps.run(context, server, this);
+				return;
+			}
+			// PM_GLOW=1: a glowing mob with photo mode closed
+			if (System.getenv("PM_GLOW") != null) {
+				GlowSteps.run(context, server, this);
 				return;
 			}
 			// PM_TYPE=1: typing in the menu's search bars

@@ -207,7 +207,8 @@ public final class Mc {
 
 	/** The picture the Glowing outlines are drawn into. */
 	public static RenderTarget outlineTarget() {
-		//? if >=26.3 {
+		// 1.21.2 .. 1.21.4: the effects run once the level is drawn, and entityOutlineTarget() is empty again by then
+		//? if >=26.3 || (>=1.21.2 && <1.21.5) {
 		/*return ((com.itsthejimjam.photomode.mixin.LevelRendererAccessor) Minecraft.getInstance().levelRenderer).photomode$outlineTarget();
 		*///?} else if >=1.21.2 {
 		return Minecraft.getInstance().levelRenderer.entityOutlineTarget();

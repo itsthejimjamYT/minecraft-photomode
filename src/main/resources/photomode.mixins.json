@@ -6,6 +6,7 @@
 		"PostPassFormatMixin",
 		"GlTextureAccessor",
 		"LevelRendererAccessor",
+		"OutlineTargetMixin",
 		"LivingSwingAccessor",
 		"SwingStateAccessor",
 		"BlockOutlineMixin",

@@ -146,6 +146,7 @@ float shadow(vec3 p, vec3 n, vec3 lightPos, vec2 fragPx, float pixelBlocks) {
 
 // 1 where a character is the surface seen in this pixel (Lights > LIGHTS), set in main()
 float gChar = 0.0;
+vec3 gNormal = vec3(0.0, 0.0, -1.0);   // the surface direction lightsAt last found
 
 // One light's share: rgb = what it adds to the surface's own colour, a = highlight.
 vec4 oneLight(vec4 pos, vec4 col, vec4 aim, vec4 ext, vec3 p, vec3 n, vec2 fragPx, float pixelBlocks) {
@@ -463,8 +464,33 @@ vec4 lightsAt(vec2 uv, float zz, vec2 sUv, vec2 px, vec2 fragPx, float resY) {
     if (zz >= SKY_Z * 0.5) return vec4(0.0);
     gChar = charAt(sUv, zz);
     vec3 n = surfaceNormal(sUv, viewPos(sUv, zz), px);
+    gNormal = n;
     float pixelBlocks = 2.0 * Cam.y * zz / resY;   // size of one pixel at this distance
     return allLights(viewPos(uv, zz), n, fragPx, pixelBlocks);
+}
+
+// Average brightness of the surface the pixel lies on, for guessing its own colour. Only what lies on the same face counts
+// in full; what is just beside it in depth (the next face, leaves, grass) a little; the sky and things further off not at
+// all. (A plain ring took in the bright sky round a block: its rim was hardly lit and the highlight lay over it like haze,
+// so lit blocks and mobs looked see-through towards their edges, James 2026-12-23.)
+float surroundings(vec2 uv, vec3 own, vec2 sUv, float zz, vec3 n, vec2 px, float resY) {
+    vec3 p = viewPos(sUv, zz);
+    float pixelBlocks = 2.0 * Cam.y * zz / resY;
+    float sum = lum(own), weight = 1.0;
+    // eight looks, alternately far and near (sixteen gave the same picture for twice the cost, measured at 4K)
+    for (int i = 0; i < 8; i++) {
+        float a = 0.78539816 * float(i);
+        float ring = (i % 2 == 0 ? 0.026 : 0.012) * resY;
+        vec2 at = uv + vec2(cos(a), sin(a)) * ring * px;
+        float zs = viewZ(at);
+        if (abs(zs - zz) > 0.5 + ring * pixelBlocks * 4.0) continue;
+        float off = abs(dot(viewPos(at, zs) - p, n));
+        float w = off < 0.02 + 1.5 * pixelBlocks ? 1.0 : (off < 0.5 ? 0.1 : 0.0);
+        if (w <= 0.0) continue;
+        sum += w * lum(toLinear(texture(MainSampler, at).rgb));
+        weight += w;
+    }
+    return sum / weight;
 }
 
 void main() {
@@ -517,6 +543,9 @@ void main() {
 
     if (any && (z < SKY_Z * 0.5 || edge) && wall < 0.999) {
         vec4 add;
+        vec2 ownUv = texCoord;   // the pixel the lit surface was measured at, and its distance
+        float ownZ = z;
+        vec3 ownN;
         if (edge) {
             vec3 cf = vec3(0.0), cb = vec3(0.0);
             float nf = 0.0, nb = 0.0;
@@ -540,25 +569,26 @@ void main() {
             c = mix(cb, cf, near);
             lit = c * darken;
             vec4 addB = lightsAt(texCoord, zb, ub, px, fragPx, res.y);
+            vec3 nB = gNormal;
             vec4 addF = lightsAt(texCoord, zf, uf, px, fragPx, res.y);
             add = mix(addB, addF, near);
+            bool front = near >= 0.5 || zb >= SKY_Z * 0.5;
+            ownUv = front ? uf : ub;
+            ownZ = front ? zf : zb;
+            ownN = front ? gNormal : nB;
         } else {
             add = lightsAt(texCoord, z, texCoord, px, fragPx, res.y);
+            ownN = gNormal;
         }
 
         if (add.r + add.g + add.b > 1e-5) {
             // The surface's own colour is not known: the pixel is already lit by the
-            // game. Guess it by lifting the pixel so its surroundings average mid grey
+            // game. Guess it by lifting the pixel so the surface round it averages mid grey
             // (never darkening, and by at most MAX_ALBEDO_GAIN).
-            float around = lum(c);
-            float ring = 0.03 * res.y;
-            for (int i = 0; i < 8; i++) {
-                float a = 0.78539816 * float(i);
-                around += lum(toLinear(texture(MainSampler, texCoord + vec2(cos(a), sin(a)) * ring * px).rgb));
-            }
-            around /= 9.0;
+            float around = surroundings(texCoord, c, ownUv, ownZ, ownN, px, res.y);
             float gain = clamp(MID_GREY / max(around, 1e-4), 1.0, MAX_ALBEDO_GAIN);
-            vec3 albedo = c * gain;
+            // (an outline pixel holds some of the bright background: lifted as it is, it drew a pale line round the block)
+            vec3 albedo = c * gain * (edge ? min(1.0, 1.3 * around / max(lum(c), 1e-4)) : 1.0);
             albedo /= max(1.0, max(albedo.r, max(albedo.g, albedo.b)));
 
             lit = shoulder(lit + albedo * add.rgb + vec3(add.a));

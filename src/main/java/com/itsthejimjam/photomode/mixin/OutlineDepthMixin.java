@@ -30,6 +30,18 @@ public abstract class OutlineDepthMixin {
 		RenderPipeline.Builder b = original.call(builder, shader);
 		return "core/rendertype_outline".equals(shader) ? b.withDepthStencilState(DepthStencilState.DEFAULT) : b;
 	}
+
+	//? if >=26.4 {
+	/*/^ 26.4 compiles a pipeline for the kind of pass it is drawn in: the outline's has depth now (OutlineTargetMixin) ^/
+	@org.spongepowered.asm.mixin.injection.ModifyArg(method = "<clinit>", index = 1, at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/pipeline/RenderPipelines;precompiled(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lcom/mojang/renderpearl/api/pipeline/RenderPassLayout;[Lcom/mojang/renderpearl/api/pipeline/RenderPassLayout;)Lcom/mojang/blaze3d/pipeline/RenderPipeline;"))
+	private static com.mojang.renderpearl.api.pipeline.RenderPassLayout photomode$outlineLayout(RenderPipeline pipeline,
+			com.mojang.renderpearl.api.pipeline.RenderPassLayout layout, com.mojang.renderpearl.api.pipeline.RenderPassLayout[] more) {
+		String path = pipeline.getLocation().getPath();
+		return path.equals("pipeline/outline_cull") || path.equals("pipeline/outline_no_cull")
+				? net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH : layout;
+	}
+	*///?}
 }
 //?} else if >=1.21.5 {
 /*@Mixin(RenderPipeline.Builder.class)

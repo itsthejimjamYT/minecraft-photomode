@@ -1,4 +1,4 @@
-//? if >=26.3 {
+//? if >=26.3 || (>=1.21.2 && <1.21.5) {
 /*package com.itsthejimjam.photomode.mixin;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2
+
+- Fixed: blocks and mobs lit by a photo mode light looked see-through near their edges, most of all in front of a bright
+  sky. The light now covers them evenly, right out to the edge.
+- Fixed: on Minecraft 26.3 with the Vulkan renderer, any mob with the Glowing effect crashed the game.
+- Fixed: Characters Only and Scene Only (Lights > LIGHTS) did nothing on Minecraft 1.21.4, 26.3 and 26.4.
+
 ## 1.0.1
 
 - Fixed: changing resource packs with photo mode open crashed the game.

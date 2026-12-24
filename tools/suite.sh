@@ -25,6 +25,10 @@ for x in "$@"; do
   [ $x = TILT ] && { grep -q 'ALL MEASUREMENTS PASS' "$R" || bad="$bad tilt measurements"; }
   [ $x = TILT ] && [ -z "$IRIS" ] && { grep -q "tiles_plain_tiled: .*2x2 tiles" "$R" || bad="$bad tiled photo came out as one frame"; }
   [ $x = TYPE ] && { grep -q 'ALL TYPING PASSES' "$R" || bad="$bad typing"; }
+  [ $x = EDGE ] && { grep -q 'ALL EDGES PASS' "$R" || bad="$bad light not even out to the edges"; }
+  # (not under a shader pack: the row is hidden there)
+  [ $x = AFFECT ] && [ -z "$IRIS" ] && { a=$(/e/Claude/toolchain/py-venv/Scripts/python.exe tools/check_affect.py "$O/p_$x" 2>&1 | tail -1); echo "$a" >> "$R"; line="$line ($a)"; case $a in *PASSES*) ;; *) bad="$bad LIGHTS row";; esac; }
+  [ $x = GLOW ] && { grep -q 'STILL RUNNING' "$R" || bad="$bad the game went down with a glowing mob"; }
   [ $x = RELOAD ] && { grep -q 'ALL RELOADS PASS' "$R" || bad="$bad resource reload"; }
   [ $x = LEAVE ] && { grep -q 'ALL LEAVES PASS' "$R" || bad="$bad leaving a server"; }
   [ $x = REPLAY ] && grep -q 'file null' "$R" && bad="$bad no video file"
