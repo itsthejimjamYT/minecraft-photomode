@@ -90,6 +90,10 @@ class Game:
                 res.append(d)
         return res
 
+    def selected(self):
+        """Index of the side-window row picked with the arrow keys, -1 = none."""
+        return self.raw('selected')
+
     def cells(self):
         return [dict(zip(('label', 'value', 'x', 'y'), (a, b, float(x), float(y)))) for a, b, x, y in
                 (c.split('\t') for c in self.raw('cells').split('\u00a6') if c)]
@@ -112,15 +116,15 @@ class Game:
     def row(self, label, scroll=True):
         """The row, scrolled into view with the wheel as a player would."""
         for _ in range(60):
-            r = [r for r in self.rows() if r['label'].lower() == label.lower()]
-            if not r:
+            rs = self.rows()
+            i = next((i for i, r in enumerate(rs) if r['label'] == label), None)
+            if i is None:
                 raise RuntimeError('no row ' + label)
-            r = r[0]
-            if r['seen'] or not scroll:
-                return r
-            seen = [q for q in self.rows() if q['seen']]
-            self.move(r['x0'] + 5, seen[len(seen) // 2]['y'])
-            self.raw('wheel ' + ('-1' if r['y'] > seen[-1]['y'] else '1')); time.sleep(0.08)
+            if rs[i]['seen'] or not scroll:
+                return rs[i]
+            seen = [j for j, q in enumerate(rs) if q['seen']]   # rows out of view have no place of their own
+            self.move(rs[i]['x0'] + 5, rs[seen[len(seen) // 2]]['y'])
+            self.raw('wheel ' + ('-1' if i > seen[-1] else '1')); time.sleep(0.08)
         raise RuntimeError('could not scroll to ' + label)
 
     def one(self, line):

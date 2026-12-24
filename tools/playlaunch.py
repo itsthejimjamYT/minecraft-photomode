@@ -3,7 +3,7 @@
 python playlaunch.py <meta version id> <game dir> <java.exe> <agent jar> <agent args> <out argfile> [game arguments ...]
 Offline user "Player0". Prints the main class. Everything written goes into the game dir.
 """
-import json, os, sys, zipfile
+import glob, json, os, shutil, sys
 
 META = 'E:/Minecraft/meta'
 vid, gamedir, java, agent, agentargs, out = sys.argv[1:7]
@@ -12,14 +12,16 @@ v = json.load(open(f'{META}/versions/{vid}/{vid}.json', encoding='utf-8'))
 
 
 def allowed(rules):
-    ok = not rules
+    """The app's own reading of the rules: an "allow" that does not fit this PC leaves the entry out, whatever the others say
+    (else 1.18.2 / 1.19.2 get LWJGL 3.2.1 as well)."""
     for r in rules or []:
         if 'features' in r:
             continue
         o = r.get('os', {})
-        if o.get('name') in (None, 'windows') and o.get('arch') in (None, 'x86_64', 'x64'):
-            ok = r['action'] == 'allow'
-    return ok
+        fits = o.get('name') in (None, 'windows') and o.get('arch') in (None, 'x86_64', 'x64') and 'version' not in o
+        if fits != (r['action'] == 'allow'):
+            return False
+    return True
 
 
 def path_of(name, art):
@@ -35,22 +37,13 @@ def path_of(name, art):
 natives = os.path.join(gamedir, 'natives').replace(os.sep, '/')
 for d in ('', '/java', '/jna', '/lwjgl', '/netty'):
     os.makedirs(natives + d, exist_ok=True)
+for f in glob.glob(f'{META}/natives/{vid}/**/*.dll', recursive=True):   # 1.18.2: unpacked by the app, used from a copy
+    shutil.copyfile(f, f'{natives}/{os.path.basename(f)}')
 cp = []
 for lib in v['libraries']:
     if not allowed(lib.get('rules')):
         continue
     dl = lib.get('downloads') or {}
-    if 'windows' in (lib.get('natives') or {}):
-        c = lib['natives']['windows'].replace('${arch}', '64')
-        art = (dl.get('classifiers') or {}).get(c)
-        f = f"{META}/libraries/{path_of(lib['name'] + ':' + c, art)}"
-        if os.path.isfile(f):
-            with zipfile.ZipFile(f) as z:
-                for n in z.namelist():
-                    if n.endswith('.dll'):
-                        open(f'{natives}/{os.path.basename(n)}', 'wb').write(z.read(n))
-        else:
-            print('missing natives: ' + f, file=sys.stderr)
     if lib.get('include_in_classpath') is False or ('downloads' in lib and 'artifact' not in dl and 'natives' in lib):
         continue
     f = f"{META}/libraries/{path_of(lib['name'], dl.get('artifact'))}"

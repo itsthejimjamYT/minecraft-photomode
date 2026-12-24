@@ -253,6 +253,11 @@ final class LivePlay {
 			case "rows" -> {
 				return rows();
 			}
+			case "selected" -> {
+				Object sc = menu();
+				Object w = sc == null ? null : ask(sc, pm("SettingsPanelScreen"), "sideWindow", new Class<?>[0]);
+				return w == null ? "-1" : String.valueOf(of(w, pm("SideWindow"), "selected"));
+			}
 			case "cells" -> {
 				return cells();
 			}

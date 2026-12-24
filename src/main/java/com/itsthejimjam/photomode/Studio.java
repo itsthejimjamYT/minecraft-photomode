@@ -455,6 +455,15 @@ public final class Studio {
 		double dl = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 		// Zelda: 0.9 + 0.4 a character; Minecraft's characters are up to a block wide, so a block each (this mod's choice)
 		double side = 0.9 + 1.0 * LIST.size();
+		// but where it can be seen: with a long lens that place was outside the picture or under the menu's window
+		for (double far = dist; far <= 13.0 && (far == dist || hit == null || far < hit[3] - 0.5); far *= 1.6) {
+			double free = freeSide(View.px + d[0] / dl * far, View.pz + d[2] / dl * far, View.py + d[1] / dl * far, NEAR_SIDES);
+			if (!Double.isNaN(free)) {
+				side = free;
+				dist = far;
+				break;
+			}
+		}
 		double rl = Math.max(1e-6, Math.sqrt(View.rx * View.rx + View.rz * View.rz));
 		Actor a = new Actor();
 		a.type = type;
@@ -465,9 +474,22 @@ public final class Studio {
 		// focus point down to 3 below the focus point (spec: 3 m down .. 0.5 m up of the subject)
 		double subY = View.py + d[1] / dl * dist;
 		double top = Math.max(subY, View.py) + 0.5;
-		BlockHitResult ground = mc.level.clip(new ClipContext(new Vec3(a.x, top, a.z), new Vec3(a.x, subY - 3.0, a.z),
-				ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
-		a.y = ground.getType() == HitResult.Type.BLOCK ? ground.getLocation().y : mc.player.getY();
+		double y = groundBelow(a.x, top, a.z, subY - 3.0);
+		if (Double.isNaN(y) && hit != null) {
+			// a camera up in the air: nothing to stand on within reach, so where the focus point meets the world
+			double free = freeSide(hit[0], hit[2], hit[1] + 1.0, FAR_SIDES);
+			free = Double.isNaN(free) ? 0.0 : free;
+			a.x = hit[0] + View.rx / rl * free;
+			a.z = hit[2] + View.rz / rl * free;
+			y = groundBelow(a.x, hit[1] + 1.5, a.z, hit[1] - 8.0);
+			if (Double.isNaN(y)) {
+				y = hit[1];
+			}
+		}
+		if (Double.isNaN(y)) {
+			y = groundBelow(a.x, top, a.z, top - 64.0);
+		}
+		a.y = Double.isNaN(y) ? subY : y;
 		a.yaw = (float) Math.toDegrees(Math.atan2(-(View.px - a.x), View.pz - a.z));
 		a.spawnYaw = a.yaw;
 		LIST.add(a);
@@ -476,6 +498,39 @@ public final class Studio {
 		commit();
 		Toast.show(name + " added: drag to move, Shift: turn, Ctrl: height");
 		return true;
+	}
+
+	private static final double[] NEAR_SIDES = {0.9, -0.9, 1.9, -1.9, 2.9, -2.9, 0.0}, FAR_SIDES = {0, 1, -1, 2, -2, 3, -3};
+
+	/** The first of these steps to the camera's right of a place that is in the open part of the picture and not
+	 *  taken by another character; NaN = none. */
+	private static double freeSide(double x, double z, double y, double[] steps) {
+		double rl = Math.max(1e-6, Math.sqrt(View.rx * View.rx + View.rz * View.rz));
+		double ux = View.rx / rl, uz = View.rz / rl;
+		float[] open = SettingsPanelScreen.freePicture();
+		next:
+		for (double s : steps) {
+			double ax = x + ux * s, az = z + uz * s;
+			float[] l = View.project(ax - ux * 0.4, y, az - uz * 0.4), r = View.project(ax + ux * 0.4, y, az + uz * 0.4);
+			if (l == null || r == null || l[0] < open[0] || r[0] > open[1]) {
+				continue;
+			}
+			for (Actor o : LIST) {
+				if (Math.hypot(o.x - ax, o.z - az) < 0.85 && Math.abs(o.y - y) < 4.0) {
+					continue next;
+				}
+			}
+			return s;
+		}
+		return Double.NaN;
+	}
+
+	/** The top of the first block below (x, from, z), not lower than "to"; NaN = none. */
+	static double groundBelow(double x, double from, double z, double to) {
+		Minecraft mc = Minecraft.getInstance();
+		BlockHitResult r = mc.level.clip(new ClipContext(new Vec3(x, from, z), new Vec3(x, to, z),
+				ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
+		return r.getType() == HitResult.Type.BLOCK ? r.getLocation().y : Double.NaN;
 	}
 
 	/** A placed item, by the game's id of it ("minecraft:diamond_sword"): at the focus point, half a block up. */
@@ -488,13 +543,14 @@ public final class Studio {
 		if (it == null || it == Items.AIR) {
 			return false;
 		}
-		double[] s = focusPoint();
+		double[] s = beforeWall(focusPoint());
 		Actor a = new Actor();
 		a.item = id;
 		a.name = new ItemStack(it).getHoverName().getString();
 		a.x = s[0];
-		a.y = s[1] + 0.5;
 		a.z = s[2];
+		double floor = groundBelow(a.x, s[1] + 0.1, a.z, s[1] - 0.5);
+		a.y = Double.isNaN(floor) ? s[1] : floor + 0.5;
 		View.update();
 		a.yaw = (float) Math.toDegrees(Math.atan2(-(View.px - a.x), View.pz - a.z));
 		a.spawnYaw = a.yaw;
@@ -504,6 +560,13 @@ public final class Studio {
 		commit();
 		Toast.show(a.name + " added: drag to move, Shift: turn, Ctrl: height");
 		return true;
+	}
+
+	/** Half a block towards the camera: an item right on a wall stood half inside it, in the dark. */
+	private static double[] beforeWall(double[] p) {
+		double dx = View.px - p[0], dy = View.py - p[1], dz = View.pz - p[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		double k = l < 1.0 ? 0.0 : 0.5 / l;
+		return new double[] {p[0] + dx * k, p[1] + dy * k, p[2] + dz * k};
 	}
 
 	/** Where the focus point's ray meets the world (else 3 blocks ahead of the camera). */
@@ -2670,7 +2733,15 @@ public final class Studio {
 			openPage();
 		}
 		dragActor = hit;
+		// the height the character was grabbed at: where the mouse's ray passes it
+		Actor a = LIST.get(hit);
+		double[] d = View.ray(mx, my);
+		double flat = Math.sqrt(d[0] * d[0] + d[2] * d[2]);
+		double away = Math.sqrt((a.x - View.px) * (a.x - View.px) + (a.z - View.pz) * (a.z - View.pz));
+		grabUp = flat < 1e-3 ? 0.0 : Mc.clamp(View.py + d[1] / flat * away - a.y, 0.0, 3.0);
 	}
+
+	private static double grabUp;
 
 	public static void drag(float mx, float my, boolean shift, boolean ctrl) {
 		if (Gizmo.holding()) {
@@ -2735,7 +2806,10 @@ public final class Studio {
 		} else {
 			// the ground under the mouse moves the character by as much as the ground moved under the mouse, so it
 			// stays under the cursor (a fixed speed per mouse unit, grown with the distance, ran away from the camera)
-			double[] h0 = ground(oldMx, oldMy, a.y), h1 = ground(mx, my, a.y);
+			// (measured at the height it was grabbed at; seen from less than a block above that, one pixel would be
+			// many blocks, so lower down then, at most to its feet)
+			double plane = a.y + Mc.clamp(View.py - 1.0 - a.y, 0.0, grabUp);
+			double[] h0 = ground(oldMx, oldMy, plane), h1 = ground(mx, my, plane);
 			if (h0 != null && h1 != null) {
 				double sx = h1[0] - h0[0], sz = h1[2] - h0[2];
 				double step = Math.sqrt(sx * sx + sz * sz), most = Math.max(0.25, 0.05 * dist(a));

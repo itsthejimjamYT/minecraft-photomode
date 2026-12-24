@@ -67,6 +67,8 @@ public final class SettingsOverlay {
 			return;   // Clean View: only the framing bars stay
 		}
 		boolean menu = SettingsPanelScreen.isOpen();
+		// the menu's upper edge: on the Replay tab the timeline stands on it, and notices behind it could not be read
+		float menuTop = SettingsPanelScreen.replayShowing() ? TimelineUi.top(h - 62.0f) : h - 62.0f;
 
 		drawGrid(gr, FilterSession.getGridIndex(), fx0, fy0, fx1, fy1, px);
 
@@ -88,7 +90,7 @@ public final class SettingsOverlay {
 			boolean right = (anchor == 0 || anchor == 2) && !SettingsPanelScreen.sideWindowShowing();   // never under a side window
 			boolean bottom = anchor == 2 || anchor == 3;
 			float hx = right ? fx1 - 8.0f - hw : fx0 + 8.0f;
-			float hy = bottom ? Math.min(fy1, menu ? h - 62.0f - 16.0f : h - 34.0f) - 8.0f - hh : fy0 + 8.0f;
+			float hy = bottom ? Math.min(fy1, menu ? menuTop - 16.0f : h - 34.0f) - 8.0f - hh : fy0 + 8.0f;
 			Ui.push(gr);
 			Ui.translate(gr, hx, hy);
 			Histogram.drawCompact(gr, 0, 0);
@@ -120,7 +122,7 @@ public final class SettingsOverlay {
 		String toast = Toast.current();
 		if (toast != null) {
 			int a = Math.round(255 * Toast.alpha());
-			Ui.textFit(gr, toast, w / 2.0f, h - (menu ? 62.0f + 30.0f : 44.0f), Ui.TEXT, w - 12.0f,
+			Ui.textFit(gr, toast, w / 2.0f, menu ? menuTop - 30.0f : h - 44.0f, Ui.TEXT, w - 12.0f,
 					(a << 24) | (Toast.isError() ? 0xF25C5C : 0xFFFFFF), true);
 		}
 

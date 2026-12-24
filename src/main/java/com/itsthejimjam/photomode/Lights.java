@@ -738,7 +738,7 @@ public final class Lights {
 	}
 
 	/** Fixtures, arrows, aim handle, hover tip and the banner. Never part of a photo. */
-	public static void draw(GuiGraphicsExtractor gr, float mx, float my, boolean pointerFree) {
+	public static void draw(GuiGraphicsExtractor gr, float mx, float my, boolean pointerFree, SideWindow win) {
 		View.update();
 		if (!View.ok) {
 			return;
@@ -851,9 +851,11 @@ public final class Lights {
 				? "Add Light puts a light by the subject (focus point)  ·  then drag it here, or use the sliders"
 				: "Click a light to select  ·  drag the ring to move  ·  arrows: X / Y / Z  ·  spot: drag the yellow dot to aim  ·  Del deletes";
 		float bw = Ui.textW(banner, Ui.TEXT);
-		float bk = bw > Ui.w() - 40.0f ? (Ui.w() - 40.0f) / bw : 1.0f;
-		float bx = (Ui.w() - bw * bk) * 0.5f;
 		float by = FilterSession.meterOn() ? 44.0f : 34.0f;   // below the light meter's label
+		float[] free = win.freeBeside(by + 20.0f);   // the window hid the end of the line
+		float room = free[1] - free[0] - 40.0f;
+		float bk = bw > room ? Math.max(0.5f, room / bw) : 1.0f;
+		float bx = Mc.clamp((Ui.w() - bw * bk) * 0.5f, free[0] + 20.0f, Math.max(free[0] + 20.0f, free[1] - 20.0f - bw * bk));
 		Ui.fill(gr, bx - 8.0f, by - 4.0f, bx + bw * bk + 8.0f, by + 4.0f + Ui.TEXT * bk, 0xAA000000);
 		Ui.text(gr, banner, bx, by, Ui.TEXT * bk, 0xFFFFFFFF, false);
 	}

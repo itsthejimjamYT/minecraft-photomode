@@ -208,7 +208,9 @@ public final class FreeCam {
 			if (down(w, GLFW.GLFW_KEY_E) || down(w, GLFW.GLFW_KEY_SPACE)) u += 1;
 			boolean leftMouse = menuLeftHeld
 					|| GLFW.glfwGetMouseButton(Input.window(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-			if (down(w, GLFW.GLFW_KEY_Q) || (!leftMouse
+			boolean modifier = Mc.screen() instanceof SettingsPanelScreen menu && menu.shiftIsModifier()
+					&& !TimelineUi.rightMouseHeld();
+			if (down(w, GLFW.GLFW_KEY_Q) || (!leftMouse && !modifier
 					&& (down(w, GLFW.GLFW_KEY_LEFT_SHIFT) || down(w, GLFW.GLFW_KEY_RIGHT_SHIFT)))) u -= 1;
 			if (!ctrl) {
 				float dr = 0;

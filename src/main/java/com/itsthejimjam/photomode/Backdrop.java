@@ -69,9 +69,19 @@ public final class Backdrop {
 		double dx = s[0] - View.px, dz = s[2] - View.pz;
 		double l = Math.max(1e-6, Math.sqrt(dx * dx + dz * dz));
 		double d = BEHIND_M[behind];
+		// on the ground under the subject, and never behind the blocks behind it, where nobody would see it
+		double floor = Studio.groundBelow(s[0] - dx / l * 0.3, s[1] + 0.6, s[2] - dz / l * 0.3, s[1] - 8.0);
+		double base = Double.isNaN(floor) ? s[1] : floor;
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		var from = new net.minecraft.world.phys.Vec3(s[0] - dx / l * 0.3, base + 1.0, s[2] - dz / l * 0.3);
+		var wall = mc.level.clip(new net.minecraft.world.level.ClipContext(from, from.add(dx / l * (d + 0.4), 0, dz / l * (d + 0.4)),
+				net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+		if (wall.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+			d = Math.min(d, from.distanceTo(wall.getLocation()) - 0.3 - 0.05);
+		}
 		x = ox = s[0] + dx / l * d;
 		z = oz = s[2] + dz / l * d;
-		y = oy = s[1];
+		y = oy = base;
 		baseYaw = (float) Math.toDegrees(Math.atan2(dx, -dz));   // the wall's face looks back at the camera
 		turn = 0;
 	}

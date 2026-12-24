@@ -228,6 +228,11 @@ public final class TimelineUi {
 		}
 	}
 
+	/** The strip's upper edge as last drawn (it grows with its rows), or {@code none} before it was. */
+	static float top(float none) {
+		return y1 > 0 ? Math.min(y0, none) : none;
+	}
+
 	public static void draw(GuiGraphicsExtractor gr, float mx, float my, float panelTop) {
 		float w = Ui.w(), h = Ui.h(), px = Ui.px();
 		buildRows();

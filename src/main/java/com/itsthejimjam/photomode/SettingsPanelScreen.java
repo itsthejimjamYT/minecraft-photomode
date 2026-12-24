@@ -115,7 +115,6 @@ public final class SettingsPanelScreen extends Screen {
 	private static final SideWindow LIGHT_WIN = new SideWindow("lights", 270.0f, 112.0f);
 	private static final SideWindow STUDIO_WIN = new SideWindow("studio", 270.0f, 150.0f);
 	static {
-		STUDIO_WIN.footerBox = true;   // Zelda draws the Studio hint on a strip under the window
 	}
 	private static final SideWindow TIME_WIN = new SideWindow("time", 270.0f, 112.0f);
 	private static final SideWindow EDITOR_WIN = new SideWindow("editor", 310.0f, 140.0f);
@@ -226,11 +225,12 @@ public final class SettingsPanelScreen extends Screen {
 								FilterSession::setFocusFollowsIndex,
 								d -> FilterSession.setFocusFollowsIndex(FilterSession.focusFollowsIndex() + d),
 								() -> FilterSession.setFocusFollowsIndex(0)),
-						// tilt-shift lens (Lens): tilt moves the sharp plane, so it goes with the blur; shift doesn't
-						hiddenUnless(FilterSession::depthOfField, stepCell("Tilt", Lens.TILT_OPTIONS, Lens::tiltIndex,
+						// tilt-shift lens (Lens): tilt moves the sharp plane, so it goes with the blur; shift doesn't.
+						// Greyed, not left out: the cells after it (Depth of Field) must not move under the mouse
+						lockedWhen(() -> !FilterSession.depthOfField(), stepCell("Tilt", Lens.TILT_OPTIONS, Lens::tiltIndex,
 								Lens::setTiltIndex, 24)),
-						hiddenUnless(() -> FilterSession.depthOfField() && Lens.tilted(), stepCell("Tilt Direction",
-								Lens.DIR_OPTIONS, Lens::dirIndex, Lens::setDirIndex, 0)),
+						hiddenUnless(Lens::tilted, lockedWhen(() -> !FilterSession.depthOfField(), stepCell("Tilt Direction",
+								Lens.DIR_OPTIONS, Lens::dirIndex, Lens::setDirIndex, 0))),
 						stepCell("Shift X", Lens.SHIFT_OPTIONS, Lens::shiftXIndex, Lens::setShiftXIndex, 24),
 						stepCell("Shift Y", Lens.SHIFT_OPTIONS, Lens::shiftYIndex, Lens::setShiftYIndex, 24),
 						listCell("Depth of Field", FilterSession.TOGGLE,
@@ -795,6 +795,21 @@ public final class SettingsPanelScreen extends Screen {
 		return Mc.screen() instanceof SettingsPanelScreen s && s.isTab("Lights");
 	}
 
+	/** Left and right edge of the framed picture that no side window covers, in menu units. */
+	static float[] freePicture() {
+		var w = Minecraft.getInstance().getWindow();
+		int[] c = Framing.cropRect(Math.max(1, w.getWidth()), Math.max(1, w.getHeight()));
+		float k = Ui.w() / Math.max(1, w.getWidth());
+		float a = c[0] * k, b = (c[0] + c[2]) * k;
+		SideWindow win = Mc.screen() instanceof SettingsPanelScreen s ? s.sideWindow() : null;
+		if (win != null) {
+			float[] f = win.freeBeside(Ui.h());
+			a = Math.max(a, f[0]);
+			b = Math.min(b, f[1]);
+		}
+		return new float[] {a, b};
+	}
+
 	public static boolean sideWindowShowing() {
 		return Mc.screen() instanceof SettingsPanelScreen s && s.sideWindow() != null;
 	}
@@ -927,7 +942,7 @@ public final class SettingsPanelScreen extends Screen {
 
 		if (isTab("Lights")) {
 			boolean free = my < top && (win == null || !win.contains(mx, my)) && openCell == null;
-			Lights.draw(gr, mx, my, free);
+			Lights.draw(gr, mx, my, free, LIGHT_WIN);
 		}
 		if (isTab("Studio")) {
 			Studio.draw(gr, mx, my);
@@ -1173,7 +1188,11 @@ public final class SettingsPanelScreen extends Screen {
 			return true;
 		}
 		if (win == EDITOR_WIN && Editor.menuOpen()) {
-			if (Editor.menuClick(mx, my) || left) {
+			if (Editor.menuClick(mx, my)) {
+				EDITOR_WIN.toTop();   // a new mask's own settings are the first rows
+				return true;
+			}
+			if (left) {
 				return true;
 			}
 		}
@@ -1639,6 +1658,21 @@ public final class SettingsPanelScreen extends Screen {
 		return super.keyPressed(event);
 		//?} else
 		/*return super.keyPressed(event.key(), event.scancode(), event.modifiers());*/
+	}
+
+	/** Shift belongs to the menu here (turn a character, raise a light, fine steps in a side window): pressed a moment
+	 *  before the mouse button it made the camera sink. */
+	boolean shiftIsModifier() {
+		if (isTab("Studio") || isTab("Lights")) {
+			return true;
+		}
+		SideWindow win = sideWindow();
+		if (win == null) {
+			return false;
+		}
+		var w = Minecraft.getInstance().getWindow();
+		return win.contains(Ui.fromGui(Mc.mouseX() * w.getGuiScaledWidth() / Math.max(1, w.getScreenWidth())),
+				Ui.fromGui(Mc.mouseY() * w.getGuiScaledHeight() / Math.max(1, w.getScreenHeight())));
 	}
 
 	/** Left / Right pick a cell (past the end: next page), Up / Down step it, Enter presses / flips / opens. */

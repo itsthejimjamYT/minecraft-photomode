@@ -293,10 +293,13 @@ public final class SideWindow {
 	private float fy = -1.0f;
 	private float width;
 	private float userH = -1.0f;   // rows' height set with the corner grip; < 0 = fit the rows (Zelda's lay.hgt)
-	/** The hint line under the window sits on a strip of the window's own background (Zelda's Studio notice). */
-	public boolean footerBox;
 	private boolean folded;
 	private float scroll;
+
+	/** Back to the first row. */
+	void toTop() {
+		scroll = 0;
+	}
 	private int selected = -1;     // keyboard row
 	private String dragLabel;      // slider being dragged
 	private boolean dragRelative;
@@ -419,6 +422,14 @@ public final class SideWindow {
 			}
 		}
 		return null;
+	}
+
+	/** The free part of the screen's width beside the window, for a line of text whose bottom is at y. */
+	public float[] freeBeside(float y) {
+		if (x1 <= x0 || y0 > y) {
+			return new float[] {0.0f, Ui.w()};
+		}
+		return x0 > Ui.w() - x1 ? new float[] {0.0f, x0} : new float[] {x1, Ui.w()};
 	}
 
 	public float[] rowCentre(String label) {
@@ -700,14 +711,10 @@ public final class SideWindow {
 		}
 		if (footer != null && !footer.isEmpty()) {
 			float fw = Ui.textW(footer, fs * 0.92f);
-			if (footerBox) {
-				float fk = fw + 20.0f > width ? Math.max(0.6f, (width - 20.0f) / fw) : 1.0f;
-				Ui.fill(gr, x0, y1, x1, y1 + 17.0f, WIN_BG);
-				Ui.text(gr, footer, x0 + 10.0f, y1 + 3.0f, fs * 0.92f * fk, LABEL, false);
-			} else {
-				float fk = fw > width ? Math.max(0.6f, width / fw) : 1.0f;
-				Ui.text(gr, footer, x0 + 2.0f, y1 + 4.0f, fs * 0.92f * fk, footerColor, true);
-			}
+			// on a strip of the window's own background (Zelda's Studio notice): plain text got lost on a bright picture
+			float fk = fw + 20.0f > width ? Math.max(0.6f, (width - 20.0f) / fw) : 1.0f;
+			Ui.fill(gr, x0, y1, x1, y1 + 17.0f, WIN_BG);
+			Ui.text(gr, footer, x0 + 10.0f, y1 + 3.0f, fs * 0.92f * fk, footerColor == DIM ? LABEL : footerColor, false);
 		}
 
 		drop = null;

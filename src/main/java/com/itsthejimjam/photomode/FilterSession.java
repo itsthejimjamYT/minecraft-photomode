@@ -207,8 +207,8 @@ public final class FilterSession {
 
 	/** Commit the reticle position as the focus point and leave focus-pick mode. */
 	public static void commitFocus() {
-		focusU = Mc.clamp(cursorU, 0.0f, 1.0f);
-		focusV = Mc.clamp(cursorV, 0.0f, 1.0f);
+		focusU = inFrame(cursorU, false);
+		focusV = inFrame(cursorV, true);
 		focusPicking = false;
 		newFocus();
 	}
@@ -239,15 +239,25 @@ public final class FilterSession {
 	}
 
 	public static void setFocus(float u, float v) {
-		focusU = Mc.clamp(u, 0.0f, 1.0f);
-		focusV = Mc.clamp(v, 0.0f, 1.0f);
+		focusU = inFrame(u, false);
+		focusV = inFrame(v, true);
 		newFocus();
 	}
 
 	/** Called from the turn-redirect mixin while picking: mouse delta moves the reticle. */
 	public static void moveCursor(double dx, double dy) {
-		cursorU = Mc.clamp(cursorU + (float) dx * CURSOR_SENS, 0.0f, 1.0f);
-		cursorV = Mc.clamp(cursorV - (float) dy * CURSOR_SENS, 0.0f, 1.0f);
+		cursorU = inFrame(cursorU + (float) dx * CURSOR_SENS, false);
+		cursorV = inFrame(cursorV - (float) dy * CURSOR_SENS, true);
+	}
+
+	/** Keeps a focus point in the framed picture: in the black bars it measured things the photo doesn't show. */
+	private static float inFrame(float t, boolean vertical) {
+		var win = net.minecraft.client.Minecraft.getInstance().getWindow();
+		int w = Math.max(1, win.getWidth());
+		int h = Math.max(1, win.getHeight());
+		int[] r = Framing.cropRect(w, h);
+		float edge = vertical ? r[1] / (float) h : r[0] / (float) w;   // the frame is centred
+		return Mc.clamp(t, edge, 1.0f - edge);
 	}
 
 	// ------------------------------------------------------------------ zoom (scroll wheel)

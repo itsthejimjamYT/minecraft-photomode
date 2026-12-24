@@ -50,6 +50,13 @@ Posing, exposure and menus
 - Fixed: with a shader pack on some versions, opening the F3 screen turned off focus and lights on characters.
 - Fixed: held items could not be picked for villagers, foxes and dolphins on Fabric before 26.1.
 - Speed keys in the timeline no longer speed up your own player on a server.
+- Fixed: on the Replay tab, messages ("Saved ...", errors) were hidden behind the timeline.
+- Fixed: a character added with the camera high up landed out of view. It now stands at the focus point.
+- A dragged character now stays under the mouse, and holding Shift to turn one no longer lowers the camera.
+- Fixed: the focus point could end up in the black bars beside the picture.
+- Fixed: turning Depth of Field off moved the cells after it, so the next click hit another setting.
+- Fixed: the tips under a side window were hard to read on a bright picture, and the Lights tip was partly covered.
+- A new mask in the Editor shows its own settings right away.
 
 ## 1.0.2
 

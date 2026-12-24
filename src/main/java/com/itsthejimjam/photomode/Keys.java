@@ -59,7 +59,7 @@ public final class Keys {
 			{"Q / Shift", "Fly camera down"},
 			{"Ctrl / Alt", "Fast fly / slow fly"},
 			{"Z / C / V", "Roll camera / level roll"},
-			{"Ctrl+Z / Ctrl+Y", "Undo / redo in Studio"},
+			{"Ctrl+Z / Ctrl+Y", "Undo / redo (Studio, Lights, Replay)"},
 	};
 
 	private static boolean open;
