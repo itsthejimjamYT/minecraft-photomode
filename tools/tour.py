@@ -348,6 +348,8 @@ def actors():
 
 def p_studio():
     """A mob added at the +, dragged, turned, lifted, undone, geared, posed, bent; an item, an effect, a backdrop; hidden kinds."""
+    # from the stage's own view, focus in the middle
+    p_stage(); open_menu('Camera'); g.click(960, 540); time.sleep(0.4)
     actors(); section(1); g.move(700, 560); btn('Zombie', True); time.sleep(0.6); shot('st_added')
     pos = lambda: [val(k) for k in ('POSITION X', 'POSITION Y', 'HEIGHT', 'ROTATE Z')]
     p0 = pos(); fx = fy = None
@@ -397,8 +399,16 @@ def p_scene():
     note(str([(q['label'], q['value']) for q in g.cells()])); actors(); btn('Clear Scene'); btn('Clear Scene')
 
 
+FABRIC_NAMES = {'class_442': 'TitleScreen', 'class_526': 'SelectWorldScreen', 'class_525': 'CreateWorldScreen', 'class_500': 'JoinMultiplayerScreen',
+                'class_433': 'PauseScreen'}
+
+
 def scr():
-    return g.call('Mc', 'screen')
+    s = g.call('Mc', 'screen')
+    for a, b in FABRIC_NAMES.items():   # Fabric before 26.1 runs with its own class names
+        if a in s:
+            return b
+    return s
 
 
 def p_world():
@@ -408,9 +418,13 @@ def p_world():
             break
         time.sleep(1)
     for _ in range(20):   # the title takes no clicks while the loading picture fades
-        g.click(960, 444); time.sleep(1)
-        if 'Title' not in scr():
+        if 'Title' in scr():
+            shot('world_title'); g.click(960, 444)
+        elif 'Multiplayer' in scr():
+            note('the click opened Multiplayer'); g.key('ESC')
+        elif 'World' in scr():
             break
+        time.sleep(1.5)
     time.sleep(1); shot('world_list')
     saves = os.path.join(os.path.dirname(g.call('PhotoCapture', 'saveDir')), 'saves')
     if os.path.isdir(saves) and any(os.path.isfile(os.path.join(saves, d, 'level.dat')) for d in os.listdir(saves)):
