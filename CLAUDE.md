@@ -1135,7 +1135,7 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
 - **Final tests = the real game (James: "using the real game to test every feature properly").** `PM_SLOT=2 bash tools/tourrun.sh <v-loader>
   [iris]` plays the release jar in a real install from the title screen to the end with real mouse / keyboard input (about 9 min) and
   writes `_scratch/tour/<v>/tour.txt` + pictures. By hand: `tools/play.sh` (background), then `tools/play.py` (click, drag, key, type, shot).
-  A new feature needs a part in `tools/tour.py`. LivePlay reads the window's back buffer: OpenGL only (26.4 is Vulkan by default).
+  A new feature needs a part in `tools/tour.py`. Pictures: the window's back buffer, or the game's own picture on Vulkan (26.4's default).
 - `PM_SLOT=2` = a second game at a time (starts with 11 GB free; James allowed it for the night of 12-24). STUTTER alone.
 - Suite part HUNTC = the faults of this hunt. Don't edit a script (tourrun, play, suite) while a queued run is reading it.
 - A test's own mistakes look like bugs: check the picture first (camera at the sky, the world's rain, wrong screen).
