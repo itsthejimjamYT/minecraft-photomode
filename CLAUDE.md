@@ -1144,3 +1144,5 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
 - Released 2026-12-25 at James's word: `main` and `multiversion` = b0b8f75; GitHub release v1.0.3 (36 jars, checksums match), CurseForge 36 of 36
   uploaded (`_scratch/cf_upload_103.txt`; CurseForge's review not checked). Not installed in James's profiles.
 - **Next, only on James's go:** snap to a character in Replay, drone-style shots (follow, orbit), animations a beginner can use.
+  Also no caps in the scene builder (James 2026-12-25: "we should not have limits"): `Studio.MAX` 32 is the one he hit; the others are
+  `Effects.MAX` 12, `Lights.MAX` 6, `Editor.MAX_MASKS` 4 (lights and masks have fixed places in the shaders: more work, costs frame rate).
