@@ -1129,3 +1129,14 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
   - Passed after the fix: GLOW + AFFECT on all 9 builds (26.3 / 26.4 also on Vulkan); on Fabric 26.3, 26.4, 1.21.4 also EDGE, `full`, RELOAD, and GLOW + EDGE with Iris; prodtest 1.21.4 Fabric + Forge. `release/1.0.2` holds the new 36 jars. No clean install tried for 26.3 / 26.4 (none set up in `_scratch/prod`).
   - `full` on 26.4 Vulkan with Fabric's own test client: device lost at the 4K window jump, photo mode closed (known, see 26.2 at the top); with `PM_HARNESS=1` it passes on 26.4 and 26.3.
 - Released 2026-12-24 at James's word: GitHub release v1.0.2 (36 jars, checksums match), CurseForge 36 of 36 uploaded (`_scratch/cf_upload_102.txt`; CurseForge's review not checked).
+
+## 1.0.3 (2026-12-24, branch `fixes-1.0.3`, work copy `E:\Claude\Minecraft\_wt\fix`): built, being tested; NOT pushed, merged or released (needs James's OK)
+- What was found and fixed: `docs/bug-hunt-2026-12-24.md`; for players: CHANGELOG 1.0.3. checkall: 36 x "0 problems | jar: ok".
+- **Final tests = the real game (James: "using the real game to test every feature properly").** `PM_SLOT=2 bash tools/tourrun.sh <v-loader>
+  [iris]` plays the release jar in a real install from the title screen to the end with real mouse / keyboard input (about 9 min) and
+  writes `_scratch/tour/<v>/tour.txt` + pictures. By hand: `tools/play.sh` (background), then `tools/play.py` (click, drag, key, type, shot).
+  A new feature needs a part in `tools/tour.py`. LivePlay reads the window's back buffer: OpenGL only (26.4 is Vulkan by default).
+- `PM_SLOT=2` = a second game at a time (starts with 11 GB free; James allowed it for the night of 12-24). STUTTER alone.
+- Suite part HUNTC = the faults of this hunt. Don't edit a script (tourrun, play, suite) while a queued run is reading it.
+- A test's own mistakes look like bugs: check the picture first (camera at the sky, the world's rain, wrong screen).
+
