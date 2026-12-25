@@ -563,6 +563,12 @@ def grey(name, x, y):
     return sum(b) / max(len(b), 1)
 
 
+def differ(a, b):
+    """Mean difference (of 255) of the middle of two pictures of this run."""
+    x, y = (subprocess.run(['C:/PATH/ffmpeg', '-v', 'error', '-i', f'{OUT}/{n}.jpg', '-vf', 'crop=900:760:180:120,scale=450:380', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], capture_output=True).stdout for n in (a, b))
+    return sum(abs(p - q) for p, q in zip(x, y)) / max(len(x), 1)
+
+
 def setcell(lab, want, steps=60):
     """Turns the wheel over a strip cell until it shows what starts with `want`."""
     way, was = -1, None
@@ -599,6 +605,13 @@ def p_extra():
     open_menu('Camera'); check(setcell('Exposure Comp.', '+3'), 'Exposure Comp. +3'); open_menu('Advanced Settings'); check(setcell('Show Depth', 'Depth'), 'Show Depth on'); time.sleep(0.6); shot('x_depth')
     near, far = grey('x_depth', 960, 880), grey('x_depth', 960, 450); check(near > far + 12 and near < 245, f'Show Depth at +3 EV: near {near:.0f}, far {far:.0f}')
     setcell('Show Depth', 'Focus'); time.sleep(0.6); shot('x_depth_focus'); setcell('Show Depth', 'Off'); open_menu('Camera'); c = cell('Exposure Comp.'); g.click(c['x'], c['y'], 2)
+    # every weather effect, seen in the picture with some sky in it
+    open_menu('Time / Weather'); tabs = next(r for r in g.rows() if r['label'] == '@sections')
+    g.click(tabs['x0'] + (tabs['vx1'] - tabs['x0']) * 0.40, tabs['y']); time.sleep(0.3); g.drag(500, 700, 500, 480, 1); time.sleep(0.4); shot('wx_none')
+    for lab in ('ATMOS FOG', 'RAIN', 'SNOW', 'LIGHTNING', 'STORM CLOUDS'):
+        r = g.row(lab); g.click(r['vx1'] - 1, r['y']); time.sleep(0.4); n = 'wx_' + lab.split()[0].lower(); shot(n)
+        check(differ('wx_none', n) > 0.8, f"{lab} {val(lab)} shows in the picture ({differ('wx_none', n):.1f})"); r = g.row(lab); g.click((r['vx0'] + r['vx1']) / 2, r['y'], 2); time.sleep(0.2)
+    time.sleep(0.3); shot('wx_after'); check(differ('wx_none', 'wx_after') < 3, f"the weather is gone again ({differ('wx_none', 'wx_after'):.1f})"); p_stage()
     # the tone curve
     open_menu('Editor'); plain = lambda: 'plain true' in g.call('Editor', 'describe')
     check(plain(), 'nothing edited yet'); r = g.row('@curve'); shot('x_curve0')
