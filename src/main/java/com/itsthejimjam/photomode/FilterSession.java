@@ -856,6 +856,11 @@ public final class FilterSession {
 	public static final String[] SHOW_DEPTH = {"Off", "Depth", "Focus"};
 	public static int showDepth = 0;
 
+	/** The live view shows the depth (or focus) picture now: not a photograph, so nothing is graded or metered. */
+	static boolean depthShown() {
+		return showDepth != 0 && !PhotoCapture.wantsBigFrame();
+	}
+
 	// Advanced Settings (spec 3.8)
 	private static boolean gameHudShown = false;
 	private static boolean liveBlur = true;
@@ -924,7 +929,7 @@ public final class FilterSession {
 	 */
 	public static void driveAutoExposure() {
 		boolean anyAuto = shootMode != SHOOT_M || autoIso;
-		if (!active || !anyAuto || PhotoCapture.wantsBigFrame() || !Histogram.meterReady()) {
+		if (!active || !anyAuto || PhotoCapture.wantsBigFrame() || depthShown() || !Histogram.meterReady()) {
 			return;
 		}
 		float reading = Histogram.meterStops();

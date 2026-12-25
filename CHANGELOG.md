@@ -60,6 +60,7 @@ Posing, exposure and menus
 - Fixed: turning Depth of Field off moved the cells after it, so the next click hit another setting.
 - Fixed: the tips under a side window were hard to read on a bright picture, and the Lights tip was partly covered.
 - A new mask in the Editor shows its own settings right away.
+- Fixed: Show Depth went white or black with a bright or dark exposure, and film recipes and edits changed it.
 - Fixed: a film recipe turned down to 0% strength still added its grain and clarity to the picture.
 
 ## 1.0.2

@@ -236,6 +236,10 @@ void main() {
     vec4 c = texture(InSampler, texCoord);
     float amt = c.a;   // circle of confusion (0 = in focus)
     vec3 rgb = c.rgb;
+    if (E2.w < -0.5) {   // Show Depth: as it is, no exposure, recipe or edit on top
+        fragColor = vec4(rgb, 1.0);
+        return;
+    }
 
     if (amt >= 0.03) {
         vec2 spx = 1.0 / vec2(textureSize(InSampler, 0));

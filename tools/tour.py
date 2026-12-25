@@ -1,7 +1,7 @@
 """Every control of photo mode used as a player would, in a game started by tools/play.sh with a world open.
 python tools/tour.py [-p PORT] OUTDIR part part ...   (parts: the functions named p_... below)
 Lines: PASS / FAIL / NOTE; pictures in OUTDIR."""
-import os, sys, time
+import os, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from play import Game
 
@@ -557,6 +557,12 @@ def vids():
     return glob.glob(os.path.join(g.call('PhotoCapture', 'saveDir'), '*.mp4'))
 
 
+def grey(name, x, y):
+    """Mean brightness (0..255) of 40 x 40 pixels of a picture of this run."""
+    b = subprocess.run(['C:/PATH/ffmpeg', '-v', 'error', '-i', f'{OUT}/{name}.jpg', '-vf', f'crop=40:40:{x - 20}:{y - 20}', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], capture_output=True).stdout
+    return sum(b) / max(len(b), 1)
+
+
 def setcell(lab, want, steps=60):
     """Turns the wheel over a strip cell until it shows what starts with `want`."""
     for _ in range(steps):
@@ -586,6 +592,10 @@ def p_extra():
     if f0 and f1 and f2:
         note(f'STRENGTH {f0}|{f1}|{f2}')
     c = cell('Strength'); g.click(c['x'], c['y'], 2); c = cell('Recipe'); g.click(c['x'], c['y'], 2); time.sleep(0.2)
+    # Show Depth: near is brighter than far, whatever the exposure is set to
+    open_menu('Camera'); setcell('Exposure Comp.', '+3'); open_menu('Advanced Settings'); check(setcell('Show Depth', 'Depth'), 'Show Depth on'); time.sleep(0.6); shot('x_depth')
+    near, far = grey('x_depth', 960, 880), grey('x_depth', 960, 450); check(near > far + 12 and near < 245, f'Show Depth at +3 EV: near {near:.0f}, far {far:.0f}')
+    setcell('Show Depth', 'Focus'); time.sleep(0.6); shot('x_depth_focus'); setcell('Show Depth', 'Off'); open_menu('Camera'); c = cell('Exposure Comp.'); g.click(c['x'], c['y'], 2)
     # the tone curve
     open_menu('Editor'); plain = lambda: 'plain true' in g.call('Editor', 'describe')
     check(plain(), 'nothing edited yet'); r = g.row('@curve'); shot('x_curve0')
