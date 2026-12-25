@@ -45,7 +45,8 @@ final class LivePlay {
 	private static int mods;
 	private static double mx, my;
 	private static String clip = "";
-	private static long frames, lastSwap;
+	private static long frames;
+	private static volatile boolean swaps;   // the game draws with OpenGL
 	private static ClassLoader modLoader;
 
 	private LivePlay() {
@@ -105,7 +106,7 @@ final class LivePlay {
 			try {
 				if (line.startsWith("shot ")) {
 					shotFile = line.substring(5).trim();
-					if (frames - lastSwap > 3) {
+					if (!swaps) {
 						gamePicture(f, shotFile);   // Vulkan: no back buffer to read
 						return;
 					}
@@ -449,7 +450,7 @@ final class LivePlay {
 
 	/** Just before the window is shown its new picture: the back buffer, read as it is. */
 	private static void swap() {
-		lastSwap = frames;
+		swaps = true;
 		CompletableFuture<String> f = shot;
 		if (f == null) {
 			return;
