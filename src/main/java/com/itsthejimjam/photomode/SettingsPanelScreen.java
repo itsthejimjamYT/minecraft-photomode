@@ -948,7 +948,7 @@ public final class SettingsPanelScreen extends Screen {
 			Studio.draw(gr, mx, my);
 		}
 		if (isTab("Editor")) {
-			Editor.drawMasks(gr);
+			Editor.drawMasks(gr, EDITOR_WIN);
 		}
 
 		Ui.fill(gr, 0, top, w, h, BG);

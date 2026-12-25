@@ -1090,7 +1090,7 @@ public final class Editor {
 		return dragMask >= 0;
 	}
 
-	public static void drawMasks(GuiGraphicsExtractor gr) {
+	public static void drawMasks(GuiGraphicsExtractor gr, SideWindow win) {
 		float[] ph = photo();
 		for (int i = 0; i < MASKS.size(); i++) {
 			Layer L = MASKS.get(i);
@@ -1101,9 +1101,9 @@ public final class Editor {
 			float cx = ph[0] + centreX(L) * ph[2], cy = ph[1] + centreY(L) * ph[3];
 			if (L.type == 3) {
 				if (act) {
-					Ui.text(gr, L.invert ? "Subject mask (inverted): everything nearer or further than the focus distance"
+					win.banner(gr, L.invert ? "Subject mask (inverted): everything nearer or further than the focus distance"
 							: "Subject mask: what sits at the focus distance (press " + Photomode.keyName("focus")
-									+ " to set it)", ph[0] + 20.0f, ph[1] + 20.0f, Ui.TEXT, SideWindow.ACCENT, true);
+									+ " to set it)");
 				}
 				continue;
 			}

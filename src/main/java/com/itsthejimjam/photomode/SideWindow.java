@@ -424,6 +424,18 @@ public final class SideWindow {
 		return null;
 	}
 
+	/** One line of help on a dark plate at the top of the picture, in the room this window leaves. */
+	void banner(GuiGraphicsExtractor gr, String banner) {
+		float bw = Ui.textW(banner, Ui.TEXT);
+		float by = FilterSession.meterOn() ? 44.0f : 34.0f;   // below the light meter's label
+		float[] free = freeBeside(by + 20.0f);   // the window hid the end of the line
+		float room = free[1] - free[0] - 40.0f;
+		float bk = bw > room ? Math.max(0.5f, room / bw) : 1.0f;
+		float bx = Mc.clamp((Ui.w() - bw * bk) * 0.5f, free[0] + 20.0f, Math.max(free[0] + 20.0f, free[1] - 20.0f - bw * bk));
+		Ui.fill(gr, bx - 8.0f, by - 4.0f, bx + bw * bk + 8.0f, by + 4.0f + Ui.TEXT * bk, 0xAA000000);
+		Ui.text(gr, banner, bx, by, Ui.TEXT * bk, 0xFFFFFFFF, false);
+	}
+
 	/** The free part of the screen's width beside the window, for a line of text whose bottom is at y. */
 	public float[] freeBeside(float y) {
 		if (x1 <= x0 || y0 > y) {
