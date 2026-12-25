@@ -580,6 +580,12 @@ def p_extra():
         check(q['value'] != r['value'], f"{r['label']}: {r['value']} -> {q['value']}"); g.click((r['vx0'] + r['vx1']) / 2, r['y'], 2); time.sleep(0.2)
         check(g.row(r['label'])['value'] == r['value'], 'middle click puts it back')
     c = cell('Recipe'); g.click(c['x'], c['y'], 2); time.sleep(0.3); check(cell('Recipe')['value'] == 'Standard', 'recipe back to Standard')
+    # a recipe at 0 % strength is the plain picture (the three files are named in the notes, compare them)
+    f0 = photo(lambda: g.key('F8'), 'recipe Standard'); setcell('Recipe', 'Portrait Neg'); time.sleep(0.3); f1 = photo(lambda: g.key('F8'), 'Portrait Neg 100%')
+    setcell('Strength', '0%'); time.sleep(0.3); f2 = photo(lambda: g.key('F8'), 'Portrait Neg 0%')
+    if f0 and f1 and f2:
+        note(f'STRENGTH {f0}|{f1}|{f2}')
+    c = cell('Strength'); g.click(c['x'], c['y'], 2); c = cell('Recipe'); g.click(c['x'], c['y'], 2); time.sleep(0.2)
     # the tone curve
     open_menu('Editor'); plain = lambda: 'plain true' in g.call('Editor', 'describe')
     check(plain(), 'nothing edited yet'); r = g.row('@curve'); shot('x_curve0')

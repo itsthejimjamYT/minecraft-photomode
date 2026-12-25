@@ -296,6 +296,8 @@ public final class FilmParams {
 		filterPolarizer = Math.max(0.0f, Math.min(1.0f, polarizer));
 		filterMist = Math.max(0.0f, Math.min(1.0f, mist));
 		int idx = Math.floorMod(recipeIndex, RECIPE_COUNT);
+		// blit.fsh applies clarity and grain outside applyGrade's strength mix: a recipe's own share of them fades here
+		float share = Mc.clamp(userStrength, 0.0f, 1.0f);
 
 		if (idx < RECIPES.length) {
 			FilmRecipe r = RECIPES[idx];
@@ -306,26 +308,26 @@ public final class FilmParams {
 			if (r.strength() == 0.0f && (th != 0 || ts != 0 || tc != 0 || tw != 0)) {
 				strength = Math.max(0.0f, userStrength);   // "Standard" is the clean picture: only the tweaks show
 			}
-			write(r.base(), r.dr(), r.highlight() + th, r.shadow() + ts, r.color() + tc, r.clarity() + tk,
+			write(r.base(), r.dr(), r.highlight() + th, r.shadow() + ts, r.color() + tc, r.clarity() * share + tk,
 					r.chrome(), r.fxBlue(), r.wbR() + tw, r.wbB() - tw, r.grain(), r.grainLarge(),
-					r.fade(), r.monoToneWarm(), r.split(), r.splitAmt(), strength);
+					r.fade(), r.monoToneWarm(), r.split(), r.splitAmt(), strength, share);
 		} else {
 			CustomRecipes.Slot s = CustomRecipes.slot(idx - RECIPES.length);
 			write(base(s.base), dr(s.dr), s.highlight + Editor.tweak(0), s.shadow + Editor.tweak(1),
-					s.color + Editor.tweak(2), s.clarity + Editor.tweak(4),
+					s.color + Editor.tweak(2), s.clarity * share + Editor.tweak(4),
 					tri(s.chrome), tri(s.fxBlue), s.wbR + Editor.tweak(3), s.wbB - Editor.tweak(3), tri(s.grain), s.grainLarge,
 					s.fade, s.monoToneWarm, splitTone(s.split), tri(s.splitAmt),
-					Math.max(0.0f, userStrength));
+					Math.max(0.0f, userStrength), share);
 		}
 	}
 
-	private static void write(FilmBase b, DR dr, float highlight, float shadow, int color, int clarity,
+	private static void write(FilmBase b, DR dr, float highlight, float shadow, int color, float clarity,
 			Tri chrome, Tri fxBlue, int wbR, int wbB, Tri grain, boolean grainLarge,
-			float fade, int monoToneWarm, SplitTone split, Tri splitAmt, float strength) {
+			float fade, int monoToneWarm, SplitTone split, Tri splitAmt, float strength, float share) {
 		if (b.mono) {
 			strength = Math.min(strength, 1.0f);
 		}
-		float grainBoost = grain == Tri.OFF ? 0.0f : grain == Tri.WEAK ? 0.35f : 0.75f;
+		float grainBoost = share * (grain == Tri.OFF ? 0.0f : grain == Tri.WEAK ? 0.35f : 0.75f);
 		float sAmt = split == SplitTone.OFF ? 0.0f : splitAmt.v;
 
 		SCRATCH.clear();
