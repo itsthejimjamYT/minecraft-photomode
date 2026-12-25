@@ -3,7 +3,46 @@
 Per jar: the loader's metadata is there (and no other loader's), the mixin list is named where that loader reads it, every
 mixin in the list is in the jar, a refmap named in the list is in the jar, no test / harness classes or test resources,
 and the version ranges the metadata asks for (printed, so they can be compared with deps.<loader>_min)."""
-import json, re, sys, zipfile
+import glob, json, re, sys, zipfile
+
+def utf8(data):
+    """All text constants of a class file."""
+    out, i = set(), 10
+    size = {3: 4, 4: 4, 5: 8, 6: 8, 7: 2, 8: 2, 9: 4, 10: 4, 11: 4, 12: 4, 15: 3, 16: 2, 17: 4, 18: 4, 19: 2, 20: 2}
+    n, k = int.from_bytes(data[8:10], 'big'), 1
+    while k < n:
+        t = data[i]; i += 1
+        if t == 1:
+            m = int.from_bytes(data[i:i + 2], 'big'); out.add(data[i + 2:i + 2 + m].decode('utf-8', 'replace')); i += 2 + m
+        else:
+            i += size[t]; k += t in (5, 6)
+        k += 1
+    return out
+
+
+def srg_lambdas(z, path):
+    """Forge before 1.20.2 runs with SRG names, and a refmap has no entry for a lambda: a mixin that names one must also
+    give the SRG name of this very game version (1.19.2 / 1.18.2 crashed at start up to 1.0.2; dev runs don't show it)."""
+    v = re.search(r'\+(1\.\d+(?:\.\d+)?)\.jar$', path)
+    if not v or tuple(map(int, v[1].split('.'))) >= (1, 20, 2):
+        return []
+    srg = glob.glob(f'E:/Minecraft/meta/libraries/net/minecraft/client/{v[1]}-*/client-{v[1]}-*-srg.jar')
+    if not srg:
+        return [f'no srg jar of {v[1]} to check the lambda names against']
+    game, bad = zipfile.ZipFile(srg[0]), []
+    known = {n: None for n in game.namelist()}
+    for n in z.namelist():
+        if '/mixin/' not in n or not n.endswith('.class'):
+            continue
+        t = utf8(z.read(n))
+        if not any(c.startswith('lambda$') and not 'photomode' in c for c in t):
+            continue
+        targets = {c.replace('.', '/').strip('L;') + '.class' for c in t} & set(known)
+        have = set().union(*(utf8(game.read(c)) for c in targets)) if targets else set()
+        if any(re.fullmatch(r'lambda\$\w+\$\d+', c) for c in t) and not any(re.fullmatch(r'm_\d+_', c) and c in have for c in t):
+            bad.append(f'{n}: names a lambda, but not by its name in the game {v[1]} ({sorted(targets)})')
+    return bad
+
 
 def check(path):
     bad = []
@@ -40,6 +79,7 @@ def check(path):
         if cfg.get('refmap') and cfg['refmap'] not in names:
             bad.append(f'{c}: refmap {cfg["refmap"]} not in the jar')
         print(f'   {c}: {sum(len(cfg.get(s, [])) for s in ("mixins", "client", "server"))} mixins, level {cfg.get("compatibilityLevel")}, refmap {cfg.get("refmap")}')
+    bad += srg_lambdas(z, path) if loader == 'forge' else []
     test = [n for n in names if re.search(r'(^|/)(test|gametest|harness)(/|$)|photomode-(test|harness)\.mixins\.json|testagent', n)]
     if test:
         bad.append(f'test files in the jar: {len(test)} (e.g. {test[0]})')
