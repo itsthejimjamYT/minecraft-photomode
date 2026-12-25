@@ -572,10 +572,10 @@ def p_extra():
     p_stage()
     # the window of a custom recipe
     open_menu('Recipes'); check(setcell('Recipe', 'Custom 1'), 'recipe Custom 1'); time.sleep(0.4); shot('x_custom')
-    rs = [r for r in g.rows() if r['kind'] in SLIDERS and r['enabled'] and r['seen']]
+    rs = [r for r in g.rows() if r['label'] in ('HIGHLIGHT', 'SHADOW', 'COLOR')]
     note('custom recipe rows: ' + ', '.join(r['label'] for r in g.rows())); check(len(rs) > 2, 'the custom recipe has its window')
     if rs:
-        r = rs[0]; g.click(r['vx0'] + (r['vx1'] - r['vx0']) * 0.8, r['y']); time.sleep(0.2); q = g.row(r['label'])
+        r = rs[0]; g.click(r['vx1'] - 6, r['y']); time.sleep(0.2); q = g.row(r['label'])
         check(q['value'] != r['value'], f"{r['label']}: {r['value']} -> {q['value']}"); g.click((r['vx0'] + r['vx1']) / 2, r['y'], 2); time.sleep(0.2)
         check(g.row(r['label'])['value'] == r['value'], 'middle click puts it back')
     c = cell('Recipe'); g.click(c['x'], c['y'], 2); time.sleep(0.3); check(cell('Recipe')['value'] == 'Standard', 'recipe back to Standard')
@@ -604,7 +604,7 @@ def p_extra():
     time.sleep(1); shot('x_player'); n1 = actors(); check(len(n1) == len(n0) + 1, f'a player by name: {n1}')
     btn('Scene Backup', True); time.sleep(0.6); check(actors() == n0, f'Scene Backup, Load Last: {actors()}')
     # the focus mark stays inside the framed picture (black bars left and right of 3:2)
-    open_menu('Camera'); g.click(20, 500); time.sleep(0.6); shot('x_focus_bar'); f = float(g.call('FilterSession', 'testFocusDistance')); check(0 < f < 100, f'focus after a click in the black bar: {f:.2f}')
+    open_menu('Camera'); g.click(20, 500); time.sleep(0.6); shot('x_focus_bar'); u = float(g.get('FilterSession', 'focusU')); check(150 <= u * 1920 <= 1770, f'the focus mark stays in the picture after a click in the black bar: x {u * 1920:.0f}')
     g.click(960, 500); time.sleep(0.4)
     # exposure modes and a long exposure
     for m in ('P', 'A', 'S', 'M'):
