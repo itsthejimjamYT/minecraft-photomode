@@ -15,6 +15,8 @@ import org.objectweb.asm.Opcodes;
 final class HideWindows {
 	static final String GLFW = "org/lwjgl/glfw/GLFW";
 	private static final int GLFW_FOCUSED = 0x20001, GLFW_VISIBLE = 0x20004, GLFW_FOCUS_ON_SHOW = 0x2000C;
+	/** Without a frame Windows lets the window be larger than the screen (1024x768 while the monitor sleeps). */
+	private static final int GLFW_DECORATED = 0x20005;
 	private static final java.util.Set<String> NO_OPS = java.util.Set.of("glfwShowWindow", "glfwFocusWindow",
 			"glfwRequestWindowAttention", "glfwIconifyWindow", "glfwRestoreWindow", "glfwMaximizeWindow");
 
@@ -104,6 +106,7 @@ final class HideWindows {
 							hint(GLFW_VISIBLE);
 							hint(GLFW_FOCUSED);
 							hint(GLFW_FOCUS_ON_SHOW);
+							hint(GLFW_DECORATED);
 						}
 
 						private void hint(int which) {

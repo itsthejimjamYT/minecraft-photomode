@@ -150,9 +150,9 @@ final class LiveWindow {
 					return null;
 				}
 				if (name.equals("SDL_CreateWindow") && desc.startsWith("(Ljava/")) {
-					return atStart(mv, m -> {   // (title, w, h, flags): | SDL_WINDOW_HIDDEN
+					return atStart(mv, m -> {   // (title, w, h, flags): | SDL_WINDOW_HIDDEN | SDL_WINDOW_BORDERLESS (may be larger than the screen)
 						m.visitVarInsn(Opcodes.LLOAD, 3);
-						m.visitLdcInsn(8L);
+						m.visitLdcInsn(0x18L);
 						m.visitInsn(Opcodes.LOR);
 						m.visitVarInsn(Opcodes.LSTORE, 3);
 					});
