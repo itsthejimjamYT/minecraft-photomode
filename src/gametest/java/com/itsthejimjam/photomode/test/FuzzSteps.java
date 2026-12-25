@@ -113,6 +113,16 @@ final class FuzzSteps {
 			n++;
 		}
 		after(c, t, n);
+		c.runOnClient(mc -> {   // it rebinds keys on the KEYS page too: the tests after it press the usual ones
+			for (var k : mc.options.keyMappings) {
+				if (k.getName().startsWith("key.photomode.")) {
+					k.setKey(k.getDefaultKey());
+				}
+			}
+			net.minecraft.client.KeyMapping.resetMapping();
+			mc.options.save();
+			new java.io.File(mc.gameDirectory, "config/photomode_keys.properties").delete();
+		});
 		t.note("FUZZ DONE after " + n + " actions, seed " + seed);
 	}
 
