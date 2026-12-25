@@ -1143,4 +1143,4 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
 - A test's own mistakes look like bugs: check the picture first (camera at the sky, the world's rain, wrong screen).
 - Released 2026-12-25 at James's word: `main` and `multiversion` = b0b8f75; GitHub release v1.0.3 (36 jars, checksums match), CurseForge 36 of 36
   uploaded (`_scratch/cf_upload_103.txt`; CurseForge's review not checked). Not installed in James's profiles.
-- **Next, only on James's go:** scale slider / snap to a character, drone-style shots (follow, orbit), animations a beginner can use.
+- **Next, only on James's go:** snap to a character in Replay, drone-style shots (follow, orbit), animations a beginner can use.
