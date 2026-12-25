@@ -556,6 +556,66 @@ def vids():
     return glob.glob(os.path.join(g.call('PhotoCapture', 'saveDir'), '*.mp4'))
 
 
+def setcell(lab, want, steps=60):
+    """Turns the wheel over a strip cell until it shows what starts with `want`."""
+    for _ in range(steps):
+        c = cell(lab)
+        if c['value'].startswith(want):
+            return True
+        g.move(c['x'], c['y']); g.raw('wheel -1'); time.sleep(0.05)
+    return False
+
+
+def p_extra():
+    """What the other parts leave out: a custom recipe, the tone curve and a mask by mouse, hidden kinds, Scene Backup, a player by name,
+    the exposure modes, a long exposure, the focus mark beside the framed picture."""
+    p_stage()
+    # the window of a custom recipe
+    open_menu('Recipes'); check(setcell('Recipe', 'Custom 1'), 'recipe Custom 1'); time.sleep(0.4); shot('x_custom')
+    rs = [r for r in g.rows() if r['kind'] in SLIDERS and r['enabled'] and r['seen']]
+    note('custom recipe rows: ' + ', '.join(r['label'] for r in g.rows())); check(len(rs) > 2, 'the custom recipe has its window')
+    if rs:
+        r = rs[0]; g.click(r['vx0'] + (r['vx1'] - r['vx0']) * 0.8, r['y']); time.sleep(0.2); q = g.row(r['label'])
+        check(q['value'] != r['value'], f"{r['label']}: {r['value']} -> {q['value']}"); g.click((r['vx0'] + r['vx1']) / 2, r['y'], 2); time.sleep(0.2)
+        check(g.row(r['label'])['value'] == r['value'], 'middle click puts it back')
+    c = cell('Recipe'); g.click(c['x'], c['y'], 2); time.sleep(0.3); check(cell('Recipe')['value'] == 'Standard', 'recipe back to Standard')
+    # the tone curve
+    open_menu('Editor'); plain = lambda: 'plain true' in g.call('Editor', 'describe')
+    check(plain(), 'nothing edited yet'); r = g.row('@curve'); shot('x_curve0')
+    x, y = r['x0'] + (r['vx1'] - r['x0']) * 0.3, r['y']
+    g.drag(x, y + 20, x, y - 60); time.sleep(0.3); check(not plain(), 'a point dragged on the tone curve'); shot('x_curve1')
+    g.at('RESET PAGE') if g.point('RESET PAGE') else g.at('@bar:RESET PAGE'); time.sleep(0.4); check(plain(), 'RESET PAGE: the curve is straight')
+    # a mask dragged in the picture
+    g.click(1397, 110); time.sleep(0.3); x = min(float(g.get('Editor', 'menuX')), 806) + 40
+    g.click(x * 2, (float(g.get('Editor', 'menuY')) + 9) * 2); time.sleep(0.4); a = val('POSITION X'), val('POSITION Y')
+    g.drag(960, 540, 700, 440); time.sleep(0.3); b = val('POSITION X'), val('POSITION Y'); check(a != b, f'mask dragged {a} -> {b}'); shot('x_mask')
+    g.at('RESET PAGE') if g.point('RESET PAGE') else g.at('@bar:RESET PAGE'); time.sleep(0.3)
+    # Studio: hidden kinds, Scene Backup, a player by name
+    actors()
+    for lab in ('Hide Players', 'Hide Monsters', 'Hide Villagers', 'Hide Animals', 'Hide Name Tags'):
+        r = g.row(lab); v = r['value']; g.click(r['vx1'] - 6, r['y']); time.sleep(0.15); on = val(lab); r = g.row(lab); g.click(r['vx1'] - 6, r['y'])
+        time.sleep(0.15); check(on != v and val(lab) == v, f'{lab}: {v} -> {on} -> {val(lab)}')
+    btn('Scene Backup'); time.sleep(0.4); n0 = actors()
+    section(1); r = g.row('Add Player'); g.click(r['x0'] + 60, r['y']); time.sleep(0.2); g.text('jeb_'); time.sleep(0.2); shot('x_typed'); g.key('ENTER')
+    for _ in range(10):
+        time.sleep(1)
+        if 'Loading' not in ' '.join(r['value'] for r in g.rows()):
+            break
+    time.sleep(1); shot('x_player'); n1 = actors(); check(len(n1) == len(n0) + 1, f'a player by name: {n1}')
+    btn('Scene Backup', True); time.sleep(0.6); check(actors() == n0, f'Scene Backup, Load Last: {actors()}')
+    # the focus mark stays inside the framed picture (black bars left and right of 3:2)
+    open_menu('Camera'); g.click(20, 500); time.sleep(0.6); shot('x_focus_bar'); f = float(g.call('FilterSession', 'testFocusDistance')); check(0 < f < 100, f'focus after a click in the black bar: {f:.2f}')
+    g.click(960, 500); time.sleep(0.4)
+    # exposure modes and a long exposure
+    for m in ('P', 'A', 'S', 'M'):
+        check(setcell('Shooting Mode', m), 'mode ' + m); time.sleep(1.0); shot('x_mode_' + m)
+        photo(lambda: g.key('F8'), 'mode ' + m)
+    if setcell('Shutter Speed', '0.5') or setcell('Shutter Speed', '1/2') or True:
+        note('shutter ' + cell('Shutter Speed')['value']); photo(lambda: g.key('F8'), 'long exposure', 60); shot('x_long')
+        c = cell('Shutter Speed'); g.click(c['x'], c['y'], 2); time.sleep(0.2)
+    c = cell('Shooting Mode'); g.click(c['x'], c['y'], 2)
+
+
 def p_export():
     """A video of the timeline."""
     open_menu('Replay'); before = set(vids())
@@ -573,6 +633,8 @@ def p_export():
 
 if __name__ == '__main__':
     kinds()
+    if ARG[1:2] == ['world'] and 'extra' not in ARG:
+        ARG.insert(ARG.index('menus') if 'menus' in ARG else len(ARG), 'extra')
     for part in ARG[1:]:
         t = time.time()
         try:
