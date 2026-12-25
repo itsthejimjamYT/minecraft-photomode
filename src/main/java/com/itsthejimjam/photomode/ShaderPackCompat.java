@@ -54,14 +54,16 @@ public final class ShaderPackCompat {
 			isReverseZ = null;
 		}
 		try {
-			Class<?> loader = Class.forName("net.irisshaders.iris.Iris");
+			Class<?> loader = either("net.irisshaders.iris.Iris", "net.coderbot.iris.Iris");
 			getPipelineManager = loader.getMethod("getPipelineManager");
-			Class<?> pm = Class.forName("net.irisshaders.iris.pipeline.PipelineManager");
+			Class<?> pm = either("net.irisshaders.iris.pipeline.PipelineManager",
+					"net.coderbot.iris.pipeline.PipelineManager");
 			getPipelineNullable = pm.getMethod("getPipelineNullable");
-			pipelineClass = Class.forName("net.irisshaders.iris.pipeline.IrisRenderingPipeline");
+			pipelineClass = either("net.irisshaders.iris.pipeline.IrisRenderingPipeline",
+					"net.coderbot.iris.pipeline.newshader.NewWorldRenderingPipeline");
 			renderTargetsField = pipelineClass.getDeclaredField("renderTargets");
 			renderTargetsField.setAccessible(true);
-			Class<?> rt = Class.forName("net.irisshaders.iris.targets.RenderTargets");
+			Class<?> rt = either("net.irisshaders.iris.targets.RenderTargets", "net.coderbot.iris.rendertarget.RenderTargets");
 			getDepthTexture = rt.getMethod("getDepthTexture");
 			getDepthTextureNoTranslucents = rt.getMethod("getDepthTextureNoTranslucents");
 			getDepthTextureNoHand = rt.getMethod("getDepthTextureNoHand");
@@ -70,6 +72,15 @@ public final class ShaderPackCompat {
 		} catch (Throwable t) {
 			reflectReady = false;
 			Photomode.LOGGER.warn("[Photomode] shader-pack depth reflection failed: {}", t.toString());
+		}
+	}
+
+	/** Iris / Oculus up to 1.6 (game 1.18.2, 1.19.2) have these classes under their old names. */
+	private static Class<?> either(String name, String old) throws ClassNotFoundException {
+		try {
+			return Class.forName(name);
+		} catch (ClassNotFoundException e) {
+			return Class.forName(old);
 		}
 	}
 
