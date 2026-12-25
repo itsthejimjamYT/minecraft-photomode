@@ -45,7 +45,7 @@ final class LivePlay {
 	private static int mods;
 	private static double mx, my;
 	private static String clip = "";
-	private static long frames;
+	private static long frames, lastSwap;
 	private static ClassLoader modLoader;
 
 	private LivePlay() {
@@ -105,6 +105,10 @@ final class LivePlay {
 			try {
 				if (line.startsWith("shot ")) {
 					shotFile = line.substring(5).trim();
+					if (frames - lastSwap > 3) {
+						gamePicture(f, shotFile);   // Vulkan: no back buffer to read
+						return;
+					}
 					shot = f;   // taken at the end of this frame
 					return;
 				}
@@ -122,6 +126,36 @@ final class LivePlay {
 		} catch (Exception e) {
 			return "ERR no answer from the game within 60 s";
 		}
+	}
+
+	/** Without OpenGL (26.4 by default): the game's own main picture, menus included, through the mod's Mc.screenshot. */
+	private static void gamePicture(CompletableFuture<String> f, String file) throws Exception {
+		Class<?> mc = pm("Mc");
+		Method main = mc.getDeclaredMethod("main");
+		main.setAccessible(true);
+		Object target = main.invoke(null);
+		for (Method m : mc.getDeclaredMethods()) {
+			if (m.getName().equals("screenshot") && m.getParameterCount() == 3) {
+				m.setAccessible(true);
+				m.invoke(null, target, 1, (java.util.function.Consumer<Object>) image -> {
+					try {
+						File png = new File(file + ".png");
+						image.getClass().getMethod("writeToFile", java.nio.file.Path.class).invoke(image, png.toPath());
+						image.getClass().getMethod("close").invoke(image);
+						BufferedImage in = javax.imageio.ImageIO.read(png), out = new BufferedImage(in.getWidth(), in.getHeight(), BufferedImage.TYPE_INT_RGB);
+						out.getGraphics().drawImage(in, 0, 0, null);
+						javax.imageio.ImageIO.write(out, file.endsWith(".png") ? "png" : "jpg", new File(file));
+						png.delete();
+						f.complete("ok " + file);
+					} catch (Throwable e) {
+						e.printStackTrace();
+						f.complete("ERR " + e);
+					}
+				});
+				return;
+			}
+		}
+		throw new NoSuchMethodException("Mc.screenshot");
 	}
 
 	static void poll() {
@@ -415,6 +449,7 @@ final class LivePlay {
 
 	/** Just before the window is shown its new picture: the back buffer, read as it is. */
 	private static void swap() {
+		lastSwap = frames;
 		CompletableFuture<String> f = shot;
 		if (f == null) {
 			return;
