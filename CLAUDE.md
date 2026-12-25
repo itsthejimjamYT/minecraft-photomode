@@ -1130,7 +1130,7 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
   - `full` on 26.4 Vulkan with Fabric's own test client: device lost at the 4K window jump, photo mode closed (known, see 26.2 at the top); with `PM_HARNESS=1` it passes on 26.4 and 26.3.
 - Released 2026-12-24 at James's word: GitHub release v1.0.2 (36 jars, checksums match), CurseForge 36 of 36 uploaded (`_scratch/cf_upload_102.txt`; CurseForge's review not checked).
 
-## 1.0.3 (2026-12-24, branch `fixes-1.0.3`, work copy `E:\Claude\Minecraft\_wt\fix`): built, being tested; NOT pushed, merged or released (needs James's OK)
+## 1.0.3: built, tested and RELEASED 2026-12-25
 - What was found and fixed: `docs/bug-hunt-2026-12-24.md`; for players: CHANGELOG 1.0.3. checkall: 36 x "0 problems | jar: ok".
 - **Final tests = the real game (James: "using the real game to test every feature properly").** `PM_SLOT=2 bash tools/tourrun.sh <v-loader>
   [iris]` plays the release jar in a real install from the title screen to the end with real mouse / keyboard input (about 9 min) and
@@ -1141,4 +1141,6 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
 - `PM_SLOT=2` = a second game at a time (starts with 11 GB free; James allowed it for the night of 12-24). STUTTER alone.
 - Suite part HUNTC = the faults of this hunt. Don't edit a script (tourrun, play, suite) while a queued run is reading it.
 - A test's own mistakes look like bugs: check the picture first (camera at the sky, the world's rain, wrong screen).
-
+- Released 2026-12-25 at James's word: `main` and `multiversion` = b0b8f75; GitHub release v1.0.3 (36 jars, checksums match), CurseForge 36 of 36
+  uploaded (`_scratch/cf_upload_103.txt`; CurseForge's review not checked). Not installed in James's profiles.
+- **Next, only on James's go:** scale slider / snap to a character, drone-style shots (follow, orbit), animations a beginner can use.
