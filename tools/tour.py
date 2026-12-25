@@ -164,6 +164,13 @@ SLIDERS = set()
 
 def kinds():
     global SLIDERS
+    for i in range(90):   # Forge 1.18.2 shows its window before the mod is loaded
+        try:
+            g.get('SideWindow', 'SLIDER'); break
+        except RuntimeError as e:
+            if 'ClassNotFound' not in str(e) or i == 89:
+                raise
+            time.sleep(1)
     SLIDERS = {int(g.get('SideWindow', k)) for k in ('SLIDER', 'HUE', 'SAT', 'TEMP')}
 
 
