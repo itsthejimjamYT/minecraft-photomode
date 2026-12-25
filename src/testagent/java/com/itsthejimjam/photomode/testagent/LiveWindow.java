@@ -150,7 +150,21 @@ final class LiveWindow {
 					return null;
 				}
 				if (name.equals("SDL_CreateWindow") && desc.startsWith("(Ljava/")) {
-					return atStart(mv, m -> {   // (title, w, h, flags): | SDL_WINDOW_HIDDEN | SDL_WINDOW_BORDERLESS (may be larger than the screen)
+					// the new window's handle (Vulkan never calls SDL_GL_SwapWindow, which tells it below)
+					MethodVisitor told = !live ? mv : new MethodVisitor(Opcodes.ASM9, mv) {
+						@Override
+						public void visitInsn(int opcode) {
+							if (opcode == Opcodes.LRETURN) {
+								super.visitVarInsn(Opcodes.LSTORE, 3);
+								hook(this, "win", "java/util/function/LongConsumer");
+								super.visitVarInsn(Opcodes.LLOAD, 3);
+								super.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/util/function/LongConsumer", "accept", "(J)V", true);
+								super.visitVarInsn(Opcodes.LLOAD, 3);
+							}
+							super.visitInsn(opcode);
+						}
+					};
+					return atStart(told, m -> {   // (title, w, h, flags): | SDL_WINDOW_HIDDEN | SDL_WINDOW_BORDERLESS (may be larger than the screen)
 						m.visitVarInsn(Opcodes.LLOAD, 3);
 						m.visitLdcInsn(0x18L);
 						m.visitInsn(Opcodes.LOR);
