@@ -417,11 +417,12 @@ def p_world():
         if 'Title' in scr():
             break
         time.sleep(1)
+    y = 444   # NeoForge before 26: 394, its Mods button moves the others up
     for _ in range(20):   # the title takes no clicks while the loading picture fades
         if 'Title' in scr():
-            shot('world_title'); g.click(960, 444)
+            shot('world_title'); g.click(960, y)
         elif 'Multiplayer' in scr():
-            note('the click opened Multiplayer'); g.key('ESC')
+            note('the click opened Multiplayer'); g.key('ESC'); y = 394
         elif 'World' in scr():
             break
         time.sleep(1.5)
@@ -643,4 +644,6 @@ if __name__ == '__main__':
             shot('stopped_' + part)
             check(False, f'{part} stopped: {type(e).__name__} {e}')
         print(f'--- {part} {time.time() - t:.0f} s', flush=True)
+        if part == 'world' and bad:
+            break
     print('DONE, failures:', bad)
