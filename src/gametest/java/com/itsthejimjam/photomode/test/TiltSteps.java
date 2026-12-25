@@ -147,14 +147,20 @@ final class TiltSteps {
 		}
 		verdict("menu: middle click on Tilt = 0, Tilt Direction hidden again",
 				c.computeOnClient(mc -> Lens.tiltDeg()) == 0.0f && !on("Tilt Direction"));
-		// Depth of Field off hides Tilt (it only moves the blur), not Shift
+		// Depth of Field off locks Tilt (it only moves the blur), not Shift
 		c.runOnClient(mc -> {
 			Lens.setTiltIndex(30);
 			FilterSession.setDofIndex(0);
 		});
 		c.waitTicks(2);
-		verdict("menu: Depth of Field off hides Tilt and Tilt Direction, keeps Shift X / Y",
-				!on("Tilt") && !on("Tilt Direction") && on("Shift X") && on("Shift Y"));
+		boolean shown = on("Tilt") && on("Tilt Direction") && on("Shift X") && on("Shift Y");
+		int before = c.computeOnClient(mc -> Lens.tiltIndex());
+		if (t.point(c, "Tilt")) {
+			c.getInput().scroll(1.0);
+			c.waitTicks(2);
+		}
+		verdict("menu: Depth of Field off keeps Tilt in its place but locked: shown " + shown + ", index " + before + " -> "
+				+ c.computeOnClient(mc -> Lens.tiltIndex()), shown && c.computeOnClient(mc -> Lens.tiltIndex()) == before);
 		c.runOnClient(mc -> FilterSession.setDofIndex(1));
 		c.waitTicks(2);
 		// RESET PAGE (this page holds them) and RESET ALL
