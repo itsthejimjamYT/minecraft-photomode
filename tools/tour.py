@@ -565,11 +565,14 @@ def grey(name, x, y):
 
 def setcell(lab, want, steps=60):
     """Turns the wheel over a strip cell until it shows what starts with `want`."""
+    way, was = -1, None
     for _ in range(steps):
         c = cell(lab)
         if c['value'].startswith(want):
             return True
-        g.move(c['x'], c['y']); g.raw('wheel -1'); time.sleep(0.05)
+        if c['value'] == was:   # the end of a list that does not go round
+            way = -way
+        was = c['value']; g.move(c['x'], c['y']); g.raw(f'wheel {way}'); time.sleep(0.05)
     return False
 
 
@@ -593,7 +596,7 @@ def p_extra():
         note(f'STRENGTH {f0}|{f1}|{f2}')
     c = cell('Strength'); g.click(c['x'], c['y'], 2); c = cell('Recipe'); g.click(c['x'], c['y'], 2); time.sleep(0.2)
     # Show Depth: near is brighter than far, whatever the exposure is set to
-    open_menu('Camera'); setcell('Exposure Comp.', '+3'); open_menu('Advanced Settings'); check(setcell('Show Depth', 'Depth'), 'Show Depth on'); time.sleep(0.6); shot('x_depth')
+    open_menu('Camera'); check(setcell('Exposure Comp.', '+3'), 'Exposure Comp. +3'); open_menu('Advanced Settings'); check(setcell('Show Depth', 'Depth'), 'Show Depth on'); time.sleep(0.6); shot('x_depth')
     near, far = grey('x_depth', 960, 880), grey('x_depth', 960, 450); check(near > far + 12 and near < 245, f'Show Depth at +3 EV: near {near:.0f}, far {far:.0f}')
     setcell('Show Depth', 'Focus'); time.sleep(0.6); shot('x_depth_focus'); setcell('Show Depth', 'Off'); open_menu('Camera'); c = cell('Exposure Comp.'); g.click(c['x'], c['y'], 2)
     # the tone curve
