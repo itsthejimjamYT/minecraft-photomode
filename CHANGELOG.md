@@ -3,6 +3,7 @@
 ## 1.0.3
 
 Crashes and stuck worlds
+- Fixed: on Forge 1.19.2 and 1.18.2 the game crashed at start with Photomode installed.
 - Fixed: two crashes on the Replay tab: pressing a key after leaving a half-typed speed or length, and "Set to ... as it
   is now" on a key that was just deleted.
 - Fixed: closing photo mode while holding Hold To Unfreeze left the world frozen.
