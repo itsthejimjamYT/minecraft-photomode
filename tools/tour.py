@@ -448,6 +448,7 @@ def p_world():
 def p_stage():
     if active():
         g.key('P'); time.sleep(0.5)
+    g.chat('/gamemode creative'); g.chat('/tp @s 0.5 150 0.5'); time.sleep(2.5)   # the ground must be loaded before anything is built
     for c in ('gamemode creative', 'time set 3000', 'weather clear 1000000', 'fill -14 150 -14 14 170 14 air', 'fill -14 149 -14 14 149 14 grass_block',
               'fill -3 150 9 -3 153 9 oak_log', 'fill 2 150 10 3 151 10 gold_block', 'fill -14 150 14 14 155 14 white_wool', 'tp @s 0.5 150 0.5 0 5'):
         g.chat('/' + c)
