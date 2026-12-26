@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4
+
+- Windows' own window for picking a folder, a recipe or a LUT is now opened with Minecraft's own Java instead of PowerShell.
+  It looks the same and comes up faster.
+
 ## 1.0.3
 
 Crashes and stuck worlds

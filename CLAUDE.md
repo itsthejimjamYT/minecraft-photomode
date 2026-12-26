@@ -1146,3 +1146,6 @@ James found by hand: a bent elbow left the sword / shield where the straight arm
 - **Next, only on James's go:** snap to a character in Replay, drone-style shots (follow, orbit), animations a beginner can use.
   Also no caps in the scene builder (James 2026-12-25: "we should not have limits"): `Studio.MAX` 32 is the one he hit; the others are
   `Effects.MAX` 12, `Lights.MAX` 6, `Editor.MAX_MASKS` 4 (lights and masks have fixed places in the shaders: more work, costs frame rate).
+- **1.0.4 READY, NOT RELEASED (2026-12-26, branch `file-window`, worktree `_wt/filewin`, made by the camera session):** CurseForge held 1.0.3 for manual review; likely (not proven) because `SystemWindow`
+  opened Windows' file window with PowerShell. Now `FileWindow`, a small program run with the game's own Java and LWJGL. Window check ok in 36 of 36 real games (beside the camera mod); jars in `_scratch/pm104`.
+  Not checked: that the window comes in front of a visible game. Release only on James's word; then merge into `multiversion`.
